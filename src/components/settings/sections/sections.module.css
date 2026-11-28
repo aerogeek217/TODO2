@@ -267,6 +267,17 @@
   flex-shrink: 0;
 }
 
+.storageStatusLine {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.importConfirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .about {
   font-size: var(--font-size-md);
   color: var(--color-text-secondary);
@@ -491,6 +502,15 @@
   .select {
     width: 100%;
     min-height: var(--touch-target-min);
+  }
+
+  .backupRow {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .backupTime {
+    min-width: 140px;
   }
 }
 

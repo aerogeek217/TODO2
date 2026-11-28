@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useFlashMessage } from '../../../hooks/use-flash-message'
 import type { ImportData } from '../../../data/import-validation'
-import type { PrepareImportFailure } from '../../../data/import-pipeline'
+import type { ArchiveLogSince } from '../../../data/import-pipeline'
 import { buildJsonExport, exportFileTimestamp, exportImportProblem, readImportFile } from '../../../services/data-files'
 import { buildMarkdownExport } from '../../../services/markdown-export'
 import { saveLastPickerHandle } from '../../../services/file-handle-idb'
@@ -9,13 +9,24 @@ import { getOpenFilePicker } from '../../../utils/file-picker'
 import { downloadedMessage, getPickerStartIn, saveTextFile } from '../../../services/save-file'
 import { findAppendDuplicatesInDb, runAppendImport, type AppendCandidate, type AppendChoice } from '../../../services/append-import'
 import { AppendImportDialog } from '../../overlays/AppendImportDialog'
+import { ConfirmDialog } from '../../shared/Dialog'
 import { NO_BACKUP_NOTE } from '../../../stores/safety-snapshot'
+import { useBackupStatusStore } from '../../../stores/backup-status-store'
 import { SettingRow } from './SettingRow'
 import { useStackedLayer } from './settings-layer'
 import { plural } from './plural'
 import styles from './sections.module.css'
-import { dayKey } from '../../../utils/date'
+import { dayKey, formatRelativeTime } from '../../../utils/date'
 import { restoreFromImport } from '../../../services/replace-data'
+
+/** Pending full import: prepared file awaiting user confirmation before replacing DB. */
+interface PendingImport {
+  fileName: string
+  data: ImportData
+  warnings: string[]
+  sourceVersion: number
+  upgraded: boolean
+}
 
 /** Pending append import: the prepared file waiting in the duplicate picker. */
 interface PendingAppend {
@@ -23,30 +34,40 @@ interface PendingAppend {
   data: ImportData
   candidates: AppendCandidate[]
   warnings: string[]
+  archiveSince?: ArchiveLogSince
+}
+
+/** A plain download's message stays long enough to read the file name. */
+const DOWNLOADED_MESSAGE_MS = 8000
+
+function formatImportSummary(data: ImportData): string {
+  const personWord = data.people.length === 1 ? 'person' : 'people'
+  return `${plural(data.todos.length, 'task')}, ${plural(data.layouts.length, 'layout')}, ${plural(data.listDefinitions.length, 'list')}, ${data.people.length} ${personWord}, ${plural(data.tags.length, 'tag')}`
+}
+
+function formatImportedCounts(data: ImportData): string {
+  return `${plural(data.todos.length, 'task')}, ${plural(data.layouts.length, 'layout')}, ${plural(data.listDefinitions.length, 'list')}`
 }
 
 /**
  * Export JSON (with a re-import self-check) / Markdown, Import JSON (full
  * restore) and Import tasks (append — the duplicate picker).
  */
-/** A plain download's message stays long enough to read the file name. */
-const DOWNLOADED_MESSAGE_MS = 8000
-
-/** How long a failed import's message stays: the long ones (what's wrong, or which build still reads the file) longer. */
-function failureMessageMs(reason: PrepareImportFailure): number {
-  return reason === 'invalid' || reason === 'too-old' ? 10000 : 5000
-}
-
 export function ImportExportSection() {
   const [message, showMessage] = useFlashMessage('')
   /** Persistent: set when the last JSON export failed its re-import self-check. */
   const [exportWarning, setExportWarning] = useState<string | null>(null)
+  /** Persistent: set when an import fails so long validation errors stay readable until dismissed. */
+  const [importError, setImportError] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
   const appendImportRef = useRef<HTMLInputElement>(null)
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [pendingAppend, setPendingAppend] = useState<PendingAppend | null>(null)
   const [appendBusy, setAppendBusy] = useState(false)
   const [appendError, setAppendError] = useState<string | null>(null)
-  useStackedLayer(pendingAppend !== null)
+  const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
+  const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
+  useStackedLayer(pendingAppend !== null || pendingImport !== null)
 
   /** Runs an export; a failure says so in the result line (an export never fails silently). */
   const exporting = (run: () => Promise<void>) => async () => {
@@ -78,6 +99,7 @@ export function ImportExportSection() {
       extension: '.json',
     })
     if (saved === 'cancelled') return
+    useBackupStatusStore.getState().markExported(now)
     if (saved === 'downloaded') showMessage(downloadedMessage(fileName), DOWNLOADED_MESSAGE_MS)
     else showMessage('Exported!', 2000)
   })
@@ -110,55 +132,70 @@ export function ImportExportSection() {
       showMessage('Import cancelled — nothing changed.', 4000)
       return
     }
+    useBackupStatusStore.getState().markExported()
+    const counts = formatImportedCounts(data)
     const notes = [...(result.noBackup ? [NO_BACKUP_NOTE] : []), ...warnings]
     showMessage(
-      notes.length > 0 ? `Imported successfully. ${notes.join(' ')}` : 'Imported successfully!',
-      notes.length > 0 ? 8000 : 4000,
+      notes.length > 0 ? `Imported ${counts}. ${notes.join(' ')}` : `Imported ${counts}.`,
+      notes.length > 0 ? 8000 : 5000,
     )
   }
 
   const doImport = async (file: File) => {
+    setImportError(null)
     try {
       const result = await readImportFile(file)
       if (!result.ok && result.reason === 'file-too-large') {
-        showMessage('Import failed — file too large (50 MB max).', 3000)
+        setImportError('Import failed — file too large (50 MB max).')
         return
       }
       if (!result.ok) {
-        showMessage(`Import failed — ${result.error}`, failureMessageMs(result.reason))
+        setImportError(`Import failed — ${result.error}`)
         return
       }
-      await executeImport(result.data, result.warnings)
+      setPendingImport({
+        fileName: file.name,
+        data: result.data,
+        warnings: result.warnings,
+        sourceVersion: result.sourceVersion,
+        upgraded: result.upgraded,
+      })
     } catch (err) {
-      showMessage(`Import failed — ${err instanceof Error ? err.message : 'could not read the file'}`, 5000)
+      setImportError(`Import failed — ${err instanceof Error ? err.message : 'could not read the file'}`)
     }
   }
 
-  const showAppendPicker = async (fileName: string, data: ImportData, warnings: string[]) => {
+  const showAppendPicker = async (
+    fileName: string,
+    data: ImportData,
+    warnings: string[],
+    archiveSince?: ArchiveLogSince,
+  ) => {
     const candidates = await findAppendDuplicatesInDb(data.todos)
     setAppendError(null)
-    setPendingAppend({ fileName, data, candidates, warnings })
+    setPendingAppend({ fileName, data, candidates, warnings, archiveSince })
   }
 
   /** "Import tasks (append)…": prepare, then open the duplicate picker. */
   const doAppendImport = async (file: File) => {
+    setImportError(null)
     try {
       const result = await readImportFile(file, { purpose: 'append' })
       if (!result.ok && result.reason === 'file-too-large') {
-        showMessage('Import failed — file too large (50 MB max).', 3000)
+        setImportError('Import failed — file too large (50 MB max).')
         return
       }
       if (!result.ok) {
-        showMessage(`Import failed — ${result.error}`, failureMessageMs(result.reason))
+        setImportError(`Import failed — ${result.error}`)
         return
       }
       if (result.data.todos.length === 0) {
         showMessage('Nothing to import — the file has no tasks.', 4000)
         return
       }
-      await showAppendPicker(file.name, result.data, result.warnings)
+      await showAppendPicker(file.name, result.data, result.warnings, result.archiveSince)
     } catch (err) {
-      showMessage(`Import failed — ${err instanceof Error ? err.message : 'could not read the file'}`, 5000)
+      setImportError(`Import failed — ${err instanceof Error ? err.message : 'could not read the file'}`)
     }
   }
 
@@ -167,7 +204,7 @@ export function ImportExportSection() {
     setAppendBusy(true)
     setAppendError(null)
     try {
-      const result = await runAppendImport(pendingAppend.data, choices)
+      const result = await runAppendImport(pendingAppend.data, choices, pendingAppend.archiveSince)
       if (result.status === 'cancelled') {
         // Back in the duplicate picker, nothing imported.
         setAppendError('Nothing was imported — the backup could not be saved.')
@@ -202,6 +239,11 @@ export function ImportExportSection() {
   })
 
   const secondary = `${styles.button} ${styles.buttonSecondary}`
+  const persistenceLabel = storagePersisted === true
+    ? 'Persistent'
+    : storagePersisted === false
+      ? 'Not guaranteed by browser'
+      : 'Checking…'
 
   return (
     <div className={styles.section}>
@@ -241,6 +283,7 @@ export function ImportExportSection() {
             await doImport(file)
             if (importRef.current) importRef.current.value = ''
           }}
+          data-testid="import-json-input"
         />
         <input
           ref={appendImportRef}
@@ -256,7 +299,18 @@ export function ImportExportSection() {
           data-testid="append-import-input"
         />
       </SettingRow>
+      <div className={styles.storageStatusLine} data-testid="import-export-status">
+        Last JSON backup: {lastExportedAt ? formatRelativeTime(new Date(lastExportedAt)) : 'never in this browser'} · Browser storage: {persistenceLabel}
+      </div>
       {message && <div className={styles.successMsg}>{message}</div>}
+      {importError && (
+        <div className={`${styles.errorMsg} ${styles.exportWarning}`} role="alert" data-testid="import-error">
+          <span>{importError}</span>
+          <button type="button" className={secondary} onClick={() => setImportError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {exportWarning && (
         <div className={`${styles.errorMsg} ${styles.exportWarning}`} role="alert" data-testid="export-self-check-warning">
           <span>The file was saved, but it would not import back: {exportWarning}</span>
@@ -265,6 +319,34 @@ export function ImportExportSection() {
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="Import backup?"
+        message={pendingImport && (
+          <div className={styles.importConfirmBody}>
+            <div><strong>{pendingImport.fileName}</strong>: {formatImportSummary(pendingImport.data)}.</div>
+            {pendingImport.upgraded && (
+              <div className={styles.muted}>Upgraded from schema v{pendingImport.sourceVersion}.</div>
+            )}
+            {pendingImport.warnings.length > 0 && (
+              <div className={styles.warningText}>{pendingImport.warnings.join(' ')}</div>
+            )}
+            <div>This replaces all data in this browser. Your current data is backed up first.</div>
+          </div>
+        )}
+        confirmLabel="Replace & Import"
+        nested
+        onConfirm={() => {
+          const current = pendingImport
+          setPendingImport(null)
+          if (current) void executeImport(current.data, current.warnings)
+        }}
+        onCancel={() => {
+          setPendingImport(null)
+          showMessage('Import cancelled — nothing changed.', 4000)
+        }}
+      />
 
       {pendingAppend && (
         <AppendImportDialog

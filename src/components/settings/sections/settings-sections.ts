@@ -84,7 +84,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     parts: [
       { id: 'import-export', label: 'Import / Export', Body: ImportExportSection, mobile: true },
       { id: 'file-storage', label: 'File storage', Body: FileStorageSection, mobile: true },
-      { id: 'backups', label: 'Backups', Body: BackupsSection, mobile: false, help: BACKUPS_HELP },
+      { id: 'backups', label: 'Backups', Body: BackupsSection, mobile: true, help: BACKUPS_HELP },
       { id: 'data-integrity', label: 'Data integrity', Body: DataIntegritySection, mobile: false },
     ],
   },

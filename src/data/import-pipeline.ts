@@ -37,6 +37,11 @@ export interface PrepareImportOptions {
   purpose?: ImportPurpose
 }
 
+export interface ArchiveLogSince {
+  historyLogSince?: string
+  planLogSince?: string
+}
+
 export type PrepareImportResult =
   | {
       ok: true
@@ -50,6 +55,8 @@ export type PrepareImportResult =
       upgraded: boolean
       /** `task-archive` for a purged-task archive, else `full`. */
       kind: 'full' | 'task-archive'
+      /** Optional log-start timestamps carried on a task-archive envelope. */
+      archiveSince?: ArchiveLogSince
     }
   | { ok: false; reason: PrepareImportFailure; error: string }
 
@@ -178,6 +185,14 @@ export function prepareImport(raw: unknown, options: PrepareImportOptions = {}):
   }
   for (const w of validated.warnings) console.warn(`[import] ${w}`)
 
+  const archiveSince: ArchiveLogSince = {}
+  if (typeof rest.historyLogSince === 'string' && !Number.isNaN(Date.parse(rest.historyLogSince))) {
+    archiveSince.historyLogSince = rest.historyLogSince
+  }
+  if (typeof rest.planLogSince === 'string' && !Number.isNaN(Date.parse(rest.planLogSince))) {
+    archiveSince.planLogSince = rest.planLogSince
+  }
+
   return {
     ok: true,
     data: validated.data,
@@ -185,6 +200,7 @@ export function prepareImport(raw: unknown, options: PrepareImportOptions = {}):
     sourceVersion,
     upgraded: fromVersion < CURRENT_DB_VERSION,
     kind,
+    ...(archiveSince.historyLogSince != null || archiveSince.planLogSince != null ? { archiveSince } : {}),
   }
 }
 

@@ -1,6 +1,7 @@
 import { CURRENT_DB_VERSION, db } from '../data/database'
 import { prepareImportText, TASK_ARCHIVE_KIND } from '../data/import-pipeline'
 import { SCHEMA_VERSION_KEY } from '../data/file-version'
+import { SETTING_KEYS } from '../data/setting-keys'
 import type {
   TodoItem, TodoPerson, TodoTag, TodoEvent, StatusUpdate, Subtask, Person, Tag, Status,
 } from '../models'
@@ -13,9 +14,11 @@ import type {
  *
  * - `todos` and their `todoPeople` / `todoTags` join rows,
  *   `todoEvents` history, `statusUpdates` and `subtasks`;
- * - the referenced `people` / `tags` / `statuses` rows (people and tags
- *   their `person` / `tag` events name too), so the append import can
- *   match them **by name** in another database.
+ * - the referenced `people` / `tags` / `statuses` rows (people, tags and
+ *   statuses their `person` / `tag` / `status` events name too), so the
+ *   append import can match them **by name** in another database;
+ * - optional `historyLogSince` / `planLogSince` stamps from the source
+ *   database so appending an archive later does not reset existing logs.
  *
  * It imports through the same pipeline as everything else
  * (`prepareImport(…, { purpose: 'append' })` — the schema transforms tolerate
@@ -27,6 +30,8 @@ interface TaskArchive {
   [SCHEMA_VERSION_KEY]: number
   kind: typeof TASK_ARCHIVE_KIND
   exportedAt: string
+  historyLogSince?: string
+  planLogSince?: string
   todos: TodoItem[]
   todoPeople: TodoPerson[]
   todoTags: TodoTag[]
@@ -53,32 +58,43 @@ export async function buildTaskArchive(todoIds: readonly number[], now: Date = n
   const ids = [...new Set(todoIds)]
   return db.transaction(
     'r',
-    [db.todos, db.todoPeople, db.todoTags, db.todoEvents, db.statusUpdates, db.subtasks, db.people, db.tags, db.statuses],
+    [db.todos, db.todoPeople, db.todoTags, db.todoEvents, db.statusUpdates, db.subtasks, db.people, db.tags, db.statuses, db.settings],
     async () => {
       const todos = (await db.todos.bulkGet(ids)).filter((t): t is TodoItem => t != null)
       const presentIds = todos.map((t) => t.id).filter((id): id is number => id != null)
-      const [todoPeople, todoTags, todoEvents, statusUpdates, subtasks] = await Promise.all([
+      const [todoPeople, todoTags, todoEvents, statusUpdates, subtasks, historySinceRow, planSinceRow] = await Promise.all([
         db.todoPeople.where('todoId').anyOf(presentIds).toArray(),
         db.todoTags.where('todoId').anyOf(presentIds).toArray(),
         db.todoEvents.where('todoId').anyOf(presentIds).toArray(),
         db.statusUpdates.where('todoId').anyOf(presentIds).toArray(),
         db.subtasks.where('todoId').anyOf(presentIds).toArray(),
+        db.settings.get(SETTING_KEYS.historyLogSince),
+        db.settings.get(SETTING_KEYS.planLogSince),
       ])
-      // The people and tags their history names too (a person removed
-      // since), so the append import can match those events by name.
+      // The people, tags and statuses their history names too (including ones
+      // only referenced in status transitions), so append import matches by name.
       const historyIds = (type: 'person' | 'tag') => todoEvents.flatMap((e) => {
         const id = e.type === type ? e.toValue ?? e.fromValue : null
         return typeof id === 'number' ? [id] : []
       })
+      const historyStatusIds = todoEvents.flatMap((e) => {
+        if (e.type !== 'status') return []
+        const out: number[] = []
+        if (typeof e.fromValue === 'number') out.push(e.fromValue)
+        if (typeof e.toValue === 'number') out.push(e.toValue)
+        return out
+      })
       const [people, tags, statuses] = await Promise.all([
         db.people.bulkGet(definedIds([...todoPeople.map((r) => r.personId), ...historyIds('person')])),
         db.tags.bulkGet(definedIds([...todoTags.map((r) => r.tagId), ...historyIds('tag')])),
-        db.statuses.bulkGet(definedIds(todos.map((t) => t.statusId))),
+        db.statuses.bulkGet(definedIds([...todos.map((t) => t.statusId), ...historyStatusIds])),
       ])
       return {
         [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION,
         kind: TASK_ARCHIVE_KIND,
         exportedAt: now.toISOString(),
+        ...(historySinceRow?.value ? { historyLogSince: historySinceRow.value } : {}),
+        ...(planSinceRow?.value ? { planLogSince: planSinceRow.value } : {}),
         todos,
         todoPeople,
         todoTags,

@@ -119,6 +119,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
     'readLastSettingsSection', 'resolveSettingsTarget', 'SETTINGS_PART_SECTION', 'SETTINGS_SECTION_KEY',
   ],
   'stores/workspace-store.ts': ['isLayoutEditStep', 'settleLayoutWrites'],
+  'utils/backup-freshness.ts': ['EXPORT_STALE_DAYS', 'isExportStale'],
   'utils/bucket-by-date.ts': ['dateBucketBoundaries'],
   'utils/calendar-heat.ts': ['HeatEntry', 'heatStep'],
   'utils/date-anchor.ts': ['convertAnchor'],

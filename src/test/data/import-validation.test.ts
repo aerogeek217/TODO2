@@ -224,6 +224,27 @@ describe('validateImportData', () => {
     expect(ok.ok).toBe(true)
   })
 
+  it('rejects duplicate todoPeople, todoTags, and listOrders pairs', () => {
+    expect(validateImportData(validData({
+      todoPeople: [{ todoId: 1, personId: 2 }, { todoId: 1, personId: 2 }],
+    }))).toEqual({
+      ok: false,
+      error: 'Invalid "todoPeople" record at index 1: duplicate todo + person pair (same as index 0)',
+    })
+    expect(validateImportData(validData({
+      todoTags: [{ todoId: 3, tagId: 4 }, { todoId: 3, tagId: 4 }],
+    }))).toEqual({
+      ok: false,
+      error: 'Invalid "todoTags" record at index 1: duplicate todo + tag pair (same as index 0)',
+    })
+    expect(validateImportData(validData({
+      listOrders: [{ listDefinitionId: 5, todoId: 6, rank: 1 }, { listDefinitionId: 5, todoId: 6, rank: 2 }],
+    }))).toEqual({
+      ok: false,
+      error: 'Invalid "listOrders" record at index 1: duplicate list + task pair (same as index 0)',
+    })
+  })
+
   it('accepts an optional completedAt and rejects a malformed one', () => {
     const iso = '2026-10-01T09:30:00.000Z'
     const ok = validateImportData(validData({ todos: [makeTodo({ isCompleted: true, completedAt: iso })] }))

@@ -43,7 +43,8 @@ import { PlannerSettingsHost } from '../components/workspace/planner/PlannerSett
 import { WeekLoadHost } from '../components/workspace/planner/WeekLoadPopover'
 import { layoutLeaveAsks, leaveLayout } from '../stores/editor-leave'
 import { useLatestRef } from '../hooks/use-latest-ref'
-import { useBlocker } from 'react-router'
+import { useBlocker, useNavigate } from 'react-router'
+import { ROUTE_SETTINGS, type SettingsRouteState } from '../routes'
 import { TabIcon } from '../components/workspace/TabIcon'
 import { addWidgetKindAt } from '../components/workspace/widget-hooks'
 import { focusEditItem } from '../components/workspace/edit-focus'
@@ -479,6 +480,11 @@ export function WorkspacePage() {
   const autoScroll = useAutoScrollUnderPointer()
   const tabDrag = useWorkspaceDragState()
   const isMobile = useIsMobile()
+  const navigate = useNavigate()
+  const openMobileImport = useCallback(() => {
+    const state: SettingsRouteState = { section: 'database', part: 'import-export' }
+    void navigate(ROUTE_SETTINGS, { state })
+  }, [navigate])
 
   useWorkspaceData()
   usePlannerWindowsOf(working)
@@ -575,7 +581,7 @@ export function WorkspacePage() {
           <TaskDropLandingContext.Provider value={landDrop}>
             <div className={styles.page} data-dragging-tab={drag ? 'true' : undefined}>
               {working
-                ? (isMobile ? <MobileWorkspaceView layout={working} status={<SyncStatusButton />} /> : <WorkspaceView layout={working} />)
+                ? (isMobile ? <MobileWorkspaceView layout={working} status={<SyncStatusButton />} onImportBackup={openMobileImport} /> : <WorkspaceView layout={working} />)
                 : hydrated ? null : <div className={styles.loading}>Loading…</div>}
             </div>
           </TaskDropLandingContext.Provider>

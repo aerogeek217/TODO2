@@ -7,6 +7,8 @@ import {
 } from '../../models/workspace-layout'
 import { afterLeavingEditors } from '../../stores/editor-leave'
 import { useWorkspaceStore } from '../../stores/workspace-store'
+import { useTodoStore } from '../../stores/todo-store'
+import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useUIStore } from '../../stores/ui-store'
 import { hueAttr, hueColor } from '../../utils/layout-hue'
 import { isFitCell, isNumberStripCell } from '../../utils/workspace-rows'
@@ -544,9 +546,12 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
  * unsaved changes. `status` sits in the top bar beside search (the storage
  * status button).
  */
-export function MobileWorkspaceView({ layout: stored, status }: { layout: WorkspaceLayout; status?: ReactNode }) {
+export function MobileWorkspaceView({ layout: stored, status, onImportBackup }: { layout: WorkspaceLayout; status?: ReactNode; onImportBackup?: () => void }) {
   // TEMPORARY (`utils/number-views`): each Number drawn as a tab of its own.
   const layout = numberViews(stored)
+  const todosEmpty = useTodoStore((s) => s.loaded && s.todos.length === 0)
+  const singleLayout = useWorkspaceStore((s) => s.layouts.length <= 1)
+  const showEmptyBanner = useBackupStatusStore((s) => !s.dismissedEmptyAt && !s.lastExportedAt)
   return (
     <div className={styles.root} data-ws-mobile>
       <MobileTopBar name={layout.name} hue={layout.hue} icon={layout.icon} status={status} />
@@ -555,6 +560,23 @@ export function MobileWorkspaceView({ layout: stored, status }: { layout: Worksp
           <p className={styles.emptyLayoutTitle}>This layout is empty</p>
           <p className={styles.emptyHint}>{WIDER_SCREEN_HINT}</p>
           <p className={styles.emptyHint}>Or choose a saved layout from the picker above.</p>
+          {onImportBackup && todosEmpty && singleLayout && showEmptyBanner && (
+            <div className={styles.emptyOnboarding} data-testid="empty-browser-banner">
+              <span className={styles.emptyOnboardingText}>Starting fresh in this browser? Have a TODO2 backup file?</span>
+              <div className={styles.emptyOnboardingActions}>
+                <button type="button" className={styles.onboardingPrimary} onClick={onImportBackup}>
+                  Import JSON backup…
+                </button>
+                <button
+                  type="button"
+                  className={styles.onboardingDismiss}
+                  onClick={() => useBackupStatusStore.getState().dismissEmptyBanner()}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <MobileTable key={layout.id ?? 'layout'} layout={layout} />

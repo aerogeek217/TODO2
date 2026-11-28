@@ -125,7 +125,43 @@ export function findDatabaseTooOld(error: unknown): DatabaseTooOldError | null {
 export type DatabaseChangeElsewhere = 'upgraded' | 'deleted'
 
 const changeListeners = new Set<(change: DatabaseChangeElsewhere) => void>()
-registerModuleReset(() => changeListeners.clear())
+const mutationListeners = new Set<() => void>()
+let mutationTrackingSuppressed = 0
+registerModuleReset(() => {
+  changeListeners.clear()
+  mutationTrackingSuppressed = 0
+})
+
+/**
+ * Subscribes `listener` to committed writes across data tables (excluding
+ * `backups` and sync-neutral startup stamps); returns its unsubscribe.
+ */
+export function onLocalDataMutated(listener: () => void): () => void {
+  mutationListeners.add(listener)
+  return () => { mutationListeners.delete(listener) }
+}
+
+/** Runs `fn` with local mutation notifications suppressed (e.g. during a full DB restore). */
+export async function withoutMutationTracking<T>(fn: () => Promise<T>): Promise<T> {
+  mutationTrackingSuppressed++
+  try {
+    return await fn()
+  } finally {
+    mutationTrackingSuppressed--
+  }
+}
+
+const NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
+  SETTING_KEYS.purgePromptLastAt,
+  SETTING_KEYS.historyLogSince,
+  SETTING_KEYS.planLogSince,
+  SETTING_KEYS.seededAssignedStatusId,
+])
+
+function notifyLocalMutation(): void {
+  if (mutationTrackingSuppressed > 0 || mutationListeners.size === 0) return
+  for (const listener of [...mutationListeners]) listener()
+}
 
 /**
  * Subscribes `listener` to another tab (or window) upgrading or deleting the
@@ -281,6 +317,21 @@ export async function ensureSeededStatuses(
  */
 export const DATA_TABLES: { readonly [K in DataTableName]: Table<DataTableRows[K], K extends 'settings' ? string : number> } = db
 
-/** All data tables (excludes backups), in export order. Used for export, restore, and file-storage sync. */
+/** All data tables (excludes backups), in export order. Used for export and restore. */
 export const ALL_DATA_TABLES: readonly Table[] = DATA_TABLE_NAMES.map((name) => DATA_TABLES[name] as Table)
+
+// Lightweight mutation hooks on all data tables (zero-cost when no listener is registered).
+for (const table of ALL_DATA_TABLES) {
+  const isNeutral = (key: unknown) => table.name === 'settings' && typeof key === 'string' && NEUTRAL_SETTING_KEYS.has(key)
+  table.hook('creating', function (primKey, obj) {
+    const key = primKey ?? (obj as { key?: unknown } | undefined)?.key
+    if (!isNeutral(key)) notifyLocalMutation()
+  })
+  table.hook('updating', function (_mods, primKey) {
+    if (!isNeutral(primKey)) notifyLocalMutation()
+  })
+  table.hook('deleting', function (primKey) {
+    if (!isNeutral(primKey)) notifyLocalMutation()
+  })
+}
 

@@ -85,6 +85,30 @@ describe('buildTaskArchive', () => {
     expect(archive).not.toHaveProperty('listDefinitions')
   })
 
+  it('carries historical status rows referenced only in todoEvents and preserves log-since stamps when set', async () => {
+    const s = await seed()
+    const historicalStatus = await db.statuses.add({ name: 'Triaged', color: '#336699', sortOrder: 52 }) as number
+    const historySince = daysAgo(45).toISOString()
+    const planSince = daysAgo(30).toISOString()
+    await db.settings.bulkPut([
+      { key: 'historyLogSince', value: historySince },
+      { key: 'planLogSince', value: planSince },
+    ])
+    await db.todoEvents.add({
+      todoId: s.oldDone,
+      type: 'status',
+      fromValue: historicalStatus,
+      toValue: s.waiting,
+      timestamp: daysAgo(95).toISOString(),
+    })
+
+    const archive = await buildTaskArchive([s.oldDone])
+    expect(archive.statuses.map((st) => st.name).sort()).toEqual(['Triaged', 'Waiting'])
+    expect(archive.historyLogSince).toBe(historySince)
+    expect(archive.planLogSince).toBe(planSince)
+    expect(archive).not.toHaveProperty('settings')
+  })
+
   it('carries the archived tasks’ status updates, and only theirs', async () => {
     const s = await seed()
     await db.statusUpdates.bulkAdd([

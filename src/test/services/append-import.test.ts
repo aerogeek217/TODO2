@@ -259,6 +259,29 @@ describe('append import — how far back the history log is exact', () => {
     await appendImportTasks(data, new Map(data.todos.map((t) => [t.uid, 'skip'])))
     expect(await stamp()).toBe(ours)
   })
+
+  it('a task archive carrying an earlier historyLogSince preserves ours rather than resetting to now', async () => {
+    const id = await todoRepository.insert({ title: 'Ship', isCompleted: true, completedAt: daysAgo(30), createdAt: daysAgo(60), modifiedAt: daysAgo(30), sortOrder: 1 })
+    await db.settings.bulkPut([
+      { key: 'historyLogSince', value: daysAgo(80).toISOString() },
+      { key: 'planLogSince', value: daysAgo(70).toISOString() },
+    ])
+    const json = JSON.stringify(await buildTaskArchive([id]))
+
+    await resetDb()
+    const ourHistory = daysAgo(50).toISOString()
+    const ourPlan = daysAgo(40).toISOString()
+    await db.settings.bulkPut([
+      { key: 'historyLogSince', value: ourHistory },
+      { key: 'planLogSince', value: ourPlan },
+    ])
+    const prepared = prepareImportText(json, { purpose: 'append' })
+    if (!prepared.ok) throw new Error(prepared.error)
+    await runAppendImport(prepared.data, new Map(), prepared.archiveSince)
+
+    expect(await stamp()).toBe(ourHistory)
+    expect((await db.settings.get('planLogSince'))?.value).toBe(ourPlan)
+  })
 })
 
 describe('append import — how far back the plan log reaches', () => {

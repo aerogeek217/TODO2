@@ -1085,20 +1085,35 @@ export function validateImportData(data: unknown, options: ValidateImportOptions
   }
 
   // Cross-row: one rank per (list, task) pair (Dexie index
-  // `&[listDefinitionId+todoId]` — a duplicate would abort the restore).
-  if (Array.isArray(raw.listOrders)) {
+  // `&[listDefinitionId+todoId]` — a duplicate would abort the restore), and
+  // one join row per (todo, person) or (todo, tag) pair (prevents duplicate
+  // chips and inflated entity counts).
+  const checkUniquePair = (
+    tableName: 'listOrders' | 'todoPeople' | 'todoTags',
+    leftKey: string,
+    rightKey: string,
+    message: string,
+  ) => {
+    const arr = raw[tableName]
+    if (!Array.isArray(arr)) return
     const firstIndexByPair = new Map<string, number>()
-    raw.listOrders.forEach((row: unknown, i) => {
+    arr.forEach((row: unknown, i) => {
       if (!isRecord(row)) return
-      const pair = `${String(row.listDefinitionId)}:${String(row.todoId)}`
+      const left = row[leftKey]
+      const right = row[rightKey]
+      if (!isRef(left) || !isRef(right)) return
+      const pair = `${left}:${right}`
       const first = firstIndexByPair.get(pair)
       if (first === undefined) {
         firstIndexByPair.set(pair, i)
         return
       }
-      rowErrors.push(`Invalid "listOrders" record at index ${i}: duplicate list + task pair (same as index ${first})`)
+      rowErrors.push(`Invalid "${tableName}" record at index ${i}: ${message} (same as index ${first})`)
     })
   }
+  checkUniquePair('listOrders', 'listDefinitionId', 'todoId', 'duplicate list + task pair')
+  checkUniquePair('todoPeople', 'todoId', 'personId', 'duplicate todo + person pair')
+  checkUniquePair('todoTags', 'todoId', 'tagId', 'duplicate todo + tag pair')
 
   const [firstError] = rowErrors
   if (firstError !== undefined) {

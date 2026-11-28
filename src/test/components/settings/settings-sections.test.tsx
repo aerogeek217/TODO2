@@ -23,12 +23,12 @@ describe('Settings sections', () => {
     expect(resolveSettingsTarget('rules' satisfies SettingsPartId)).toEqual({ section: 'tasks', part: 'rules' })
   })
 
-  it('the phone lists Database, Appearance, People statuses & tags and About; Database shows only Import / Export and File storage', () => {
+  it('the phone lists Database, Appearance, People statuses & tags and About; Database shows Import / Export, File storage and Backups', () => {
     expect(MOBILE_SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['Database', 'Appearance', 'People, statuses & tags', 'About'])
     render(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Database' }))
     const headings = Array.from(document.querySelectorAll('h3')).map((h) => h.textContent)
-    expect(headings).toEqual(['Import / Export', 'File storage'])
+    expect(headings).toEqual(['Import / Export', 'File storage', 'Backups'])
   })
 
   it('People, statuses & tags is one part, on the phone too, where it shows only the Unused people & tags row', () => {

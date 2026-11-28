@@ -63,6 +63,13 @@ class BackupScheduler {
   private autoFailureReported = false
   /** The pre-destructive snapshot in flight; concurrent callers share it. */
   private destructiveSnapshot: Promise<void> | null = null
+  private autoBackupListeners = new Set<(at: Date) => void>()
+
+  /** Subscribes `listener` to successful automatic backups; returns its unsubscribe. */
+  onAutoBackup(listener: (at: Date) => void): () => void {
+    this.autoBackupListeners.add(listener)
+    return () => { this.autoBackupListeners.delete(listener) }
+  }
 
   /**
    * Takes an automatic backup now if the last one is `intervalMs` old (or
@@ -164,8 +171,10 @@ class BackupScheduler {
       }
       if (this.lastAutoAt !== null && Date.now() - this.lastAutoAt < this.intervalMs) return
       await backupRepository.createSnapshot('auto')
-      this.lastAutoAt = Date.now()
+      const takenAt = Date.now()
+      this.lastAutoAt = takenAt
       this.autoFailureReported = false
+      for (const listener of [...this.autoBackupListeners]) listener(new Date(takenAt))
       await prune('auto')
     } catch (err) {
       console.warn('[backup] automatic backup failed', err)
