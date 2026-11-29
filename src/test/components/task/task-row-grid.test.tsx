@@ -95,11 +95,10 @@ describe('TaskRowGrid — columns for the fields its rows use (flair P8)', () =>
     button.setAttribute('aria-expanded', 'true')
     rerender(<TaskRowGrid used={noNotes}><Probe /></TaskRowGrid>)
     expect(notesTrack(container)).toBe(16)
-    await act(async () => {
+    act(() => {
       button.setAttribute('aria-expanded', 'false')
-      await new Promise((r) => setTimeout(r, 50))
     })
-    expect(notesTrack(container)).toBe(0)
+    await vi.waitFor(() => expect(notesTrack(container)).toBe(0), { timeout: 2000 })
   })
 
   it('no field used: no divider', () => {
