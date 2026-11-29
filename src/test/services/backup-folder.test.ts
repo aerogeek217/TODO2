@@ -145,6 +145,29 @@ describe('backupFolderService', () => {
     expect(entries.has('sub')).toBe(true)
   })
 
+  it('a backup that would not import back is kept but not counted: no freshness stamp, no prune, an error', async () => {
+    // A title of the wrong type: the export's self-check refuses it.
+    await db.todos.add({ ...makeTodo({ id: undefined }), title: 42 as unknown as string })
+    const initial: Record<string, FakeEntry> = {}
+    for (let day = 1; day <= BACKUP_FOLDER_RETENTION; day++) {
+      initial[`todo2-backup-2025-01-${String(day).padStart(2, '0')}.json`] = { kind: 'file', text: '{}' }
+    }
+    const { handle, entries, removeEntry } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await backupFolderService.initialize()
+
+    const dated = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k))
+    expect(dated).toHaveLength(BACKUP_FOLDER_RETENTION + 1)
+    expect(removeEntry).not.toHaveBeenCalled()
+    expect(useBackupStatusStore.getState().lastExportedAt).toBeNull()
+    expect(useBackupFolderStore.getState().lastBackupAt).toBeNull()
+    expect(useBackupFolderStore.getState().error).toMatch(/^Saved, but it would not import back: /)
+    warn.mockRestore()
+  })
+
   it('initialize migrates a legacy sync file handle into a non-blocking notice without touching browser tasks', async () => {
     await db.todos.add(makeTodo({ id: undefined, title: 'Browser task stays safe' }))
     await seedLegacySyncHandle('work-sync.json')

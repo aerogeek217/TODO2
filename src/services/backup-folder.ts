@@ -1,4 +1,3 @@
-import { backupRepository } from '../data/backup-repository'
 import { useBackupStatusStore } from '../stores/backup-status-store'
 import { dayKey, MS_PER_DAY } from '../utils/date'
 import { getDirectoryPicker, queryHandlePermission, requestHandlePermission } from '../utils/file-picker'
@@ -247,15 +246,21 @@ class BackupFolderService {
 
       const json = await buildJsonExport(now)
       const problem = exportImportProblem(json)
-      if (problem) {
-        backupRepository.reportSnapshotWarning(`Backup folder self-check failed: ${problem}`)
-      }
 
       const fileName = `todo2-backup-${dayKey(now)}.json`
       const fileHandle = await handle.getFileHandle(fileName, { create: true })
       const writable = await fileHandle.createWritable()
       await writable.write(json)
       await writable.close()
+
+      // A file that would not import back is kept (a partly restorable
+      // backup beats none), but it is no backup: freshness isn't stamped,
+      // older files aren't pruned, and the next hourly check tries again.
+      if (problem) {
+        console.warn(`[backup-folder] backup would not import back: ${problem}`)
+        this.update({ error: `Saved, but it would not import back: ${problem}`, isBackingUp: false })
+        return false
+      }
 
       await this.pruneOldBackups(handle)
 

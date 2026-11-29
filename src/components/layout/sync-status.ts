@@ -139,8 +139,8 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
       return {
         title: 'Folder backup failed',
         why: w.folderName
-          ? `Could not write today’s backup to “${w.folderName}”.`
-          : 'Could not write today’s backup to the selected folder.',
+          ? `Today’s backup to “${w.folderName}” did not complete.`
+          : 'Today’s backup to the selected folder did not complete.',
         flag: w.error,
         body: 'Your tasks are safe in this browser. Try backing up again or pick another folder in Settings.',
       }
