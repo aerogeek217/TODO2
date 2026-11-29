@@ -1,4 +1,4 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { type DBCoreMutateRequest, type Table } from 'dexie'
 import type { TodoItem, Person, TodoPerson, Backup, Status, Note, Tag, TodoTag, TodoEvent, StatusUpdate, Subtask, ListOrder } from '../models'
 import type { ListDefinition } from '../models/list-definition'
 import type { WorkspaceLayout } from '../models/workspace-layout'
@@ -133,10 +133,9 @@ registerModuleReset(() => {
 })
 
 /**
- * Subscribes `listener` to writes across data tables (excluding `backups`
- * and `MUTATION_NEUTRAL_SETTING_KEYS`); returns its unsubscribe. It fires
- * as each row is written, inside its transaction: a write rolled back later
- * has still been counted.
+ * Subscribes `listener` to committed writes across data tables (excluding
+ * `backups` and `MUTATION_NEUTRAL_SETTING_KEYS`), once per transaction;
+ * returns its unsubscribe.
  */
 export function onLocalDataMutated(listener: () => void): () => void {
   mutationListeners.add(listener)
@@ -153,8 +152,8 @@ export async function withoutMutationTracking<T>(fn: () => Promise<T>): Promise<
   }
 }
 
+/** Tells the listeners a counted write committed (the middleware below decides what counts, when it is made). */
 function notifyLocalMutation(): void {
-  if (mutationTrackingSuppressed > 0 || mutationListeners.size === 0) return
   for (const listener of [...mutationListeners]) listener()
 }
 
@@ -338,18 +337,54 @@ export const DATA_TABLES: { readonly [K in DataTableName]: Table<DataTableRows[K
 /** All data tables (excludes backups), in export order. Used for export and restore. */
 export const ALL_DATA_TABLES: readonly Table[] = DATA_TABLE_NAMES.map((name) => DATA_TABLES[name] as Table)
 
-// Lightweight mutation hooks on all data tables (zero-cost when no listener is registered).
-for (const table of ALL_DATA_TABLES) {
-  const isNeutral = (key: unknown) => table.name === 'settings' && typeof key === 'string' && MUTATION_NEUTRAL_SETTING_KEYS.has(key)
-  table.hook('creating', function (primKey, obj) {
-    const key = primKey ?? (obj as { key?: unknown } | undefined)?.key
-    if (!isNeutral(key)) notifyLocalMutation()
-  })
-  table.hook('updating', function (_mods, primKey) {
-    if (!isNeutral(primKey)) notifyLocalMutation()
-  })
-  table.hook('deleting', function (primKey) {
-    if (!isNeutral(primKey)) notifyLocalMutation()
-  })
+/** Whether a write to `settings` touches only `MUTATION_NEUTRAL_SETTING_KEYS`. */
+function isNeutralSettingsWrite(req: DBCoreMutateRequest): boolean {
+  if (req.type === 'deleteRange') return false
+  const keys: unknown[] = req.type === 'delete'
+    ? req.keys
+    : req.keys ?? req.values.map((v) => (v as { key?: unknown } | null)?.key)
+  return keys.length > 0 && keys.every((k) => typeof k === 'string' && MUTATION_NEUTRAL_SETTING_KEYS.has(k))
 }
+
+/** Transactions already counted: one notification per committed transaction, however many rows it wrote. */
+const countedTransactions = new WeakSet<object>()
+const DATA_TABLE_NAME_SET: ReadonlySet<string> = new Set(DATA_TABLE_NAMES)
+
+/**
+ * Counts writes to the data tables (`onLocalDataMutated`) at the write level
+ * (a DBCore middleware): it reads nothing first, unlike table hooks, which
+ * make every write fetch the rows it replaces. A transaction is counted once
+ * it commits; one rolled back is not.
+ */
+db.use({
+  stack: 'dbcore',
+  name: 'local-mutation-tracking',
+  create: (down) => ({
+    ...down,
+    table: (name) => {
+      const table = down.table(name)
+      if (!DATA_TABLE_NAME_SET.has(name)) return table
+      return {
+        ...table,
+        mutate: (req) => {
+          const counts = mutationTrackingSuppressed === 0
+            && mutationListeners.size > 0
+            && !(name === 'settings' && isNeutralSettingsWrite(req))
+          return table.mutate(req).then((res) => {
+            if (counts && !countedTransactions.has(req.trans)) {
+              countedTransactions.add(req.trans)
+              const idb = req.trans as Partial<IDBTransaction>
+              if (typeof idb.addEventListener === 'function') {
+                idb.addEventListener('complete', notifyLocalMutation, { once: true })
+              } else {
+                notifyLocalMutation()
+              }
+            }
+            return res
+          })
+        },
+      }
+    },
+  }),
+})
 
