@@ -64,7 +64,7 @@ async function boot(page: Page, path = '/') {
   if (path === '/') await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
 }
 
-test('purge notice: no dialog at launch; Review… opens the dialog and stamps; Not now waits the interval; Export & delete archives, deletes, and the archive appends back with the duplicate picker', async ({ page }) => {
+test('purge notice: no dialog at launch; Review… opens the dialog and stamps; Not now waits the interval; Export & delete archives, deletes, and the archive appends back with the duplicate picker @smoke', async ({ page }) => {
   // Six launches, a backup, an archive and an append: ~9 s alone, past the 30 s budget under a loaded parallel run.
   test.slow()
   await stubPickers(page)
@@ -163,7 +163,7 @@ test('purge notice: no dialog at launch; Review… opens the dialog and stamps; 
   expect(after.filter((t) => archivedUids.has(t.uid)).map((t) => t.title).sort()).toEqual(['Old A', 'Old B'])
 })
 
-test('purge dialog: Delete removes the expired tasks without a file; a cancelled file picker deletes nothing', async ({ page }) => {
+test('purge dialog: Delete removes the expired tasks without a file; a cancelled file picker deletes nothing @smoke', async ({ page }) => {
   await page.addInitScript(() => {
     const abort = async () => { throw new DOMException('cancelled', 'AbortError') }
     Object.defineProperty(window, 'showSaveFilePicker', { value: abort, configurable: true })
@@ -233,7 +233,7 @@ async function importBackupWithExpiredTask(page: Page, settings: Array<{ key: st
  * expired tasks are offered too — unless the imported data says the user was
  * asked within the interval.
  */
-test('importing a backup with expired tasks brings up the notice for them, not a dialog', async ({ page }) => {
+test('importing a backup with expired tasks brings up the notice for them, not a dialog @smoke', async ({ page }) => {
   await importBackupWithExpiredTask(page)
   const pill = page.getByTestId('storage-pill')
   await expect(pill).toHaveText('1 old completed')
@@ -247,7 +247,7 @@ test('importing a backup with expired tasks brings up the notice for them, not a
   await expect(pill).toHaveAttribute('data-state', 'local')
 })
 
-test('importing a backup whose prompt showed within its interval asks nothing', async ({ page }) => {
+test('importing a backup whose prompt showed within its interval asks nothing @smoke', async ({ page }) => {
   await importBackupWithExpiredTask(page, [
     { key: 'purgePromptIntervalDays', value: '14' },
     { key: 'purgePromptLastAt', value: new Date(Date.now() - 10 * 86_400_000).toISOString() },
@@ -260,7 +260,7 @@ test('importing a backup whose prompt showed within its interval asks nothing', 
   await expect(page.getByTestId('storage-popover')).toHaveCount(0)
 })
 
-test('Not now in the notice: nothing deleted, no dialog, not offered again within the interval', async ({ page }) => {
+test('Not now in the notice: nothing deleted, no dialog, not offered again within the interval @smoke', async ({ page }) => {
   await boot(page)
   await seed(page, [{ title: 'Stale', completedDaysAgo: 20 }, { title: 'Keep' }], 7)
   await page.reload()

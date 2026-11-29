@@ -26,7 +26,7 @@ async function expectChipsAndGroups(page: import('@playwright/test').Page) {
   await expect(row.locator('[data-person-avatar="Alice"]')).toBeVisible()
 }
 
-test('cold load of / renders person and tag chips and person groups', async ({ page }) => {
+test('cold load of / renders person and tag chips and person groups @smoke', async ({ page }) => {
   await seedWorkspace(page, seed)
   await page.goto('/')
   await page.reload()
@@ -34,7 +34,7 @@ test('cold load of / renders person and tag chips and person groups', async ({ p
   await expectChipsAndGroups(page)
 })
 
-test('a cold load of the Settings deep link, then closing it, renders the same chips', async ({ page }) => {
+test('a cold load of the Settings deep link, then closing it, renders the same chips @smoke', async ({ page }) => {
   await seedWorkspace(page, seed)
   await page.goto('about:blank')
   await page.goto('/#/settings')
@@ -46,7 +46,7 @@ test('a cold load of the Settings deep link, then closing it, renders the same c
   await expectChipsAndGroups(page)
 })
 
-test('Settings counts people, statuses and tags on a cold load to an empty layout', async ({ page }) => {
+test('Settings counts people, statuses and tags on a cold load to an empty layout @smoke', async ({ page }) => {
   await seedWorkspace(page, {
     people: ['Alice', 'Ben'],
     tags: ['home', 'work', 'q4'],
@@ -67,7 +67,7 @@ test('Settings counts people, statuses and tags on a cold load to an empty layou
   await counts(await openSettings(page, 'People, statuses & tags'))
 })
 
-test('the workspace mounts at / cleanly without console or CSP errors', async ({ page }) => {
+test('the workspace mounts at / cleanly without console or CSP errors @smoke', async ({ page }) => {
   const consoleErrors: string[] = []
   const cspViolations: string[] = []
   page.on('console', (msg) => {
@@ -89,7 +89,7 @@ test('the workspace mounts at / cleanly without console or CSP errors', async ({
   expect(cspViolations).toEqual([])
 })
 
-test('former page routes land on the workspace', async ({ page }) => {
+test('former page routes land on the workspace @smoke', async ({ page }) => {
   for (const route of ['/#/list', '/#/calendar', '/#/workspace']) {
     await page.goto(route)
     await expect(page).toHaveURL(/\/#\/$/)

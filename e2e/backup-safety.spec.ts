@@ -83,7 +83,7 @@ function backupPrompt(page: Page) {
   return page.getByRole('dialog', { name: 'Continue without a backup?' })
 }
 
-test('import: a failed backup asks first — Cancel changes nothing, Continue imports and says no backup was taken', async ({ page }) => {
+test('import: a failed backup asks first — Cancel changes nothing, Continue imports and says no backup was taken @smoke', async ({ page }) => {
   await installBackupFailureSwitch(page)
   await stubPickers(page)
   await seedTaskList(page, { tasks: [{ title: 'Exported task' }] })
@@ -140,7 +140,7 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   await expect(pill).toHaveAttribute('data-state', 'local')
 })
 
-test('bulk delete: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the snackbar says no backup was taken', async ({ page }) => {
+test('bulk delete: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the snackbar says no backup was taken @smoke', async ({ page }) => {
   await installBackupFailureSwitch(page)
   const titles = ['t1', 't2', 't3', 't4', 't5', 't6']
   await seedTaskList(page, { tasks: titles.map((title) => ({ title })) })
@@ -183,7 +183,7 @@ test('bulk delete: a failed backup asks first — Cancel keeps the tasks, Contin
   expect(await dbTitles(page)).toEqual(titles)
 })
 
-test('restoring a backup backs up the current data first', async ({ page }) => {
+test('restoring a backup backs up the current data first @smoke', async ({ page }) => {
   await seedTaskList(page, { tasks: [{ title: 'In the backup' }] })
   const settings = await gotoSettingsDeepLink(page)
   await openSettings(page, 'Backups')
@@ -210,7 +210,7 @@ test('restoring a backup backs up the current data first', async ({ page }) => {
   await expect(settings.getByText('pre-op')).toBeVisible()
 })
 
-test('Export & delete after a plain download asks "Did the file save?" before deleting', async ({ page }) => {
+test('Export & delete after a plain download asks "Did the file save?" before deleting @smoke', async ({ page }) => {
   // The picker write fails, so the archive goes out as a plain download.
   await page.addInitScript(() => {
     const fail = async () => { throw new DOMException('write failed', 'NotAllowedError') }
@@ -242,7 +242,7 @@ test('Export & delete after a plain download asks "Did the file save?" before de
   expect(await dbTitles(page)).toEqual(['Keep'])
 })
 
-test('launch purge: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the storage pill says so', async ({ page }) => {
+test('launch purge: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the storage pill says so @smoke', async ({ page }) => {
   await installBackupFailureSwitch(page)
   await page.goto('/')
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
@@ -275,7 +275,7 @@ test('launch purge: a failed backup asks first — Cancel keeps the tasks, Conti
   await expect(settings.getByRole('heading', { level: 3, name: 'Backups' })).toBeInViewport()
 })
 
-test.describe('phone', () => {
+test.describe('phone @smoke', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test('launch purge: Continue without a backup says so in the snackbar and the top bar’s status button', async ({ page }) => {
