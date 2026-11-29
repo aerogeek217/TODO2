@@ -26,8 +26,10 @@ beforeEach(() => {
 
 afterEach(() => {
   backupScheduler.stop()
-  vi.useRealTimers()
+  // Spies first: a spy on a faked `setInterval` restores the fake, so restored
+  // after `useRealTimers` it would leave a dead clock's timers in the worker.
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('BackupScheduler', () => {
