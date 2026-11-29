@@ -1,10 +1,15 @@
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import type * as Zustand from 'zustand'
 import { installDbDirtyTracker } from './db-dirty'
 import { resetStores } from './store-tracking'
 import { hasModuleWorkToSettle, resetModuleState, settleModuleWork } from '../utils/module-reset'
+
+// Parallel worker transform/load bursts on loaded hosts can exceed Testing
+// Library's 1 s default for `findBy*` / `waitFor`; keep headroom alongside `testTimeout: 30_000`.
+configure({ asyncUtilTimeout: 5_000 })
 
 installDbDirtyTracker()
 
@@ -39,7 +44,7 @@ vi.mock('zustand', async (importOriginal) =>
 
 // Before every test, in both projects: every store at its initial state, and
 // module state outside the stores (each module registers its own reset —
-// writes in flight, loads in flight, the file storage service, the backup
+// writes in flight, loads in flight, the backup folder service, the backup
 // scheduler, the note store's save timer / queue, …) as a fresh import has
 // it. A test sets up what it needs in its own beforeEach or body.
 beforeEach(() => {

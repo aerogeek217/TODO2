@@ -29,6 +29,10 @@ export default defineConfig({
     // test take several times as long, and a hang still fails.
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    // Cap local fork count to avoid worker-spawn memory thrashing on high-core
+    // workstations with IDEs open (CLI `--maxWorkers` still overrides); CI uses
+    // its runner's native vCPU count.
+    ...(process.env.CI ? {} : { maxWorkers: 4 }),
     // What `vi.useFakeTimers()` fakes when a test names nothing: vitest's own
     // default (every timer but nextTick / queueMicrotask) less setImmediate,
     // which fake-indexeddb runs every database step on. Faked, a database
