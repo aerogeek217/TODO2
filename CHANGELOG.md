@@ -13,12 +13,24 @@ entry is headed by its deployment date. Each entry groups its changes as:
 - **Fixed**: bug fixes
 - **Security**: fixes for vulnerabilities
 
-An entry names the **data version** when the deployment changes how data is stored. A browser's data and a sync file
+An entry names the **data version** when the deployment changes how data is stored. A browser's data and imported JSON backups
 are upgraded on first use; an older copy of the app can no longer open them afterwards.
 
 History before 2026-11-19 is in the git log.
 
 ## Unreleased
+
+### Added
+
+- **One-way daily backup folder** (desktop Chrome and Edge, Settings › Database › Backup folder): pick a local folder (e.g. OneDrive, iCloud Drive, or Dropbox) to write a daily JSON snapshot (`todo2-backup-YYYY-MM-DD.json`) keeping the newest 14 days without overwriting browser data automatically.
+- **Backup freshness tracking and reminders**: the top bar storage popover and mobile status sheet display your last JSON export or folder backup alongside daily in-browser auto-backup status and `navigator.storage.persisted()` persistence status, and gently remind you when off-browser exports fall more than 14 days behind local edits.
+- **Empty-browser onboarding banner**: when a browser opens with no tasks and has not dismissed the prompt, an inline banner offers one-click access to **Import JSON…** (and Settings › Import / Export) to restore existing data.
+- **Import confirmation preview and sticky errors**: importing a full JSON database now validates and upgrades the payload first, shows exact record counts (tasks, layouts, lists, people, tags) before replacing browser data, surfaces validation errors persistently in Settings instead of auto-fading, and updates off-browser backup freshness automatically.
+- **Mobile Settings Backups access**: Settings › Database › Backups is now available on phones so mobile users can inspect, create, and restore in-browser snapshots.
+
+### Changed
+
+- Replaced continuous two-way File System Access API sync (`File storage`) with the simpler **Backup-First** model (`Backup folder`, JSON/Markdown export, and daily in-browser snapshots). Users who previously connected a sync file see a one-time migration notice in the top bar storage indicator explaining where their data lives and offering quick setup for a daily backup folder or JSON export; existing `sync-file` and `sync-file-original` snapshots remain restorable under Settings › Database › Backups.
 
 ## 2026-11-26
 

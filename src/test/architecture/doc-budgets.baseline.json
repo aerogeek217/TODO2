@@ -2,7 +2,6 @@
   "services-and-utils.md": {
     "Section": 486,
     "buildList": 309,
-    "fileStorageService": 1511,
     "createCommands": 567,
     "parseInput": 338,
     "computeAutocomplete": 550,
@@ -81,7 +80,6 @@
     "DragOverlayTask": 305,
     "TopBar": 628,
     "TopBarFilterField": 376,
-    "SETTINGS_SECTIONS": 871,
     "Design tokens + base rules": 761
   }
 }

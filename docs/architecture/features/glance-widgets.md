@@ -160,7 +160,7 @@ A Number's click and a chart's bar open their tasks in the task dialog (`overlay
 - `historyLogSince` is a sync-neutral settings row: when this database began logging follow-ups, priorities, people and tags.
 - In `settings-store` it is a `Date`, or `null` while not stamped. The store only reads it: `stampHistoryLogSince(now?)` is its one write.
 - It is stamped once. `stampHistoryLogSince` stores it only while the row is absent, reading the row afresh (`settingsRepository.putIfAbsent`).
-- Launch runs the stamp after the sync file's load, and every data replace runs it (`refresh-all.refreshAllStores`), so a replace that brings no stamp gets one.
+- Launch runs the stamp during `runAppStartup`, and every data replace runs it (`refresh-all.refreshAllStores`), so a replace that brings no stamp gets one.
 - It is an internal stamp: no undo step, and a failure is only logged.
 - An append import moves it forward when the file's log doesn't reach back as far as the browser's (`data/append-import.coverAppendedHistory`). A file with no stamp (a task archive, an older file) moves it to now; a later stamp moves it to that stamp.
 - A past day before it then reads as approximate, not exact.

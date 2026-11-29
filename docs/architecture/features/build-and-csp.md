@@ -36,7 +36,7 @@ The file works alone from disk:
 
 - Its icons are `data:` URLs too (`offlineIcons`): the SVG, the .ico's 16–64 px bitmaps and the 192 px PNG.
 - It has no manifest link.
-- The sync file, imports and exports go through the File System Access API, file inputs and downloads, which no fetch directive governs.
+- Folder backups, imports and exports go through the File System Access API, file inputs and downloads, which no fetch directive governs.
 
 ## The egress check
 

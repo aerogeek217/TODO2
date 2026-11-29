@@ -64,7 +64,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 | **Online** | Open **[aerogeek217.github.io/TODO2](https://aerogeek217.github.io/TODO2/)**. Your tasks are saved in that browser. |
 | **Offline** | Download **[todo2.html](https://aerogeek217.github.io/TODO2/todo2.html)** and open it. It is a single file that makes no network requests. |
 
-**Keeping your data safe.** TODO2 takes a backup inside the browser every day. For a copy outside the browser, export to JSON or Markdown at any time, or (in Chrome or Edge) connect a sync file in Settings and TODO2 keeps that file up to date. Put the file in a synced folder to use it on more than one computer.
+**Keeping your data safe.** TODO2 takes a backup inside the browser every day. For a copy outside the browser, export to JSON or Markdown at any time, or (in desktop Chrome or Edge) pick a backup folder in Settings › Database so TODO2 writes a one-way daily JSON backup there (keeping the newest 14 days, never overwriting your browser automatically).
 
 ## Development
 
@@ -81,7 +81,10 @@ The dev server runs on `http://localhost:5180`.
 |---|---|
 | `npm run build` | Lints, then builds both outputs into `dist/`: `index.html` (online) and `todo2.html` (offline, single file) |
 | `npm test` | Unit and component tests (Vitest) |
+| `npm run test:shuffle` | Unit and component tests in shuffled order (also runs in CI) |
 | `npm run test:e2e` | Browser tests (Playwright) |
+| `npm run test:e2e:ci` | Tier 1 `@smoke` browser gate (desktop + mobile Chromium; runs against `vite preview` in CI with `PW_PREVIEW=1`) |
+| `npm run test:e2e:local` | Full Playwright suite with `--workers=4 --timeout=300000` |
 | `npm run lint` | ESLint |
 
 Built with React 19, TypeScript, Vite, Zustand, Dexie (IndexedDB), dnd-kit, CodeMirror and React Router. Architecture notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

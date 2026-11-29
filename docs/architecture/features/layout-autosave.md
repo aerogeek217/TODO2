@@ -129,7 +129,7 @@ Outside the mode nothing about a layout or a list is ever unsaved, so nothing as
 
 ### Opening
 
-- `init()` runs `layoutRepository.ensureDefault`, then opens the `activeLayoutId` layout, falling back to the most recently used. It is idempotent, and is called after startup has loaded the sync file.
+- `init()` runs `layoutRepository.ensureDefault`, then opens the `activeLayoutId` layout, falling back to the most recently used. It is idempotent, and is called once startup hydrates the workspace.
 - The page load's first `init()` also deletes the open layout's own lists that its stored row doesn't show (`pruneOwnedLists`): what an interrupted edit left. It is not undoable. Concurrent first calls share it.
 - `load(id)` switches layouts and stamps `lastUsedAt` with a field patch. It never rejects: a failed read or write says `Couldn't open layout "<name>".` and keeps the open layout.
 - The switch's read and writes are awaited first. Then the change on screen is one synchronous step with no view transition: every cell is new, so nothing morphs, and a transition would freeze the page while the new layout mounts, losing presses.
