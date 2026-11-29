@@ -14,7 +14,7 @@ import { SyncWarningIcon, SyncWarningSections } from './SyncWarningSections'
 import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } from './sync-status'
 
 /**
- * Top bar indicator showing browser-local storage and Backup-First status:
+ * Top bar indicator showing browser-local storage and backup status:
  * a quiet dot when healthy (`Local only` or `Folder backup`), or a labelled
  * pill when action is due or an alert is present (`Backup due`, `Sync replaced`,
  * `Backup warning`, `Backup error`, or `N old completed`).

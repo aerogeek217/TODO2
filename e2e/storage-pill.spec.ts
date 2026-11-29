@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 
 /**
- * The storage pill carries Backup-First status, reminders, legacy-sync notices,
+ * The storage pill carries backup status, reminders, legacy-sync notices,
  * backup snapshot warnings, folder backup errors, and the purge notice.
  */
 
@@ -110,7 +110,7 @@ test('two warnings: the most urgent leads, a count badge, both in the popover â€
   const popover = page.getByTestId('storage-popover')
   await expect(page.getByRole('dialog', { name: 'Backup warning' })).toBeVisible()
   await expect(popover.locator('[data-warning]')).toHaveCount(2)
-  await expect(popover.locator('h3')).toHaveText(['Backup warning', 'Two-way file sync was replaced'])
+  await expect(popover.locator('h3')).toHaveText(['Backup warning', 'File sync is off'])
   await expect(popover.getByRole('button', { name: 'Backup & storage settingsâ€¦' })).toBeVisible()
 
   const p = (await pill.boundingBox())!

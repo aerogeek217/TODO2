@@ -154,9 +154,11 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
       }
     case 'legacy-sync':
       return {
-        title: 'Two-way file sync was replaced',
-        why: `Continuous two-way sync with “${w.fileName}” has been replaced by Backup-First one-way backups.`,
-        body: 'All of your data stays safely in this browser. Set up a daily backup folder or export a JSON backup anytime via Import / Export.',
+        title: 'File sync is off',
+        why: `TODO2 no longer reads or writes “${w.fileName}”. The file keeps what this browser last saved to it.`,
+        body: w.canPickFolder
+          ? 'Changed tasks on another computer since? Import that file first (Import / Export → Import JSON backup); it replaces this browser’s data. For a copy off this browser, set up a daily backup folder or export a JSON backup.'
+          : 'Changed tasks on another computer since? Import that file first (Import / Export → Import JSON backup); it replaces this browser’s data. For a copy off this browser, export a JSON backup.',
       }
     case 'backup-due':
       if (w.needsPermission) {

@@ -83,6 +83,11 @@ describe('storagePillState & syncWarnings', () => {
 
     const legacyCopy = syncWarningCopy({ kind: 'legacy-sync', fileName: 'sync.json', canPickFolder: true })
     expect(legacyCopy.why).toContain('sync.json')
+    expect(legacyCopy.body).toContain('Import that file first')
+    expect(legacyCopy.body).toContain('backup folder')
+    const noFolderCopy = syncWarningCopy({ kind: 'legacy-sync', fileName: 'sync.json', canPickFolder: false })
+    expect(noFolderCopy.body).toContain('Import that file first')
+    expect(noFolderCopy.body).not.toContain('backup folder')
     const purgeCopy = syncWarningCopy({ kind: 'purge', count: 1, retentionDays: 30 })
     expect(purgeCopy.why).toBe('1 completed task is older than 30 days.')
   })
