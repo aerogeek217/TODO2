@@ -132,7 +132,7 @@ export function SyncWarningSections({
                 Back up now
               </button>
             ) : (
-              <button type="button" className={styles.primary} onClick={() => { onClose(); void exportJsonBackupNow() }}>
+              <button type="button" className={styles.primary} onClick={() => { onClose(); void exportJsonBackupNow(variant === 'sheet') }}>
                 Export JSON backup
               </button>
             )}

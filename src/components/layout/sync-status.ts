@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useBackupFolderStore } from '../../services/backup-folder-store'
-import { buildJsonExport, exportFileTimestamp } from '../../services/data-files'
+import { buildJsonExport, exportFileTimestamp, recordJsonBackupSaved } from '../../services/data-files'
 import { saveTextFile } from '../../services/save-file'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useFileOpsStore } from '../../stores/file-ops-store'
@@ -182,20 +182,23 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
   }
 }
 
-/** Triggers a one-click full JSON export outside Settings and stamps freshness if not cancelled. */
-export async function exportJsonBackupNow(): Promise<boolean> {
+/**
+ * A one-click full JSON export outside Settings; it counts as a backup as
+ * `recordJsonBackupSaved` says (`onPhone`: a download asks whether it was kept).
+ */
+export async function exportJsonBackupNow(onPhone = false): Promise<boolean> {
   const now = new Date()
   const json = await buildJsonExport(now)
+  const fileName = `todo2-backup-${exportFileTimestamp(now)}.json`
   const saved = await saveTextFile({
     text: json,
-    suggestedName: `todo2-backup-${exportFileTimestamp(now)}.json`,
+    suggestedName: fileName,
     description: 'JSON',
     mimeType: 'application/json',
     extension: '.json',
   })
   if (saved === 'cancelled') return false
-  useBackupStatusStore.getState().markExported(now)
-  return true
+  return recordJsonBackupSaved(saved, fileName, now, onPhone)
 }
 
 /** Hook returning the derived pill state and ordered active warnings for status surfaces. */

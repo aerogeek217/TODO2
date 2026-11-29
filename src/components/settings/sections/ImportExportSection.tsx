@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { useFlashMessage } from '../../../hooks/use-flash-message'
 import type { ImportData } from '../../../data/import-validation'
 import type { ArchiveLogSince } from '../../../data/import-pipeline'
-import { buildJsonExport, exportFileTimestamp, exportImportProblem, readImportFile } from '../../../services/data-files'
+import { buildJsonExport, exportFileTimestamp, exportImportProblem, readImportFile, recordJsonBackupSaved } from '../../../services/data-files'
+import { useIsMobile } from '../../../hooks/use-is-mobile'
 import { buildMarkdownExport } from '../../../services/markdown-export'
 import { saveLastPickerHandle } from '../../../services/file-handle-idb'
 import { getOpenFilePicker } from '../../../utils/file-picker'
@@ -68,6 +69,7 @@ export function ImportExportSection() {
   const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
   useStackedLayer(pendingAppend !== null || pendingImport !== null)
+  const isMobile = useIsMobile()
 
   /** Runs an export; a failure says so in the result line (an export never fails silently). */
   const exporting = (run: () => Promise<void>) => async () => {
@@ -99,9 +101,9 @@ export function ImportExportSection() {
       extension: '.json',
     })
     if (saved === 'cancelled') return
-    useBackupStatusStore.getState().markExported(now)
     if (saved === 'downloaded') showMessage(downloadedMessage(fileName), DOWNLOADED_MESSAGE_MS)
     else showMessage('Exported!', 2000)
+    await recordJsonBackupSaved(saved, fileName, now, isMobile)
   })
 
   /** Open a JSON file via the picker, or the hidden `<input>` fallback. */
