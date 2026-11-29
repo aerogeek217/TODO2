@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../data/database'
+import { prepareImportText } from '../../data/import-pipeline'
 import { backupFolderService } from '../../services/backup-folder'
 import { DEFAULT_BACKUP_FOLDER_RETENTION as BACKUP_FOLDER_RETENTION } from '../../utils/backup-folder-settings'
 import { useSettingsStore } from '../../stores/settings-store'
@@ -111,6 +112,9 @@ describe('backupFolderService', () => {
       todos: Array<{ title: string }>
     }
     expect(saved.todos.map((t) => t.title)).toEqual(['Pack bags'])
+    // A folder backup is a file Import JSON takes, like an export.
+    const prepared = prepareImportText((entries.get(todayFiles[0]!) as { kind: 'file'; text: string }).text)
+    expect(prepared.ok && prepared.data.todos.map((t) => t.title)).toEqual(['Pack bags'])
 
     expect(store.getSaved()).toBe(handle)
     expect(useBackupFolderStore.getState()).toMatchObject({
