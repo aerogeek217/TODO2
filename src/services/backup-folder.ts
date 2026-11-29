@@ -1,5 +1,5 @@
 import { useBackupStatusStore } from '../stores/backup-status-store'
-import { dayKey, MS_PER_DAY } from '../utils/date'
+import { dayKey } from '../utils/date'
 import { getDirectoryPicker, queryHandlePermission, requestHandlePermission } from '../utils/file-picker'
 import { registerModuleReset } from '../utils/module-reset'
 import { buildJsonExport, exportImportProblem } from './data-files'
@@ -81,13 +81,18 @@ function isAbortError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError'
 }
 
-function isDueForDailyBackup(lastBackupAt: string | null, now: Date): boolean {
+/**
+ * Whether the folder is due a backup: none yet today, or changes made since
+ * the last one (`lastMutationAt` after it) and that one an hour old — today's
+ * file is then written again, so it is never more than about an hour behind.
+ */
+function isDueForBackup(lastBackupAt: string | null, lastMutationAt: string | null, now: Date): boolean {
   if (!lastBackupAt) return true
   const lastMs = Date.parse(lastBackupAt)
   if (Number.isNaN(lastMs)) return true
-  const lastDate = new Date(lastMs)
-  if (dayKey(lastDate) !== dayKey(now)) return true
-  return now.getTime() - lastMs >= MS_PER_DAY
+  if (dayKey(new Date(lastMs)) !== dayKey(now)) return true
+  const mutatedMs = lastMutationAt === null ? Number.NaN : Date.parse(lastMutationAt)
+  return mutatedMs > lastMs && now.getTime() - lastMs >= AUTO_CHECK_INTERVAL_MS
 }
 
 function defaultStatus(): BackupFolderStatus {
@@ -285,7 +290,7 @@ class BackupFolderService {
 
   private async maybeAutoBackup(now: Date = new Date()): Promise<void> {
     if (!this.handle || this._status.needsPermission) return
-    if (!isDueForDailyBackup(this._status.lastBackupAt, now)) return
+    if (!isDueForBackup(this._status.lastBackupAt, useBackupStatusStore.getState().lastMutationAt, now)) return
     await this.backupNow(now)
   }
 
@@ -323,8 +328,8 @@ class BackupFolderService {
 
   private startTimer(): void {
     if (this.timer !== null) return
+    // Also while the tab is hidden: a tab left open in the background all day still backs up.
     this.timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       void this.maybeAutoBackup()
     }, AUTO_CHECK_INTERVAL_MS)
   }

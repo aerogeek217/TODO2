@@ -145,6 +145,33 @@ describe('backupFolderService', () => {
     expect(entries.has('sub')).toBe(true)
   })
 
+  it('rewrites today’s file within the hour after a change, and not without one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+    await db.todos.add(makeTodo({ id: undefined, title: 'Morning' }))
+    const { handle, entries } = createFakeDirHandle('Backups')
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    const fileText = () => (entries.get('todo2-backup-2026-11-20.json') as { kind: 'file'; text: string }).text
+
+    await backupFolderService.initialize()
+    expect(fileText()).toContain('Morning')
+    const first = useBackupFolderStore.getState().lastBackupAt
+
+    // No change: the hourly check writes nothing.
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(useBackupFolderStore.getState().lastBackupAt).toBe(first)
+
+    // A change: the next hourly check writes today's file again.
+    await db.todos.add(makeTodo({ id: undefined, title: 'Afternoon' }))
+    await vi.waitFor(() => expect(useBackupStatusStore.getState().unbackedSince).not.toBeNull())
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    await vi.waitFor(() => expect(fileText()).toContain('Afternoon'))
+    expect(useBackupFolderStore.getState().lastBackupAt).not.toBe(first)
+    expect(useBackupStatusStore.getState().unbackedSince).toBeNull()
+    expect([...entries.keys()].filter((k) => k.startsWith('todo2-backup-'))).toHaveLength(1)
+  })
+
   it('a backup that would not import back is kept but not counted: no freshness stamp, no prune, an error', async () => {
     // A title of the wrong type: the export's self-check refuses it.
     await db.todos.add({ ...makeTodo({ id: undefined }), title: 42 as unknown as string })
