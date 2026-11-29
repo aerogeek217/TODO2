@@ -15,9 +15,11 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
+**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open. Android's own `contextmenu` for the same press opens nothing more. A tap in the menu keeps its click.
+
 ## Backup freshness tracking
 
-- Dexie write hooks (`onLocalDataMutated` in `data/database.ts`) notify `useBackupStatusStore` (throttled to at most once per minute) so stale off-browser exports trigger a gentle reminder: edits newer than an off-browser export at least 14 days old, or a day old when nothing was ever exported.
+- A Dexie middleware in `data/database.ts` (`onLocalDataMutated`) counts each committed write transaction to the data tables (not `backups`, not `MUTATION_NEUTRAL_SETTING_KEYS`, not a restore) and tells `useBackupStatusStore`. It records the first change after an off-browser copy at once (`unbackedSince`), later ones at most once a minute. **Backup due** shows when that first change is a day old and nothing was ever exported, or when the last export is 14 days old with changes after it.
 
 ## The task store
 

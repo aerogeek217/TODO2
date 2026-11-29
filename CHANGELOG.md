@@ -23,15 +23,16 @@ History before 2026-11-19 is in the git log.
 ### Added
 
 - **Backup folder** (Settings › Database › Backup folder, Chrome and Edge on a computer): pick a folder, such as one in
-  OneDrive, iCloud Drive or Dropbox, and TODO2 writes a JSON backup there once a day while it is open
-  (`todo2-backup-YYYY-MM-DD.json`), keeping the newest 14. It never reads from the folder: to go back to one of
-  them, import it. After a browser restart the folder may need your OK again; the top bar says **Folder access
+  OneDrive, iCloud Drive or Dropbox, and TODO2 writes a JSON backup there while it is open: one file a day
+  (`todo2-backup-YYYY-MM-DD.json`), written again within the hour after you change something, the newest 14
+  kept. It never reads from the folder: to go back to one of them, import it. After a browser restart the folder may need your OK again; the top bar says **Folder access
   needed**, and **Back up now** asks for it.
 - **Backup reminders.** The storage dot in the top bar (the status button on a phone) shows when you last exported
   or backed up to the folder, the newest backup kept in this browser, and whether the browser promises to keep your
-  data. **Backup due** appears when you have changes with no copy outside the browser: a day after a change if you
-  have never exported, or once your last export is 14 days old. **Export JSON backup** or **Back up now** clears it; **Remind me later**
-  hides it for a week.
+  data. **Backup due** appears when you have changes with no copy outside the browser: a day after the first one if
+  you have never exported, or once your last export is 14 days old. **Export JSON backup** or **Back up now** clears
+  it; **Remind me later** hides it for a week. On a phone, a backup that was downloaded counts once you say you kept
+  the file.
 - **A browser with no tasks offers to import a backup:** a banner over the workspace, desktop and phone, with
   **Import JSON backup…**. Dismiss it to start fresh.
 - **Import JSON shows what it will import** (tasks, layouts, lists, people, tags) and asks before it replaces this
@@ -42,6 +43,10 @@ History before 2026-11-19 is in the git log.
 
 - An import, or a backup restore, that holds the same person or tag twice on one task keeps one and says so, instead
   of refusing the whole file.
+
+### Fixed
+
+- On an iPhone, holding a task opens its menu, as it does on Android.
 
 ### Removed
 

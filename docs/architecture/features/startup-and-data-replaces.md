@@ -19,7 +19,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 ## One-way backup folder and legacy notice
 
-- Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way dated JSON exports (`todo2-backup-YYYY-MM-DD.json`) keeping the newest 14 days and never reading back automatically.
+- Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way dated JSON exports (`todo2-backup-YYYY-MM-DD.json`): one a day, today's rewritten within the hour after changes, the newest 14 kept, never read back automatically.
 - If a prior session stored a legacy sync-file handle in `todo2-meta`, startup clears that handle once, sets `legacySyncFileName` in `todo2-backup-freshness`, and surfaces a dismissible notice in the top-bar storage popover (`Sync replaced`): the app no longer reads or writes that file, and a user who edited on another computer since imports it first. It links to the backup folder (where supported) and Import / Export. The file itself is never read.
 
 ## The start screen
