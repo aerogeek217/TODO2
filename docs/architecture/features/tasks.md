@@ -17,7 +17,7 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 
 ## Backup freshness tracking
 
-- Dexie write hooks (`onLocalDataMutated` in `data/database.ts`) notify `useBackupStatusStore` (throttled to at most once per minute) so stale off-browser exports trigger a gentle reminder after 14 days of unexported edits.
+- Dexie write hooks (`onLocalDataMutated` in `data/database.ts`) notify `useBackupStatusStore` (throttled to at most once per minute) so stale off-browser exports trigger a gentle reminder: edits newer than an off-browser export at least 14 days old, or a day old when nothing was ever exported.
 
 ## The task store
 

@@ -10,7 +10,8 @@ const CHECK_EVERY_MS = 60 * 60 * 1000
 /**
  * How many backups of each kind are kept. Each kind is pruned on its own, so
  * automatic and pre-destructive snapshots never push out a manual backup or
- * the only copy of an old sync file.
+ * a sync file's copy (`sync-file`, `sync-file-original`: kept from when the
+ * app synced to a file, still listed and restorable, no longer written).
  */
 export const BACKUPS_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 10,

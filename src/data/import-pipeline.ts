@@ -71,10 +71,9 @@ function readSchemaVersion(raw: Record<string, unknown>): number | null {
 
 /**
  * The single import entry point. Every path that turns an export /
- * backup snapshot / sync file into database rows goes through here:
- * Settings → Import JSON and the append import, backup restore
- * (`replace-data.restoreBackup` → `prepareImportText`), and file-storage
- * `loadFromFile`.
+ * backup snapshot into database rows goes through here: Settings →
+ * Import JSON and the append import, and backup restore
+ * (`replace-data.restoreBackup` → `prepareImportText`).
  *
  * 1. Reads `__schemaVersion`.
  *    - > `CURRENT_DB_VERSION` → rejected (`too-new`): a newer build wrote it.
@@ -207,7 +206,7 @@ export function prepareImport(raw: unknown, options: PrepareImportOptions = {}):
 /**
  * `prepareImport` over a JSON string; a parse failure is an `invalid-json`
  * result. Text over the import size cap (`MAX_IMPORT_SIZE_BYTES`, the cap the
- * file pickers and the sync file check by file size) is `too-large`, before
+ * file pickers check by file size) is `too-large`, before
  * parsing. Its length in UTF-16 units never exceeds its UTF-8 size, so text
  * from a file within the cap always passes.
  */

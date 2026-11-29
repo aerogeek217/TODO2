@@ -362,7 +362,7 @@ function AppShell() {
   // Global keyboard shortcuts
   useKeyboardShortcuts({
     ...shortcutCallbacks,
-    // Nothing to act on before launch is done (the launch question is up, the stores load).
+    // Nothing to act on before launch is done (the stores load).
     enabled: !isMobile && initialized,
   })
 

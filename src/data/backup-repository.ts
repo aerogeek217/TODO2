@@ -53,8 +53,7 @@ async function createSnapshot(trigger: BackupTrigger): Promise<number> {
 }
 
 /**
- * Stores arbitrary already-serialized data (e.g. a sync file's raw text,
- * about to be overwritten with browser data) as a snapshot. No self-check —
+ * Stores arbitrary already-serialized data as a snapshot. No self-check —
  * the content may be unreadable by this build; preserving it is the point.
  * Restoring it later goes through the normal import pipeline.
  */

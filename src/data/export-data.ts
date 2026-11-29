@@ -23,7 +23,7 @@ export async function readDataTables(): Promise<DataTableArrays> {
 
 /**
  * Reads all database tables (`readDataTables`) and returns a plain object
- * suitable for JSON serialization (export, file-storage save, or backup
+ * suitable for JSON serialization (export, folder backup, or backup
  * snapshot) — every data table, so it round-trips through the import
  * pipeline (`prepareImport` → `restoreFromImportData`) without silent loss.
  *

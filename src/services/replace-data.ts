@@ -71,9 +71,7 @@ export function onDataReplaced(listener: ReplaceListener): () => void {
 
 /**
  * Runs `fn` with the note store's saves held (`holdForDataReplace`; holds
- * nest). For a caller whose replace follows other steps that must see the
- * typed text saved — the sync file's load decision compares the browser's
- * data with the file before it replaces anything.
+ * nest), released however `fn` ends.
  */
 async function withDataReplaceHold<T>(fn: () => Promise<T>): Promise<T> {
   const release = await useNoteStore.getState().holdForDataReplace()

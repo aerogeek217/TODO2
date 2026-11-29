@@ -421,7 +421,7 @@ export interface WorkspaceState {
   /**
    * Opens the active layout (creating an empty "Default" one when none
    * exists). Safe to call more than once or concurrently. Call after app
-   * startup has loaded the sync file.
+   * startup has loaded the settings.
    */
   init: () => Promise<void>
   /**

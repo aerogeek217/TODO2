@@ -57,8 +57,8 @@ const FIRST_SETTINGS_SECTION: SettingsSectionId = 'appearance'
 
 /**
  * The browser's last shown Settings section, kept in `localStorage` (a
- * per-browser convenience, not data: outside Dexie, like the sync file's
- * bookkeeping) so Settings reopens on it after a reload.
+ * per-browser convenience, not data: outside Dexie, like the backup
+ * freshness) so Settings reopens on it after a reload.
  */
 export const SETTINGS_SECTION_KEY = 'todo2-settings-section'
 

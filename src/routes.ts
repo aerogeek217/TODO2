@@ -12,7 +12,7 @@ export const LEGACY_ROUTES: readonly string[] = ['/workspace', '/list', '/calend
 
 /**
  * Route state for `/settings`: the mobile Settings page opens on `section`,
- * scrolled to `part` (e.g. File storage, from the phone's storage status sheet).
+ * scrolled to `part` (e.g. Backups, from the phone's storage status sheet).
  */
 export interface SettingsRouteState {
   section?: 'database'

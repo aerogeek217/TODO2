@@ -133,8 +133,10 @@ registerModuleReset(() => {
 })
 
 /**
- * Subscribes `listener` to committed writes across data tables (excluding
- * `backups` and sync-neutral startup stamps); returns its unsubscribe.
+ * Subscribes `listener` to writes across data tables (excluding `backups`
+ * and `MUTATION_NEUTRAL_SETTING_KEYS`); returns its unsubscribe. It fires
+ * as each row is written, inside its transaction: a write rolled back later
+ * has still been counted.
  */
 export function onLocalDataMutated(listener: () => void): () => void {
   mutationListeners.add(listener)

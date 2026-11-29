@@ -48,8 +48,7 @@ export const statusRepository = {
    * re-assign `statusId` on every todo that previously pointed to it (as
    * `delete`, through `todoRepository.bulkUpdate`; `stamp`: the undo's — the
    * tasks' earlier `modifiedAt` put back, `utils/task-stamps`). One
-   * transaction so the file-storage debounce-save sees a single completed unit
-   * of work rather than two interleaved batches.
+   * transaction, so the delete and the re-assign land together or not at all.
    */
   async restoreWithTodos(status: Status, affectedTodoIds: number[], stamp: Stamp = new Date()): Promise<void> {
     await db.transaction('rw', [db.statuses, db.todos, db.todoEvents], async () => {
