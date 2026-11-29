@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-29
+
 ### Added
 
 - **Backup folder** (Settings › Database › Backup folder, Chrome and Edge on a computer): pick a folder, such as one in
