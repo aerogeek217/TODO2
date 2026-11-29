@@ -74,7 +74,7 @@ function subscribe(listener: () => void): () => void {
 registerModuleReset(() => {
   if (timer != null) clearTimeout(timer)
   timer = null
-  document.removeEventListener('visibilitychange', refresh)
+  if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', refresh)
   listeners.clear()
   current = null
 })

@@ -285,6 +285,7 @@ function dimColor(hex: string): string {
  * which bag wins (the theme mode's writer + setupMediaQueryListener).
  */
 function applyColorOverrides(): void {
+  if (typeof document === 'undefined') return
   const { colors: themed, customizedColors, themeMode } = useSettingsStore.getState()
   const resolvedTheme = resolveTheme(themeMode)
   const root = document.documentElement
@@ -322,12 +323,13 @@ function applyColorOverrides(): void {
 
 function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
   if (mode === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
   return mode
 }
 
 function applyThemeMode(mode: ThemeMode) {
+  if (typeof document === 'undefined') return
   const resolved = resolveTheme(mode)
   document.documentElement.setAttribute('data-theme', resolved)
 }
@@ -339,7 +341,7 @@ function setupMediaQueryListener(mode: ThemeMode) {
     mediaQueryCleanup()
     mediaQueryCleanup = null
   }
-  if (mode === 'system') {
+  if (mode === 'system' && typeof window !== 'undefined') {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     const handler = () => {
       applyThemeMode('system')

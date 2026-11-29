@@ -1,21 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-
-vi.mock('../../data/backup-repository', () => ({
-  backupRepository: {
-    createSnapshot: vi.fn().mockResolvedValue(1),
-    pruneSnapshots: vi.fn().mockResolvedValue(0),
-    newestSnapshotAt: vi.fn().mockResolvedValue(null),
-    reportSnapshotWarning: vi.fn(),
-  },
-}))
-
 import { AUTO_BACKUP_FAILED_WARNING, BACKUP_BYTES_KEPT, BACKUPS_KEPT, backupScheduler } from '../../data/backup-scheduler'
 import { backupRepository } from '../../data/backup-repository'
 
-const mockCreateSnapshot = vi.mocked(backupRepository.createSnapshot)
-const mockPruneSnapshots = vi.mocked(backupRepository.pruneSnapshots)
-const mockNewestSnapshotAt = vi.mocked(backupRepository.newestSnapshotAt)
-const mockReportWarning = vi.mocked(backupRepository.reportSnapshotWarning)
+const spyCreateSnapshot = () => vi.spyOn(backupRepository, 'createSnapshot').mockResolvedValue(1)
+const spyPruneSnapshots = () => vi.spyOn(backupRepository, 'pruneSnapshots').mockResolvedValue(0)
+const spyNewestSnapshotAt = () => vi.spyOn(backupRepository, 'newestSnapshotAt').mockResolvedValue(null)
+const spyReportWarning = () => vi.spyOn(backupRepository, 'reportSnapshotWarning').mockImplementation(() => {})
+
+let mockCreateSnapshot: ReturnType<typeof spyCreateSnapshot>
+let mockPruneSnapshots: ReturnType<typeof spyPruneSnapshots>
+let mockNewestSnapshotAt: ReturnType<typeof spyNewestSnapshotAt>
+let mockReportWarning: ReturnType<typeof spyReportWarning>
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -23,10 +18,10 @@ const DAY = 24 * HOUR
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-10-13T09:00:00.000Z'))
-  vi.resetAllMocks()
-  mockCreateSnapshot.mockResolvedValue(1)
-  mockPruneSnapshots.mockResolvedValue(0)
-  mockNewestSnapshotAt.mockResolvedValue(null)
+  mockCreateSnapshot = spyCreateSnapshot()
+  mockPruneSnapshots = spyPruneSnapshots()
+  mockNewestSnapshotAt = spyNewestSnapshotAt()
+  mockReportWarning = spyReportWarning()
 })
 
 afterEach(() => {

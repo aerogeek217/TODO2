@@ -127,28 +127,61 @@ describe('the date panel writes nothing while only looked at (P7–P8 review)', 
   })
 
   for (const variant of ['popover', 'sheet'] as const) {
-    // Each shape is looked at in its own type, the one it holds, and that
-    // type picked again from the type menu.
-    for (const [name, field, dates] of SHAPES) {
-      it(`${variant}: ${name}`, () => {
-        const onChange = vi.fn()
-        render(<DateFilterPanel dates={dates} initialField={field} variant={variant} onChange={onChange} />)
-        lookAround()
-        const types = typeLabels()
-        expect(types).toHaveLength(7)
-        pickType(Math.max(0, types.indexOf(DATE_FIELD_LABELS_SHORT[field])))
-        expect(onChange).not.toHaveBeenCalled()
-      })
+    const tokenShapes = SHAPES.filter(([name]) => name.startsWith('From ') || name.startsWith('To '))
+    const nonTokenShapes = SHAPES.filter(([name]) => !name.startsWith('From ') && !name.startsWith('To '))
+
+    function checkShape(
+      rerender: (ui: React.ReactElement) => void,
+      onChange: () => void,
+      name: string,
+      field: DateField,
+      dates: DateFilters,
+    ) {
+      rerender(<DateFilterPanel key={`${variant}-${name}`} dates={dates} initialField={field} variant={variant} onChange={onChange} />)
+      lookAround()
+      const types = typeLabels()
+      expect(types, name).toHaveLength(7)
+      pickType(Math.max(0, types.indexOf(DATE_FIELD_LABELS_SHORT[field])))
+      expect(onChange, name).not.toHaveBeenCalled()
     }
+
+    it(`${variant}: every saved shape writes nothing while only looked at`, () => {
+      const onChange = vi.fn<() => void>()
+      const [firstName, firstField, firstDates] = nonTokenShapes[0]!
+      const { rerender } = render(<DateFilterPanel key={`${variant}-${firstName}`} dates={firstDates} initialField={firstField} variant={variant} onChange={onChange} />)
+      lookAround()
+      const firstTypes = typeLabels()
+      expect(firstTypes).toHaveLength(7)
+      pickType(Math.max(0, firstTypes.indexOf(DATE_FIELD_LABELS_SHORT[firstField])))
+      expect(onChange).not.toHaveBeenCalled()
+      for (const [name, field, dates] of nonTokenShapes.slice(1)) {
+        checkShape(rerender, onChange, name, field, dates)
+      }
+    })
+
+    it(`${variant}: every relative rolling token writes nothing while only looked at`, () => {
+      const onChange = vi.fn<() => void>()
+      const [firstName, firstField, firstDates] = tokenShapes[0]!
+      const { rerender } = render(<DateFilterPanel key={`${variant}-${firstName}`} dates={firstDates} initialField={firstField} variant={variant} onChange={onChange} />)
+      lookAround()
+      const firstTypes = typeLabels()
+      expect(firstTypes).toHaveLength(7)
+      pickType(Math.max(0, firstTypes.indexOf(DATE_FIELD_LABELS_SHORT[firstField])))
+      expect(onChange).not.toHaveBeenCalled()
+      for (const [name, field, dates] of tokenShapes.slice(1)) {
+        checkShape(rerender, onChange, name, field, dates)
+      }
+    })
 
     // Every type picked from the type menu and looked at: with nothing set,
     // and with every type holding a shape.
     it(`${variant}: every type picked and looked at, empty and all set`, () => {
       const everyType = SHAPES.find(([name]) => name === 'every type at once')
       if (!everyType) throw new Error('no every-type shape')
-      for (const dates of [{}, everyType[2]]) {
-        const onChange = vi.fn()
-        render(<DateFilterPanel dates={dates} initialField="deadline" variant={variant} onChange={onChange} />)
+      const onChange = vi.fn<() => void>()
+      const { rerender } = render(<DateFilterPanel key={`${variant}-empty`} dates={{}} initialField="deadline" variant={variant} onChange={onChange} />)
+      for (const [label, dates] of [['empty', {}], ['all', everyType[2]]] as const) {
+        rerender(<DateFilterPanel key={`${variant}-${label}`} dates={dates} initialField="deadline" variant={variant} onChange={onChange} />)
         const types = typeLabels()
         expect(types).toHaveLength(7)
         for (let i = 0; i < types.length; i++) {
@@ -156,7 +189,6 @@ describe('the date panel writes nothing while only looked at (P7–P8 review)', 
           lookAround()
         }
         expect(onChange).not.toHaveBeenCalled()
-        cleanup()
       }
     })
   }

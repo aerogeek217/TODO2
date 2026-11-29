@@ -18,19 +18,33 @@ export function resetModuleState(): void {
   for (const reset of resets) reset()
 }
 
-const settles = new Set<() => Promise<void>>()
+interface SettleEntry {
+  settle: () => Promise<void>
+  hasWork?: () => boolean
+}
+
+const settles = new Set<SettleEntry>()
 
 /**
  * Registers `settle`, which resolves once the module's async work in flight
  * (a tracked write and what it does after its database write lands) has run
  * — awaited by the test setup after every test, so that work lands in the
  * test that started it, not in the next one after its reset.
+ * Optional `hasWork` lets tests skip settling when no async work was started.
  */
-export function registerModuleSettle(settle: () => Promise<void>): void {
-  settles.add(settle)
+export function registerModuleSettle(settle: () => Promise<void>, hasWork?: () => boolean): void {
+  settles.add({ settle, hasWork })
+}
+
+/** Whether any module has pending or recently started async work to settle. Tests only. */
+export function hasModuleWorkToSettle(): boolean {
+  for (const entry of settles) {
+    if (!entry.hasWork || entry.hasWork()) return true
+  }
+  return false
 }
 
 /** Resolves once every registered settle has. Tests only. */
 export async function settleModuleWork(): Promise<void> {
-  await Promise.all([...settles].map((settle) => settle()))
+  await Promise.all([...settles].map((entry) => entry.settle()))
 }

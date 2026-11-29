@@ -2,8 +2,11 @@ import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, vi } from 'vitest'
 import type * as Zustand from 'zustand'
+import { installDbDirtyTracker } from './db-dirty'
 import { resetStores } from './store-tracking'
-import { resetModuleState, settleModuleWork } from '../utils/module-reset'
+import { hasModuleWorkToSettle, resetModuleState, settleModuleWork } from '../utils/module-reset'
+
+installDbDirtyTracker()
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
@@ -57,6 +60,7 @@ const SETTLE_MAX_MS = 2_000
 // not in the next test, after its reset (cr31 tests 2.2). A write stuck past
 // the bound is forgotten by the next test's reset (`resetWriteTracking`).
 afterEach(async () => {
+  if (!hasModuleWorkToSettle()) return
   let timer: ReturnType<typeof setTimeout> | undefined
   await Promise.race([
     settleModuleWork(),

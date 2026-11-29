@@ -490,12 +490,18 @@ describe('the tab menu', () => {
 
 /** The open chart editor. */
 const chartEditor = () => document.querySelector<HTMLElement>('[data-chart-editor="b"]')!
+const edField = <T extends HTMLElement = HTMLInputElement>(label: string) =>
+  chartEditor().querySelector<T>(`input[aria-label="${label}"], select[aria-label="${label}"], button[aria-label="${label}"]`)
+  ?? (within(chartEditor()).getByLabelText(label) as T)
 /** The editor's Save (it writes its copy and closes), then the editor opened again. */
 function saveAndReopen(): HTMLElement {
-  fireEvent.click(within(chartEditor()).getByRole('button', { name: 'Save' }))
+  fireEvent.click(edBtn('Save'))
   expect(document.querySelector('[data-chart-editor]')).toBeNull()
   act(() => { useChartWidgetsStore.getState().openEditor('b') })
   return chartEditor()
+}
+function edBtn(label: string) {
+  return Array.from(chartEditor().querySelectorAll<HTMLButtonElement>('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
 }
 
 describe('the editor (D26 P8, the Number editor’s pattern)', () => {
@@ -506,31 +512,33 @@ describe('the editor (D26 P8, the Number editor’s pattern)', () => {
     let editor = chartEditor()
     expect(editor).not.toBeNull()
     expect(within(editor).getByRole('textbox', { name: 'Name' })).toHaveValue('People')
-    fireEvent.change(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'Waiting on' } })
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Style' }), { target: { value: 'donut' } })
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Show' }), { target: { value: 'oldest' } })
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Oldest by' }), { target: { value: 'created' } })
-    fireEvent.click(within(editor).getByRole('checkbox', { name: 'Show Unassigned' }))
+    fireEvent.change(edField('Name'), { target: { value: 'Waiting on' } })
+    fireEvent.change(edField<HTMLSelectElement>('Style'), { target: { value: 'donut' } })
+    fireEvent.change(edField<HTMLSelectElement>('Show'), { target: { value: 'oldest' } })
+    fireEvent.change(edField<HTMLSelectElement>('Oldest by'), { target: { value: 'created' } })
+    fireEvent.click(within(editor).getByLabelText('Show Unassigned'))
     // Nothing written until Save.
     expect(current().config.name).toBe('People')
     expect(layoutSteps()).toEqual([])
     editor = saveAndReopen()
     expect(current().config).toMatchObject({ name: 'Waiting on', style: 'donut', show: 'oldest', oldestBy: 'created', showNone: false })
-    expect(within(editor).queryByRole('checkbox', { name: /Check-in/ })).toBeNull()
+    expect(within(editor).queryByLabelText(/Check-in/)).toBeNull()
     expect(layoutSteps()).not.toEqual([])
     // Count drops oldestBy.
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Split by' }), { target: { value: 'status' } })
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Show' }), { target: { value: 'count' } })
-    expect(within(editor).getByRole('checkbox', { name: 'Show No status' })).not.toBeChecked()
-    editor = saveAndReopen()
+    fireEvent.change(edField<HTMLSelectElement>('Split by'), { target: { value: 'status' } })
+    fireEvent.change(edField<HTMLSelectElement>('Show'), { target: { value: 'count' } })
+    expect(within(editor).getByLabelText('Show No status')).not.toBeChecked()
+    saveAndReopen()
     expect(current().config).not.toHaveProperty('oldestBy')
-    fireEvent.click(within(editor).getByRole('button', { name: 'Close' }))
+    fireEvent.click(edBtn('Close'))
     expect(document.querySelector('[data-chart-editor]')).toBeNull()
   })
 })
 
 describe('the editor’s Count columns (board BC)', () => {
   const columnsBox = () => document.querySelector<HTMLElement>('[data-testid="chart-editor-columns"]')!
+  const colControl = <T extends HTMLElement = HTMLInputElement>(label: string) =>
+    columnsBox().querySelector<T>(`input[aria-label="${label}"], select[aria-label="${label}"], button[aria-label="${label}"]`)
 
   it('a config without columns (a hand-made file) shows the defaults in Settings’ ranges until edited; the first edit writes them all as columns', () => {
     act(() => { useSettingsStore.setState({ tabBadges: { due: 3, followup: 'overdue' } }) })
@@ -538,8 +546,8 @@ describe('the editor’s Count columns (board BC)', () => {
     act(() => { useChartWidgetsStore.getState().openEditor('b') })
     expect([...columnsBox().querySelectorAll<HTMLInputElement>('input[aria-label$="name"]')].map((i) => i.value)).toEqual(['Due', 'Follow-up'])
     expect(current().config).not.toHaveProperty('columns')
-    fireEvent.change(within(columnsBox()).getByRole('textbox', { name: 'Column 1 name' }), { target: { value: 'Late' } })
-    fireEvent.click(within(chartEditor()).getByRole('button', { name: 'Save' }))
+    fireEvent.change(colControl('Column 1 name')!, { target: { value: 'Late' } })
+    fireEvent.click(edBtn('Save'))
     expect(current().config.columns?.map((c) => [c.id, c.name, c.litWhen, c.litAt])).toEqual([['due', 'Late', 'above', 0], ['followup', 'Follow-up', 'above', 0]])
     // The follow-up range was `overdue`: its column counts the late ones only (up to yesterday), as written.
     expect(current().config.columns?.[1]?.filter.dates?.followup).toEqual({ match: 'range', start: null, end: { kind: 'offset', days: -1 } })
@@ -551,31 +559,32 @@ describe('the editor’s Count columns (board BC)', () => {
   it('+ Add column adds one (lit above 0, an empty filter) up to four; × removes one; Light up when writes its rule', () => {
     setup(breakdown())
     act(() => { useChartWidgetsStore.getState().openEditor('b') })
+    const addColBtn = () => Array.from(columnsBox().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add column') ?? null
     // Two derived: room for two more.
-    fireEvent.click(within(columnsBox()).getByRole('button', { name: 'Add column' }))
+    fireEvent.click(addColBtn()!)
     saveAndReopen()
     expect(current().config.columns?.map((c) => c.name)).toEqual(['Due', 'Follow-up', 'Count 3'])
-    fireEvent.click(within(columnsBox()).getByRole('button', { name: 'Add column' }))
+    fireEvent.click(addColBtn()!)
     // Four: the cap — no Add column.
-    expect(within(columnsBox()).queryByRole('button', { name: 'Add column' })).toBeNull()
-    fireEvent.click(within(columnsBox()).getByRole('button', { name: 'Remove Follow-up' }))
-    expect(within(columnsBox()).getByRole('button', { name: 'Add column' })).toBeTruthy()
+    expect(addColBtn()).toBeNull()
+    fireEvent.click(colControl<HTMLButtonElement>('Remove Follow-up')!)
+    expect(addColBtn()).toBeTruthy()
     saveAndReopen()
     expect(current().config.columns?.map((c) => c.name)).toEqual(['Due', 'Count 3', 'Count 4'])
     const added = current().config.columns?.at(-1)
     expect(added).toMatchObject({ name: 'Count 4', litWhen: 'above', litAt: 0 })
     expect(added?.filter.statusIds).toBeNull()
-    fireEvent.change(within(columnsBox()).getByRole('combobox', { name: 'Count 4: light up when' }), { target: { value: 'never' } })
+    fireEvent.change(colControl<HTMLSelectElement>('Count 4: light up when')!, { target: { value: 'never' } })
     saveAndReopen()
     expect(current().config.columns?.at(-1)).not.toHaveProperty('litAt')
     expect(current().config.columns?.at(-1)?.litWhen).toBe('never')
-    fireEvent.change(within(columnsBox()).getByRole('combobox', { name: 'Count 4: light up when' }), { target: { value: 'below' } })
-    fireEvent.change(within(columnsBox()).getByRole('spinbutton', { name: 'Count 4: light up when below' }), { target: { value: '3' } })
+    fireEvent.change(colControl<HTMLSelectElement>('Count 4: light up when')!, { target: { value: 'below' } })
+    fireEvent.change(colControl('Count 4: light up when below')!, { target: { value: '3' } })
     saveAndReopen()
     expect(current().config.columns?.at(-1)).toMatchObject({ litWhen: 'below', litAt: 3 })
     // Its colour: the app's picker.
     fireEvent.click(within(columnsBox().querySelector<HTMLElement>(`[data-column-editor="${added!.id}"]`)!).getByRole('radio', { name: 'Rose' }))
-    fireEvent.click(within(chartEditor()).getByRole('button', { name: 'Save' }))
+    fireEvent.click(edBtn('Save'))
     expect(current().config.columns?.at(-1)?.color).toBe('#e07a9a')
   })
 })

@@ -1,13 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
-
-// No File System Access API (the download fallback) unless a test sets a save picker.
-const picker = vi.hoisted(() => ({ save: null as null | ((opts: unknown) => Promise<unknown>) }))
-vi.mock('../../../utils/file-picker', () => ({
-  getSaveFilePicker: () => picker.save,
-  getOpenFilePicker: () => null,
-}))
-
 import { ImportExportSection } from '../../../components/settings/sections/ImportExportSection'
 import { CURRENT_DB_VERSION, db } from '../../../data/database'
 import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
@@ -18,6 +10,9 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   localStorage.clear()
+  // No File System Access API (the download fallback) unless a test sets a save picker.
+  vi.stubGlobal('showSaveFilePicker', undefined)
+  vi.stubGlobal('showOpenFilePicker', undefined)
   URL.createObjectURL = vi.fn(() => 'blob:mock')
   URL.revokeObjectURL = vi.fn()
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -26,8 +21,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  picker.save = null
 })
 
 async function clickExport() {
@@ -79,11 +74,11 @@ describe('Settings → Import / Export — the Markdown file’s name', () => {
 
 describe('Settings → Import / Export — what an export says', () => {
   const pickerSaving = () => {
-    picker.save = async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) })
+    vi.stubGlobal('showSaveFilePicker', async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }))
   }
   const pickerCancelled = () => {
     const cancel = vi.fn(async () => { throw Object.assign(new Error('cancel'), { name: 'AbortError' }) })
-    picker.save = cancel
+    vi.stubGlobal('showSaveFilePicker', cancel)
     return cancel
   }
 

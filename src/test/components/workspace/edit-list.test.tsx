@@ -39,12 +39,22 @@ function open() {
 }
 
 const QUESTION = 'Save changes to list “Waiting on”?'
-const question = () => screen.getByRole('dialog', { name: QUESTION })
+const question = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find((d) => d.textContent?.includes(QUESTION))!
+const btnLabel = (b: HTMLElement) => {
+  const aria = b.getAttribute('aria-label')
+  if (aria) return aria
+  const by = b.getAttribute('aria-labelledby')
+  if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim()
+  return b.textContent?.trim() ?? ''
+}
+const dBtn = (dialog: ParentNode, label: string) =>
+  Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find((b) => btnLabel(b).startsWith(label))!
+const menuRadio = (label: string) => document.querySelector<HTMLElement>(`[role="menuitemradio"][data-menu-label="${label}"]`)!
 /** Answers the close question; its follow-up (a write, the close) lands after. */
 async function answer(label: 'Save' | 'Discard' | 'Keep editing') {
-  await act(async () => { fireEvent.click(within(question()).getByRole('button', { name: label })) })
+  await act(async () => { fireEvent.click(dBtn(question(), label)) })
 }
-const editorOpen = () => screen.queryByRole('dialog', { name: /^Edit list/ }) != null
+const editorOpen = () => document.querySelector('[role="dialog"][aria-label^="Edit list"]') != null
 
 const draft = () => useListDraftStore.getState().drafts[7]
 
@@ -80,18 +90,18 @@ describe('Edit list', () => {
 
   it('every control edits the draft at once (the list’s widgets draw it), nothing is written, and the changed rows are marked', () => {
     const dialog = open()
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Group by/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Status' }))
+    fireEvent.click(dBtn(dialog, 'Group by'))
+    fireEvent.click(menuRadio('Status'))
     expect(draft()).toMatchObject({ grouping: 'status', sort: 'deadline' })
 
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Sort by/ }))
+    fireEvent.click(dBtn(dialog, 'Sort by'))
     // Priority carries its rule as a note (no "new feature" tag); Manual explains itself —
     // each note the item's tooltip and accessible description, not a line under its name.
-    const priority = screen.getByRole('menuitemradio', { name: 'Priority' })
+    const priority = menuRadio('Priority')
     expect(priority).not.toHaveTextContent('NEW')
     expect(priority).toHaveAccessibleDescription('Focus first, then Urgent + Important, Urgent, Important, the rest · ties by due date')
     expect(priority).not.toHaveTextContent('ties by due date')
-    expect(screen.getByRole('menuitemradio', { name: 'Manual' })).toHaveAccessibleDescription('Your drag order (per list)')
+    expect(menuRadio('Manual')).toHaveAccessibleDescription('Your drag order (per list)')
     fireEvent.click(priority)
     expect(draft()).toMatchObject({ grouping: 'status', sort: 'priority' })
 
@@ -103,7 +113,7 @@ describe('Edit list', () => {
 
     const marked = Array.from(dialog.querySelectorAll('[data-changed]')).map((el) => el.textContent)
     expect(marked).toEqual(['Name', 'Filters', 'Group by', 'Sort by'])
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(dBtn(dialog, 'Save')).toBeEnabled()
     expect(useListDefinitionStore.getState().listDefinitions[0]).toBe(saved)
     expect(localStorage.getItem('todo2-unsaved-lists')).toBeNull()
   })
@@ -120,24 +130,24 @@ describe('Edit list', () => {
     expect(measured).toBe(0)
     act(() => { window.dispatchEvent(new Event('resize')) })
     expect(measured).toBeGreaterThan(0)
-    expect(screen.getByRole('dialog', { name: 'Edit list Wait' })).toBeInTheDocument()
+    expect(document.querySelector('[role="dialog"][aria-label="Edit list Wait"]')).toBeInTheDocument()
   })
 
   it('an edit back to the saved value drops the draft (and the marks)', () => {
     const dialog = open()
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Group by/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Status' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Group by/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'People' }))
+    fireEvent.click(dBtn(dialog, 'Group by'))
+    fireEvent.click(menuRadio('Status'))
+    fireEvent.click(dBtn(dialog, 'Group by'))
+    fireEvent.click(menuRadio('People'))
     expect(draft()).toBeUndefined()
     expect(dialog.querySelectorAll('[data-changed]')).toHaveLength(0)
   })
 
   it('Save writes the draft for good as one undo step, and closes it', async () => {
     const dialog = open()
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Sort by/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Name' }))
-    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })) })
+    fireEvent.click(dBtn(dialog, 'Sort by'))
+    fireEvent.click(menuRadio('Name'))
+    await act(async () => { fireEvent.click(dBtn(dialog, 'Save')) })
     expect(useListDefinitionStore.getState().listDefinitions[0]!.sort).toBe('name')
     // It closes, dropping its draft, once the write has landed.
     await vi.waitFor(() => expect(editorOpen()).toBe(false))
@@ -150,11 +160,11 @@ describe('Edit list', () => {
 
   describe('a Save whose write doesn’t land (cr34 D6)', () => {
     const editGroup = (dialog: HTMLElement) => {
-      fireEvent.click(within(dialog).getByRole('button', { name: /^Group by/ }))
-      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Status' }))
+      fireEvent.click(dBtn(dialog, 'Group by'))
+      fireEvent.click(menuRadio('Status'))
     }
     const save = async () => {
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+      await act(async () => { fireEvent.click(dBtn(document.querySelector('[role="dialog"][aria-label^="Edit list"]')!, 'Save')) })
     }
     const failWrites = () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})

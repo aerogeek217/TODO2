@@ -224,9 +224,15 @@ describe('Remove note lines after converting (the setting)', () => {
 })
 
 describe('Convert preview', () => {
+  const dlgBtn = (root: ParentNode, label: string | RegExp) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) => {
+      const text = b.getAttribute('aria-label') ?? b.textContent?.trim() ?? ''
+      return typeof label === 'string' ? text === label : label.test(text)
+    })!
+
   async function openPreview(initial = NOTE) {
     const s = setup(initial)
-    fireEvent.click(screen.getByRole('button', { name: /^Convert \d+ / }))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Convert "]')!)
     const dialog = await screen.findByRole('dialog', { name: 'Convert to tasks' })
     return { ...s, dialog }
   }
@@ -266,16 +272,16 @@ describe('Convert preview', () => {
     await within(dialog).findByRole('listitem', { name: 'Renew the domain' })
     expect(titles()).toEqual([])
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove "Draft homepage copy"' }))
+    fireEvent.click(dlgBtn(dialog, 'Remove "Draft homepage copy"'))
     expect(within(dialog).getByText('1 line left out')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
 
     const prompt = await screen.findByRole('dialog', { name: 'Remove 2 converted lines from the note?' })
     expect(titles().sort()).toEqual(['Book venue for team dinner', 'Renew the domain'])
     expect(useTodoStore.getState().todos.find((t) => t.title === 'Renew the domain')?.urgent).toBe(true)
     expect(useUndoStore.getState().snackbar?.description).toBe('Created 2 tasks')
     expect(within(prompt).getByText(/The line you left out stays as it is/)).toBeInTheDocument()
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Remove 2 lines' }))
+    fireEvent.click(dlgBtn(prompt, 'Remove 2 lines'))
     expect(doc()).toBe([
       '# Weekly sync',
       '- Draft homepage copy #planning',
@@ -286,43 +292,43 @@ describe('Convert preview', () => {
 
   it('Keep (or Esc) marks each converted line ✓ <title>', async () => {
     const { dialog, doc } = await openPreview('- One /urgent\n- Two @Marco\nplain')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     const prompt = await screen.findByRole('dialog', { name: 'Remove 2 converted lines from the note?' })
     // The new person was created with the tasks.
     expect(usePersonStore.getState().people.map((p) => p.name)).toEqual(['Marco'])
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep' }))
+    fireEvent.click(dlgBtn(prompt, 'Keep'))
     expect(doc()).toBe('✓ One\n✓ Two\nplain')
   })
 
   it('indented list lines under a bullet are its task’s subtasks (cr28): shown under the draft, stored with the task; Remove takes them with the line', async () => {
     const { dialog, doc } = await openPreview('- Q4 budget\n  - Send the template @Marco\n  - [x] Headcount\n- Other\nplain')
     expect(within(dialog).getByText('2 drafts')).toBeInTheDocument()
-    const row = within(dialog).getByRole('listitem', { name: 'Q4 budget' })
-    expect(within(row).getByRole('list', { name: 'Subtasks of Q4 budget' })).toHaveTextContent('☐ Send the template @Marco☑ Headcount')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    const row = dialog.querySelector('li[aria-label="Q4 budget"]')!
+    expect(row.querySelector('ul[aria-label="Subtasks of Q4 budget"]')).toHaveTextContent('☐ Send the template @Marco☑ Headcount')
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     const prompt = await screen.findByRole('dialog', { name: 'Remove 2 converted lines from the note?' })
     // A subtask's words are plain text: no person was created.
     expect(usePersonStore.getState().people).toEqual([])
     const budget = useTodoStore.getState().todos.find((t) => t.title === 'Q4 budget')!
     expect((await db.subtasks.where('todoId').equals(budget.id).sortBy('sortOrder')).map((s) => [s.title, s.isCompleted]))
       .toEqual([['Send the template @Marco', false], ['Headcount', true]])
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Remove 2 lines' }))
+    fireEvent.click(dlgBtn(prompt, 'Remove 2 lines'))
     expect(doc()).toBe('plain')
   })
 
   it('Keep marks the bullet ✓ and drops its subtask lines, whose text now lives in the task', async () => {
     const { dialog, doc } = await openPreview('- Q4 budget\n  - Send the template\n- Other')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     const prompt = await screen.findByRole('dialog', { name: 'Remove 2 converted lines from the note?' })
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep' }))
+    fireEvent.click(dlgBtn(prompt, 'Keep'))
     expect(doc()).toBe('✓ Q4 budget\n✓ Other')
   })
 
   it('a line’s !status gives its task the status; an unknown one stays in the title', async () => {
     useStatusStore.setState({ statuses: [{ id: 50, name: 'Waiting', color: '#fa0', sortOrder: 0 }] })
     const { dialog } = await openPreview('- Call vendor !wa\n- Ship !nope')
-    expect(within(dialog).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual(['Call vendor', 'Ship !nope'])
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    expect([...dialog.querySelectorAll('li[aria-label]')].map((r) => r.getAttribute('aria-label'))).toEqual(['Call vendor', 'Ship !nope'])
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     await screen.findByRole('dialog', { name: 'Remove 2 converted lines from the note?' })
     const todos = useTodoStore.getState().todos
     expect(todos.find((t) => t.title === 'Call vendor')?.statusId).toBe(50)
@@ -331,22 +337,22 @@ describe('Convert preview', () => {
 
   it('finds the lines again when the note changed before the answer', async () => {
     const { dialog, view, doc } = await openPreview('- a\n- b\nkeep me')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     const prompt = await screen.findByRole('dialog', { name: /Remove 2 converted lines/ })
     // Elsewhere, the note gains a line on top and line `- b` is edited.
     act(() => view.dispatch({ changes: [{ from: 0, insert: 'new top\n' }, { from: 4, to: 7, insert: '- b edited' }] }))
     expect(doc()).toBe('new top\n- a\n- b edited\nkeep me')
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Remove 2 lines' }))
+    fireEvent.click(dlgBtn(prompt, 'Remove 2 lines'))
     expect(doc()).toBe('new top\n- b edited\nkeep me')
   })
 
   it('undoing the create (snackbar) deletes the tasks; the prompt then leaves the note alone', async () => {
     const { dialog, doc } = await openPreview('- a\n- b')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create 2 tasks' }))
+    fireEvent.click(dlgBtn(dialog, 'Create 2 tasks'))
     const prompt = await screen.findByRole('dialog', { name: /Remove 2 converted lines/ })
     await act(async () => { await useUndoStore.getState().undo() })
     expect(titles()).toEqual([])
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Remove 2 lines' }))
+    fireEvent.click(dlgBtn(prompt, 'Remove 2 lines'))
     expect(doc()).toBe('- a\n- b')
   })
 

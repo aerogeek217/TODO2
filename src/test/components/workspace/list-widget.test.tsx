@@ -468,12 +468,13 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
   })
 
   it('the bulk bar acts on the selection through the existing bulk paths', () => {
+    const barBtn = (name: string) => document.querySelector<HTMLButtonElement>(`[data-testid="list-bulk-bar"] button[aria-label="${name}"]`)!
     setup(def())
     clickTitle('all|1')
     clickTitle('all|3', { shiftKey: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(barBtn('Delete'))
     expect(useUIStore.getState().bulkConfirmation).toMatchObject({ action: 'delete', ids: [1, 2, 3] })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    fireEvent.click(barBtn('Clear selection'))
     expect(useUIStore.getState().selectedTodoIds.size).toBe(0)
     expect(screen.queryByTestId('list-bulk-bar')).toBeNull()
   })
@@ -483,11 +484,11 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     setup(def())
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
-    fireEvent.click(within(screen.getByTestId('list-bulk-bar')).getByRole('button', { name: 'Set follow-up' }))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="list-bulk-bar"] button[aria-label="Set follow-up"]')!)
     const popover = screen.getByRole('dialog', { name: 'Follow-up' })
-    const button = within(popover).getByRole('button', { name: 'Pick next follow-up date' })
+    const button = popover.querySelector<HTMLButtonElement>('button[aria-label="Pick next follow-up date"]')!
     await act(async () => { fireEvent.change(button.nextElementSibling as HTMLInputElement, { target: { value: '2026-11-20' } }) })
-    expect(screen.getByRole('dialog', { name: 'Follow-up' })).toBeInTheDocument()
+    expect(document.querySelector('[role="dialog"][aria-label="Follow-up"]')).toBeInTheDocument()
     const next = (id: number) => useTodoStore.getState().todos.find((t) => t.id === id)?.nextFollowupAt
     expect(next(1)).toEqual(new Date(2026, 10, 20))
     expect(next(2)).toEqual(new Date(2026, 10, 20))
@@ -508,20 +509,20 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     setup(def())
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
-    const bar = () => within(screen.getByTestId('list-bulk-bar'))
-    fireEvent.click(bar().getByRole('button', { name: 'Set follow-up' }))
-    let popover = screen.getByRole('dialog', { name: 'Follow-up' })
-    const field = () => within(popover).getByRole('textbox', { name: 'Next follow-up' }) as HTMLInputElement
+    const followBtn = () => document.querySelector<HTMLButtonElement>('[data-testid="list-bulk-bar"] button[aria-label="Set follow-up"]')!
+    fireEvent.click(followBtn())
+    let popover = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')!
+    const field = () => within(popover).getByLabelText('Next follow-up') as HTMLInputElement
     expect(field().value).toBe(formatFollowupDate(inFive, new Date()))
-    fireEvent.click(bar().getByRole('button', { name: 'Set follow-up' }))
+    fireEvent.click(followBtn())
 
     clickTitle('all|3', { shiftKey: true })
-    fireEvent.click(bar().getByRole('button', { name: 'Set follow-up' }))
-    popover = screen.getByRole('dialog', { name: 'Follow-up' })
+    fireEvent.click(followBtn())
+    popover = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')!
     expect(field().value).toBe('')
     expect(field()).toHaveAttribute('placeholder', 'Each task’s own')
     expect(within(popover).getByText(/^Future dates kept · the rest →/)).toBeInTheDocument()
-    await act(async () => { fireEvent.click(within(popover).getByRole('button', { name: 'Mark followed up' })) })
+    await act(async () => { fireEvent.click(Array.from(popover.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Mark followed up')!) })
     const t = (id: number) => useTodoStore.getState().todos.find((x) => x.id === id)!
     const auto = addFollowupInterval(new Date(), { count: 1, unit: 'm' })
     expect(t(1).nextFollowupAt).toEqual(inFive)
@@ -543,10 +544,10 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     setup(def())
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
-    fireEvent.click(within(screen.getByTestId('list-bulk-bar')).getByRole('button', { name: 'Set follow-up' }))
-    const popover = screen.getByRole('dialog', { name: 'Follow-up' })
-    fireEvent.change(within(popover).getByRole('textbox', { name: 'Next follow-up' }), { target: { value: '2w' } })
-    await act(async () => { fireEvent.click(within(popover).getByRole('button', { name: 'Mark followed up' })) })
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="list-bulk-bar"] button[aria-label="Set follow-up"]')!)
+    const popover = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')!
+    fireEvent.change(within(popover).getByLabelText('Next follow-up'), { target: { value: '2w' } })
+    await act(async () => { fireEvent.click(Array.from(popover.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Mark followed up')!) })
     const t = (id: number) => useTodoStore.getState().todos.find((x) => x.id === id)!
     const twoWeeks = addFollowupInterval(new Date(), { count: 2, unit: 'w' })
     for (const id of [1, 2]) {
@@ -558,9 +559,10 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
 
   /** Opens the bulk bar's ⋯ More menu. */
   function openMore() {
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    return screen.getByRole('menu', { name: 'More actions' })
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="list-bulk-bar"] button[aria-label="More"]')!)
+    return document.querySelector<HTMLElement>('[role="menu"][aria-label="More actions"]')!
   }
+  const moreItem = (label: string) => document.querySelector<HTMLButtonElement>(`[role="menu"][aria-label="More actions"] [role^="menuitem"][data-menu-label="${label}"]`)!
 
   it('the bulk bar keeps its button order and puts Mark followed up + Markers under ⋯ More', () => {
     setup(def())
@@ -585,13 +587,13 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
     openMore()
-    const focus = screen.getByRole('menuitemcheckbox', { name: /Focus/ })
+    const focus = moreItem('Focus')
     expect(focus).toHaveAttribute('aria-checked', 'mixed')
     expect(focus).toHaveTextContent('1 of 2')
     await act(async () => { fireEvent.click(focus) })
     expect(useTodoStore.getState().todos.map((t) => t.focus)).toEqual([true, true])
     openMore()
-    const remove = screen.getByRole('menuitemcheckbox', { name: /Focus/ })
+    const remove = moreItem('Focus')
     expect(remove).toHaveAttribute('aria-checked', 'true')
     await act(async () => { fireEvent.click(remove) })
     expect(useTodoStore.getState().todos.map((t) => t.focus)).toEqual([undefined, undefined])
@@ -613,24 +615,24 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     clickTitle('all|2', { shiftKey: true })
 
     openMore()
-    const important = screen.getByRole('menuitemcheckbox', { name: /Important/ })
+    const important = moreItem('Important')
     expect(important).toHaveAttribute('aria-checked', 'mixed')
     await act(async () => { fireEvent.click(important) })
     expect(useTodoStore.getState().todos.map((t) => t.important)).toEqual([true, true])
     openMore()
-    await act(async () => { fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Important/ })) })
+    await act(async () => { fireEvent.click(moreItem('Important')) })
     expect(useTodoStore.getState().todos.map((t) => t.important)).toEqual([undefined, undefined])
 
     // Bob's task is urgent by its due date, not flagged: unchecked, by due date — a click flags both.
     openMore()
-    const urgent = screen.getByRole('menuitemcheckbox', { name: /Urgent/ })
+    const urgent = moreItem('Urgent')
     expect(urgent).toHaveAttribute('aria-checked', 'false')
     expect(urgent).toHaveTextContent('By due date')
     expect(urgent).toHaveAttribute('data-tooltip', '1 of 2 tasks is urgent by its due date, flagged or not.')
     await act(async () => { fireEvent.click(urgent) })
     expect(useTodoStore.getState().todos.map((t) => t.urgent)).toEqual([true, true])
     openMore()
-    await act(async () => { fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Urgent/ })) })
+    await act(async () => { fireEvent.click(moreItem('Urgent')) })
     // Clearing clears the flags only: Bob's due date stays, nothing is asked.
     expect(useTodoStore.getState().todos.map((t) => t.urgent)).toEqual([undefined, undefined])
     expect(useTodoStore.getState().todos[1]!.dueDate).toEqual(tomorrow)
@@ -648,45 +650,47 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
     openMore()
-    const followedUp = screen.getByRole('menuitem', { name: 'Mark followed up' })
+    const followedUp = moreItem('Mark followed up')
     expect(followedUp).not.toHaveTextContent('Today')
     await act(async () => { fireEvent.click(followedUp) })
     expect(useTodoStore.getState().todos.every((t) => t.lastFollowupAt instanceof Date)).toBe(true)
     // The write lands (and its undo snackbar shows) before the test ends, not in a later one.
     await vi.waitFor(() => expect(useUndoStore.getState().snackbar?.description).toMatch(/^Followed up/))
     openMore()
-    expect(screen.getByRole('menuitem', { name: /^Mark followed up/ })).toHaveTextContent('Today')
+    expect(moreItem('Mark followed up')).toHaveTextContent('Today')
   })
+
+  const addTaskBtn = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => /Add task/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
 
   it('a Markers list offers + Add task (new tasks start with those markers)', () => {
     setup(def({}, { markers: [{ values: ['focus'] }, { values: ['important'] }] }))
-    expect(screen.getByRole('button', { name: /Add task/ })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Add task/ }))
+    expect(addTaskBtn()).toBeInTheDocument()
+    fireEvent.click(addTaskBtn()!)
     expect(useUIStore.getState().quickAddDraft?.defaults?.markers).toEqual({ important: true, focus: true })
   })
 
   it('a list of several priorities offers + Add task, seeding none of them (as Status)', () => {
     setup(def({}, { markers: [{ values: ['urgent', 'important'] }] }))
-    fireEvent.click(screen.getByRole('button', { name: /Add task/ }))
+    fireEvent.click(addTaskBtn()!)
     expect(useUIStore.getState().quickAddDraft?.defaults?.markers).toBeUndefined()
   })
 
   it('a list whose only Priority clause is a No offers + Add task (the new task starts without the marker)', () => {
     setup(def({}, { markers: [{ values: ['urgent'], not: true }] }))
-    fireEvent.click(screen.getByRole('button', { name: /Add task/ }))
+    fireEvent.click(addTaskBtn()!)
     expect(useUIStore.getState().quickAddDraft?.defaults?.markers).toEqual({ urgent: false })
   })
 
   it('a list written as an expression offers + Add task; only its top-level chips seed', () => {
     const either = { kind: 'or' as const, items: [{ kind: 'person' as const, id: 1 }, { kind: 'priority' as const, value: 'focus' as const }] }
     setup(def({}, { expression: either }))
-    fireEvent.click(screen.getByRole('button', { name: /Add task/ }))
+    fireEvent.click(addTaskBtn()!)
     const defaults = useUIStore.getState().quickAddDraft?.defaults
     expect(defaults?.personIds).toEqual([])
     expect(defaults?.markers).toBeUndefined()
     cleanup()
     setup(def({}, { expression: { kind: 'and', items: [{ kind: 'status', id: 2 }, either] } }))
-    fireEvent.click(screen.getByRole('button', { name: /Add task/ }))
+    fireEvent.click(addTaskBtn()!)
     expect(useUIStore.getState().quickAddDraft?.defaults).toMatchObject({ statusId: 2, personIds: [] })
   })
 
@@ -746,9 +750,9 @@ describe('ListWidget People group headers', () => {
     const first = document.querySelector('[data-list-group] button[aria-expanded]')!
     const name = first.querySelector('[data-testid="list-group-name"]')!.textContent!
     fireEvent.contextMenu(first)
-    const menu = screen.getByRole('menu', { name: `${name} group` })
+    const menu = document.querySelector<HTMLElement>(`[role="menu"][aria-label="${name} group"]`)!
     expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent)).toEqual(['Copy 4 tasks'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy 4 tasks' }))
+    fireEvent.click(menu.querySelector('[role="menuitem"][data-menu-label="Copy 4 tasks"]')!)
     await vi.waitFor(() => expect(written).toEqual([
       [`== ${name} ==`, '[ ] Alice task @Alice', '[ ] Bob task @Bob', '[ ] Shared task @Alice, @Bob', '[ ] Nobody’s task'].join('\n'),
     ]))
@@ -764,8 +768,8 @@ describe('ListWidget People group headers', () => {
     ])
     // The person menu (Review, a separator, Show tasks · Edit…, a separator, Delete…), then a separator before Copy.
     expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(3)
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show tasks' }))
-    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(menu.querySelector('[role="menuitem"][data-menu-label="Show tasks"]')!)
+    expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(useUIStore.getState().taskDialog).toMatchObject({ title: 'Alice', personId: 1 })
     expect(useUIStore.getState().checkinDialog).toBeNull()
   })
@@ -775,30 +779,30 @@ describe('ListWidget People group headers', () => {
     useWorkspaceStore.setState({ working: layout, saved: layout, layouts: [layout], activeLayoutId: 7 })
     setup(def({ grouping: 'people' }))
     fireEvent.contextMenu(header('person-2'), { clientX: 40, clientY: 60 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Review with Bob' }))
-    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(document.querySelector('[role="menuitem"][data-menu-label="Review with Bob"]')!)
+    expect(document.querySelector('[role="menu"]')).toBeNull()
     await vi.waitFor(() => expect(useListWidgetStore.getState().reviewFilters.rv).toEqual({ expression: { kind: 'person', id: 2 }, showCompleted: false }))
   })
 
   it('Shift+F10 (or the context-menu key) on a header opens the menu from the keyboard', () => {
     setup(def({ grouping: 'people' }))
     fireEvent.keyDown(header('person-2'), { key: 'F10', shiftKey: true })
-    expect(screen.getByRole('menu', { name: 'Bob group' })).toBeInTheDocument()
+    expect(document.querySelector('[role="menu"][aria-label="Bob group"]')).toBeInTheDocument()
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     fireEvent.keyDown(header('person-1'), { key: 'ContextMenu' })
-    expect(screen.getByRole('menu', { name: 'Alice group' })).toBeInTheDocument()
+    expect(document.querySelector('[role="menu"][aria-label="Alice group"]')).toBeInTheDocument()
   })
   it('Unassigned’s header menu holds only Copy (from the pointer or Shift+F10)', async () => {
     const { written } = stubClipboard()
     setup(def({ grouping: 'people' }))
     fireEvent.keyDown(header('unassigned'), { key: 'F10', shiftKey: true })
-    const menu = screen.getByRole('menu', { name: 'Unassigned group' })
+    const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Unassigned group"]')!
     expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent)).toEqual(['Copy 1 task'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy 1 task' }))
+    fireEvent.click(menu.querySelector('[role="menuitem"][data-menu-label="Copy 1 task"]')!)
     await vi.waitFor(() => expect(written).toEqual(['== Unassigned ==\n[ ] Nobody’s task']))
     await vi.waitFor(() => expect(useUndoStore.getState().snackbar).toMatchObject({ notice: true, description: 'Copied 1 task' }))
     fireEvent.contextMenu(header('unassigned'))
-    expect(screen.getByRole('menu', { name: 'Unassigned group' })).toBeInTheDocument()
+    expect(document.querySelector('[role="menu"][aria-label="Unassigned group"]')).toBeInTheDocument()
   })
 
   it('a group menu opened from the keyboard gives the focus back to its header after Copy', async () => {
@@ -806,8 +810,8 @@ describe('ListWidget People group headers', () => {
     setup(def({ grouping: 'people' }))
     header('unassigned').focus()
     fireEvent.keyDown(header('unassigned'), { key: 'F10', shiftKey: true })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy 1 task' }))
-    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(document.querySelector('[role="menuitem"][data-menu-label="Copy 1 task"]')!)
+    expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(header('unassigned'))
     await vi.waitFor(() => expect(useUndoStore.getState().snackbar).toMatchObject({ description: 'Copied 1 task' }))
   })
@@ -819,7 +823,7 @@ describe('ListWidget People group headers', () => {
     clickTitle('person-2|2')
     clickTitle('person-1|3', { ctrlKey: true })
     fireEvent.contextMenu(document.querySelector('[data-row-key="person-2|2"] [data-todo-id]')!)
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy 2 tasks' }))
+    fireEvent.click(document.querySelector('[role="menuitem"][data-menu-label="Copy 2 tasks"]')!)
     await vi.waitFor(() => expect(written).toEqual(['[ ] Shared task @Alice, @Bob\n[ ] Bob task @Bob']))
     await vi.waitFor(() => expect(useUndoStore.getState().snackbar).toMatchObject({ notice: true, description: 'Copied 2 tasks' }))
   })

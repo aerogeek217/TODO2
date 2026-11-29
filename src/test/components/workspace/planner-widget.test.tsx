@@ -47,7 +47,11 @@ function show(host: WidgetFaceHost = {}, tab: PlannerTab = PLANNER) {
 }
 
 const root = () => document.querySelector<HTMLElement>('[data-planner="plan"]')!
-const group = (name: string) => within(root()).getByRole('group', { name })
+const group = (name: string) => root().querySelector<HTMLElement>(`[data-planner-group][aria-label="${name}"]`)!
+const qgroup = (name: string) => root().querySelector<HTMLElement>(`[data-planner-group][aria-label="${name}"]`)
+const stripEl = () => root().querySelector<HTMLElement>('[data-planner-strip]')!
+const btn = (el: ParentNode, name: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+const qbtn = (el: ParentNode, name: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
 const groupNames = () => [...root().querySelectorAll('[data-planner-group]')].map((g) => g.getAttribute('aria-label'))
 const titlesIn = (el: Element) => [...el.querySelectorAll('[data-task-title]')].map((r) => r.getAttribute('data-task-title'))
 const tile = (key: string) => root().querySelector<HTMLButtonElement>(`[data-planner-tile="${key}"]`)!
@@ -84,8 +88,8 @@ describe('the Planner — large', () => {
       .toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
     const trays = root().querySelector<HTMLElement>('[data-planner-pane="trays"]')!
     expect([...trays.querySelectorAll('[data-planner-group]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Unplanned'])
-    expect(within(root()).queryByRole('group', { name: 'Delayed' })).toBeNull()
-    expect(within(root()).queryByRole('button', { name: 'Clear Delayed plans' })).toBeNull()
+    expect(qgroup('Delayed')).toBeNull()
+    expect(qbtn(root(), 'Clear Delayed plans')).toBeNull()
     expect(root().querySelector('[data-planner-clear-delayed]')).toBeNull()
     // A late date sits in Today; deadlines first, then follow-ups, then plans.
     expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
@@ -176,7 +180,7 @@ describe('the Planner — the trays', () => {
     expect(trays).toContainElement(group('Delayed'))
     expect(trays).toContainElement(group('Unplanned'))
     // Between them, the Clear plans button on its rule; its tooltip says what it does.
-    const button = within(root()).getByRole('button', { name: 'Clear Delayed plans' })
+    const button = btn(root(), 'Clear Delayed plans')
     expect([...trays.querySelectorAll('[data-planner-group], [data-planner-clear-delayed]')].map((el) => el.getAttribute('aria-label') ?? 'clear'))
       .toEqual(['Delayed', 'clear', 'Unplanned'])
     expect(button).toHaveTextContent(/^Clear plans$/)
@@ -199,7 +203,7 @@ describe('the Planner — the trays', () => {
   it('the trays stay while the window is shifted', () => {
     useTodoStore.setState({ todos: withTrays() })
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    fireEvent.click(btn(root(), 'Next week'))
     expect(titlesIn(group('Delayed'))).toEqual(['Older missed plan', 'Missed plan'])
     expect(titlesIn(group('Unplanned'))).toEqual(['Someday focus'])
   })
@@ -219,7 +223,7 @@ describe('the Planner — the trays', () => {
     const setPlans = vi.fn(() => Promise.resolve(true))
     useTodoStore.setState({ setPlans })
     const { unmount } = show()
-    fireEvent.click(within(root()).getByRole('button', { name: 'Clear Delayed plans' }))
+    fireEvent.click(btn(root(), 'Clear Delayed plans'))
     // Each as its own Unplan would: its plan cleared — one undo step with the snackbar. The older one has no date: it leaves.
     expect(setPlans).toHaveBeenCalledTimes(1)
     expect(setPlans).toHaveBeenCalledWith([{ id: 41, plan: null }, { id: 40, plan: null }], 'Cleared 2 Delayed plans. 1 of them left the Planner.', true)
@@ -227,7 +231,7 @@ describe('the Planner — the trays', () => {
     // One, back on its due day: nothing leaves.
     useTodoStore.setState({ todos: withTrays().filter((t) => t.id !== 41) })
     show()
-    fireEvent.click(within(root()).getByRole('button', { name: 'Clear Delayed plans' }))
+    fireEvent.click(btn(root(), 'Clear Delayed plans'))
     expect(setPlans).toHaveBeenLastCalledWith([{ id: 40, plan: null }], 'Cleared 1 Delayed plan.', true)
   })
 })
@@ -372,7 +376,7 @@ describe('the Planner — the strip', () => {
 
     it('in a shifted window goes to that window’s day', () => {
       show()
-      fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+      fireEvent.click(btn(root(), 'Next week'))
       const scrollTo = scrollable()
       // Today, then Fri 27 … : Sat 28 is the third group.
       fireEvent.click(tile('2026-11-28'))
@@ -382,8 +386,8 @@ describe('the Planner — the strip', () => {
 
   it('the arrows move the window a week; Today stays, and there is no week before this one', () => {
     show()
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(btn(root(), 'Previous week')).toBeDisabled()
+    fireEvent.click(btn(root(), 'Next week'))
     expect(tileNames()).toEqual([
       // Sun 29: the due date of the task planned for today — a mark, no row.
       'Fri, Nov 27: no tasks', 'Sat, Nov 28: 1 task, 1 due', 'Sun, Nov 29: no tasks, 1 due', 'Mon, Nov 30: no tasks',
@@ -398,14 +402,14 @@ describe('the Planner — the strip', () => {
     expect(titlesIn(group('Sun, Nov 29'))).toEqual([])
     // This week's later days have no group while the window is shifted.
     expect(root()).not.toHaveTextContent('Monday deadline')
-    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+    fireEvent.click(btn(root(), 'Previous week'))
     expect(tile('2026-11-20')).toHaveAttribute('data-today', 'true')
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled()
+    expect(btn(root(), 'Previous week')).toBeDisabled()
   })
 
   it('keeps the window by tab, across a remount (Open larger)', () => {
     const first = show()
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    fireEvent.click(btn(root(), 'Next week'))
     first.unmount()
     show({ forced: 'large' })
     expect(tileNames()[0]).toBe('Fri, Nov 27: no tasks')
@@ -444,9 +448,9 @@ describe('the Planner — its top line, alone in its cell', () => {
 
   it('shifted, the range is the way back to this week', () => {
     alone()
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    fireEvent.click(btn(root(), 'Next week'))
     expect(screen.queryByTestId('planner-range')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Nov 27 – Dec 3. Back to this week' }))
+    fireEvent.click(btn(root(), 'Nov 27 – Dec 3. Back to this week'))
     expect(screen.getByTestId('planner-range')).toHaveTextContent('Nov 20 – 26')
     expect(tile('2026-11-20')).toHaveAttribute('data-today', 'true')
   })
@@ -455,7 +459,7 @@ describe('the Planner — its top line, alone in its cell', () => {
     show()
     expect(screen.queryByTestId('top-line-name')).toBeNull()
     expect(screen.queryByTestId('planner-range')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(btn(root(), 'Next week')).toBeInTheDocument()
   })
 
   it('too narrow for its tiles’ ticks beside the arrows (under 371px), the strip is hidden: the range and arrows sit in the top line', () => {
@@ -468,30 +472,30 @@ describe('the Planner — its top line, alone in its cell', () => {
     alone()
     expect(root().querySelector('[data-planner-strip]')).toBeNull()
     expect(screen.getByTestId('planner-range')).toHaveTextContent('Nov 20 – 26')
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
-    expect(screen.getByRole('button', { name: 'Nov 27 – Dec 3. Back to this week' })).toBeInTheDocument()
+    expect(btn(root(), 'Previous week')).toBeDisabled()
+    fireEvent.click(btn(root(), 'Next week'))
+    expect(btn(root(), 'Nov 27 – Dec 3. Back to this week')).toBeInTheDocument()
   })
 
   it('too short for the strip over Today’s heading and one row (under 165px), the strip is hidden too', () => {
     height = 165
     const { unmount } = alone()
-    expect(root().querySelector('[data-planner-strip]')).toHaveAttribute('data-planner-strip', 'tiles')
+    expect(stripEl()).toHaveAttribute('data-planner-strip', 'tiles')
     unmount()
     height = 164
     alone()
     expect(root().querySelector('[data-planner-strip]')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(btn(root(), 'Next week')).toBeInTheDocument()
   })
 
   it('in a cell of tabs, hidden, the strip is the slim range row: the arrows around the range', () => {
     width = 370
     height = 500
     show()
-    const strip = within(root()).getByRole('group', { name: 'Days' })
+    const strip = stripEl()
     expect(strip).toHaveAttribute('data-planner-strip', 'range')
     expect(strip).toHaveTextContent('Nov 20 – 26')
-    expect(within(strip).getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(btn(strip, 'Next week')).toBeInTheDocument()
   })
 })
 
@@ -507,14 +511,14 @@ describe('the Planner — Today’s foot', () => {
   it('a done task’s title opens it', () => {
     const open = vi.spyOn(useUIStore.getState(), 'openEditPopup')
     show()
-    const title = within(group('Today')).getByRole('button', { name: 'Shipped the report, done today. Open' })
+    const title = btn(group('Today'), 'Shipped the report, done today. Open')
     fireEvent.click(title)
     expect(open).toHaveBeenCalledWith(Number(title.getAttribute('data-planner-done-task')))
   })
 
   it('the count lists today’s tasks in the task dialog, as the top bar’s tally does', () => {
     show()
-    fireEvent.click(within(group('Today')).getByRole('button', { name: '1 done today. Show them' }))
+    fireEvent.click(btn(group('Today'), '1 done today. Show them'))
     const dialog = useUIStore.getState().taskDialog
     expect(dialog?.title).toBe('Done today')
     const shipped = useTodoStore.getState().todos.find((t) => t.title === 'Shipped the report')
@@ -541,7 +545,7 @@ describe('the Planner — Today’s foot', () => {
 
   it('has no Add task row', () => {
     show()
-    expect(within(root()).queryByRole('button', { name: 'Add task' })).toBeNull()
+    expect(qbtn(root(), 'Add task')).toBeNull()
   })
 })
 
@@ -558,7 +562,7 @@ describe('the Planner — a completed row leaves', () => {
     complete(2)
     expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
     expect(leavingOf('Chase legal')).toBe('stay')
-    expect(within(group('Today')).getByRole('checkbox', { name: /Mark incomplete/ })).toBeInTheDocument()
+    expect(group('Today').querySelector('input[type="checkbox"][aria-label^="Mark incomplete"]')).toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(500) })
     expect(leavingOf('Chase legal')).toBe('fold')
     act(() => { vi.advanceTimersByTime(180) })
@@ -656,11 +660,11 @@ describe('the Planner — medium and small', () => {
     width = 260
     show()
     expect(root()).toHaveAttribute('data-planner-face', 'medium')
-    expect(root().querySelector('[data-planner-strip]')).toHaveAttribute('data-planner-strip', 'range')
+    expect(stripEl()).toHaveAttribute('data-planner-strip', 'range')
     expect(root().querySelector('[data-planner-tile]')).toBeNull()
-    expect(within(root()).getByRole('group', { name: 'Days' })).toHaveTextContent('Nov 20 – 26')
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
-    expect(within(root()).getByRole('group', { name: 'Days' })).toHaveTextContent('Nov 27 – Dec 3')
+    expect(stripEl()).toHaveTextContent('Nov 20 – 26')
+    fireEvent.click(btn(root(), 'Next week'))
+    expect(stripEl()).toHaveTextContent('Nov 27 – Dec 3')
   })
 
   it('a small cell shows its name and today’s count', () => {
@@ -739,7 +743,7 @@ describe('the Planner — portrait', () => {
     render(<DndContext><CellControlsContext.Provider value={{ ...controls, tabs: [tab] }}><PlannerWidget tab={tab} /></CellControlsContext.Provider></DndContext>)
   const patch = () => vi.spyOn(useWorkspaceStore.getState(), 'patchTabViewState').mockResolvedValue()
   const dock = () => root().querySelector<HTMLElement>('[data-planner-dock]')
-  const grip = () => within(root()).getByRole('separator', { name: 'Resize the trays' })
+  const grip = () => root().querySelector<HTMLElement>('[role="separator"][aria-label="Resize the trays"]')!
 
   beforeEach(() => {
     width = 400
@@ -756,7 +760,7 @@ describe('the Planner — portrait', () => {
       .toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
     const trays = dock()!.querySelector('[data-planner-pane="trays"]')!
     expect([...trays.querySelectorAll('[data-planner-group]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Delayed', 'Unplanned'])
-    expect(within(trays as HTMLElement).getByRole('button', { name: 'Clear Delayed plans' })).toBeInTheDocument()
+    expect(btn(trays, 'Clear Delayed plans')).toBeInTheDocument()
     expect(dock()!.style.height).toBe('38%')
     expect(grip()).toHaveAttribute('aria-valuenow', '38')
   })
@@ -778,10 +782,10 @@ describe('the Planner — portrait', () => {
 
   it('alone in its cell, the week arrows sit in the top line and the strip is all tiles', () => {
     alone()
-    const strip = within(root()).getByRole('group', { name: 'Days' })
+    const strip = stripEl()
     expect(strip).toHaveAttribute('data-planner-strip-arrows', 'top-line')
-    expect(within(strip).queryByRole('button', { name: 'Next week' })).toBeNull()
-    fireEvent.click(within(root()).getByRole('button', { name: 'Next week' }))
+    expect(qbtn(strip, 'Next week')).toBeNull()
+    fireEvent.click(btn(root(), 'Next week'))
     expect(root()).toHaveTextContent('Nov 27 – Dec 3')
   })
 
@@ -795,14 +799,14 @@ describe('the Planner — portrait', () => {
     alone()
     expect(root().querySelector('[data-planner-layout="stack"]')).not.toBeNull()
     expect(root().querySelector('[data-planner-strip]')).toBeNull()
-    expect(within(root()).getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(btn(root(), 'Next week')).toBeInTheDocument()
   })
 
   it('in a cell of tabs (no top line), the arrows stay on the strip', () => {
     show()
-    const strip = within(root()).getByRole('group', { name: 'Days' })
+    const strip = stripEl()
     expect(strip).not.toHaveAttribute('data-planner-strip-arrows')
-    expect(within(strip).getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(btn(strip, 'Next week')).toBeInTheDocument()
   })
 
   it('the arrow keys on the grip step the share 16px, each step saved as view state', () => {
@@ -834,14 +838,14 @@ describe('the Planner — portrait', () => {
   it('the chevron folds the dock; folded, it is one bar that unfolds on a click', () => {
     const spy = patch()
     const { unmount } = show()
-    fireEvent.click(within(root()).getByRole('button', { name: 'Fold the trays' }))
+    fireEvent.click(btn(root(), 'Fold the trays'))
     expect(spy).toHaveBeenCalledWith('plan', 'planner', { dockFolded: true })
     unmount()
 
     show({}, { ...PLANNER, viewState: { dockFolded: true } })
     expect(dock()).toBeNull()
     expect(root().querySelector('[data-planner-group="unplanned"]')).toBeNull()
-    const bar = within(root()).getByRole('button', { name: 'Show the trays: Delayed 1, Unplanned 1' })
+    const bar = btn(root(), 'Show the trays: Delayed 1, Unplanned 1')
     expect(bar).toHaveAttribute('aria-expanded', 'false')
     expect(bar).toHaveTextContent('Delayed1·Unplanned1')
     fireEvent.click(bar)
@@ -851,6 +855,6 @@ describe('the Planner — portrait', () => {
   it('folded with Delayed empty, the bar names Unplanned alone', () => {
     useTodoStore.setState({ todos: TODOS() })
     show({}, { ...PLANNER, viewState: { dockFolded: true } })
-    expect(within(root()).getByRole('button', { name: 'Show the trays: Unplanned 1' })).toHaveTextContent('Unplanned1')
+    expect(btn(root(), 'Show the trays: Unplanned 1')).toHaveTextContent('Unplanned1')
   })
 })

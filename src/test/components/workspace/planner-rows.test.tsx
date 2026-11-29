@@ -231,14 +231,16 @@ describe('the tag after the title', () => {
   describe('a conflict’s tag opens its fixes', () => {
     const open = (title: string) => {
       fireEvent.click(tagOf(title)!)
-      return screen.getByRole('menu', { name: 'Fix the plan' })
+      return document.querySelector<HTMLElement>('[role="menu"][aria-label="Fix the plan"]')!
     }
-    const items = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((i) => i.getAttribute('data-menu-label'))
+    const items = (menu: HTMLElement) => [...menu.querySelectorAll('[role="menuitem"]')].map((i) => i.getAttribute('data-menu-label'))
+    const menuItem = (menu: HTMLElement, label: string) => menu.querySelector<HTMLButtonElement>(`[role="menuitem"][data-menu-label="${label}"]`)!
 
     it('lists Move due date to the planned day, then Plan for the due date’s day', () => {
       show()
       expect(tagOf('Past its due date')).toHaveAttribute('aria-expanded', 'false')
       const menu = open('Past its due date')
+      expect(menu).toBeInTheDocument()
       expect(tagOf('Past its due date')).toHaveAttribute('aria-expanded', 'true')
       expect(items(menu)).toEqual(['Move due date to Tue, Nov 24', 'Plan for Mon, Nov 23'])
     })
@@ -259,18 +261,18 @@ describe('the tag after the title', () => {
       const { update, setPlan } = watch()
       const openEdit = vi.fn()
       show()
-      fireEvent.click(within(open('Past its due date')).getByRole('menuitem', { name: 'Move due date to Tue, Nov 24' }))
+      fireEvent.click(menuItem(open('Past its due date'), 'Move due date to Tue, Nov 24'))
       expect(update).toHaveBeenCalledTimes(1)
       expect(update).toHaveBeenCalledWith(5, { dueDate: day(4), doDate: undefined })
       expect(setPlan).not.toHaveBeenCalled()
       expect(openEdit).not.toHaveBeenCalled()
-      expect(screen.queryByRole('menu', { name: 'Fix the plan' })).toBeNull()
+      expect(document.querySelector('[role="menu"][aria-label="Fix the plan"]')).toBeNull()
     })
 
     it('Plan for … moves the plan and no date', () => {
       const { update, setPlan } = watch()
       show()
-      fireEvent.click(within(open('Past its follow-up')).getByRole('menuitem', { name: 'Plan for Tue, Nov 24' }))
+      fireEvent.click(menuItem(open('Past its follow-up'), 'Plan for Tue, Nov 24'))
       // Tue 24 is the day its follow-up puts it: planned there outright.
       expect(setPlan).toHaveBeenCalledWith([7], { day: day(4) })
       expect(update).not.toHaveBeenCalled()
@@ -282,7 +284,7 @@ describe('the tag after the title', () => {
       tag.focus()
       const menu = open('Past its due date')
       fireEvent.keyDown(menu, { key: 'Escape' })
-      expect(screen.queryByRole('menu', { name: 'Fix the plan' })).toBeNull()
+      expect(document.querySelector('[role="menu"][aria-label="Fix the plan"]')).toBeNull()
       expect(document.activeElement).toBe(tag)
     })
   })
@@ -408,7 +410,9 @@ describe('the hover buttons', () => {
   it('Snooze plans the row for the next day; Unplan clears its plan, Remove too, saying so — and none opens the task', () => {
     const { setPlan, update } = watch()
     show()
-    const press = (title: string, name: string) => fireEvent.click(within(rowOf(title)).getByRole('button', { name }))
+    const press = (title: string, name: string) => fireEvent.click(
+      Array.from(rowOf(title).querySelectorAll<HTMLButtonElement>('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === name)!,
+    )
     press('Due today', 'Snooze')
     expect(setPlan).toHaveBeenLastCalledWith([1], { day: day(1) })
     // From Mon 23 to Tue 24.
@@ -460,7 +464,8 @@ describe('the focus follows a row moved from the keyboard', () => {
     return setPlan
   }
   const groupOf = (title: string) => rowOf(title).closest('[data-planner-group]')?.getAttribute('aria-label')
-  const button = (title: string, name: string) => within(rowOf(title)).getByRole('button', { name })
+  const button = (title: string, name: string) =>
+    Array.from(rowOf(title).querySelectorAll<HTMLButtonElement>('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === name)!
   /** A press of Enter or Space on the focused button: a click that counts no pointer press. */
   const keyPress = (el: HTMLElement) => { el.focus(); fireEvent.click(el, { detail: 0 }) }
 
@@ -594,10 +599,10 @@ describe('Reset plan', () => {
   }
   const alone = () => render(<DndContext><CellControlsContext.Provider value={controls}><PlannerWidget tab={PLANNER} /></CellControlsContext.Provider></DndContext>)
   const openMenu = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Reset plan' }))
-    return screen.getByRole('menu', { name: 'Reset plan' })
+    fireEvent.click(root().querySelector<HTMLButtonElement>('button[aria-label="Reset plan"]')!)
+    return document.querySelector<HTMLElement>('[role="menu"][aria-label="Reset plan"]')!
   }
-  const rows = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((i) => [i.getAttribute('data-menu-label'), i.textContent?.replace(i.getAttribute('data-menu-label') ?? '', ''), (i as HTMLButtonElement).disabled])
+  const rows = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((i) => [i.getAttribute('data-menu-label'), i.textContent?.replace(i.getAttribute('data-menu-label') ?? '', ''), i.disabled])
 
   it('is in the top line of a Planner alone in its cell: an icon and the words, opening its three choices with their counts', () => {
     alone()
@@ -622,11 +627,11 @@ describe('Reset plan', () => {
   it('each choice asks, then clears those tasks’ plans in one write, one undo step with the snackbar — and no date', async () => {
     const { setPlan, update, askConfirmation } = watch()
     alone()
-    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: /^This week/ }))
+    fireEvent.click(openMenu().querySelector<HTMLButtonElement>('[role="menuitem"][data-menu-label="This week"]')!)
     await waitFor(() => expect(setPlan).toHaveBeenLastCalledWith([2, 4, 5, 6, 7, 8], null, 'Reset plan: this week', true))
-    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: /^Today only/ }))
+    fireEvent.click(openMenu().querySelector<HTMLButtonElement>('[role="menuitem"][data-menu-label="Today only"]')!)
     await waitFor(() => expect(setPlan).toHaveBeenLastCalledWith([2], null, 'Reset plan: today', true))
-    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: /^Delayed/ }))
+    fireEvent.click(openMenu().querySelector<HTMLButtonElement>('[role="menuitem"][data-menu-label="Delayed"]')!)
     await waitFor(() => expect(setPlan).toHaveBeenLastCalledWith([8], null, 'Reset plan: Delayed', true))
     expect(askConfirmation).toHaveBeenCalledTimes(3)
     expect(setPlan).toHaveBeenCalledTimes(3)
@@ -643,17 +648,17 @@ describe('Reset plan', () => {
     const { setPlan } = watch()
     alone()
     expect(rows(openMenu())).toEqual([['This week', '1', false], ['Today only', '0', true], ['Delayed', '0', true]])
-    fireEvent.keyDown(screen.getByRole('menu', { name: 'Reset plan' }), { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    fireEvent.keyDown(document.querySelector('[role="menu"][aria-label="Reset plan"]')!, { key: 'Escape' })
+    fireEvent.click(root().querySelector<HTMLButtonElement>('button[aria-label="Next week"]')!)
     // Fri 27 … Thu Dec 3: the task planned there, not tomorrow's.
     expect(rows(openMenu())).toEqual([['Nov 27 – Dec 3', '1', false], ['Today only', '0', true], ['Delayed', '0', true]])
     const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
     const submenu = result.current[2]?.kind === 'item' ? result.current[2].children ?? [] : []
     expect(submenu.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Nov 27 – Dec 3', 'Today only', 'Delayed'])
-    fireEvent.click(within(screen.getByRole('menu', { name: 'Reset plan' })).getByRole('menuitem', { name: /^Nov 27 – Dec 3/ }))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[role="menu"][aria-label="Reset plan"] [role="menuitem"][data-menu-label="Nov 27 – Dec 3"]')!)
     await waitFor(() => expect(setPlan).toHaveBeenCalledWith([2], null, 'Reset plan: Nov 27 – Dec 3', true))
     // Back on this week it is This week again.
-    fireEvent.click(screen.getByRole('button', { name: 'Nov 27 – Dec 3. Back to this week' }))
+    fireEvent.click(root().querySelector<HTMLButtonElement>('button[aria-label="Nov 27 – Dec 3. Back to this week"]')!)
     expect(rows(openMenu())[0]).toEqual(['This week', '1', false])
   })
 

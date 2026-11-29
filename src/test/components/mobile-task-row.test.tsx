@@ -10,25 +10,10 @@ import { useStatusUpdateStore } from '../../stores/status-update-store'
 import { makeTodo, makePerson } from '../helpers'
 import { escapeRegExp } from '../helpers/escape-reg-exp'
 
-const mockToggleComplete = vi.fn()
-const mockRemove = vi.fn()
-const mockSetFocus = vi.fn()
-const mockMarkFollowedUp = vi.fn()
-vi.mock('../../hooks/use-bulk-actions', () => ({
-  useBulkActions: () => ({
-    toggleComplete: mockToggleComplete,
-    remove: mockRemove,
-    setFocus: mockSetFocus,
-    markFollowedUp: mockMarkFollowedUp,
-    setFollowup: vi.fn(),
-    setDeadline: vi.fn(),
-    setStatus: vi.fn(),
-    quickAssignPerson: vi.fn(),
-    quickUnassignPerson: vi.fn(),
-    quickAssignTag: vi.fn(),
-    quickUnassignTag: vi.fn(),
-  }),
-}))
+let mockToggleComplete: ReturnType<typeof vi.spyOn>
+let mockRemove: ReturnType<typeof vi.spyOn>
+let mockSetFocus: ReturnType<typeof vi.spyOn>
+let mockMarkFollowedUp: ReturnType<typeof vi.spyOn>
 
 /** The row is the element with data-todo-id (avoids matching child buttons) */
 function getRow(): HTMLElement {
@@ -58,10 +43,15 @@ describe('MobileTaskRow', () => {
     vi.clearAllMocks()
     // Some tests seed tag assignments for todo 1; no test may inherit them.
     useTagStore.setState(useTagStore.getInitialState(), true)
+    mockToggleComplete = vi.spyOn(useTodoStore.getState(), 'toggleComplete').mockResolvedValue()
+    mockSetFocus = vi.spyOn(useTodoStore.getState(), 'bulkSetFocus').mockResolvedValue()
+    mockMarkFollowedUp = vi.spyOn(useTodoStore.getState(), 'markFollowedUp').mockResolvedValue()
+    mockRemove = vi.spyOn(useUIStore.getState(), 'showBulkConfirmation').mockImplementation(() => {})
   })
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -348,17 +338,17 @@ describe('MobileTaskRow', () => {
       expect(onOpenDetail).toHaveBeenCalledWith(9)
     })
 
-    it('the Focus item and Mark followed up target the row’s task; Delete routes through bulk.remove', () => {
+    it('the Focus item and Mark followed up target the row’s task; Delete routes through bulk.remove', async () => {
       render(<MobileTaskRow todo={makeTodo({ id: 42, title: 'Foo' })} />)
       longPress()
       fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Focus' }))
-      expect(mockSetFocus).toHaveBeenCalledWith(42, true)
+      expect(mockSetFocus).toHaveBeenCalledWith([42], true)
       longPress()
       fireEvent.click(screen.getByRole('menuitem', { name: /^Mark followed up/ }))
-      expect(mockMarkFollowedUp).toHaveBeenCalledWith(42)
+      await vi.waitFor(() => expect(mockMarkFollowedUp).toHaveBeenCalledWith([42], {}))
       longPress()
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
-      expect(mockRemove).toHaveBeenCalledWith(42)
+      expect(mockRemove).toHaveBeenCalledWith('delete', [42])
     })
 
     it('Assign people… and Add tag… open their pickers at the row', () => {

@@ -70,7 +70,10 @@ export async function saveOrReport<T>(write: () => Promise<T>, fallback: T, labe
  * Runs a store write — its state change and its database write — so that
  * loads overlapping it read again once it has settled.
  */
+let writeStartedSinceReset = false
+
 export function trackWrite<T>(write: () => Promise<T>): Promise<T> {
+  writeStartedSinceReset = true
   writesStarted++
   const p = write()
   writesInFlight.add(p)
@@ -106,13 +109,14 @@ export async function readFresh<T>(fetcher: () => Promise<T>): Promise<T> {
 export async function settleWrites(): Promise<void> {
   while (writesInFlight.size > 0) await Promise.allSettled([...writesInFlight])
 }
-registerModuleSettle(settleWrites)
+registerModuleSettle(settleWrites, () => writeStartedSinceReset || writesInFlight.size > 0)
 
 /**
  * Test hook: forgets writes still in flight — only those that never settled
  * (`settleWrites` ran after the test), e.g. under a test's fake timers.
  */
 function resetWriteTracking(): void {
+  writeStartedSinceReset = false
   writesInFlight.clear()
 }
 registerModuleReset(resetWriteTracking)
