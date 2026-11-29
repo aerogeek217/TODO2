@@ -224,6 +224,33 @@ describe('validateImportData', () => {
     expect(ok.ok).toBe(true)
   })
 
+  it('drops a repeated todoPeople or todoTags pair with a warning, keeping the first', () => {
+    const people = validateImportData(validData({
+      todoPeople: [{ id: 1, todoId: 1, personId: 2 }, { id: 2, todoId: 1, personId: 3 }, { id: 3, todoId: 1, personId: 2 }],
+    }))
+    expect(people.ok).toBe(true)
+    if (!people.ok) return
+    expect(people.data.todoPeople.map((r) => r.id)).toEqual([1, 2])
+    expect(people.warnings).toContain('Dropped 1 repeated person assignment (the same person on the same task twice)')
+
+    const tags = validateImportData(validData({
+      todoTags: [{ id: 1, todoId: 3, tagId: 4 }, { id: 2, todoId: 3, tagId: 4 }, { id: 3, todoId: 3, tagId: 4 }],
+    }))
+    expect(tags.ok).toBe(true)
+    if (!tags.ok) return
+    expect(tags.data.todoTags.map((r) => r.id)).toEqual([1])
+    expect(tags.warnings).toContain('Dropped 2 repeated tag assignments (the same tag on the same task twice)')
+  })
+
+  it('rejects a duplicate listOrders pair', () => {
+    expect(validateImportData(validData({
+      listOrders: [{ listDefinitionId: 5, todoId: 6, rank: 1 }, { listDefinitionId: 5, todoId: 6, rank: 2 }],
+    }))).toEqual({
+      ok: false,
+      error: 'Invalid "listOrders" record at index 1: duplicate list + task pair (same as index 0)',
+    })
+  })
+
   it('accepts an optional completedAt and rejects a malformed one', () => {
     const iso = '2026-10-01T09:30:00.000Z'
     const ok = validateImportData(validData({ todos: [makeTodo({ isCompleted: true, completedAt: iso })] }))

@@ -30,12 +30,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const section = () => screen.getByRole('region', { name: /Status updates/ })
+const section = () => document.querySelector<HTMLElement>('[data-status-updates]')!
 /** The add line, last in the section. */
-const addField = () => screen.getByRole('textbox', { name: 'New status update' }) as HTMLInputElement
+const addField = () => document.querySelector<HTMLInputElement>('input[aria-label="New status update"]')!
 /** The entries' lines as shown, oldest first (`MM/DD text`). */
-const shownLines = () => within(section()).queryAllByRole('listitem')
-  .filter((li) => li.hasAttribute('data-status-update'))
+const shownLines = () => Array.from(section().querySelectorAll('li[data-status-update]'))
   .map((li) => li.textContent ?? '')
 
 /** Types `text` in the add line and adds it (⏎); with `day`, then sets the new entry's day by editing it. */
@@ -43,9 +42,9 @@ function addUpdate(text: string, day?: string) {
   fireEvent.change(addField(), { target: { value: text } })
   fireEvent.keyDown(addField(), { key: 'Enter' })
   if (day === undefined) return
-  fireEvent.click(screen.getByRole('button', { name: `Edit status update: ${formatDateNumeric(today())} ${text}` }))
-  fireEvent.change(screen.getByRole('textbox', { name: 'Status update’s day' }), { target: { value: day } })
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Status update' }), { key: 'Enter' })
+  fireEvent.click(document.querySelector<HTMLButtonElement>(`button[aria-label="Edit status update: ${formatDateNumeric(today())} ${text}"]`)!)
+  fireEvent.change(document.querySelector<HTMLInputElement>('input[aria-label="Status update’s day"]')!, { target: { value: day } })
+  fireEvent.keyDown(document.querySelector<HTMLInputElement>('input[aria-label="Status update"]')!, { key: 'Enter' })
 }
 
 async function openStored(updates: { daysAgo: number; text: string }[] = []) {

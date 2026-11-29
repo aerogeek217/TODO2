@@ -64,7 +64,7 @@ The follow-up fields are the footer's (`TaskFollowupFields`): `Last [date] · Ne
 
 - A task delete takes its entries, and its undo brings them back.
 - Duplicate copies them.
-- They travel with exports, backups, the sync file, task archives and the append import.
+- They travel with exports, browser and folder backups, task archives and the append import.
 - The audit deletes orphans.
 
 ## Subtasks
@@ -148,7 +148,7 @@ The task menu offers **Add subtask…** and **Make subtask of…**. The checklis
 ### Rows written whole
 
 - `addRows(rows)` writes rows with no undo step: a duplicate's copies, the new-task editor's pending rows, a task draft's (a note's indented lines among them). The task's create step covers them, and its undo reads them from the database.
-- It is the one choke point for whole rows. Each text goes through `statusUpdateText` or `subtaskTitle` as `add`'s does, and a row left with none is not written: one such row would make every export, backup and the sync file unimportable.
+- It is the one choke point for whole rows. Each text goes through `statusUpdateText` or `subtaskTitle` as `add`'s does, and a row left with none is not written: one such row would make exports and backups unimportable.
 - `forgetTodos(ids)` and `restoreRows(rows)` are the todo store's delete and its undo.
 - `addRows` and `restoreRows` stamp nothing.
 
@@ -176,5 +176,5 @@ Note lines convert to tasks three ways: the toolbar's **Convert**, Alt+T, or the
 
 - Check-in messages list a task's open subtasks under it for context. They are never read back ([Check-ins](check-ins.md)).
 - The Markdown export and Copy write indented `- [ ]` / `- [x]` lines under the task.
-- The checklist travels with exports, backups, the sync file, task archives and the append import.
+- The checklist travels with exports, browser and folder backups, task archives and the append import.
 - The audit deletes orphans.

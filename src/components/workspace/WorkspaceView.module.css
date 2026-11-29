@@ -74,6 +74,61 @@
   color: var(--color-text-muted);
 }
 
+.emptyOnboarding {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-muted);
+}
+
+.emptyOnboardingText {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-secondary);
+}
+
+.emptyOnboardingActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.onboardingPrimary,
+.onboardingDismiss {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.onboardingPrimary {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.onboardingPrimary:hover {
+  background: var(--color-accent-dim);
+}
+
+.onboardingDismiss {
+  background: var(--color-tint-8);
+  color: var(--color-text-secondary);
+}
+
+.onboardingDismiss:hover {
+  background: var(--color-tint-12);
+  color: var(--color-text-primary);
+}
+
 .tiles {
   display: flex;
   flex-wrap: wrap;

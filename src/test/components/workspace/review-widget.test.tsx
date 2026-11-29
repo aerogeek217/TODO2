@@ -116,8 +116,13 @@ function renderAlone(face: WidgetFace, tab: ReviewTab = reviewTab()) {
   )
 }
 
-const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Review filter' })
-const options = () => screen.getAllByRole('option').map((o) => o.textContent)
+const field = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Review filter"]')!
+const options = () => [...document.querySelectorAll('[role="listbox"] [role="option"]')].map((o) => o.textContent)
+const optionMatching = (re: RegExp) => [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')].find((o) => re.test(o.textContent ?? ''))!
+const clearBtn = () => document.querySelector<HTMLButtonElement>('button[aria-label="Clear the review filter"]')!
+const btnStarting = (prefix: string) =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '').startsWith(prefix))!
+const skipBtn = () => btnStarting('Skip')
 const rowIds = () => [...document.querySelectorAll('[data-review-row]')].map((r) => r.getAttribute('data-review-row'))
 const type = (text: string) => fireEvent.change(field(), { target: { value: text, selectionStart: text.length } })
 
@@ -162,24 +167,24 @@ describe('the Review widget: its field', () => {
   it('a click on a row adds it; picks combine as chips do: a second person joins with or, a tag narrows both', () => {
     renderAt('large')
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /Aisha/ }))
+    fireEvent.mouseDown(optionMatching(/Aisha/))
     expect(field()).toHaveValue('@Aisha ')
     expect(stored()).toEqual({ expression: person(1), showCompleted: false })
-    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.querySelector('[role="listbox"]')).toBeNull()
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /Ben/ }))
+    fireEvent.mouseDown(optionMatching(/Ben/))
     expect(field()).toHaveValue('@Aisha or @Ben ')
     expect(stored()?.expression).toEqual({ kind: 'or', items: [person(1), person(2)] })
     expect(rowIds().sort()).toEqual(['1', '2', '3', '4'])
     // The third pick, a tag: (Aisha or Ben) and legal — not Aisha, or Ben's legal tasks (F1).
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /legal/ }))
+    fireEvent.mouseDown(optionMatching(/legal/))
     expect(field()).toHaveValue('(@Aisha or @Ben) and #legal ')
     expect(stored()?.expression).toEqual({ kind: 'and', items: [{ kind: 'or', items: [person(1), person(2)] }, { kind: 'tag', id: 1 }] })
     expect(rowIds().sort()).toEqual(['1', '4'])
     // A second tag joins the first: (Aisha or Ben) and (legal or q4).
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /q4/ }))
+    fireEvent.mouseDown(optionMatching(/q4/))
     expect(field()).toHaveValue('(@Aisha or @Ben) and (#legal or #q4) ')
     expect(rowIds().sort()).toEqual(['1', '2', '4'])
   })
@@ -233,10 +238,10 @@ describe('the Review widget: its field', () => {
     expect(field()).toHaveAttribute('placeholder', 'Who or what to review…')
     fireEvent.blur(field())
     expect(stored()?.expression).toEqual({ kind: 'and', items: [] })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the review filter' }))
+    fireEvent.click(clearBtn())
     expect(stored()).toBeUndefined()
     expect(screen.getByTestId('review-empty')).toHaveTextContent('Pick who or what to review')
-    expect(screen.getByRole('button', { name: 'Clear the review filter' })).toBeDisabled()
+    expect(clearBtn()).toBeDisabled()
   })
 
   it('bare letters match people, tags and statuses at once; ⏎ takes the first', () => {
@@ -277,7 +282,7 @@ describe('the Review widget: its field', () => {
   it('× clears the field and the filter', () => {
     renderAt('medium')
     setFilter(person(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the review filter' }))
+    fireEvent.click(clearBtn())
     expect(field()).toHaveValue('')
     expect(stored()).toBeUndefined()
     expect(screen.getByTestId('review-empty')).toHaveTextContent('Pick who or what to review')
@@ -292,9 +297,9 @@ describe('the Review widget: its field', () => {
   it('the filter is temporary: nothing is written to the layout — no config, no view state', () => {
     renderAt('medium')
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /Aisha/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the review filter' }))
+    fireEvent.mouseDown(optionMatching(/Aisha/))
+    fireEvent.click(skipBtn())
+    fireEvent.click(clearBtn())
     expect(patchConfig).not.toHaveBeenCalled()
     expect(patchView).not.toHaveBeenCalled()
   })
@@ -371,7 +376,7 @@ describe('the Review widget: the progress and its faces', () => {
     unmount()
     renderAlone('large')
     expect(document.querySelector('[data-review-widget]')).not.toHaveTextContent(/\d+ of \d+/)
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    for (let i = 0; i < 3; i++) fireEvent.click(skipBtn())
     expect(screen.getByTestId('review-widget-progress')).toHaveTextContent(/^All 3 reviewed · 1 followed up$/)
   })
 
@@ -491,16 +496,16 @@ describe('the Review widget: the progress and its faces', () => {
     expect(screen.getByTestId('review-field-pills').textContent).toBe('(@Aisha or @Ben) and not /urgent')
     expect(document.querySelector('[data-review-pill="/urgent"]')).toHaveAttribute('data-tint', 'urgent')
     // The `not` goes with its term; a group left with one term loses its parentheses.
-    fireEvent.click(screen.getByRole('button', { name: 'Remove /urgent' }))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Remove /urgent"]')!)
     expect(useListWidgetStore.getState().reviewFilters.rv?.expression).toEqual({ kind: 'or', items: [person(1), person(2)] })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove @Aisha' }))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Remove @Aisha"]')!)
     expect(useListWidgetStore.getState().reviewFilters.rv?.expression).toEqual(person(2))
     expect(pills()).toEqual(['@Ben'])
     // Focused, the field is its text: no pills.
-    fireEvent.focus(screen.getByRole('textbox', { name: 'Review filter' }))
+    fireEvent.focus(field())
     expect(pills()).toEqual([])
-    fireEvent.blur(screen.getByRole('textbox', { name: 'Review filter' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove @Ben' }))
+    fireEvent.blur(field())
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Remove @Ben"]')!)
     expect(useListWidgetStore.getState().reviewFilters.rv).toBeUndefined()
   })
 
@@ -525,7 +530,7 @@ describe('the Review widget: the queue and where it stands', () => {
     renderAt('medium', reviewTab({ viewState: { sort: 'queue' } }))
     setFilter(person(1))
     const session = reviewWidgetSession('rv')
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
     expect(screen.getByTestId('review-card-title')).toHaveValue('Q4 headcount plan')
     act(() => {
       usePersonStore.setState({ assignedPeopleMap: new Map([[1, [aisha]], [2, [ben]], [3, [ben]], [4, [ben]]]) })
@@ -533,7 +538,7 @@ describe('the Review widget: the queue and where it stands', () => {
     expect(screen.getByTestId('review-card-title')).toHaveValue('Q4 headcount plan')
     expect(session.getState().order).toEqual([1, 2])
     expect(session.getState().index).toBe(1)
-    fireEvent.click(screen.getByRole('button', { name: /^Back/ }))
+    fireEvent.click(btnStarting('Back'))
     expect(screen.getByTestId('review-card-title')).toHaveValue('Vendor contract renewal')
     expect(session.getState().order).toEqual([1])
   })
@@ -541,7 +546,7 @@ describe('the Review widget: the queue and where it stands', () => {
   it('the place and the – marks last as long as the filter: cleared, the next review starts over', () => {
     renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
     setFilter(person(1))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
     expect(reviewWidgetSession('rv').getState().marks).toEqual({ 1: 'skipped' })
     setFilter(null)
     expect(reviewWidgetSession('rv').getState().marks).toEqual({})
@@ -555,8 +560,8 @@ describe('the Review widget: the queue and where it stands', () => {
   it('a different filter (a jump onto a review in progress) starts over: the first card, no – marks (F2)', () => {
     renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
     setFilter(person(1))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
+    fireEvent.click(skipBtn())
     expect(screen.getByTestId('review-card-title')).toHaveValue('Onboarding checklist')
     // Review #legal tasks: tasks 1 and 4 — task 1 was skipped under the old filter, task 3 was its card.
     setFilter({ kind: 'tag', id: 1 })
@@ -565,7 +570,7 @@ describe('the Review widget: the queue and where it stands', () => {
     expect(screen.getByTestId('review-card-title')).toHaveValue('Vendor contract renewal')
     expect(document.querySelector('[data-review-row="1"]')).not.toHaveAttribute('data-mark')
     // Ben's tasks share task 3 with the first review: still from the top.
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
     setFilter(person(2))
     expect(reviewWidgetSession('rv').getState()).toMatchObject({ order: [3, 4], index: 0, marks: {} })
   })
@@ -573,7 +578,7 @@ describe('the Review widget: the queue and where it stands', () => {
   it('the same filter sent again resumes where it stood, with its – marks; text typed for a task stays (F2)', () => {
     renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
     setFilter(person(1))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
     act(() => reviewWidgetSession('rv').getState().setDraft(2, 'Waiting on legal'))
     // Review with Aisha, again: a new filter object, the same filter.
     setFilter(person(1))
@@ -585,7 +590,7 @@ describe('the Review widget: the queue and where it stands', () => {
   it('a review closed and opened again (the popup review) resumes under the same filter and starts over under another (F2)', () => {
     const first = renderAt('medium', reviewTab({ viewState: { sort: 'queue' } }))
     setFilter(person(1))
-    fireEvent.click(screen.getByRole('button', { name: /^Skip/ }))
+    fireEvent.click(skipBtn())
     first.unmount()
     renderAt('medium', reviewTab({ viewState: { sort: 'queue' } }))
     expect(screen.getByTestId('review-card-title')).toHaveValue('Q4 headcount plan')
@@ -789,10 +794,10 @@ describe('the Review widget: sweeps and the footer', () => {
     seedSweeps()
     renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
     fireEvent.click(field())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /Slipping/ }))
+    fireEvent.mouseDown(optionMatching(/Slipping/))
     expect(field()).toHaveValue('(due soon or followup soon) and stale ')
     expect(stored()).toEqual(REVIEW_SWEEPS.find((s) => s.id === 'slipping')?.filter)
-    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.querySelector('[role="listbox"]')).toBeNull()
     expect(rowIds()).toEqual(['2'])
     // The Neglect map's Forgotten, as its Review sends it; Needs attention and No person in the field's words.
     for (const [name, text] of [
@@ -803,7 +808,7 @@ describe('the Review widget: sweeps and the footer', () => {
       act(() => useListWidgetStore.getState().setReviewFilter('rv', null))
       type('')
       fireEvent.click(field())
-      fireEvent.mouseDown(screen.getByRole('option', { name }))
+      fireEvent.mouseDown(optionMatching(name))
       expect(field()).toHaveValue(text)
     }
     expect(rowIds()).toEqual(['3', '6'])

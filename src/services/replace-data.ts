@@ -12,8 +12,7 @@ import { refreshAllStores, refreshTaskStores } from './refresh-all'
 
 /**
  * The one way the app's data is replaced underneath the stores — a Settings
- * import, a backup restore, the audit's cleanup, the sync file's data loaded
- * over this browser's (`file-storage`), an append import. `replaceData` owns
+ * import, a backup restore, the audit's cleanup, or an append import. `replaceData` owns
  * every step, in order:
  *
  * 1. hold the note store's saves (`holdForDataReplace`): text typed just
@@ -36,7 +35,7 @@ import { refreshAllStores, refreshTaskStores } from './refresh-all'
  */
 
 /** What replaced the data; `onDataReplaced` listeners get it. */
-type DataReplaceSource = 'import' | 'backup-restore' | 'audit-cleanup' | 'sync-file' | 'append-import'
+type DataReplaceSource = 'import' | 'backup-restore' | 'audit-cleanup' | 'append-import'
 
 /**
  * The backup taken first. `{ operation }`: the safety snapshot (`operation`
@@ -72,11 +71,9 @@ export function onDataReplaced(listener: ReplaceListener): () => void {
 
 /**
  * Runs `fn` with the note store's saves held (`holdForDataReplace`; holds
- * nest). For a caller whose replace follows other steps that must see the
- * typed text saved — the sync file's load decision compares the browser's
- * data with the file before it replaces anything.
+ * nest), released however `fn` ends.
  */
-export async function withDataReplaceHold<T>(fn: () => Promise<T>): Promise<T> {
+async function withDataReplaceHold<T>(fn: () => Promise<T>): Promise<T> {
   const release = await useNoteStore.getState().holdForDataReplace()
   try {
     return await fn()

@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { PersistedTodoItem, Person, Tag } from '../../models'
 import { useUIStore } from '../../stores/ui-store'
 import { useSettingsStore } from '../../stores/settings-store'
@@ -28,6 +28,10 @@ import { TaskMenu } from './TaskMenu'
 import { Cobweb } from './Cobweb'
 import { useTaskRowPickers } from './use-task-row-pickers'
 import styles from './MobileTaskRow.module.css'
+
+/** How long a touch is held to open the row's menu, and how far it may drift meanwhile. */
+const LONG_PRESS_MS = 500
+const LONG_PRESS_SLOP_PX = 10
 
 interface MobileTaskRowProps {
   todo: PersistedTodoItem
@@ -77,6 +81,11 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
   // The task menu at the long-press point; its pickers mount on the first one and stay (a pick opens one after the menu closes).
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
   const [actions, setActions] = useState(false)
+  /** The long-press under way (iOS Safari fires no `contextmenu` on one): its timer and where it began. */
+  const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
+  /** The menu opened by a long-press: the `contextmenu` Android fires for the same press opens nothing more. */
+  const longPressOpened = useRef(false)
+  useEffect(() => () => { if (longPress.current) clearTimeout(longPress.current.timer) }, [])
   const { handleToggleComplete } = useTaskRowActions({ todo })
   const hoveredSynced = useUIStore((s) => s.hoveredTodoId === todo.id)
   const today = useToday()
@@ -101,6 +110,16 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
     stale,
   }).split('\n').slice(1).join('. ')
   const own = (e: React.SyntheticEvent) => e.target instanceof Node && e.currentTarget.contains(e.target)
+  const openMenu = (x: number, y: number) => {
+    // The row's button holds the focus, so the menu, and a picker or sheet opened from it, hand it back there.
+    titleRef.current?.focus({ preventScroll: true })
+    setActions(true)
+    setMenuAt({ x, y })
+  }
+  const cancelLongPress = () => {
+    if (longPress.current) clearTimeout(longPress.current.timer)
+    longPress.current = null
+  }
   // What the surface around the row adds (the Planner's): dates drawn late, its flag's words; none everywhere else.
   const extras = useTaskRowExtras(todo)
   const late = extras?.late
@@ -120,11 +139,39 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
         e.preventDefault()
         e.stopPropagation()
         // A long-press in the menu or a picker (portaled, but children here) isn't the row's.
-        if (!own(e)) return
-        // The row's button holds the focus, so the menu, and a picker or sheet opened from it, hand it back there.
-        titleRef.current?.focus({ preventScroll: true })
-        setActions(true)
-        setMenuAt({ x: e.clientX, y: e.clientY })
+        if (!own(e) || longPressOpened.current) return
+        openMenu(e.clientX, e.clientY)
+      }}
+      // A touch held still for LONG_PRESS_MS opens the menu: iOS Safari fires no `contextmenu` for it.
+      onPointerDown={(e) => {
+        cancelLongPress()
+        longPressOpened.current = false
+        if (e.pointerType !== 'touch' || !own(e)) return
+        const { clientX: x, clientY: y } = e
+        longPress.current = {
+          x,
+          y,
+          timer: setTimeout(() => {
+            longPress.current = null
+            longPressOpened.current = true
+            // The release after it is no tap: it doesn't open the task.
+            swallowClick.current = true
+            openMenu(x, y)
+          }, LONG_PRESS_MS),
+        }
+      }}
+      onPointerMove={(e) => {
+        const press = longPress.current
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > LONG_PRESS_SLOP_PX) cancelLongPress()
+      }}
+      onPointerUp={cancelLongPress}
+      onPointerCancel={cancelLongPress}
+      // The lift after a long-press: no mouse events or click follow it, which would close the menu just opened.
+      // Only that one lift, on the row itself: a tap in the menu (portaled, its events bubble here) keeps its click.
+      onTouchEnd={(e) => {
+        if (!longPressOpened.current || !own(e)) return
+        longPressOpened.current = false
+        e.preventDefault()
       }}
       onMouseEnter={() => useUIStore.getState().setHoveredTodoId(todo.id)}
       onMouseLeave={() => useUIStore.getState().setHoveredTodoId(null)}

@@ -51,6 +51,7 @@ import {
 } from '../utils/completed-at'
 import { formatCheckinFilterSetting, readCheckinFilterSetting } from '../data/checkin-filter-shape'
 import { DEFAULT_STALE_AFTER_DAYS, isStaleAfterDays, parseStaleAfterDays } from '../utils/stale'
+import { DEFAULT_BACKUP_FOLDER_RETENTION, isBackupFolderRetention, parseBackupFolderRetention } from '../utils/backup-folder-settings'
 import { DEFAULT_LIST_ZOOM, isListZoomSetting, LIST_ZOOM_SETTING_LABELS, parseListZoomSetting, type ListZoomSetting } from '../utils/list-zoom'
 import { DEFAULT_ROW_DATES, isRowDates, type RowDates } from '../utils/row-dates'
 import { DEFAULT_AMBIENCE, SKY_STRENGTH_LABELS, type AmbienceSettings } from '../models/ambience'
@@ -122,6 +123,10 @@ interface SettingsData {
   staleFade: boolean
   /** "Tally of today’s tasks": the top bar scratches a mark per task completed today. On by default. */
   tallyMarks: boolean
+  /** "Back up automatically": the backup folder is written while the app is open; off = only Back up now. On by default. */
+  backupFolderAuto: boolean
+  /** "Keep the newest": how many dated files the backup folder keeps (1–365). 14 by default. */
+  backupFolderRetention: number
   /** "Show widget names": a widget alone in its cell names itself on its name line. Off by default. */
   showWidgetNames: boolean
   /** "Due date makes a task urgent": days ahead (0 = today), null = off. */
@@ -199,6 +204,9 @@ interface SettingsState extends SettingsData {
   setStaleCobwebs: (on: boolean) => Promise<void>
   setStaleFade: (on: boolean) => Promise<void>
   setTallyMarks: (on: boolean) => Promise<void>
+  setBackupFolderAuto: (on: boolean) => Promise<void>
+  /** How many dated files the backup folder keeps (1–365; anything else is ignored); stored only when not 14. */
+  setBackupFolderRetention: (count: number) => Promise<void>
   setShowWidgetNames: (on: boolean) => Promise<void>
   setUrgentDueWithinDays: (range: UrgentDueWithinDays) => Promise<void>
   /**
@@ -285,6 +293,7 @@ function dimColor(hex: string): string {
  * which bag wins (the theme mode's writer + setupMediaQueryListener).
  */
 function applyColorOverrides(): void {
+  if (typeof document === 'undefined') return
   const { colors: themed, customizedColors, themeMode } = useSettingsStore.getState()
   const resolvedTheme = resolveTheme(themeMode)
   const root = document.documentElement
@@ -322,12 +331,13 @@ function applyColorOverrides(): void {
 
 function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
   if (mode === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
   return mode
 }
 
 function applyThemeMode(mode: ThemeMode) {
+  if (typeof document === 'undefined') return
   const resolved = resolveTheme(mode)
   document.documentElement.setAttribute('data-theme', resolved)
 }
@@ -339,7 +349,7 @@ function setupMediaQueryListener(mode: ThemeMode) {
     mediaQueryCleanup()
     mediaQueryCleanup = null
   }
-  if (mode === 'system') {
+  if (mode === 'system' && typeof window !== 'undefined') {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     const handler = () => {
       applyThemeMode('system')
@@ -551,6 +561,23 @@ export const SETTINGS = {
     label: 'whether the top bar shows a tally of today’s tasks',
     failure: 'Couldn’t save whether the top bar shows a tally of today’s tasks.',
     undo: ({ tallyMarks: on }) => (on ? 'Tally of today’s tasks on' : 'Tally of today’s tasks off'),
+  }),
+  backupFolderAuto: setting(['backupFolderAuto'], {
+    read: (rows) => ({ backupFolderAuto: rows.get(K.backupFolderAuto) !== 'false' }),
+    // Stored only when off: absent = on.
+    rows: ({ backupFolderAuto: on }) => rowUnlessDefault(K.backupFolderAuto, 'false', on),
+    label: 'whether the backup folder backs up automatically',
+    failure: 'Couldn’t save whether the backup folder backs up automatically.',
+    undo: ({ backupFolderAuto: on }) => (on ? 'Back up to the folder automatically' : 'Back up to the folder only when asked'),
+  }),
+  backupFolderRetention: setting(['backupFolderRetention'], {
+    read: (rows) => ({
+      backupFolderRetention: rowOr(rows, K.backupFolderRetention, DEFAULT_BACKUP_FOLDER_RETENTION, (v) => parseBackupFolderRetention(v) ?? DEFAULT_BACKUP_FOLDER_RETENTION),
+    }),
+    rows: ({ backupFolderRetention: n }) => rowUnlessDefault(K.backupFolderRetention, String(n), n === DEFAULT_BACKUP_FOLDER_RETENTION),
+    label: 'how many folder backups are kept',
+    failure: 'Couldn’t save how many folder backups are kept.',
+    undo: ({ backupFolderRetention: n }) => `Keep the newest ${n === 1 ? 'folder backup' : `${n} folder backups`}`,
   }),
   showWidgetNames: setting(['showWidgetNames'], {
     read: (rows) => ({ showWidgetNames: rows.get(K.showWidgetNames) === 'true' }),
@@ -785,6 +812,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async setTallyMarks(on) {
     await SETTINGS.tallyMarks.write({ tallyMarks: on })
+  },
+
+  async setBackupFolderAuto(on) {
+    await SETTINGS.backupFolderAuto.write({ backupFolderAuto: on })
+  },
+
+  async setBackupFolderRetention(count) {
+    if (isBackupFolderRetention(count)) await SETTINGS.backupFolderRetention.write({ backupFolderRetention: count })
   },
 
   async setShowWidgetNames(on) {

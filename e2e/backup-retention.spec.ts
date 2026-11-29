@@ -30,7 +30,7 @@ async function replaceBackups(page: Page, rows: BackupRow[]) {
   await writeStores(page, { clear: ['backups'], add: { backups: rows } })
 }
 
-test('a startup backup is taken, and manual and sync-file backups outlive full pools of automatic and pre-op ones', async ({ page }) => {
+test('a startup backup is taken, and manual and sync-file backups outlive full pools of automatic and pre-op ones @smoke', async ({ page }) => {
   await page.goto('/')
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
   // A fresh browser has no automatic backup, so startup takes one.
@@ -82,7 +82,7 @@ test('a startup backup is taken, and manual and sync-file backups outlive full p
   await expect(settings.locator('[data-trigger="sync-file"]')).toHaveCount(1)
 })
 
-test('an automatic or manual backup that cannot be stored warns instead of failing silently', async ({ page }) => {
+test('an automatic or manual backup that cannot be stored warns instead of failing silently @smoke', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
   // Every write to the backups store aborts its transaction — what a quota

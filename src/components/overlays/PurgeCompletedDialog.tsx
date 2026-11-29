@@ -5,7 +5,6 @@ import { useUndoStore } from '../../stores/undo-store'
 import { NO_BACKUP_NOTE } from '../../stores/safety-snapshot'
 import { doneMessage, exportAndPurgeCompleted, keptMessage } from '../../services/purge-completed'
 import { Dialog, DialogActions, DialogBody } from '../shared/Dialog'
-import buttons from './FileSyncDialogs.module.css'
 import styles from './TaskArchiveDialogs.module.css'
 import { formatDateWith } from '../../utils/date'
 
@@ -113,13 +112,13 @@ export function PurgeCompletedDialog({ tasks, retentionDays, onDone, onDismiss }
         {error && <div className={styles.error} role="alert">{error}</div>}
       </DialogBody>
       <DialogActions>
-        <button className={buttons.cancelButton} onClick={onDismiss} disabled={busy}>
+        <button className={styles.cancelButton} onClick={onDismiss} disabled={busy}>
           Not now
         </button>
-        <button className={buttons.dangerButton} onClick={handleDelete} disabled={busy}>
+        <button className={styles.dangerButton} onClick={handleDelete} disabled={busy}>
           Delete
         </button>
-        <button className={buttons.primaryButton} onClick={handleExportAndDelete} disabled={busy}>
+        <button className={styles.primaryButton} onClick={handleExportAndDelete} disabled={busy}>
           Export &amp; delete
         </button>
       </DialogActions>

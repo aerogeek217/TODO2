@@ -5,11 +5,10 @@
 // in both projects, by setup.ts.)
 import { afterAll, beforeAll, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
-import { db } from '../data/database'
+import { resetTouchedDbs } from './db-dirty'
 
 beforeAll(async () => {
-  // Closed but auto-opening, like an untouched db in a fresh worker.
-  await db.delete({ disableAutoOpen: false })
+  await resetTouchedDbs()
   localStorage.clear()
   sessionStorage.clear()
   window.history.replaceState(null, '', '/')

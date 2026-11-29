@@ -175,8 +175,9 @@ test('a text that doesn’t read shows its error and keeps the last filter; Esc 
   await expect(error(page)).toBeVisible()
   await expect(error(page)).toContainText('Missing )')
   await expect(field(page)).toHaveAttribute('aria-invalid', 'true')
-  // Nothing applied: the tasks keep the last filter that read.
-  await page.waitForTimeout(600)
+  // Nothing applied: even on Enter/blur, the tasks keep the last filter that read.
+  await field(page).press('Enter')
+  await expect(field(page)).toHaveAttribute('aria-invalid', 'true')
   await expect.poll(() => listTitles(page)).toEqual(['Priya q4 plan'])
 
   // Esc again puts the filter's text back.

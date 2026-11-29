@@ -20,7 +20,7 @@ import { clearReviewSessions } from '../stores/review-session'
 
 /**
  * Reloads every store from IndexedDB after a data replace (import, backup
- * restore, audit cleanup, the sync file's load), resetting first what the
+ * restore, audit cleanup, append import), resetting first what the
  * replaced data may make wrong (the undo stack, the filters, open editors,
  * the selection …). Run by `replace-data.replaceData` — the one roster of the
  * stores a replace reloads.

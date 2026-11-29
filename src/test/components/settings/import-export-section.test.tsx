@@ -1,20 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
-
-// No File System Access API (the download fallback) unless a test sets a save picker.
-const picker = vi.hoisted(() => ({ save: null as null | ((opts: unknown) => Promise<unknown>) }))
-vi.mock('../../../utils/file-picker', () => ({
-  getSaveFilePicker: () => picker.save,
-  getOpenFilePicker: () => null,
-}))
-
 import { ImportExportSection } from '../../../components/settings/sections/ImportExportSection'
-import { db } from '../../../data/database'
+import { CURRENT_DB_VERSION, db } from '../../../data/database'
+import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
+import { useBackupStatusStore } from '../../../stores/backup-status-store'
 import { makeTodo } from '../../helpers'
 
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  localStorage.clear()
+  // No File System Access API (the download fallback) unless a test sets a save picker.
+  vi.stubGlobal('showSaveFilePicker', undefined)
+  vi.stubGlobal('showOpenFilePicker', undefined)
   URL.createObjectURL = vi.fn(() => 'blob:mock')
   URL.revokeObjectURL = vi.fn()
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -23,8 +21,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  picker.save = null
 })
 
 async function clickExport() {
@@ -76,11 +74,11 @@ describe('Settings → Import / Export — the Markdown file’s name', () => {
 
 describe('Settings → Import / Export — what an export says', () => {
   const pickerSaving = () => {
-    picker.save = async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) })
+    vi.stubGlobal('showSaveFilePicker', async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }))
   }
   const pickerCancelled = () => {
     const cancel = vi.fn(async () => { throw Object.assign(new Error('cancel'), { name: 'AbortError' }) })
-    picker.save = cancel
+    vi.stubGlobal('showSaveFilePicker', cancel)
     return cancel
   }
 
@@ -126,4 +124,65 @@ describe('Settings → Import / Export — what an export says', () => {
       expect(screen.queryByText(/Downloaded/)).toBeNull()
     })
   }
+})
+
+describe('Settings → Import / Export — Import JSON confirmation, record counts, and sticky errors', () => {
+  it('previews record counts in a confirm dialog, cancels cleanly, and reports imported counts on confirm', async () => {
+    await db.todos.add(makeTodo({ id: 1, title: 'Existing task' }))
+    const payload = JSON.stringify({
+      [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION,
+      todos: [
+        makeTodo({ id: 10, uid: 'u-10', title: 'Imported one' }),
+        makeTodo({ id: 11, uid: 'u-11', title: 'Imported two' }),
+      ],
+      settings: [],
+      layouts: [],
+      listDefinitions: [],
+    })
+    render(<ImportExportSection />)
+    const input = screen.getByTestId('import-json-input') as HTMLInputElement
+    const file = new File([payload], 'my-backup.json', { type: 'application/json' })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    const confirm = await screen.findByRole('dialog', { name: 'Import backup?' })
+    expect(confirm).toHaveTextContent('my-backup.json')
+    expect(confirm).toHaveTextContent('2 tasks, 0 layouts, 0 lists, 0 people, 0 tags')
+
+    // Cancel preserves existing DB.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('Import cancelled — nothing changed.')).toBeInTheDocument()
+    expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Existing task'])
+
+    // Confirm replaces DB and records export/import freshness.
+    fireEvent.change(input, { target: { files: [file] } })
+    await screen.findByRole('dialog', { name: 'Import backup?' })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace & Import' }))
+
+    expect(await screen.findByText('Imported 2 tasks, 0 layouts, 0 lists.')).toBeInTheDocument()
+    expect((await db.todos.toArray()).map((t) => t.title).sort()).toEqual(['Imported one', 'Imported two'])
+    expect(useBackupStatusStore.getState().lastExportedAt).not.toBeNull()
+  })
+
+  it('shows a persistent dismissible alert when the imported file is invalid JSON', async () => {
+    render(<ImportExportSection />)
+    const input = screen.getByTestId('import-json-input') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['{bad json'], 'broken.json', { type: 'application/json' })] } })
+
+    const alert = await screen.findByTestId('import-error')
+    expect(alert).toHaveAttribute('role', 'alert')
+    expect(alert).toHaveTextContent(/Import failed — File contains invalid JSON/)
+    expect(screen.queryByRole('dialog', { name: 'Import backup?' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByTestId('import-error')).toBeNull()
+  })
+
+  it('updates lastExportedAt and displays persistence status on Export JSON', async () => {
+    useBackupStatusStore.setState({ storagePersisted: true })
+    render(<ImportExportSection />)
+    expect(screen.getByTestId('import-export-status')).toHaveTextContent('Last JSON backup: never in this browser · Browser storage: Persistent')
+    fireEvent.click(screen.getByRole('button', { name: 'Export JSON' }))
+    await waitFor(() => expect(useBackupStatusStore.getState().lastExportedAt).not.toBeNull())
+    expect(screen.getByTestId('import-export-status')).toHaveTextContent('Last JSON backup: just now')
+  })
 })

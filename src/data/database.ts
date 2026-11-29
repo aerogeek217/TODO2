@@ -1,8 +1,8 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { type DBCoreMutateRequest, type Table } from 'dexie'
 import type { TodoItem, Person, TodoPerson, Backup, Status, Note, Tag, TodoTag, TodoEvent, StatusUpdate, Subtask, ListOrder } from '../models'
 import type { ListDefinition } from '../models/list-definition'
 import type { WorkspaceLayout } from '../models/workspace-layout'
-import { SETTING_KEYS } from './setting-keys'
+import { MUTATION_NEUTRAL_SETTING_KEYS, SETTING_KEYS } from './setting-keys'
 import { DEFAULT_ENTITY_COLOR } from '../constants'
 import { DATA_TABLE_NAMES, type DataTableName, type DataTableRows } from './tables'
 import { registerModuleReset } from '../utils/module-reset'
@@ -125,7 +125,37 @@ export function findDatabaseTooOld(error: unknown): DatabaseTooOldError | null {
 export type DatabaseChangeElsewhere = 'upgraded' | 'deleted'
 
 const changeListeners = new Set<(change: DatabaseChangeElsewhere) => void>()
-registerModuleReset(() => changeListeners.clear())
+const mutationListeners = new Set<() => void>()
+let mutationTrackingSuppressed = 0
+registerModuleReset(() => {
+  changeListeners.clear()
+  mutationTrackingSuppressed = 0
+})
+
+/**
+ * Subscribes `listener` to committed writes across data tables (excluding
+ * `backups` and `MUTATION_NEUTRAL_SETTING_KEYS`), once per transaction;
+ * returns its unsubscribe.
+ */
+export function onLocalDataMutated(listener: () => void): () => void {
+  mutationListeners.add(listener)
+  return () => { mutationListeners.delete(listener) }
+}
+
+/** Runs `fn` with local mutation notifications suppressed (e.g. during a full DB restore). */
+export async function withoutMutationTracking<T>(fn: () => Promise<T>): Promise<T> {
+  mutationTrackingSuppressed++
+  try {
+    return await fn()
+  } finally {
+    mutationTrackingSuppressed--
+  }
+}
+
+/** Tells the listeners a counted write committed (the middleware below decides what counts, when it is made). */
+function notifyLocalMutation(): void {
+  for (const listener of [...mutationListeners]) listener()
+}
 
 /**
  * Subscribes `listener` to another tab (or window) upgrading or deleting the
@@ -155,7 +185,30 @@ function refuseBelowFloor(): never {
  * versions up to it left them. A later version's declaration lists only
  * what it changes.
  */
-const FLOOR_STORES = {
+export interface StoreSchemaSpec {
+  keyPath: string
+  autoIncrement: boolean
+  indexes: Array<{ name: string; keyPath: string | string[]; unique: boolean }>
+}
+
+/** Parses one Dexie store specification string (e.g. `'++id, &[a+b]'`) into IDB store & index metadata. */
+export function parseDexieStoreSpec(spec: string): StoreSchemaSpec {
+  const parts = spec.split(',').map((s) => s.trim()).filter(Boolean)
+  const pk = parts[0]!
+  const autoIncrement = pk.startsWith('++')
+  const keyPath = autoIncrement ? pk.slice(2) : pk
+  const indexes = parts.slice(1).map((raw) => {
+    const unique = raw.startsWith('&')
+    const name = unique ? raw.slice(1) : raw
+    const idxKeyPath = name.startsWith('[') && name.endsWith(']')
+      ? name.slice(1, -1).split('+').map((k) => k.trim())
+      : name
+    return { name, keyPath: idxKeyPath, unique }
+  })
+  return { keyPath, autoIncrement, indexes }
+}
+
+export const FLOOR_STORES = {
   todos: '++id, isCompleted, dueDate, sortOrder, statusId, &uid',
   people: '++id, name',
   settings: 'key',
@@ -281,6 +334,57 @@ export async function ensureSeededStatuses(
  */
 export const DATA_TABLES: { readonly [K in DataTableName]: Table<DataTableRows[K], K extends 'settings' ? string : number> } = db
 
-/** All data tables (excludes backups), in export order. Used for export, restore, and file-storage sync. */
+/** All data tables (excludes backups), in export order. Used for export and restore. */
 export const ALL_DATA_TABLES: readonly Table[] = DATA_TABLE_NAMES.map((name) => DATA_TABLES[name] as Table)
+
+/** Whether a write to `settings` touches only `MUTATION_NEUTRAL_SETTING_KEYS`. */
+function isNeutralSettingsWrite(req: DBCoreMutateRequest): boolean {
+  if (req.type === 'deleteRange') return false
+  const keys: unknown[] = req.type === 'delete'
+    ? req.keys
+    : req.keys ?? req.values.map((v) => (v as { key?: unknown } | null)?.key)
+  return keys.length > 0 && keys.every((k) => typeof k === 'string' && MUTATION_NEUTRAL_SETTING_KEYS.has(k))
+}
+
+/** Transactions already counted: one notification per committed transaction, however many rows it wrote. */
+const countedTransactions = new WeakSet<object>()
+const DATA_TABLE_NAME_SET: ReadonlySet<string> = new Set(DATA_TABLE_NAMES)
+
+/**
+ * Counts writes to the data tables (`onLocalDataMutated`) at the write level
+ * (a DBCore middleware): it reads nothing first, unlike table hooks, which
+ * make every write fetch the rows it replaces. A transaction is counted once
+ * it commits; one rolled back is not.
+ */
+db.use({
+  stack: 'dbcore',
+  name: 'local-mutation-tracking',
+  create: (down) => ({
+    ...down,
+    table: (name) => {
+      const table = down.table(name)
+      if (!DATA_TABLE_NAME_SET.has(name)) return table
+      return {
+        ...table,
+        mutate: (req) => {
+          const counts = mutationTrackingSuppressed === 0
+            && mutationListeners.size > 0
+            && !(name === 'settings' && isNeutralSettingsWrite(req))
+          return table.mutate(req).then((res) => {
+            if (counts && !countedTransactions.has(req.trans)) {
+              countedTransactions.add(req.trans)
+              const idb = req.trans as Partial<IDBTransaction>
+              if (typeof idb.addEventListener === 'function') {
+                idb.addEventListener('complete', notifyLocalMutation, { once: true })
+              } else {
+                notifyLocalMutation()
+              }
+            }
+            return res
+          })
+        },
+      }
+    },
+  }),
+})
 

@@ -1,6 +1,6 @@
 # Task writes, undo, people and tags
 
-In normal use a task write goes UI → Zustand stores → repositories → Dexie, and stamps the task's `modifiedAt`. This file covers the task row (`models/todo-item`), the task store (`stores/todo-store`) and the repository under it (`data/todo-repository`), the sync file's part in that path, the stamp across undo and redo (`utils/task-stamps`), undo and redo themselves (`stores/undo-store`), backups before destructive operations, new tasks and their flight to a list (`overlays/task-fly`), and people and tags. The task editor's layout is in [Review › The task layout](review.md#the-task-layout).
+In normal use a task write goes UI → Zustand stores → repositories → Dexie, and stamps the task's `modifiedAt`. This file covers the task row (`models/todo-item`), the task store (`stores/todo-store`) and the repository under it (`data/todo-repository`), the stamp across undo and redo (`utils/task-stamps`), undo and redo themselves (`stores/undo-store`), backups before destructive operations, new tasks and their flight to a list (`overlays/task-fly`), and people and tags. The task editor's layout is in [Review › The task layout](review.md#the-task-layout).
 
 ## The task row
 
@@ -15,10 +15,11 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
-## The sync file
+**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open. Android's own `contextmenu` for the same press opens nothing more. A tap in the menu keeps its click.
 
-- While a sync file is syncing, Dexie hooks debounce-save to it.
-- While sync is paused or waiting for permission, the hooks only mark the browser dirty. The next load resolves that: the browser's data is written to an unchanged file, else the user is asked.
+## Backup freshness tracking
+
+- A Dexie middleware in `data/database.ts` (`onLocalDataMutated`) counts each committed write transaction to the data tables (not `backups`, not `MUTATION_NEUTRAL_SETTING_KEYS`, not a restore) and tells `useBackupStatusStore`. It records the first change after an off-browser copy at once (`unbackedSince`), later ones at most once a minute. **Backup due** shows when that first change is a day old and nothing was ever exported, or when the last export is 14 days old with changes after it.
 
 ## The task store
 
@@ -92,7 +93,7 @@ There is one take and one put-back for every way a task goes or comes back.
   - It reads the task's people and tags and its dependent rows (`stores/task-dependents.captureDependents`: list ranks, status updates, subtasks).
   - It deletes them (`todoRepository.bulkDelete`, which returns the events) and drops them from the stores (`forgetDependents`, the assignment maps' entries too).
 - `putBackTasks` restores rows, joins and events in one transaction (`restoreManyWithAssignments`), reloads the assignment caches and restores the dependent rows (`restoreDependents`).
-- So a change made after a create, or between an undo and a redo, without an undo step of its own (a manual-order move, a sync-file load) survives the round trip.
+- So a change made after a create, or between an undo and a redo, without an undo step of its own (a manual-order move) survives the round trip.
 - The redo of an undone create puts the task back with its `created` event, so Created vs completed and a Number's history read the same ([Glance widgets](glance-widgets.md#history-log)).
 - A new kind of task-owned row is one edit in `task-dependents`, and one in `data/tables.TASK_CHILD_TABLE_NAMES`, which `bulkDelete` walks.
 

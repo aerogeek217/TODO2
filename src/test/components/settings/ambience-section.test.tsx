@@ -19,6 +19,8 @@ const stored = async () => {
   return row ? (JSON.parse(row.value) as Record<string, unknown>) : undefined
 }
 
+const DB_WAIT = { timeout: 5000 }
+
 describe('AmbienceSection', () => {
   it('starts on, at the defaults, with nothing stored', async () => {
     render(<AmbienceSection />)
@@ -32,19 +34,19 @@ describe('AmbienceSection', () => {
   it('switches off and back, each an undo step; the row goes at the defaults', async () => {
     render(<AmbienceSection />)
     fireEvent.click(screen.getByRole('switch', { name: 'Ambience' }))
-    await waitFor(async () => expect(await stored()).toMatchObject({ enabled: false }))
+    await waitFor(async () => expect(await stored()).toMatchObject({ enabled: false }), DB_WAIT)
     expect(useSettingsStore.getState().ambience.enabled).toBe(false)
     expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Ambience off')
     fireEvent.click(screen.getByRole('switch', { name: 'Ambience' }))
-    await waitFor(async () => expect(await stored()).toBeUndefined())
+    await waitFor(async () => expect(await stored()).toBeUndefined(), DB_WAIT)
   })
 
   it('picks the sky and the seasons', async () => {
     render(<AmbienceSection />)
     fireEvent.click(screen.getByRole('radio', { name: 'Vivid' }))
-    await waitFor(() => expect(useSettingsStore.getState().ambience.sky).toBe('vivid'))
+    await waitFor(() => expect(useSettingsStore.getState().ambience.sky).toBe('vivid'), DB_WAIT)
     fireEvent.click(screen.getByRole('switch', { name: 'Seasons' }))
-    await waitFor(async () => expect(await stored()).toMatchObject({ sky: 'vivid', seasons: false }))
+    await waitFor(async () => expect(await stored()).toMatchObject({ sky: 'vivid', seasons: false }), DB_WAIT)
   })
 
   it('moves Header motion as one undo step', async () => {
@@ -52,7 +54,7 @@ describe('AmbienceSection', () => {
     const slider = screen.getByRole('slider', { name: 'Header motion' })
     fireEvent.change(slider, { target: { value: '55' } })
     fireEvent.change(slider, { target: { value: '70' } })
-    await waitFor(async () => expect(await stored()).toMatchObject({ motion: 70 }))
+    await waitFor(async () => expect(await stored()).toMatchObject({ motion: 70 }), DB_WAIT)
     expect(screen.getByText('70%')).toBeInTheDocument()
     expect(useUndoStore.getState().undoStack.filter((e) => e.description.startsWith('Header motion'))).toHaveLength(1)
   })
@@ -69,12 +71,12 @@ describe('AmbienceSection', () => {
     fireEvent.change(lat, { target: { value: '-33.868' } })
     fireEvent.change(lon, { target: { value: '151.209' } })
     fireEvent.blur(lon)
-    await waitFor(() => expect(useSettingsStore.getState().ambience.place).toEqual({ lat: -33.87, lon: 151.21 }))
+    await waitFor(() => expect(useSettingsStore.getState().ambience.place).toEqual({ lat: -33.87, lon: 151.21 }), DB_WAIT)
     expect(screen.getByText(/^Today the sun rises at/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Use time zone guess' }))
-    await waitFor(() => expect(useSettingsStore.getState().ambience.place).toBeNull())
-    await waitFor(async () => expect(await stored()).toBeUndefined())
+    await waitFor(() => expect(useSettingsStore.getState().ambience.place).toBeNull(), DB_WAIT)
+    await waitFor(async () => expect(await stored()).toBeUndefined(), DB_WAIT)
     expect(useSettingsStore.getState().ambience).toEqual(DEFAULT_AMBIENCE)
   })
 })

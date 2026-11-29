@@ -17,6 +17,10 @@
   padding: 12px 12px 10px;
   border-radius: var(--radius-chip);
   transition: background 0.1s;
+  /* A long-press opens the row's menu: no text selection or iOS callout over it. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 

@@ -46,7 +46,7 @@
   text-overflow: ellipsis;
 }
 
-.syncing .dot {
+.folder .dot {
   background: var(--color-accent);
 }
 
@@ -106,17 +106,17 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* While all is well (Local only, Syncing) the pill is its dot: the words
+/* While all is well (Local only, Folder backup) the pill is its dot: the words
    stay in its tooltip and accessible name. A warning keeps its label. */
 .local,
-.syncing {
+.folder {
   width: 24px;
   padding: 0;
   justify-content: center;
 }
 
 .local .text,
-.syncing .text {
+.folder .text {
   display: none;
 }
 
@@ -169,7 +169,7 @@
   flex-shrink: 0;
 }
 
-.titleDot.syncing {
+.titleDot.folder {
   background: var(--color-accent);
 }
 
@@ -227,7 +227,7 @@
   background: var(--color-tint-12);
 }
 
-/* The warnings' footer: a rule, then the way to Settings → File storage. */
+/* The warnings' footer: a rule, then the way to Settings → Database. */
 .footer {
   margin: 2px -16px 0;
   padding: 8px 12px 0;

@@ -5,6 +5,9 @@ import { previewedLayout } from '../../utils/workspace-preview'
 import { absorbedCellIds, withStructurePreview } from '../../utils/structure-preview'
 import { numberViews } from '../../utils/number-views'
 import { useWorkspaceStore, type ResizeHandle } from '../../stores/workspace-store'
+import { useTodoStore } from '../../stores/todo-store'
+import { useUIStore } from '../../stores/ui-store'
+import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useCellRoomStore } from '../../stores/cell-room-store'
 import { cellTouchesCollapsedColumn, columnStrips, EDIT_GUTTER_PX, isCellCollapsedIn, rowDrawsFitFaces, trackSizing, trackTemplate, WORKSPACE_GUTTER_PX } from '../../utils/workspace-table'
 import { isFitTrack } from '../../utils/workspace-rows'
@@ -30,6 +33,9 @@ import { trackNames } from '../../utils/layout-rulers'
 import styles from './WorkspaceView.module.css'
 
 function EmptyLayout() {
+  const todosEmpty = useTodoStore((s) => s.loaded && s.todos.length === 0)
+  const singleLayout = useWorkspaceStore((s) => s.layouts.length <= 1)
+  const showEmptyBanner = useBackupStatusStore((s) => !s.dismissedEmptyAt && !s.lastExportedAt)
   return (
     <div className={styles.emptyLayout}>
       <EmptyState illustration="layout" title="This layout is empty" text="Pick a widget to start the first cell.">
@@ -37,6 +43,27 @@ function EmptyLayout() {
           <AddWidgetButtons target={{ kind: 'layout' }} buttonClassName={styles.tile} iconClassName={styles.tileIcon} iconSize={16} />
         </div>
         <p className={styles.emptyHint}>Or open another layout from the top bar.</p>
+        {todosEmpty && singleLayout && showEmptyBanner && (
+          <div className={styles.emptyOnboarding} data-testid="empty-browser-banner">
+            <span className={styles.emptyOnboardingText}>Starting fresh in this browser? Have a TODO2 backup file?</span>
+            <div className={styles.emptyOnboardingActions}>
+              <button
+                type="button"
+                className={styles.onboardingPrimary}
+                onClick={() => useUIStore.getState().openSettings('import-export')}
+              >
+                Import JSON backup…
+              </button>
+              <button
+                type="button"
+                className={styles.onboardingDismiss}
+                onClick={() => useBackupStatusStore.getState().dismissEmptyBanner()}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
       </EmptyState>
     </div>
   )

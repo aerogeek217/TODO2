@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test'
-import { seedWorkspace, wsListWidget, type WorkspaceSeed, wsRow } from './fixtures/workspace'
+import { seedWorkspace, wsListWidget, type WorkspaceSeed, wsRow } from '../../e2e/fixtures/workspace'
 
 /**
  * Not a regression: screenshots of one grouped list at each zoom level

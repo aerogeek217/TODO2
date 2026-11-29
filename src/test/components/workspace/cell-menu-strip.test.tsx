@@ -62,9 +62,13 @@ function renderCell(c: CellSpec, extra: { fitRow?: boolean; collapsed?: boolean 
 }
 
 function cellMenu(name = 'Cell options'): HTMLElement {
-  fireEvent.click(screen.getByRole('button', { name }))
-  return screen.getByRole('menu', { name })
+  fireEvent.click(document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!)
+  return document.querySelector<HTMLElement>(`[role="menu"][aria-label="${name}"]`)!
 }
+
+const menuItem = (menu: ParentNode, label: string) =>
+  menu.querySelector<HTMLButtonElement>(`[role^="menuitem"][data-menu-label="${label}"]`)!
+const topMenu = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menu"]')).at(-1)!
 
 /** Every item of a menu, in order (radios and checkboxes too). */
 function itemLabels(menu: HTMLElement): Array<string | null> {
@@ -90,15 +94,15 @@ function cardMenu(): HTMLElement {
 describe('the cell menu', () => {
   /** Opens the card menu's `item` submenu (the last menu open). */
   function submenu(item: string): HTMLElement {
-    fireEvent.click(within(cardMenu()).getByRole('menuitem', { name: item }))
-    return screen.getAllByRole('menu').at(-1)!
+    fireEvent.click(menuItem(cardMenu(), item))
+    return topMenu()
   }
 
   it('outside the mode: no grip; the ⋯ lists the widget’s entries under its kind, then Add widget as tab, Remove widget, Collapse row and Edit layout', () => {
     const k = cell('k', [createTab('notes', 'n')])
     open(single(k))
     renderCell(k)
-    expect(screen.queryByRole('button', { name: 'Cell layout' })).toBeNull()
+    expect(document.querySelector('button[aria-label="Cell layout"]')).toBeNull()
     expect(screen.queryByTestId('ws-cell-grip')).toBeNull()
     const menu = cellMenu()
     expect(headings(menu)).toEqual(['Notes'])
@@ -109,8 +113,8 @@ describe('the cell menu', () => {
     const k = cell('k', [createTab('notes', 'n')])
     open(single(k))
     renderCell(k)
-    fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Add widget as tab' }))
-    fireEvent.click(within(screen.getAllByRole('menu').at(-1)!).getByRole('menuitem', { name: 'Calendar' }))
+    fireEvent.click(menuItem(cellMenu(), 'Add widget as tab'))
+    fireEvent.click(menuItem(topMenu(), 'Calendar'))
     expect(working().cells).toHaveLength(1)
     expect(working().cells[0]?.tabs.map((t) => t.kind)).toEqual(['notes', 'calendar'])
     const added = working().cells[0]?.tabs[1]
@@ -123,7 +127,7 @@ describe('the cell menu', () => {
     const m = cell('m', [createTab('calendar', 'c')])
     open(grid([[k, m]]))
     renderCell(k)
-    fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Remove widget' }))
+    fireEvent.click(menuItem(cellMenu(), 'Remove widget'))
     expect(picture(working())).toEqual(['k m'])
     expect(working().cells.find((c) => c.id === 'k')?.tabs).toEqual([])
     expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual(['Removed “Notes”'])
@@ -135,7 +139,7 @@ describe('the cell menu', () => {
     const k = cell('k', [createTab('notes', 'n')])
     open(single(k))
     renderCell(k)
-    const item = within(cellMenu()).getByRole('menuitem', { name: 'Edit layout' })
+    const item = menuItem(cellMenu(), 'Edit layout')
     await act(async () => { fireEvent.click(item) })
     await vi.waitFor(() => expect(useWorkspaceStore.getState().editing?.selectedCellId).toBe('k'))
     useWorkspaceStore.getState().leaveEdit()
@@ -153,12 +157,12 @@ describe('the cell menu', () => {
     const menu = cardMenu()
     expect(itemLabels(menu)).toEqual(['Move to', 'Swap with', 'Join as tabs', 'Insert', 'Merge with', 'Stretch right', 'Stretch down', 'Move cell to layout', 'Copy cell to layout', 'Remove widget', 'Close cell'])
     // The click selected the card: its toolbar's ⋯ stands in for the corner one, pressed.
-    const pressed = screen.getByRole('button', { name: 'Cell layout' })
+    const pressed = document.querySelector<HTMLButtonElement>('button[aria-label="Cell layout"]')!
     expect(pressed.closest('[data-edit-toolbar]')).not.toBeNull()
     expect(pressed).toHaveAttribute('aria-expanded', 'true')
     // Its second click closes it.
     fireEvent.click(pressed)
-    expect(screen.queryByRole('menu', { name: 'Cell layout' })).toBeNull()
+    expect(document.querySelector('[role="menu"][aria-label="Cell layout"]')).toBeNull()
   })
 
   it('in the mode the card’s surface is its Tab stop: Enter opens its menu, Delete removes its widget (the cell stays, a slot)', () => {
@@ -171,8 +175,9 @@ describe('the cell menu', () => {
     expect(surface).toHaveAttribute('tabindex', '0')
     expect(surface.getAttribute('aria-label')).toMatch(/^Notes card, A1\. .*Delete removes Notes$/)
     fireEvent.keyDown(surface, { key: 'Enter' })
-    expect(screen.getByRole('menu', { name: 'Cell layout' })).toBeInTheDocument()
-    fireEvent.keyDown(screen.getByRole('menu', { name: 'Cell layout' }), { key: 'Escape' })
+    const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Cell layout"]')!
+    expect(menu).toBeInTheDocument()
+    fireEvent.keyDown(menu, { key: 'Escape' })
     fireEvent.keyDown(surface, { key: 'Delete' })
     expect(working().cells.find((c) => c.id === 'k')?.tabs).toEqual([])
     expect(useWorkspaceStore.getState().editing?.undo).toHaveLength(1)
@@ -186,8 +191,8 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const move = submenu('Move to')
-    expect(within(move).getAllByRole('menuitem').map((el) => el.getAttribute('data-menu-label'))).toEqual(['B1'])
-    fireEvent.click(within(move).getByRole('menuitem', { name: 'B1' }))
+    expect(itemLabels(move)).toEqual(['B1'])
+    fireEvent.click(menuItem(move, 'B1'))
     const holder = working().cells.find((c) => c.tabs.some((t) => t.id === 'n'))
     expect(holder?.area).toMatchObject({ col: 1, row: 0 })
     expect(useWorkspaceStore.getState().editing?.selectedCellId).toBe(holder?.id)
@@ -196,7 +201,7 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const swap = submenu('Swap with')
-    fireEvent.click(within(swap).getByRole('menuitem', { name: /^Calendar/ }))
+    fireEvent.click(Array.from(swap.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.dataset.menuLabel?.startsWith('Calendar'))!)
     expect(picture(working())).toEqual(['m e', 'k k'])
   })
 
@@ -208,8 +213,8 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const menu = cardMenu()
-    expect(within(menu).getByRole('menuitem', { name: 'Stretch down' })).toBeDisabled()
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Stretch right' }))
+    expect(menuItem(menu, 'Stretch down')).toBeDisabled()
+    fireEvent.click(menuItem(menu, 'Stretch right'))
     expect(picture(working())).toEqual(['k', 'm'])
   })
 
@@ -218,16 +223,16 @@ describe('the cell menu', () => {
     open(single(k))
     renderCell(k)
     const header = document.querySelector<HTMLElement>('[data-ws-cell-header="k"]')!
-    expect(within(header).queryByRole('button', { name: 'Cell layout' })).toBeNull()
+    expect(header.querySelector('button[aria-label="Cell layout"]')).toBeNull()
     // The header's empty space is only room: nothing drags a cell outside the mode.
     expect(header.querySelector('[data-ws-panel-handle="k"]')).toBeNull()
     expect(header.querySelector('[data-strip-room]')).not.toBeNull()
     const more = cellMenu()
     expect(headings(more)).toEqual(['Calendar'])
-    expect(within(more).getByRole('menuitem', { name: /^Change widget/ })).toHaveTextContent('Calendar')
+    expect(menuItem(more, 'Change widget')).toHaveTextContent('Calendar')
     // A cell showing a tab strip speaks of tabs: Add tab ›, Remove tab.
     expect(itemLabels(more).slice(-4)).toEqual(['Add tab', 'Remove tab', 'Collapse row', 'Edit layout'])
-    fireEvent.click(within(more).getByRole('menuitem', { name: 'Remove tab' }))
+    fireEvent.click(menuItem(more, 'Remove tab'))
     expect(working().cells[0]?.tabs.map((t) => t.id)).toEqual(['n'])
   })
 
@@ -237,10 +242,10 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const header = document.querySelector<HTMLElement>('[data-ws-cell-header="k"]')!
-    expect(within(header).queryByRole('button', { name: 'Cell options' })).toBeNull()
-    expect(within(header).queryByRole('button', { name: 'Collapse row' })).toBeNull()
+    expect(header.querySelector('button[aria-label="Cell options"]')).toBeNull()
+    expect(header.querySelector('button[aria-label="Collapse row"]')).toBeNull()
     expect(header.querySelector('[data-ws-panel-handle]')).toBeNull()
-    expect(within(header).getAllByRole('tab')).toHaveLength(2)
+    expect(header.querySelectorAll('[role="tab"]')).toHaveLength(2)
     expect(itemLabels(cardMenu()).slice(-2)).toEqual(['Remove tab', 'Close cell (2 tabs)'])
   })
 
@@ -250,12 +255,12 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const sub = submenu('Insert')
-    expect(within(sub).getAllByRole('menuitem').map((el) => el.getAttribute('data-menu-label'))).toEqual([
+    expect(itemLabels(sub)).toEqual([
       'Row above', 'Row below', 'Column left', 'Column right', 'New cell above', 'New cell left', 'New cell right', 'New cell below',
     ])
-    fireEvent.click(within(sub).getByRole('menuitem', { name: 'New cell right' }))
+    fireEvent.click(menuItem(sub, 'New cell right'))
     expect(working().cells.map((x) => x.tabs.length)).toEqual([1, 0])
-    fireEvent.click(within(submenu('Insert')).getByRole('menuitem', { name: 'New cell below' }))
+    fireEvent.click(menuItem(submenu('Insert'), 'New cell below'))
     expect(picture(working())).toHaveLength(2)
     expect(working().cells).toHaveLength(3)
   })
@@ -266,7 +271,7 @@ describe('the cell menu', () => {
     open(grid([[k, m]]))
     editing()
     renderCell(k)
-    fireEvent.click(within(submenu('Insert')).getByRole('menuitem', { name: 'Row above' }))
+    fireEvent.click(menuItem(submenu('Insert'), 'Row above'))
     expect(working().grid.rows).toHaveLength(2)
     const added = working().cells.find((c) => c.tabs.length === 0)
     expect(added?.area).toEqual({ col: 0, row: 0, colSpan: 2, rowSpan: 1 })
@@ -282,8 +287,8 @@ describe('the cell menu', () => {
     editing()
     renderCell(k)
     const sub = submenu('Merge with')
-    expect(within(sub).getByRole('menuitem', { name: 'Below' })).toBeDisabled()
-    fireEvent.click(within(sub).getByRole('menuitem', { name: 'Right' }))
+    expect(menuItem(sub, 'Below')).toBeDisabled()
+    fireEvent.click(menuItem(sub, 'Right'))
     expect(picture(working())).toEqual(['k', 'w'])
     expect(working().cells[0]?.tabs.map((t) => t.id)).toEqual(['n', 'm1'])
   })
@@ -293,7 +298,7 @@ describe('the cell menu', () => {
     const m = cell('m', [createTab('notes', 'm1')])
     open(grid([[k, m]]))
     renderCell(k)
-    fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Collapse row' }))
+    fireEvent.click(menuItem(cellMenu(), 'Collapse row'))
     expect(working().grid.rows[0]?.collapsed).toBe(true)
   })
 })
@@ -316,9 +321,9 @@ describe('an open editor with changes is asked before a tab close, Close cell or
   }
 
   const PATHS: Array<[name: string, run: () => void, after: string[], undo: string]> = [
-    ['the tab’s ×', () => fireEvent.click(screen.getByRole('button', { name: /^Remove .*Calendar/ })), ['n'], 'Removed “Calendar”'],
+    ['the tab’s ×', () => fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Remove "][aria-label*="Calendar"]')!), ['n'], 'Removed “Calendar”'],
     ['Delete on the tab', () => fireEvent.keyDown(document.querySelector('[data-ws-tab="c"]')!, { key: 'Delete' }), ['n'], 'Removed “Calendar”'],
-    ['the ⋯’s Remove tab', () => fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Remove tab' })), ['n'], 'Removed “Calendar”'],
+    ['the ⋯’s Remove tab', () => fireEvent.click(menuItem(cellMenu(), 'Remove tab')), ['n'], 'Removed “Calendar”'],
   ]
 
   it.each(PATHS)('%s: Keep editing closes nothing; Save or Discard then closes it, as one undo step named as ever', async (_name, run, after, undo) => {
@@ -354,8 +359,8 @@ describe('an open editor with changes is asked before a tab close, Close cell or
   })
 
   const changeTo = (kind: string) => {
-    fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: /^Change widget/ }))
-    fireEvent.click(within(screen.getByRole('menu', { name: 'Change widget' })).getByRole('menuitemradio', { name: kind }))
+    fireEvent.click(menuItem(cellMenu(), 'Change widget'))
+    fireEvent.click(menuItem(document.querySelector<HTMLElement>('[role="menu"][aria-label="Change widget"]')!, kind))
   }
 
   it('Change widget: Keep editing changes nothing; Save or Discard then changes the kind; with no changes at once', async () => {
@@ -408,11 +413,11 @@ describe('an open editor with changes is asked before its widget can leave the s
     ['a click on another tab', () => fireEvent.click(tab('n'))],
     ['Enter on another tab', () => fireEvent.keyDown(tab('n'), { key: 'Enter' })],
     ['an arrow key on the strip', () => fireEvent.keyDown(tab('c'), { key: 'ArrowLeft' })],
-    ['the header’s Collapse row button', () => fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }))],
-    ['the ⋯’s Collapse row', () => fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Collapse row' }))],
+    ['the header’s Collapse row button', () => fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Collapse row"]')!)],
+    ['the ⋯’s Collapse row', () => fireEvent.click(menuItem(cellMenu(), 'Collapse row'))],
     ['the ⋯’s Add tab ›', () => {
-      fireEvent.click(within(cellMenu()).getByRole('menuitem', { name: 'Add tab' }))
-      fireEvent.click(within(screen.getAllByRole('menu').at(-1)!).getByRole('menuitem', { name: 'Notes' }))
+      fireEvent.click(menuItem(cellMenu(), 'Add tab'))
+      fireEvent.click(menuItem(topMenu(), 'Notes'))
     }],
   ]
 

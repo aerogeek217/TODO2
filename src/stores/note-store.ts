@@ -53,7 +53,7 @@ interface NoteState {
    */
   discardPending: () => void
   /**
-   * Call before a data replace (import, backup restore, sync file load,
+   * Call before a data replace (import, backup restore, append import,
    * audit cleanup) takes its backup: saves the text typed so far (so the
    * backup holds it; if that save fails the text is dropped), then holds
    * every later save until the returned `release` is called — call it once
@@ -195,7 +195,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   async holdForDataReplace() {
-    // Holds nest (the sync file's load decision holds, then its replace):
+    // Holds nest:
     // only the outermost saves and drops. Text typed during an outer hold
     // stays pending for its release.
     const outermost = get().replaceHolds === 0

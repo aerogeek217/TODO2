@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { CURRENT_DB_VERSION } from '../src/data/database'
 import { expect, test } from './fixtures/test'
 import { gotoSettingsDeepLink, openSettings } from './fixtures/workspace'
 import { readStore, readStores, writeStores } from './fixtures/db'
@@ -12,9 +13,8 @@ import { dismissPurgeNotice, openPurgeNotice, purgeDialog, reviewPurge } from '.
  * browser.
  *
  * Both File System Access pickers are stubbed with a REAL
- * `FileSystemFileHandle` from the Origin Private File System (same approach
- * as `file-sync-conflict.spec.ts`); everything after the picker is the
- * production code path.
+ * `FileSystemFileHandle` from the Origin Private File System; everything
+ * after the picker is the production code path.
  */
 
 const ARCHIVE_FILE = 'e2e-archive.json'
@@ -64,7 +64,7 @@ async function boot(page: Page, path = '/') {
   if (path === '/') await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
 }
 
-test('purge notice: no dialog at launch; Review… opens the dialog and stamps; Not now waits the interval; Export & delete archives, deletes, and the archive appends back with the duplicate picker', async ({ page }) => {
+test('purge notice: no dialog at launch; Review… opens the dialog and stamps; Not now waits the interval; Export & delete archives, deletes, and the archive appends back with the duplicate picker @smoke', async ({ page }) => {
   // Six launches, a backup, an archive and an append: ~9 s alone, past the 30 s budget under a loaded parallel run.
   test.slow()
   await stubPickers(page)
@@ -163,7 +163,7 @@ test('purge notice: no dialog at launch; Review… opens the dialog and stamps; 
   expect(after.filter((t) => archivedUids.has(t.uid)).map((t) => t.title).sort()).toEqual(['Old A', 'Old B'])
 })
 
-test('purge dialog: Delete removes the expired tasks without a file; a cancelled file picker deletes nothing', async ({ page }) => {
+test('purge dialog: Delete removes the expired tasks without a file; a cancelled file picker deletes nothing @smoke', async ({ page }) => {
   await page.addInitScript(() => {
     const abort = async () => { throw new DOMException('cancelled', 'AbortError') }
     Object.defineProperty(window, 'showSaveFilePicker', { value: abort, configurable: true })
@@ -186,22 +186,22 @@ test('purge dialog: Delete removes the expired tasks without a file; a cancelled
 })
 
 /**
- * A browser with no expired tasks and, in OPFS, a sync file holding one
- * long-completed task, a 30-day retention and the given extra settings,
- * then Settings › File storage › Attach to File picks it.
+ * A browser with no expired tasks and, in OPFS, an exported JSON backup holding
+ * one long-completed task, a 30-day retention, and the given extra settings,
+ * then Settings › Import / Export › Import JSON imports it.
  */
-async function attachFileWithExpiredTask(page: Page, settings: Array<{ key: string; value: string }> = []) {
-  const SYNC_FILE = 'e2e-purge-sync.json'
+async function importBackupWithExpiredTask(page: Page, settings: Array<{ key: string; value: string }> = []) {
+  const IMPORT_FILE = 'e2e-purge-import.json'
   await page.addInitScript((name) => {
     const pick = async () => {
       const dir = await navigator.storage.getDirectory()
       return [await dir.getFileHandle(name, { create: true })]
     }
     Object.defineProperty(window, 'showOpenFilePicker', { value: pick, configurable: true })
-  }, SYNC_FILE)
+  }, IMPORT_FILE)
   await boot(page)
 
-  // The file: this browser's data plus one long-completed task and a 30-day retention.
+  // The backup JSON: this browser's data plus one long-completed task and a 30-day retention.
   const data = JSON.parse(JSON.stringify(await readStores(page))) as Record<string, unknown[]>
   delete data.backups
   const now = Date.now()
@@ -211,33 +211,30 @@ async function attachFileWithExpiredTask(page: Page, settings: Array<{ key: stri
     completedAt: new Date(now - 60 * 86_400_000).toISOString(),
   }]
   data.settings = [...(data.settings ?? []), { key: 'completedRetentionDays', value: '30' }, ...settings]
-  const schemaVersion = await page.evaluate(async (url) => {
-    const mod = (await import(/* @vite-ignore */ url)) as { CURRENT_DB_VERSION: number }
-    return mod.CURRENT_DB_VERSION
-  }, '/src/data/database.ts')
-  const text = JSON.stringify({ ...data, __schemaVersion: schemaVersion, savedAt: new Date(now).toISOString() })
+  const text = JSON.stringify({ ...data, __schemaVersion: CURRENT_DB_VERSION, savedAt: new Date(now).toISOString() })
   await page.evaluate(async ({ name, text }) => {
     const dir = await navigator.storage.getDirectory()
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable()
     await w.write(text)
     await w.close()
-  }, { name: SYNC_FILE, text })
+  }, { name: IMPORT_FILE, text })
 
   // No notice at launch: the browser had nothing expired.
   await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'local')
 
   await gotoSettingsDeepLink(page)
-  await (await openSettings(page, 'File storage')).getByRole('button', { name: 'Attach to File' }).click()
+  const io = await openSettings(page, 'Import / Export')
+  await io.getByRole('button', { name: 'Import JSON' }).click()
+  await page.getByRole('button', { name: 'Replace & Import' }).click()
 }
 
 /**
- * The notice's check runs again after a sync file is loaded later (here:
- * attached from Settings into a browser with no expired tasks), so the
- * file's own expired tasks are offered too — unless the file's data says the
- * user was asked within the interval.
+ * The notice's check runs again after a JSON import replaces data, so imported
+ * expired tasks are offered too — unless the imported data says the user was
+ * asked within the interval.
  */
-test('attaching a sync file with expired tasks brings up the notice for them, not a dialog', async ({ page }) => {
-  await attachFileWithExpiredTask(page)
+test('importing a backup with expired tasks brings up the notice for them, not a dialog @smoke', async ({ page }) => {
+  await importBackupWithExpiredTask(page)
   const pill = page.getByTestId('storage-pill')
   await expect(pill).toHaveText('1 old completed')
   await expect(purgeDialog(page)).toHaveCount(0)
@@ -247,23 +244,23 @@ test('attaching a sync file with expired tasks brings up the notice for them, no
   await expect(prompt.getByTestId('purge-task-list')).toContainText('Old file task')
   await prompt.getByRole('button', { name: 'Not now' }).click()
   await expect(prompt).toBeHidden()
-  await expect(pill).toHaveAttribute('data-state', 'syncing')
+  await expect(pill).toHaveAttribute('data-state', 'local')
 })
 
-test('attaching a sync file whose prompt showed within its interval asks nothing', async ({ page }) => {
-  await attachFileWithExpiredTask(page, [
+test('importing a backup whose prompt showed within its interval asks nothing @smoke', async ({ page }) => {
+  await importBackupWithExpiredTask(page, [
     { key: 'purgePromptIntervalDays', value: '14' },
     { key: 'purgePromptLastAt', value: new Date(Date.now() - 10 * 86_400_000).toISOString() },
   ])
-  // The file loaded (its task is here) …
+  // The backup loaded (its task is here) …
   await expect.poll(async () => (await dbTodos(page)).map((t) => t.title)).toEqual(['Old file task'])
-  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'syncing')
+  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'local')
   // … and nothing asked about it.
   await expect(purgeDialog(page)).toHaveCount(0)
   await expect(page.getByTestId('storage-popover')).toHaveCount(0)
 })
 
-test('Not now in the notice: nothing deleted, no dialog, not offered again within the interval', async ({ page }) => {
+test('Not now in the notice: nothing deleted, no dialog, not offered again within the interval @smoke', async ({ page }) => {
   await boot(page)
   await seed(page, [{ title: 'Stale', completedDaysAgo: 20 }, { title: 'Keep' }], 7)
   await page.reload()

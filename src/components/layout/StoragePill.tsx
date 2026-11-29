@@ -1,34 +1,36 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useFileStorageStore } from '../../services/file-storage-store'
-import { useUIStore, type SettingsTarget } from '../../stores/ui-store'
 import { usePopoverAnchor } from '../../hooks/use-popover-anchor'
+import { useBackupFolderStore } from '../../services/backup-folder-store'
+import { useBackupStatusStore } from '../../stores/backup-status-store'
+import { useUIStore, type SettingsTarget } from '../../stores/ui-store'
+import { useSettingsStore } from '../../stores/settings-store'
 import { formatRelativeTime } from '../../utils/date'
 import { GearIcon } from '../shared/icons'
-import { storagePillLabel, useStorageStatus, warningTone } from './sync-status'
-import { SyncWarningIcon, SyncWarningSections } from './SyncWarningSections'
-import { SyncWarningAnnouncer } from './SyncWarningAnnouncer'
+import { PopoverRoot } from '../shared/PopoverRoot'
 import { usePopoverFocus } from '../shared/use-popover-focus'
 import styles from './StoragePill.module.css'
-import { PopoverRoot } from '../shared/PopoverRoot'
+import { SyncWarningAnnouncer } from './SyncWarningAnnouncer'
+import { SyncWarningIcon, SyncWarningSections } from './SyncWarningSections'
+import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } from './sync-status'
 
 /**
- * Where the data lives, in the top bar, and every sync warning: while all is
- * well a dot alone — Local only / Synced in its tooltip and accessible name
- * (the sync file's name in its tooltip and popover) —, or — most urgent first,
- * as text — Permission needed, Sync
- * paused, Sync error (red), Backup warning (amber), with a count when
- * several are active. Its popover explains each warning with its ways
- * forward (Grant access, Retry / Keep browser data…, Dismiss, Open
- * Backups…), or the storage state and Settings → File storage. Completed
- * tasks past the retention show here too, after any warning (a quiet
- * `17 old completed`, its section's Review… opening the purge dialog and
- * Not now waiting the interval) — launch never opens a dialog about them.
+ * Top bar indicator showing browser-local storage and backup status:
+ * a quiet dot when healthy (`Local only` or `Folder backup`), or a labelled
+ * pill when action is due or an alert is present (`Backup due`, `Sync replaced`,
+ * `Backup warning`, `Backup error`, or `N old completed`).
  */
 export function StoragePill() {
-  const isSupported = useFileStorageStore((s) => s.isSupported)
-  const fileName = useFileStorageStore((s) => s.fileName)
-  const lastSavedAt = useFileStorageStore((s) => s.lastSavedAt)
+  const isSupported = useBackupFolderStore((s) => s.isSupported)
+  const folderName = useBackupFolderStore((s) => s.folderName)
+  const lastFolderBackupAt = useBackupFolderStore((s) => s.lastBackupAt)
+  const isBackingUp = useBackupFolderStore((s) => s.isBackingUp)
+  const backupNow = useBackupFolderStore((s) => s.backupNow)
+  const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
+  const lastAutoBackupAt = useBackupStatusStore((s) => s.lastAutoBackupAt)
+  const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
+  const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
+  const folderTitle = folderAuto ? `Backing up to ${folderName ?? 'folder'}` : `Backups to ${folderName ?? 'folder'} when asked`
   const { state, warnings } = useStorageStatus()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -47,19 +49,29 @@ export function StoragePill() {
     popoverRef.current = el
     panelRef(el)
   }, [panelRef])
-  // Keyboard: the focus moves in, Tab stays in, and it comes back to the pill.
   const onPopoverKeyDown = usePopoverFocus({ open, panelRef: popoverRef, triggerRef })
 
   const openSettings = (section: SettingsTarget) => {
     close()
     useUIStore.getState().openSettings(section)
   }
+
+  const persistenceLabel = storagePersisted === true
+    ? 'Persistent storage'
+    : storagePersisted === false
+      ? 'Browser-managed storage'
+      : 'Storage status pending'
+  const autoBackupLine = lastAutoBackupAt
+    ? `Auto-backup in browser: ${formatRelativeTime(new Date(lastAutoBackupAt))}`
+    : 'Auto-backup in browser: not yet'
+
   const tone = warningTone(state.kind)
+  const settingsTarget: SettingsTarget = isSupported ? 'backup-folder' : 'import-export'
   const settingsLink = (
     <div className={styles.footer}>
-      <button type="button" className={styles.footerLink} onClick={() => openSettings('file-storage')}>
+      <button type="button" className={styles.footerLink} onClick={() => openSettings(settingsTarget)}>
         <GearIcon size={14} />
-        File storage settings…
+        Backup &amp; storage settings…
       </button>
     </div>
   )
@@ -74,48 +86,67 @@ export function StoragePill() {
           titleId={titleId}
           onClose={close}
           onOpenBackups={() => useUIStore.getState().openSettings('backups')}
+          onOpenFolderSetup={() => useUIStore.getState().openSettings('backup-folder')}
+          onOpenImportExport={() => useUIStore.getState().openSettings('import-export')}
         />
         {settingsLink}
       </>
     )
-  } else if (state.kind === 'syncing') {
+  } else if (state.kind === 'folder') {
     content = (
       <>
         <div className={styles.title} id={titleId}>
-          <span className={`${styles.titleDot} ${styles.syncing}`} aria-hidden="true" />
-          {`Syncing to ${fileName ?? 'file'}`}
+          <span className={`${styles.titleDot} ${styles.folder}`} aria-hidden="true" />
+          {folderTitle}
         </div>
         <p className={styles.line}>
-          {lastSavedAt ? `Last saved ${formatRelativeTime(lastSavedAt)}. ` : ''}
-          Every change is written to the file a moment after you make it.
+          {lastFolderBackupAt
+            ? `Last folder backup: ${formatRelativeTime(new Date(lastFolderBackupAt))}`
+            : 'No folder backup written yet.'}
         </p>
+        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={() => openSettings('file-storage')}>File storage settings…</button>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={isBackingUp}
+            onClick={() => { close(); void backupNow() }}
+          >
+            {isBackingUp ? 'Backing up…' : 'Back up now'}
+          </button>
+          <button type="button" className={styles.secondary} onClick={() => openSettings('backup-folder')}>
+            Backup &amp; storage settings…
+          </button>
         </div>
       </>
     )
   } else {
+    const lastExportLine = lastExportedAt
+      ? `Last exported backup: ${formatRelativeTime(new Date(lastExportedAt))}`
+      : 'No exported backup yet.'
     content = (
       <>
         <div className={styles.title} id={titleId}>
           <span className={styles.titleDot} aria-hidden="true" />
-          Stored in this browser only
+          Stored in this browser
         </div>
-        {isSupported ? (
-          <>
-            <p className={styles.body}>Your tasks live in this browser’s storage. Connect a file to keep a copy you can back up or move to another machine.</p>
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={() => openSettings('file-storage')}>Set up file storage…</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className={styles.body}>This browser can’t sync to a file. Use Import / Export to keep a backup.</p>
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={() => openSettings('import-export')}>Import / Export…</button>
-            </div>
-          </>
-        )}
+        <p className={styles.line}>{lastExportLine}</p>
+        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
+        <p className={styles.body}>
+          Your tasks stay locally in this browser. Keep regular JSON exports (or set up a daily backup folder on desktop).
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => { close(); void exportJsonBackupNow() }}
+          >
+            Export JSON backup
+          </button>
+          <button type="button" className={styles.secondary} onClick={() => openSettings(settingsTarget)}>
+            Backup &amp; storage settings…
+          </button>
+        </div>
       </>
     )
   }
@@ -129,12 +160,12 @@ export function StoragePill() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={storagePillLabel(state)}
-        data-tooltip={state.kind === 'syncing' ? `Syncing to ${fileName ?? 'file'}` : state.text}
+        data-tooltip={state.kind === 'folder' ? folderTitle : state.text}
         onClick={() => setOpen((o) => !o)}
         data-testid="storage-pill"
         data-state={state.kind}
       >
-        {state.kind === 'local' || state.kind === 'syncing'
+        {state.kind === 'local' || state.kind === 'folder'
           ? <span className={styles.dot} aria-hidden="true" />
           : <span className={styles.icon} aria-hidden="true"><SyncWarningIcon kind={state.kind} size={12} /></span>}
         <span className={styles.text}>{state.text}</span>

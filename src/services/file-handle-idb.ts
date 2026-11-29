@@ -2,8 +2,9 @@ import { registerModuleReset } from '../utils/module-reset'
 
 const DB_NAME = 'todo2-meta'
 const STORE_NAME = 'handles'
-const KEY = 'todo2-primary'
-const LEGACY_KEY = 'primary'
+const BACKUP_FOLDER_KEY = 'todo2-backup-folder'
+const LEGACY_SYNC_KEY = 'todo2-primary'
+const LEGACY_SYNC_KEY_OLD = 'primary'
 const DIR_KEY = 'todo2-last-directory'
 const LEGACY_DIR_KEY = 'last-directory'
 
@@ -52,58 +53,69 @@ function openMetaDB(): Promise<IDBDatabase> {
     }
     req.onerror = () => reject(req.error)
     // Another connection is holding the open up: say so rather than wait
-    // for it without end (launch reads the stored file handle through
-    // here). Should the open go through later, `onsuccess` still caches the
-    // connection for the next call.
-    req.onblocked = () => reject(new DOMException('The browser is holding the sync file’s link open elsewhere', 'InvalidStateError'))
+    // for it without end. Should the open go through later, `onsuccess`
+    // still caches the connection for the next call.
+    req.onblocked = () => reject(new DOMException('The browser is holding the backup handle store open elsewhere', 'InvalidStateError'))
   })
 }
 
-export async function saveFileHandle(handle: FileSystemFileHandle): Promise<void> {
+function readStoredHandle<T>(db: IDBDatabase, key: string): Promise<T | null> {
+  return new Promise<T | null>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly')
+    const req = tx.objectStore(STORE_NAME).get(key)
+    req.onsuccess = () => resolve((req.result as T | undefined) ?? null)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+async function saveBackupFolderHandle(handle: FileSystemDirectoryHandle): Promise<void> {
   const db = await openMetaDB()
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite')
-    tx.objectStore(STORE_NAME).put(handle, KEY)
+    tx.objectStore(STORE_NAME).put(handle, BACKUP_FOLDER_KEY)
     settleOnDone(tx, resolve, reject)
   })
 }
 
-export async function loadFileHandle(): Promise<FileSystemFileHandle | null> {
+async function loadBackupFolderHandle(): Promise<FileSystemDirectoryHandle | null> {
   const db = await openMetaDB()
-  const current = await new Promise<FileSystemFileHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly')
-    const req = tx.objectStore(STORE_NAME).get(KEY)
-    req.onsuccess = () => resolve(req.result ?? null)
-    req.onerror = () => reject(req.error)
-  })
-  if (current) return current
-  const legacy = await new Promise<FileSystemFileHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly')
-    const req = tx.objectStore(STORE_NAME).get(LEGACY_KEY)
-    req.onsuccess = () => resolve(req.result ?? null)
-    req.onerror = () => reject(req.error)
-  })
-  if (legacy) {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
-      store.put(legacy, KEY)
-      store.delete(LEGACY_KEY)
-      settleOnDone(tx, resolve, reject)
-    })
-  }
-  return legacy
+  return readStoredHandle<FileSystemDirectoryHandle>(db, BACKUP_FOLDER_KEY)
 }
 
-export async function clearFileHandle(): Promise<void> {
+async function clearBackupFolderHandle(): Promise<void> {
+  const db = await openMetaDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    tx.objectStore(STORE_NAME).delete(BACKUP_FOLDER_KEY)
+    settleOnDone(tx, resolve, reject)
+  })
+}
+
+async function readLegacySyncHandleName(): Promise<string | null> {
+  const db = await openMetaDB()
+  const handle =
+    (await readStoredHandle<{ name?: unknown }>(db, LEGACY_SYNC_KEY)) ??
+    (await readStoredHandle<{ name?: unknown }>(db, LEGACY_SYNC_KEY_OLD))
+  return handle && typeof handle.name === 'string' && handle.name.length > 0 ? handle.name : null
+}
+
+async function clearLegacySyncHandle(): Promise<void> {
   const db = await openMetaDB()
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite')
     const store = tx.objectStore(STORE_NAME)
-    store.delete(KEY)
-    store.delete(LEGACY_KEY)
+    store.delete(LEGACY_SYNC_KEY)
+    store.delete(LEGACY_SYNC_KEY_OLD)
     settleOnDone(tx, resolve, reject)
   })
+}
+
+export const backupHandleStore = {
+  save: saveBackupFolderHandle,
+  load: loadBackupFolderHandle,
+  clear: clearBackupFolderHandle,
+  readLegacySyncName: readLegacySyncHandleName,
+  clearLegacySync: clearLegacySyncHandle,
 }
 
 export async function saveLastPickerHandle(handle: FileSystemHandle): Promise<void> {
@@ -117,19 +129,9 @@ export async function saveLastPickerHandle(handle: FileSystemHandle): Promise<vo
 
 export async function loadLastPickerHandle(): Promise<FileSystemHandle | null> {
   const db = await openMetaDB()
-  const current = await new Promise<FileSystemHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly')
-    const req = tx.objectStore(STORE_NAME).get(DIR_KEY)
-    req.onsuccess = () => resolve(req.result ?? null)
-    req.onerror = () => reject(req.error)
-  })
+  const current = await readStoredHandle<FileSystemHandle>(db, DIR_KEY)
   if (current) return current
-  const legacy = await new Promise<FileSystemHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly')
-    const req = tx.objectStore(STORE_NAME).get(LEGACY_DIR_KEY)
-    req.onsuccess = () => resolve(req.result ?? null)
-    req.onerror = () => reject(req.error)
-  })
+  const legacy = await readStoredHandle<FileSystemHandle>(db, LEGACY_DIR_KEY)
   if (legacy) {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite')

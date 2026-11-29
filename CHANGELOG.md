@@ -13,12 +13,52 @@ entry is headed by its deployment date. Each entry groups its changes as:
 - **Fixed**: bug fixes
 - **Security**: fixes for vulnerabilities
 
-An entry names the **data version** when the deployment changes how data is stored. A browser's data and a sync file
-are upgraded on first use; an older copy of the app can no longer open them afterwards.
+An entry names the **data version** when the deployment changes how data is stored. A browser's data is upgraded on
+first use; an older copy of the app can no longer open it afterwards, nor a backup the newer copy made.
 
 History before 2026-11-19 is in the git log.
 
 ## Unreleased
+
+## 2026-11-29
+
+### Added
+
+- **Backup folder** (Settings › Database › Backup folder, Chrome and Edge on a computer): pick a folder, such as one in
+  OneDrive, iCloud Drive or Dropbox, and TODO2 writes a JSON backup there while it is open: one file a day
+  (`todo2-backup-YYYY-MM-DD.json`), written again within the hour after you change something, the newest 14
+  kept. It never reads from the folder: to go back to one of them, import it. Turn off **Back up automatically** to
+  write only when you click **Back up now**, and set how many files **Keep the newest** keeps. After a browser restart the folder may need your OK again; the top bar says **Folder access
+  needed**, and **Back up now** asks for it.
+- **Backup reminders.** The storage dot in the top bar (the status button on a phone) shows when you last exported
+  or backed up to the folder, the newest backup kept in this browser, and whether the browser promises to keep your
+  data. **Backup due** appears when you have changes with no copy outside the browser: a day after the first one if
+  you have never exported, or once your last export is 14 days old. **Export JSON backup** or **Back up now** clears
+  it; **Remind me later** hides it for a week. On a phone, a backup that was downloaded counts once you say you kept
+  the file.
+- **A browser with no tasks offers to import a backup:** a banner over the workspace, desktop and phone, with
+  **Import JSON backup…**. Dismiss it to start fresh.
+- **Import JSON shows what it will import** (tasks, layouts, lists, people, tags) and asks before it replaces this
+  browser's data. A file that can't be imported says why, and the message stays until you close it.
+- **Backups on a phone:** Settings › Database › Backups lists, makes and restores this browser's backups there too.
+
+### Changed
+
+- An import, or a backup restore, that holds the same person or tag twice on one task keeps one and says so, instead
+  of refusing the whole file.
+
+### Fixed
+
+- On an iPhone, holding a task opens its menu, as it does on Android.
+
+### Removed
+
+- **Sync to a file** (Settings › Database › File storage). TODO2 no longer reads or writes your sync file; it keeps
+  what was last saved to it. Using that file to move your tasks between computers no longer works: export a JSON
+  backup on one and import it on the other. If you connected a file, the top bar says **Sync replaced** once: if you
+  changed tasks on another computer since, import that file first (Import / Export › Import JSON backup), which
+  replaces this browser's data. Backups the sync made ("sync file" in Settings › Database › Backups) are kept and
+  can still be restored.
 
 ## 2026-11-26
 

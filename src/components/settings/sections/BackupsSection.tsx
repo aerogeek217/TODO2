@@ -44,7 +44,7 @@ export function BackupsSection() {
   return (
     <div className={styles.section}>
       {backups.length === 0 ? (
-        <div className={styles.muted}>No backups yet. Backups are created automatically every 24 hours, before destructive operations, and before the sync file is rewritten.</div>
+        <div className={styles.muted}>No backups yet. Backups are created automatically every 24 hours and before destructive operations.</div>
       ) : (
         <div className={styles.backupList}>
           {backups.map((b) => (

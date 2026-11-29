@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { loadFileHandle, saveFileHandle } from '../../services/file-handle-idb'
+import { backupHandleStore } from '../../services/file-handle-idb'
 import { useNoteStore } from '../../stores/note-store'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useListOrderStore } from '../../stores/list-order-store'
 import { usePersonStore } from '../../stores/person-store'
-import { fileStorageService } from '../../services/file-storage'
+import { backupFolderService } from '../../services/backup-folder'
 import { backupScheduler } from '../../data/backup-scheduler'
 import { noteRepository } from '../../data/note-repository'
 import { listOrderRepository } from '../../data/list-order-repository'
@@ -33,14 +33,14 @@ function deleteDatabase(name: string): Promise<'deleted' | 'blocked'> {
 
 describe('file handle cache', () => {
   it('closes the cached connection, so the database can be deleted, and the next call reopens it', async () => {
-    const handle = { kind: 'file', name: 'a.json' } as unknown as FileSystemFileHandle
-    await saveFileHandle(handle)
+    const handle = { kind: 'directory', name: 'Backups' } as unknown as FileSystemDirectoryHandle
+    await backupHandleStore.save(handle)
     resetModuleState()
     expect(await deleteDatabase('todo2-meta')).toBe('deleted')
     // Reopened (and recreated) on the next call.
-    expect(await loadFileHandle()).toBeNull()
-    await saveFileHandle(handle)
-    expect(await loadFileHandle()).toMatchObject({ name: 'a.json' })
+    expect(await backupHandleStore.load()).toBeNull()
+    await backupHandleStore.save(handle)
+    expect(await backupHandleStore.load()).toMatchObject({ name: 'Backups' })
     resetModuleState()
     await deleteDatabase('todo2-meta')
   })
@@ -131,8 +131,8 @@ describe('loads in flight', () => {
 })
 
 describe('singletons', () => {
-  it('the file storage service goes back to no file, no sync', () => {
-    const reset = vi.spyOn(fileStorageService, 'reset')
+  it('the backup folder service resets its state and stops its timer', () => {
+    const reset = vi.spyOn(backupFolderService, 'reset')
     resetModuleState()
     expect(reset).toHaveBeenCalledTimes(1)
   })

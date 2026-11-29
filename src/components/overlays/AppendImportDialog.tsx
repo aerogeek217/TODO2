@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import type { AppendCandidate, AppendChoice } from '../../services/append-import'
 import { defaultAppendChoices } from '../../services/append-import'
 import { Dialog, DialogActions, DialogBody } from '../shared/Dialog'
-import buttons from './FileSyncDialogs.module.css'
 import styles from './TaskArchiveDialogs.module.css'
 
 interface AppendImportDialogProps {
@@ -115,11 +114,11 @@ export function AppendImportDialog({ fileName, candidates, busy, error, onConfir
         {error && <div className={styles.error} role="alert">{error}</div>}
       </DialogBody>
       <DialogActions>
-        <button className={buttons.cancelButton} onClick={onCancel} disabled={busy}>
+        <button className={styles.cancelButton} onClick={onCancel} disabled={busy}>
           Cancel
         </button>
         <button
-          className={buttons.primaryButton}
+          className={styles.primaryButton}
           onClick={() => onConfirm(choices)}
           disabled={busy || importCount === 0}
         >

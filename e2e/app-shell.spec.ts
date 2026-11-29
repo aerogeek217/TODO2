@@ -212,33 +212,33 @@ test('in a narrow bar the chips fold into the Filter button, which counts them; 
   await expect(menu).toBeHidden()
 })
 
-test('the storage pill’s popover opens Settings on Database, at File storage', async ({ page }) => {
+test('the storage pill’s popover opens Settings on Database, at Backup folder', async ({ page }) => {
   await seedWorkspace(page, team)
   const pill = page.getByTestId('storage-pill')
   await expect(pill).toHaveAttribute('data-state', 'local')
   await expect(pill).toHaveText('Local only')
   await pill.click()
-  const popover = page.getByRole('dialog', { name: 'Stored in this browser only' })
+  const popover = page.getByRole('dialog', { name: 'Stored in this browser' })
   await expect(popover).toBeVisible()
-  await popover.getByRole('button', { name: 'Set up file storage…' }).click()
+  await popover.getByRole('button', { name: 'Backup & storage settings…' }).click()
   await expect(popover).toBeHidden()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Database')
-  await expect(settings.getByRole('heading', { level: 3 })).toHaveText(['Import / Export', 'File storage', 'Backups', 'Data integrity'])
-  await expect(settings.getByRole('heading', { level: 3, name: 'File storage' })).toBeInViewport()
-  await expect(settings.getByRole('button', { name: 'Attach to File' })).toBeInViewport()
+  await expect(settings.getByRole('heading', { level: 3 })).toHaveText(['Import / Export', 'Backup folder', 'Backups', 'Data integrity'])
+  await expect(settings.getByRole('heading', { level: 3, name: 'Backup folder' })).toBeInViewport()
+  await expect(settings.getByRole('button', { name: 'Choose backup folder…' })).toBeInViewport()
   // The old "stored locally" strip is gone.
   await expect(page.getByText('Your data is stored locally')).toHaveCount(0)
 })
 
-test('without file sync, the pill’s Import / Export… opens Database scrolled to that part', async ({ page }) => {
+test('without a folder picker, the pill’s settings button opens Database scrolled to Import / Export', async ({ page }) => {
   await page.addInitScript(() => {
-    delete (Window.prototype as unknown as Record<string, unknown>).showOpenFilePicker
-    delete (window as unknown as Record<string, unknown>).showOpenFilePicker
+    delete (Window.prototype as unknown as Record<string, unknown>).showDirectoryPicker
+    delete (window as unknown as Record<string, unknown>).showDirectoryPicker
   })
   await seedWorkspace(page, team)
   await page.getByTestId('storage-pill').click()
-  await page.getByRole('button', { name: 'Import / Export…' }).click()
+  await page.getByRole('dialog', { name: 'Stored in this browser' }).getByRole('button', { name: 'Backup & storage settings…' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Database')
   const part = settings.getByRole('heading', { level: 3, name: 'Import / Export' })

@@ -1,6 +1,6 @@
 # Import and export
 
-Every file the app reads (a Settings import, a backup, the sync file, an append import) goes through the import pipeline before anything is written: `data/import-pipeline.prepareImport` reads its version (and runs any schema upgrade above it), then `data/import-validation.validateImportData` checks it. This file covers what an import refuses, what it repairs and reports, and the audit (`data/audit.auditData`), which holds the rows already stored to the same rules.
+Every file the app reads (a Settings import, a backup snapshot, a folder backup, an append import) goes through the import pipeline before anything is written: `data/import-pipeline.prepareImport` reads its version (and runs any schema upgrade above it), then `data/import-validation.validateImportData` checks it. Full JSON imports in Settings › Import / Export show an inline confirmation step with exact record counts (tasks, layouts, lists, people, tags) before taking a pre-import safety backup and replacing data, surface invalid files in a sticky `role="alert"` box, and record off-browser freshness via `useBackupStatusStore.markExported`. Empty browsers also surface an onboarding banner on desktop and mobile with one-click navigation to Settings import. This file covers what an import refuses, what it repairs and reports, and the audit (`data/audit.auditData`), which holds the rows already stored to the same rules.
 
 Launch and `replaceData` are in [startup-and-data-replaces](startup-and-data-replaces.md). The shape rules themselves (the layout check, the predicate check, each table's row check and fixer, the schema upgrades) are in [models-and-data](../models-and-data.md).
 
@@ -8,7 +8,7 @@ Launch and `replaceData` are in [startup-and-data-replaces](startup-and-data-rep
 
 Before a file's data is used:
 
-- A file from below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`, v87, the current version), or without a version, is refused: nothing read, nothing written. The message names the older build that still converts it.
+- A file from below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`, v87; current version is v90), or without a version, is refused: nothing read, nothing written. The message names the older build that still converts it.
 - A file whose layouts hold far more parts than the app keeps is refused too, with a message, before anything else reads them (`data/layout-size`).
 - `validateImportData` runs after the upgrade pipeline. Import paths call `prepareImport`, not `validateImportData`.
 

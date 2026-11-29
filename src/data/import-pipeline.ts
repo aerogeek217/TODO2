@@ -5,7 +5,7 @@ import { SCHEMA_VERSION_KEY, tooOldFileMessage } from './file-version'
 import { layoutSizeProblem } from './layout-size'
 import { isRecord } from '../utils/is-record'
 
-export type PrepareImportFailure =
+type PrepareImportFailure =
   | 'too-large'
   | 'invalid-json'
   | 'not-object'
@@ -37,6 +37,11 @@ export interface PrepareImportOptions {
   purpose?: ImportPurpose
 }
 
+export interface ArchiveLogSince {
+  historyLogSince?: string
+  planLogSince?: string
+}
+
 export type PrepareImportResult =
   | {
       ok: true
@@ -50,6 +55,8 @@ export type PrepareImportResult =
       upgraded: boolean
       /** `task-archive` for a purged-task archive, else `full`. */
       kind: 'full' | 'task-archive'
+      /** Optional log-start timestamps carried on a task-archive envelope. */
+      archiveSince?: ArchiveLogSince
     }
   | { ok: false; reason: PrepareImportFailure; error: string }
 
@@ -64,10 +71,9 @@ function readSchemaVersion(raw: Record<string, unknown>): number | null {
 
 /**
  * The single import entry point. Every path that turns an export /
- * backup snapshot / sync file into database rows goes through here:
- * Settings → Import JSON and the append import, backup restore
- * (`replace-data.restoreBackup` → `prepareImportText`), and file-storage
- * `loadFromFile`.
+ * backup snapshot into database rows goes through here: Settings →
+ * Import JSON and the append import, and backup restore
+ * (`replace-data.restoreBackup` → `prepareImportText`).
  *
  * 1. Reads `__schemaVersion`.
  *    - > `CURRENT_DB_VERSION` → rejected (`too-new`): a newer build wrote it.
@@ -178,6 +184,14 @@ export function prepareImport(raw: unknown, options: PrepareImportOptions = {}):
   }
   for (const w of validated.warnings) console.warn(`[import] ${w}`)
 
+  const archiveSince: ArchiveLogSince = {}
+  if (typeof rest.historyLogSince === 'string' && !Number.isNaN(Date.parse(rest.historyLogSince))) {
+    archiveSince.historyLogSince = rest.historyLogSince
+  }
+  if (typeof rest.planLogSince === 'string' && !Number.isNaN(Date.parse(rest.planLogSince))) {
+    archiveSince.planLogSince = rest.planLogSince
+  }
+
   return {
     ok: true,
     data: validated.data,
@@ -185,13 +199,14 @@ export function prepareImport(raw: unknown, options: PrepareImportOptions = {}):
     sourceVersion,
     upgraded: fromVersion < CURRENT_DB_VERSION,
     kind,
+    ...(archiveSince.historyLogSince != null || archiveSince.planLogSince != null ? { archiveSince } : {}),
   }
 }
 
 /**
  * `prepareImport` over a JSON string; a parse failure is an `invalid-json`
  * result. Text over the import size cap (`MAX_IMPORT_SIZE_BYTES`, the cap the
- * file pickers and the sync file check by file size) is `too-large`, before
+ * file pickers check by file size) is `too-large`, before
  * parsing. Its length in UTF-16 units never exceeds its UTF-8 size, so text
  * from a file within the cap always passes.
  */

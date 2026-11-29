@@ -43,18 +43,25 @@ function clickCreate() {
   fireEvent.click(screen.getByText('Create task'))
 }
 
+const priorityBtn = (name: 'Focus' | 'Urgent' | 'Important') =>
+  document.querySelector<HTMLButtonElement>(`[data-fact="priority"] button[aria-label="${name}"]`)!
+const statusMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="Status"]')
+const statusOption = (label: string) => statusMenu()!.querySelector<HTMLElement>(`[role="menuitemradio"][data-menu-label="${label}"]`)!
+const optionByText = (text: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((el) => el.textContent?.includes(text))!
+
 function openPeopleDropdown() {
-  fireEvent.click(screen.getByRole('button', { name: 'Add person' }))
+  fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Add person"]')!)
 }
 
 function openTagsDropdown() {
-  fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
+  fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Add tag"]')!)
 }
 
 /** Opens the Due field's repeat popover (its ↻). */
 function openRepeatPopover(): HTMLElement {
-  fireEvent.click(within(document.querySelector('[data-fact="due"]') as HTMLElement).getByRole('button', { name: /^Repeat/ }))
-  return screen.getByRole('dialog', { name: 'Repeat' })
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-fact="due"] button[aria-label^="Repeat"]')!)
+  return document.querySelector<HTMLElement>('[role="dialog"][aria-label="Repeat"]')!
 }
 
 /** Picks a due date in the Due field's calendar (the browser's picker on its hidden date input). */
@@ -135,11 +142,11 @@ describe('TaskEditPopup', () => {
       const { onCreate } = renderCreateMode()
 
       openPeopleDropdown()
-      fireEvent.click(screen.getByRole('option', { name: 'Alice' }))
+      fireEvent.click(optionByText('Alice'))
 
       // Person chip: avatar + name (opens the picker), and its own × button beside the name — not inside it.
       expect(screen.getByRole('button', { name: 'Alice' })).toBeInTheDocument()
-      const remove = screen.getByRole('button', { name: 'Remove Alice' })
+      const remove = document.querySelector<HTMLButtonElement>('button[aria-label="Remove Alice"]')!
       expect(remove.parentElement?.closest('button')).toBeNull()
 
       typeTitle('Test task')
@@ -313,17 +320,17 @@ describe('TaskEditPopup', () => {
         { id: 1, name: 'Doing', color: '#888', icon: 'circle', sortOrder: 0 },
         { id: 2, name: 'Waiting', color: '#888', icon: 'circle', sortOrder: 1 },
       ]
-      const option = (name: string) => screen.getByRole('menuitemradio', { name })
+      const option = (name: string) => statusOption(name)
 
       it('opens with the focus on the current status, in a menu named Status outside the dialog', () => {
         useStatusStore.setState({ statuses: STATUSES as never })
         renderEditMode(makeTodo({ statusId: 2 }))
-        const button = screen.getByRole('button', { name: 'Status: Waiting' })
+        const button = document.querySelector<HTMLButtonElement>('button[aria-label="Status: Waiting"]')!
         fireEvent.click(button)
         expect(button).toHaveAttribute('aria-expanded', 'true')
         const menu = screen.getByRole('menu', { name: 'Status' })
-        expect(screen.getByRole('dialog', { name: 'Edit task' }).contains(menu)).toBe(false)
-        expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual(['No Status', 'Doing', 'Waiting'])
+        expect(document.querySelector('[role="dialog"][aria-label="Edit task"]')!.contains(menu)).toBe(false)
+        expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((o) => o.textContent)).toEqual(['No Status', 'Doing', 'Waiting'])
         expect(option('Waiting')).toHaveAttribute('aria-checked', 'true')
         expect(option('Doing')).toHaveAttribute('aria-checked', 'false')
         expect(document.activeElement).toBe(option('Waiting'))
@@ -332,7 +339,7 @@ describe('TaskEditPopup', () => {
       it('with no status, the focus starts on No Status', () => {
         useStatusStore.setState({ statuses: STATUSES as never })
         renderEditMode(makeTodo({}))
-        fireEvent.click(screen.getByRole('button', { name: 'Status: No status' }))
+        fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Status: No status"]')!)
         expect(option('No Status')).toHaveAttribute('aria-checked', 'true')
         expect(document.activeElement).toBe(option('No Status'))
       })
@@ -340,7 +347,7 @@ describe('TaskEditPopup', () => {
       it('↓ on the button opens it; the arrows move, wrapping; Home and End jump', () => {
         useStatusStore.setState({ statuses: STATUSES as never })
         renderEditMode(makeTodo({ statusId: 1 }))
-        const button = screen.getByRole('button', { name: 'Status: Doing' })
+        const button = document.querySelector<HTMLButtonElement>('button[aria-label="Status: Doing"]')!
         button.focus()
         fireEvent.keyDown(button, { key: 'ArrowDown' })
         expect(document.activeElement).toBe(option('Doing'))
@@ -359,17 +366,17 @@ describe('TaskEditPopup', () => {
       it('a pick writes the status, closes the menu and hands the focus back to the button', () => {
         useStatusStore.setState({ statuses: STATUSES as never })
         const { onUpdate, props } = renderEditMode(makeTodo({ statusId: 1 }))
-        const button = screen.getByRole('button', { name: 'Status: Doing' })
+        const button = document.querySelector<HTMLButtonElement>('button[aria-label="Status: Doing"]')!
         fireEvent.click(button)
         // Enter on a focused button is its click.
         fireEvent.click(option('Waiting'))
         expect(onUpdate).toHaveBeenCalledWith({ statusId: 2 })
-        expect(screen.queryByRole('menu', { name: 'Status' })).toBeNull()
+        expect(statusMenu()).toBeNull()
         expect(button).toHaveAttribute('aria-expanded', 'false')
         expect(document.activeElement).toBe(button)
         expect(props.onClose).not.toHaveBeenCalled()
 
-        fireEvent.click(screen.getByRole('button', { name: /^Status/ }))
+        fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Status"]')!)
         fireEvent.click(option('No Status'))
         expect(onUpdate).toHaveBeenLastCalledWith({ statusId: undefined })
       })
@@ -377,10 +384,10 @@ describe('TaskEditPopup', () => {
       it('Tab closes the menu, the focus back on the button to move on from', () => {
         useStatusStore.setState({ statuses: STATUSES as never })
         const { props } = renderEditMode(makeTodo({ statusId: 1 }))
-        const button = screen.getByRole('button', { name: 'Status: Doing' })
+        const button = document.querySelector<HTMLButtonElement>('button[aria-label="Status: Doing"]')!
         fireEvent.click(button)
         fireEvent.keyDown(option('Doing'), { key: 'Tab' })
-        expect(screen.queryByRole('menu', { name: 'Status' })).toBeNull()
+        expect(statusMenu()).toBeNull()
         expect(document.activeElement).toBe(button)
         expect(props.onClose).not.toHaveBeenCalled()
       })
@@ -575,7 +582,7 @@ describe('TaskEditPopup', () => {
       useTodoStore.setState({ todos: [todo] })
       const { rerender, props } = renderEditMode(todo)
 
-      const toggle = screen.getByRole('button', { name: /Focus/ })
+      const toggle = priorityBtn('Focus')
       expect(toggle).toHaveAttribute('aria-pressed', 'false')
       expect(screen.queryByText('Add to Taskboard')).not.toBeInTheDocument()
 
@@ -583,16 +590,16 @@ describe('TaskEditPopup', () => {
       await waitFor(() => expect(useTodoStore.getState().todos[0]!.focus).toBe(true))
 
       rerender(<TaskEditPopup {...props} todo={useTodoStore.getState().todos[0]!} />)
-      expect(screen.getByRole('button', { name: /Focus/ })).toHaveAttribute('aria-pressed', 'true')
+      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'true')
 
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Focus/ })) })
+      await act(async () => { fireEvent.click(priorityBtn('Focus')) })
       await waitFor(() => expect(useTodoStore.getState().todos[0]!.focus).toBeUndefined())
     })
 
     it('create mode: the Focus toggle is passed to onCreate', async () => {
       const { onCreate } = renderCreateMode()
       typeTitle('New focused task')
-      fireEvent.click(screen.getByRole('button', { name: /Focus/ }))
+      fireEvent.click(priorityBtn('Focus'))
       await act(async () => { fireEvent.click(screen.getByText('Create task')) })
       expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'New focused task', focus: true }), expect.anything())
     })
@@ -600,16 +607,16 @@ describe('TaskEditPopup', () => {
     it('create mode: a Markers screen filter starts those toggles on', () => {
       patchScreenFilter({ markers: [{ values: ['focus'] }, { values: ['important'] }] })
       renderCreateMode()
-      expect(screen.getByRole('button', { name: 'Focus' })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByRole('button', { name: 'Important' })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'false')
+      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'true')
+      expect(priorityBtn('Important')).toHaveAttribute('aria-pressed', 'true')
+      expect(priorityBtn('Urgent')).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('create mode: a paused screen filter seeds nothing', () => {
       patchScreenFilter({ markers: [{ values: ['focus'] }] })
       useFilterStore.setState({ paused: true })
       renderCreateMode()
-      expect(screen.getByRole('button', { name: 'Focus' })).toHaveAttribute('aria-pressed', 'false')
+      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'false')
       useFilterStore.setState({ paused: false })
     })
   })
@@ -645,9 +652,9 @@ describe('TaskEditPopup', () => {
       }
       expect(toggles[2]!.querySelector('path')).toHaveAttribute('fill', 'none')
       for (const [name, tip] of [['Focus', 'Add to Focus'], ['Urgent', 'Mark urgent'], ['Important', 'Mark important']] as const) {
-        const b = screen.getByRole('button', { name })
+        const b = priorityBtn(name)
         fireEvent.pointerEnter(b)
-        expect((await screen.findByRole('tooltip', undefined, { timeout: 1500 })).textContent).toBe(tip)
+        await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(tip), { timeout: 1500 })
         fireEvent.pointerLeave(b)
       }
     })
@@ -657,21 +664,21 @@ describe('TaskEditPopup', () => {
       useTodoStore.setState({ todos: [todo] })
       renderEditMode(todo)
       for (const [name, tip] of [['Focus', 'Remove from Focus'], ['Urgent', 'Remove urgent'], ['Important', 'Remove important']] as const) {
-        const b = screen.getByRole('button', { name })
+        const b = priorityBtn(name)
         expect(b).toHaveAttribute('aria-pressed', 'true')
         fireEvent.pointerEnter(b)
-        expect((await screen.findByRole('tooltip', undefined, { timeout: 1500 })).textContent).toBe(tip)
+        await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(tip), { timeout: 1500 })
         fireEvent.pointerLeave(b)
       }
-      expect(screen.getByRole('button', { name: 'Important' }).querySelector('path')).toHaveAttribute('fill', 'currentColor')
+      expect(priorityBtn('Important').querySelector('path')).toHaveAttribute('fill', 'currentColor')
     })
 
     it('edit mode: Urgent and Important flag the task and clear it again', async () => {
       const todo = makeTodo({ id: 42, title: 'Flag me' })
       useTodoStore.setState({ todos: [todo] })
       const { rerender, props } = renderEditMode(todo)
-      const urgent = () => screen.getByRole('button', { name: 'Urgent' })
-      const important = () => screen.getByRole('button', { name: 'Important' })
+      const urgent = () => priorityBtn('Urgent')
+      const important = () => priorityBtn('Important')
       expect(urgent()).toHaveAttribute('aria-pressed', 'false')
       expect(important()).toHaveAttribute('aria-pressed', 'false')
 
@@ -693,14 +700,14 @@ describe('TaskEditPopup', () => {
       const todo = makeTodo({ id: 7, title: 'Pick up prescriptions', dueDate: day(3) })
       useTodoStore.setState({ todos: [todo] })
       const { rerender, props } = renderEditMode(todo)
-      const urgent = () => screen.getByRole('button', { name: 'Urgent' })
+      const urgent = () => priorityBtn('Urgent')
       expect(urgent()).toHaveAttribute('aria-pressed', 'false')
       // `data-urgent="date"` tints the mark in the urgent colour (TaskDetails.module.css); the mark is the same.
       expect(urgent()).toHaveAttribute('data-urgent', 'date')
       expect(urgent().querySelectorAll('svg')).toHaveLength(1)
       fireEvent.pointerEnter(urgent())
-      const tip = await screen.findByRole('tooltip', undefined, { timeout: 1500 })
-      expect(tip.textContent).toBe('Mark urgentUrgent by due date — due Tue 13. Click to flag it urgent too.')
+      await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent)
+        .toBe('Mark urgentUrgent by due date — due Tue 13. Click to flag it urgent too.'), { timeout: 1500 })
       fireEvent.pointerLeave(urgent())
 
       await act(async () => { fireEvent.click(urgent()) })
@@ -710,7 +717,7 @@ describe('TaskEditPopup', () => {
       expect(urgent()).toHaveAttribute('aria-pressed', 'true')
       expect(urgent()).toHaveAttribute('data-urgent', 'flag')
       fireEvent.pointerEnter(urgent())
-      await waitFor(() => expect(screen.getByRole('tooltip').textContent)
+      await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent)
         .toBe('Remove urgentIts due date keeps it urgent even unflagged — due Tue 13.'))
       fireEvent.pointerLeave(urgent())
 
@@ -725,7 +732,7 @@ describe('TaskEditPopup', () => {
       const { onCreate } = renderCreateMode()
       typeTitle('Call plumber')
       setDueDate('2026-10-11')
-      const urgent = () => screen.getByRole('button', { name: 'Urgent' })
+      const urgent = () => priorityBtn('Urgent')
       expect(urgent()).toHaveAttribute('data-urgent', 'date')
       expect(urgent()).toHaveAttribute('aria-pressed', 'false')
 
@@ -735,7 +742,7 @@ describe('TaskEditPopup', () => {
       fireEvent.click(urgent())
       expect(urgent()).toHaveAttribute('aria-pressed', 'false')
       fireEvent.click(urgent())
-      fireEvent.click(screen.getByRole('button', { name: 'Important' }))
+      fireEvent.click(priorityBtn('Important'))
       await act(async () => { clickCreate() })
       expect(onCreate).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Call plumber', urgent: true, important: true, dueDate: new Date(2026, 9, 11) }),
@@ -873,13 +880,13 @@ describe('TaskEditPopup', () => {
         vi.setSystemTime(new Date(2026, 10, 19, 10)) // Thu 19 Nov 2026
       })
       afterEach(() => { vi.useRealTimers() })
-      const repeatField = () => screen.getByRole('textbox', { name: 'Repeat every' })
+      const repeatField = () => document.querySelector<HTMLInputElement>('input[aria-label="Repeat every"]')!
       const readBack = () => document.querySelector('[data-repeat-readback]')
       const popoverOpen = () => document.querySelector('[data-repeat-popover]') != null
 
       it('opens from the ↻ with the focus in Repeat every; Esc closes it, the focus back on the ↻', () => {
         renderEditMode(makeTodo({ id: 30, title: 'Sync', dueDate: new Date(2026, 10, 23) }))
-        const trigger = screen.getByRole('button', { name: 'Repeat' })
+        const trigger = document.querySelector<HTMLButtonElement>('[data-fact="due"] button[aria-label="Repeat"]')!
         fireEvent.click(trigger)
         expect(trigger).toHaveAttribute('aria-expanded', 'true')
         expect(screen.getByRole('dialog', { name: 'Repeat' })).toBeInTheDocument()

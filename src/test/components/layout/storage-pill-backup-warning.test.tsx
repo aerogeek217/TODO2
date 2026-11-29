@@ -2,16 +2,18 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { StoragePill } from '../../../components/layout/StoragePill'
 import { useFileOpsStore } from '../../../stores/file-ops-store'
-import { useFileStorageStore } from '../../../services/file-storage-store'
+import { useBackupFolderStore } from '../../../services/backup-folder-store'
+import { useBackupStatusStore } from '../../../stores/backup-status-store'
 import { backupRepository } from '../../../data/backup-repository'
 import { db } from '../../../data/database'
-import { makeTodo } from '../../helpers'
+import { makeTodo, resetDb } from '../../helpers'
 
 beforeEach(async () => {
-  await db.delete()
-  await db.open()
+  await resetDb()
+  localStorage.clear()
   useFileOpsStore.setState({ snapshotWarning: null })
-  useFileStorageStore.setState({ error: null, needsPermission: false, isConnected: true, fileName: 'todo2.json' })
+  useBackupStatusStore.setState(useBackupStatusStore.getInitialState(), true)
+  useBackupFolderStore.setState({ error: null, needsPermission: false, isConnected: true, folderName: 'TODO2 Backups' })
 })
 
 afterEach(cleanup)
@@ -21,7 +23,7 @@ describe('storage pill — backup snapshot self-check warning', () => {
     await db.todos.add(makeTodo({ id: 1, title: '' }))
 
     render(<StoragePill />)
-    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'syncing')
+    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'folder')
     await act(async () => {
       await backupRepository.createSnapshot('auto')
     })
@@ -39,6 +41,6 @@ describe('storage pill — backup snapshot self-check warning', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(useFileOpsStore.getState().snapshotWarning).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'syncing')
+    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'folder')
   })
 })

@@ -5,7 +5,7 @@ The app's settings are the rows of the `settings` table. `data/setting-keys` nam
 ## The `settings` table
 
 - A row is a key and a text value. `SETTING_KEYS` names the keys; a color override's row is `color.<theme>.<key>`.
-- `SYNC_NEUTRAL_SETTING_KEYS` are the settings the app writes for itself (`purgePromptLastAt`, `historyLogSince`, `planLogSince`). Writing one is no unsynced change for file sync, and the browser and the file are not compared on them.
+- `MUTATION_NEUTRAL_SETTING_KEYS` are the settings the app writes for itself (`purgePromptLastAt`, `historyLogSince`, `planLogSince`, `seededAssignedStatusId`). Writing one never marks user data as needing a fresh manual/folder backup.
 - One key is not the settings store's: `activeLayoutId`, the open layout ([workspace layout](workspace-layout.md)).
 
 ## Reading a setting
@@ -36,7 +36,7 @@ The setters validate (an invalid value is ignored) and write through their entry
 
 Settings takes no Ctrl+Z, so a setting's undo step comes with the undo snackbar.
 
-- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setTallyMarks`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
+- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
 - **Without one:** `setColor(theme, key, value)`, `resetColor(theme, key)`, `resetColors(theme?)`, `setThemeMode`, `setCheckinTaskFilter`, `setShortcut(id, chord)`, `resetShortcut`, `resetAllShortcuts`, `setPurgePromptLastAt(at)` and `stampHistoryLogSince`.
 - `setDefaultStatusId` with `{ record: false }` records none: a status delete that clears the default status records its own.
 
@@ -84,6 +84,13 @@ What each does to a row or a list is in [lists](lists.md).
   - `newListSort` is a `TodoSortBy`; absent = `manual`.
   - The direction is `asc` / `desc`, and only `desc` is written. A stored direction for a sort without one reads as `asc`.
 - `newListGroup`: a `TodoGroupBy`; absent = `none`.
+
+### Backup folder
+
+These drive the backup folder (`services/backup-folder`, [startup and data replaces](startup-and-data-replaces.md)).
+
+- `backupFolderAuto`: "Back up automatically". Off, only Back up now writes, and a folder waiting for access shows no warning. Stored `false` only while off; absent = on.
+- `backupFolderRetention`: "Keep the newest", how many dated files the folder keeps: a whole number 1–365 as text (`utils/backup-folder-settings`); absent = 14. A lowered count prunes at the next backup.
 
 ### Completed tasks
 
@@ -152,7 +159,7 @@ On desktop Settings is a modal over the workspace. Its state is in `useUIStore`:
 
 - `settingsOpen`.
 - `settingsSection: SettingsSectionId`, the section shown: `database`, `appearance`, `tasks`, `entities`, `shortcuts`, `about`.
-- `settingsPart: SettingsPartId | null`, a merged section's part to scroll to once: `theme`, `task-rows`, `ambience`, `new-tasks`, `rules`, `new-lists`, `completed`, `file-storage`, `backups`, `import-export`, `data-integrity`. `clearSettingsPart` and `closeSettings` clear it.
+- `settingsPart: SettingsPartId | null`, a merged section's part to scroll to once: `theme`, `task-rows`, `ambience`, `new-tasks`, `rules`, `new-lists`, `completed`, `backup-folder`, `backups`, `import-export`, `data-integrity`. `clearSettingsPart` and `closeSettings` clear it.
 
 ### The section it opens on
 
@@ -163,7 +170,7 @@ On desktop Settings is a modal over the workspace. Its state is in `useUIStore`:
 ### Opening and closing
 
 - `openSettings(target?)` and `setSettingsSection(target)` take a `SettingsTarget`: a section or a part, resolved by `resolveSettingsTarget` over `SETTINGS_PART_SECTION`.
-- It is opened by the gear, `G S`, the palette's Open Settings, the storage pill (on `file-storage`, `import-export` or `backups`) and the `#/settings` deep link.
+- It is opened by the gear, `G S`, the palette's Open Settings, the storage pill (on `backup-folder`, `import-export` or `backups`) and the `#/settings` deep link.
 - An editor with changes under it is asked first ([popovers and editors](popovers-and-editors.md)).
 - `closeSettings` is every close: Esc, ×, the backdrop, and `App.tsx` at phone width, where the modal isn't shown.
 - Settings holds no unsaved work, so no close asks.

@@ -1,4 +1,5 @@
 import { db } from './database'
+import type { ArchiveLogSince } from './import-pipeline'
 import type { ImportData } from './import-validation'
 import type {
   TodoItem, TodoEvent, StatusUpdate, Subtask, Person, Tag, Status,
@@ -59,11 +60,14 @@ function stampOf(value: string | undefined): Date | null {
  * a past day before it reads ≈ rather than exact. Each stamp on its own.
  * Inside the append's transaction.
  */
-async function coverAppendedHistory(data: ImportData): Promise<void> {
-  for (const key of [SETTING_KEYS.historyLogSince, SETTING_KEYS.planLogSince]) {
+async function coverAppendedHistory(data: ImportData, archiveSince?: ArchiveLogSince): Promise<void> {
+  for (const key of [SETTING_KEYS.historyLogSince, SETTING_KEYS.planLogSince] as const) {
     const ours = stampOf((await db.settings.get(key))?.value)
     if (ours == null) continue
-    const theirs = stampOf((data.settings ?? []).find((r) => r.key === key)?.value)
+    const envelopeValue = key === SETTING_KEYS.historyLogSince
+      ? archiveSince?.historyLogSince
+      : archiveSince?.planLogSince
+    const theirs = stampOf((data.settings ?? []).find((r) => r.key === key)?.value ?? envelopeValue)
     if (theirs != null && theirs.getTime() <= ours.getTime()) continue
     const now = new Date()
     const since = theirs != null && theirs.getTime() < now.getTime() ? theirs : now
@@ -98,6 +102,7 @@ async function coverAppendedHistory(data: ImportData): Promise<void> {
 export async function appendImportTasks(
   data: ImportData,
   choices: ReadonlyMap<string, AppendChoice>,
+  archiveSince?: ArchiveLogSince,
 ): Promise<AppendImportResult> {
   const selected = data.todos.filter((t) => (choices.get(t.uid) ?? 'import') === 'import')
   const skipped = data.todos.length - selected.length
@@ -292,7 +297,7 @@ export async function appendImportTasks(
     }
     if (subtasks.length > 0) await db.subtasks.bulkAdd(subtasks)
 
-    if (newIds.length > 0) await coverAppendedHistory(data)
+    if (newIds.length > 0) await coverAppendedHistory(data, archiveSince)
     return newIds
   })
 

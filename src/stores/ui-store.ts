@@ -26,7 +26,7 @@ export type SettingsPartId =
   | 'rules'
   | 'new-lists'
   | 'completed'
-  | 'file-storage'
+  | 'backup-folder'
   | 'backups'
   | 'import-export'
   | 'data-integrity'
@@ -43,7 +43,7 @@ export const SETTINGS_PART_SECTION: Readonly<Record<SettingsPartId, SettingsSect
   rules: 'tasks',
   'new-lists': 'tasks',
   completed: 'tasks',
-  'file-storage': 'database',
+  'backup-folder': 'database',
   backups: 'database',
   'import-export': 'database',
   'data-integrity': 'database',
@@ -53,12 +53,12 @@ export const SETTINGS_PART_SECTION: Readonly<Record<SettingsPartId, SettingsSect
 const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = ['appearance', 'tasks', 'entities', 'database', 'shortcuts', 'about']
 
 /** Where Settings opens before any section was shown in this browser. */
-export const FIRST_SETTINGS_SECTION: SettingsSectionId = 'appearance'
+const FIRST_SETTINGS_SECTION: SettingsSectionId = 'appearance'
 
 /**
  * The browser's last shown Settings section, kept in `localStorage` (a
- * per-browser convenience, not data: outside Dexie, like the sync file's
- * bookkeeping) so Settings reopens on it after a reload.
+ * per-browser convenience, not data: outside Dexie, like the backup
+ * freshness) so Settings reopens on it after a reload.
  */
 export const SETTINGS_SECTION_KEY = 'todo2-settings-section'
 
@@ -94,7 +94,7 @@ export function resolveSettingsTarget(target: SettingsTarget): { section: Settin
 }
 
 /** A person or tag picked from its menu (a task row's avatar / tag, a picker's option), and what to do with it (`entityAction`). */
-export interface EntityAction {
+interface EntityAction {
   kind: 'person' | 'tag'
   id: number
   /** `edit` = its editor, opened on it; `delete` = the delete confirm. */
@@ -128,7 +128,7 @@ export type WidgetPopupTarget =
   | { kind: 'shortcut'; listDefinitionId: number }
   | { kind: 'review' }
 
-export interface QuickAddDraftSeed {
+interface QuickAddDraftSeed {
   rawTitle: string
   defaults?: FilterDefaults
 }
@@ -226,7 +226,7 @@ export interface ConfirmPrompt {
 }
 
 /** A prompt's answer: its confirm button, its discard button (`discardLabel`), or cancel / Esc / backdrop. */
-export type PromptAnswer = 'confirm' | 'discard' | 'cancel'
+type PromptAnswer = 'confirm' | 'discard' | 'cancel'
 
 interface PendingConfirmPrompt extends ConfirmPrompt {
   /** Unique per question asked (the host keys its dialog by it). */

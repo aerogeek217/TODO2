@@ -12,8 +12,8 @@ import styles from './SettingsPage.module.css'
  * first (sections with a part the phone shows); tapping a section slides to
  * it — only its phone parts — with a back arrow. Desktop opens
  * the same sections in the Settings modal instead (`SettingsModal`).
- * Navigated to with a section as route state (the status sheet's File
- * storage settings), it opens on that section, scrolled to the route
+ * Navigated to with a section as route state (the status sheet's
+ * Backups or Import / Export), it opens on that section, scrolled to the route
  * state's part.
  */
 export function SettingsPage() {

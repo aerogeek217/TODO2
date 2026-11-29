@@ -421,7 +421,7 @@ export interface WorkspaceState {
   /**
    * Opens the active layout (creating an empty "Default" one when none
    * exists). Safe to call more than once or concurrently. Call after app
-   * startup has loaded the sync file.
+   * startup has loaded the settings.
    */
   init: () => Promise<void>
   /**
@@ -757,7 +757,11 @@ registerModuleReset(() => { pendingSizes = null })
 
 /** Bumped by the test reset: a write left in flight settles without touching the new state. */
 let generation = 0
-registerModuleReset(() => { generation++ })
+let layoutWriteStartedSinceReset = false
+registerModuleReset(() => {
+  generation++
+  layoutWriteStartedSinceReset = false
+})
 
 /** The layout writes of committed edits still running (with what follows each: the lists taken into the stores). */
 const layoutWrites = new Set<Promise<unknown>>()
@@ -770,7 +774,7 @@ const layoutWrites = new Set<Promise<unknown>>()
 export async function settleLayoutWrites(): Promise<void> {
   while (layoutWrites.size > 0) await Promise.allSettled([...layoutWrites])
 }
-registerModuleSettle(settleLayoutWrites)
+registerModuleSettle(settleLayoutWrites, () => layoutWriteStartedSinceReset || layoutWrites.size > 0)
 // A data replace writes once they have landed (`replace-hold`).
 registerReplaceSettle(settleLayoutWrites)
 
@@ -858,6 +862,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     const gen = generation
     set({ writesPending: get().writesPending + 1 })
     const written = writeLayout(next, claim)
+    layoutWriteStartedSinceReset = true
     layoutWrites.add(written)
     void written.finally(() => {
       layoutWrites.delete(written)

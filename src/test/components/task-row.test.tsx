@@ -19,35 +19,40 @@ function withUpdate(text: string, date = new Date(2026, 3, 14)) {
   useStatusUpdateStore.setState({ byTodo: new Map([[1, [{ id: 1, todoId: 1, date, text, createdAt: date }]]]) })
 }
 
-const mockBulk = {
-  toggleComplete: vi.fn(),
-  remove: vi.fn(),
-  setFocus: vi.fn(),
-  setUrgent: vi.fn(),
-  setImportant: vi.fn(),
-  setDeadline: vi.fn(),
-  setFollowup: vi.fn(),
-  markFollowedUp: vi.fn(),
-  setStatus: vi.fn(),
-  quickAssignPerson: vi.fn(),
-  quickUnassignPerson: vi.fn(),
-  quickAssignTag: vi.fn(),
-  quickUnassignTag: vi.fn(),
+let spies: {
+  toggleComplete: ReturnType<typeof vi.spyOn>
+  update: ReturnType<typeof vi.spyOn>
+  bulkSetFocus: ReturnType<typeof vi.spyOn>
+  bulkSetUrgent: ReturnType<typeof vi.spyOn>
+  bulkSetImportant: ReturnType<typeof vi.spyOn>
+  markFollowedUp: ReturnType<typeof vi.spyOn>
+  assignTag: ReturnType<typeof vi.spyOn>
 }
-
-vi.mock('../../hooks/use-bulk-actions', () => ({
-  useBulkActions: () => mockBulk,
-}))
 
 function getRow(): HTMLElement {
   return document.querySelector('[data-todo-id]') as HTMLElement
 }
+
+const rowBtn = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+const qRowBtn = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+const tipEl = () => document.querySelector<HTMLElement>('[role="tooltip"]')
+const mItem = (name: string, parent: ParentNode = document) =>
+  parent.querySelector<HTMLElement>(`[role^="menuitem"][data-menu-label="${name}"]`)!
 
 function resetStores() {
   // Tags too: several tests seed tag assignments for todo 1.
   resetEntityStores({ todos: false })
   useUIStore.setState({ hoveredTodoId: null, selectedTodoIds: new Set() })
   useTodoStore.setState({ todos: [] })
+  spies = {
+    toggleComplete: vi.spyOn(useTodoStore.getState(), 'toggleComplete').mockResolvedValue(),
+    update: vi.spyOn(useTodoStore.getState(), 'update').mockResolvedValue(true),
+    bulkSetFocus: vi.spyOn(useTodoStore.getState(), 'bulkSetFocus').mockResolvedValue(),
+    bulkSetUrgent: vi.spyOn(useTodoStore.getState(), 'bulkSetUrgent').mockResolvedValue(),
+    bulkSetImportant: vi.spyOn(useTodoStore.getState(), 'bulkSetImportant').mockResolvedValue(),
+    markFollowedUp: vi.spyOn(useTodoStore.getState(), 'markFollowedUp').mockResolvedValue(),
+    assignTag: vi.spyOn(useTagStore.getState(), 'assignTag').mockResolvedValue(),
+  }
 }
 
 // April 16, 2026 (Thursday) — matches `vi.setSystemTime` below.
@@ -58,13 +63,13 @@ describe('TaskRow', () => {
     vi.useFakeTimers()
     vi.setSystemTime(TODAY)
     resetStores()
-    Object.values(mockBulk).forEach((fn) => (fn as ReturnType<typeof vi.fn>).mockClear())
     // jsdom does not implement showPicker; stub for deadline-inline tests
     HTMLInputElement.prototype.showPicker = vi.fn()
   })
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -97,7 +102,7 @@ describe('TaskRow', () => {
       ]
       for (const [dueDate, name, text] of cases) {
         const { unmount } = render(<TaskRow todo={makeTodo({ id: 1, dueDate })} />)
-        expect(screen.getByRole('button', { name }).textContent, name).toBe(text)
+        expect(rowBtn(name).textContent, name).toBe(text)
         unmount()
       }
     })
@@ -107,7 +112,7 @@ describe('TaskRow', () => {
       const todo = makeTodo({ id: 1, dueDate: new Date(2026, 3, 16), nextFollowupAt: new Date(2026, 3, 16) })
       for (const stacked of [false, true]) {
         const { unmount } = render(<TaskRow todo={todo} stacked={stacked} />)
-        const due = screen.getByRole('button', { name: 'Due Thu 16 Apr' })
+        const due = rowBtn('Due Thu 16 Apr')
         const followup = document.querySelector('[data-row-cell="followup"]')
         expect(due).toHaveTextContent(/^Today$/)
         expect(due).toHaveAttribute('data-due-soon', 'true')
@@ -124,19 +129,19 @@ describe('TaskRow', () => {
 
     it('another year’s date is MM/DD with the repeat glyph, its name keeping the year', () => {
       render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2027, 0, 15), recurrenceRule: { every: { count: 1, unit: 'y' as const } } })} />)
-      const due = screen.getByRole('button', { name: 'Due Fri 15 Jan 2027' })
+      const due = rowBtn('Due Fri 15 Jan 2027')
       expect(due.textContent).toBe('01/15')
       expect(due.querySelectorAll('svg')).toHaveLength(1)
     })
 
     it('a set date is its text alone (no clock); a repeating task keeps the repeat glyph before it', () => {
       const { unmount } = render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 20) })} />)
-      const once = screen.getByRole('button', { name: 'Due Mon 20 Apr' })
+      const once = rowBtn('Due Mon 20 Apr')
       expect(once).toHaveTextContent('Mon')
       expect(once.querySelectorAll('svg')).toHaveLength(0)
       unmount()
       render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 20), recurrenceRule: { every: { count: 1, unit: 'w' as const } } })} />)
-      const repeating = screen.getByRole('button', { name: 'Due Mon 20 Apr' })
+      const repeating = rowBtn('Due Mon 20 Apr')
       expect(repeating).toHaveTextContent('Mon')
       expect(repeating.querySelectorAll('svg')).toHaveLength(1)
       expect(repeating.querySelector('circle')).toBeNull()
@@ -173,7 +178,7 @@ describe('TaskRow', () => {
 
     it('one tint step: a date inside the Settings due-soon range is marked due soon (overdue too), a later one or Off is not', () => {
       // The default range: 3 days. Today is Thu 16 Apr.
-      const due = () => screen.getByRole('button', { name: /^Due / })
+      const due = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Due "]')!
       const { unmount } = render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 19) })} />)
       expect(due()).toHaveAttribute('data-due-soon', 'true')
       unmount()
@@ -194,16 +199,16 @@ describe('TaskRow', () => {
 
     it('an empty due cell is the Set due date button with a hidden placeholder', () => {
       render(<TaskRow todo={makeTodo({ id: 1 })} />)
-      const empty = screen.getByRole('button', { name: 'Set due date' })
+      const empty = rowBtn('Set due date')
       expect(empty.querySelector('[aria-hidden="true"]')).not.toBeNull()
       expect(empty.textContent).toBe('')
     })
 
     it('the tooltip gives the full date, the distance and the repeat rule', () => {
       render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 20), recurrenceRule: { every: { count: 1, unit: 'w' as const } } })} />)
-      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Due Mon 20 Apr' }))
+      fireEvent.pointerEnter(rowBtn('Due Mon 20 Apr'))
       act(() => { vi.advanceTimersByTime(400) })
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Monday, April 20, 2026In 4 daysEvery Mon')
+      expect(tipEl()).toHaveTextContent('Monday, April 20, 2026In 4 daysEvery Mon')
     })
   })
 
@@ -315,49 +320,49 @@ describe('TaskRow', () => {
 
     it('shows both dates beside their icons, each part its own button', () => {
       render(inList(528))
-      expect(screen.getByRole('button', { name: 'Due Mon 20 Apr' })).toHaveTextContent('Mon')
-      expect(screen.getByRole('button', { name: 'Follow-up: Fri 24' })).toHaveTextContent('04/24')
+      expect(rowBtn('Due Mon 20 Apr')).toHaveTextContent('Mon')
+      expect(rowBtn('Follow-up: Fri 24')).toHaveTextContent('04/24')
       expect(document.querySelector('[data-row-cell="dates"]')).toHaveAttribute('data-dates-tier', 'both')
     })
 
     it('a narrower list drops the follow-up date first, then the due date (the icons and names stay)', () => {
       const { unmount } = render(inList(420))
-      expect(screen.getByRole('button', { name: 'Due Mon 20 Apr' })).toHaveTextContent('Mon')
-      expect(screen.getByRole('button', { name: 'Follow-up: Fri 24' }).textContent).toBe('')
-      expect(screen.queryByRole('button', { name: 'Clear follow-up' })).toBeNull()
+      expect(rowBtn('Due Mon 20 Apr')).toHaveTextContent('Mon')
+      expect(rowBtn('Follow-up: Fri 24').textContent).toBe('')
+      expect(qRowBtn('Clear follow-up')).toBeNull()
       unmount()
       render(inList(300))
-      const due = screen.getByRole('button', { name: 'Due Mon 20 Apr' })
+      const due = rowBtn('Due Mon 20 Apr')
       expect(due.textContent).toBe('')
       expect(due.querySelector('svg')).not.toBeNull()
-      expect(screen.getByRole('button', { name: 'Follow-up: Fri 24' }).textContent).toBe('')
-      expect(screen.queryByRole('button', { name: 'Clear due date' })).toBeNull()
+      expect(rowBtn('Follow-up: Fri 24').textContent).toBe('')
+      expect(qRowBtn('Clear due date')).toBeNull()
     })
 
     it('an icons-only part still gives its date in the tooltip', () => {
       render(inList(300))
-      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Follow-up: Fri 24' }))
+      fireEvent.pointerEnter(rowBtn('Follow-up: Fri 24'))
       act(() => { vi.advanceTimersByTime(400) })
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Next follow-up · Fri 24')
+      expect(tipEl()).toHaveTextContent('Next follow-up · Fri 24')
     })
 
     it('each part has its own clear ×', () => {
       render(inList(528))
-      fireEvent.click(screen.getByRole('button', { name: 'Clear follow-up' }))
-      expect(mockBulk.setFollowup).toHaveBeenCalledWith(1, null)
-      expect(mockBulk.setDeadline).not.toHaveBeenCalled()
-      fireEvent.click(screen.getByRole('button', { name: 'Clear due date' }))
-      expect(mockBulk.setDeadline).toHaveBeenCalledWith(1, null)
+      fireEvent.click(rowBtn('Clear follow-up'))
+      expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: undefined })
+      expect(spies.update).toHaveBeenCalledTimes(1)
+      fireEvent.click(rowBtn('Clear due date'))
+      expect(spies.update).toHaveBeenCalledWith(1, { dueDate: undefined })
     })
 
     it('a task without dates: the clock and flag placeholders, Set due date / Set follow-up', () => {
       render(<TaskRow todo={makeTodo({ id: 1 })} />)
       for (const name of ['Set due date', 'Set follow-up']) {
-        const part = screen.getByRole('button', { name })
+        const part = rowBtn(name)
         expect(part.querySelector('[class*="ph"] svg')).not.toBeNull()
         expect(part.textContent).toBe('')
       }
-      expect(screen.queryByRole('button', { name: /^Clear/ })).toBeNull()
+      expect(document.querySelector('button[aria-label^="Clear"]')).toBeNull()
     })
   })
 
@@ -373,43 +378,43 @@ describe('TaskRow', () => {
       expect(within(menu).getByText('Priority')).toBeInTheDocument()
       expect(screen.queryByText(/project/i)).not.toBeInTheDocument()
       for (const name of ['Open', 'Mark complete', 'Set due date…', 'Mark followed up', 'Assign people…', 'Add tag…', 'Delete']) {
-        expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+        expect(mItem(name, menu)).toBeInTheDocument()
       }
-      expect(screen.getByRole('menuitem', { name: /^Follow-up/ })).toHaveAttribute('aria-haspopup', 'menu')
+      expect(mItem('Follow-up', menu)).toHaveAttribute('aria-haspopup', 'menu')
       for (const name of ['Urgent', 'Important', 'Focus']) {
-        expect(screen.getByRole('menuitemcheckbox', { name })).toHaveAttribute('aria-checked', 'false')
+        expect(mItem(name, menu)).toHaveAttribute('aria-checked', 'false')
       }
     })
 
     it('has no ⋯ button: the context-menu key on a focused cell opens the menu; Esc returns focus to the cell', () => {
       render(<TaskRow todo={makeTodo({ id: 1 })} />)
-      expect(screen.queryByRole('button', { name: 'Task actions' })).toBeNull()
+      expect(qRowBtn('Task actions')).toBeNull()
       expect(getRow().querySelector('[data-row-cell="more"]')).toBeNull()
-      const status = screen.getByRole('button', { name: 'Set status' })
+      const status = rowBtn('Set status')
       act(() => { status.focus() })
       fireEvent.contextMenu(status)
-      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Mark complete' }))
+      expect(document.activeElement).toBe(mItem('Mark complete'))
       fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Copy' }))
+      expect(document.activeElement).toBe(mItem('Copy'))
       fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /^Plan for day/ }))
+      expect(document.activeElement).toBe(mItem('Plan for day'))
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-      expect(screen.queryByRole('menu')).toBeNull()
+      expect(document.querySelector('[role="menu"]')).toBeNull()
       expect(document.activeElement).toBe(status)
     })
 
     it('Markers are checkbox items that set the marker on the row task (or its selection)', () => {
       render(<TaskRow todo={makeTodo({ id: 3, focus: true })} />)
       fireEvent.contextMenu(getRow())
-      expect(screen.getByRole('menuitemcheckbox', { name: 'Focus' })).toHaveAttribute('aria-checked', 'true')
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Focus' }))
-      expect(mockBulk.setFocus).toHaveBeenCalledWith(3, false)
+      expect(mItem('Focus')).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(mItem('Focus'))
+      expect(spies.bulkSetFocus).toHaveBeenCalledWith([3], false)
       fireEvent.contextMenu(getRow())
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Urgent' }))
-      expect(mockBulk.setUrgent).toHaveBeenCalledWith(3, true)
+      fireEvent.click(mItem('Urgent'))
+      expect(spies.bulkSetUrgent).toHaveBeenCalledWith([3], true)
       fireEvent.contextMenu(getRow())
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Important' }))
-      expect(mockBulk.setImportant).toHaveBeenCalledWith(3, true)
+      fireEvent.click(mItem('Important'))
+      expect(spies.bulkSetImportant).toHaveBeenCalledWith([3], true)
     })
 
     it('a task urgent only by its due date shows Urgent unchecked, by due date; clicking flags it', () => {
@@ -419,7 +424,7 @@ describe('TaskRow', () => {
       expect(urgent).toHaveAttribute('aria-checked', 'false')
       expect(urgent).toHaveTextContent('By due date')
       fireEvent.click(urgent)
-      expect(mockBulk.setUrgent).toHaveBeenCalledWith(4, true)
+      expect(spies.bulkSetUrgent).toHaveBeenCalledWith([4], true)
     })
 
     it('with several rows selected: a count label, Delete N tasks, mixed markers', () => {
@@ -434,7 +439,7 @@ describe('TaskRow', () => {
       expect(important).toHaveAttribute('aria-checked', 'mixed')
       expect(important).toHaveTextContent('1 of 2')
       fireEvent.click(important)
-      expect(mockBulk.setImportant).toHaveBeenCalledWith(1, true)
+      expect(spies.bulkSetImportant).toHaveBeenCalledWith([1, 2], true)
     })
 
     it('Follow-up › opens with → (focus moves in), ← closes it, and an interval sets the follow-up', async () => {
@@ -459,15 +464,15 @@ describe('TaskRow', () => {
       expect(screen.getByRole('menu', { name: 'Task actions' })).toBeInTheDocument()
       fireEvent.click(followup)
       fireEvent.click(screen.getByRole('menuitem', { name: /^1 week/ }))
-      expect(mockBulk.setFollowup).toHaveBeenCalledWith(5, new Date(2026, 3, 23))
+      expect(spies.update).toHaveBeenCalledWith(5, { nextFollowupAt: new Date(2026, 3, 23) })
       expect(screen.queryByRole('menu')).toBeNull()
     })
 
-    it('Mark followed up, Set due date…, Assign people… and Add tag… reach their row actions', () => {
+    it('Mark followed up, Set due date…, Assign people… and Add tag… reach their row actions', async () => {
       render(<TaskRow todo={makeTodo({ id: 6 })} />)
       fireEvent.contextMenu(getRow())
       fireEvent.click(screen.getByRole('menuitem', { name: 'Mark followed up' }))
-      expect(mockBulk.markFollowedUp).toHaveBeenCalledWith(6)
+      await vi.waitFor(() => expect(spies.markFollowedUp).toHaveBeenCalledWith([6], {}))
 
       fireEvent.contextMenu(getRow())
       fireEvent.click(screen.getByRole('menuitem', { name: 'Set due date…' }))
@@ -545,16 +550,16 @@ describe('TaskRow', () => {
 
     it('a click opens the markers menu; its items flip the flags (urgent by date: unchecked, a click flags it)', () => {
       render(<TaskRow todo={makeTodo({ id: 4, focus: true, dueDate: new Date(2026, 3, 18) })} onOpenDetail={vi.fn()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Priority: Focus, Urgent (due soon)' }))
+      fireEvent.click(rowBtn('Priority: Focus, Urgent (due soon)'))
       const menu = screen.getByRole('menu', { name: 'Priority' })
-      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Focus' })).toHaveAttribute('aria-checked', 'true')
-      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Important' })).toHaveAttribute('aria-checked', 'false')
-      expect(within(menu).getByRole('menuitemcheckbox', { name: /^Urgent/ })).toHaveAttribute('aria-checked', 'false')
-      fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: /^Urgent/ }))
-      expect(mockBulk.setUrgent).toHaveBeenCalledWith(4, true)
-      fireEvent.click(screen.getByRole('button', { name: /^Priority:/ }))
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Important' }))
-      expect(mockBulk.setImportant).toHaveBeenCalledWith(4, true)
+      expect(mItem('Focus', menu)).toHaveAttribute('aria-checked', 'true')
+      expect(mItem('Important', menu)).toHaveAttribute('aria-checked', 'false')
+      expect(mItem('Urgent', menu)).toHaveAttribute('aria-checked', 'false')
+      fireEvent.click(mItem('Urgent', menu))
+      expect(spies.bulkSetUrgent).toHaveBeenCalledWith([4], true)
+      fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Priority:"]')!)
+      fireEvent.click(mItem('Important'))
+      expect(spies.bulkSetImportant).toHaveBeenCalledWith([4], true)
     })
   })
 
@@ -562,12 +567,12 @@ describe('TaskRow', () => {
     it('the empty due cell and a filled one open the native date picker (not the editor)', () => {
       const onOpenDetail = vi.fn()
       const { unmount } = render(<TaskRow todo={makeTodo({ id: 1 })} onOpenDetail={onOpenDetail} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Set due date' }))
+      fireEvent.click(rowBtn('Set due date'))
       act(() => { vi.runAllTimers() }) // openDeadlinePicker uses setTimeout(…, 0)
       expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledTimes(1)
       unmount()
       render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 20) })} onOpenDetail={onOpenDetail} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Due Mon 20 Apr' }))
+      fireEvent.click(rowBtn('Due Mon 20 Apr'))
       act(() => { vi.runAllTimers() })
       expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledTimes(2)
       expect(onOpenDetail).not.toHaveBeenCalled()
@@ -575,43 +580,44 @@ describe('TaskRow', () => {
 
     it('the due cell’s × clears the due date', () => {
       render(<TaskRow todo={makeTodo({ id: 1, dueDate: new Date(2026, 3, 20) })} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Clear due date' }))
-      expect(mockBulk.setDeadline).toHaveBeenCalledWith(1, null)
+      fireEvent.click(rowBtn('Clear due date'))
+      expect(spies.update).toHaveBeenCalledWith(1, { dueDate: undefined })
     })
 
     it('a double-click on a cell opens its picker once and not the editor; on the title it opens the editor', () => {
       const onOpenDetail = vi.fn()
       render(<TaskRow todo={makeTodo({ id: 1, title: 'Foo' })} onOpenDetail={onOpenDetail} />)
-      const status = screen.getByRole('button', { name: 'Set status' })
+      const status = rowBtn('Set status')
       fireEvent.click(status, { detail: 1 })
       fireEvent.click(status, { detail: 2 })
       fireEvent.doubleClick(status)
-      expect(screen.getByRole('menuitemradio', { name: 'No Status' })).toBeInTheDocument()
+      expect(mItem('No Status')).toBeInTheDocument()
       expect(status).toHaveAttribute('aria-expanded', 'true')
       expect(onOpenDetail).not.toHaveBeenCalled()
       fireEvent.doubleClick(screen.getByText('Foo'))
       expect(onOpenDetail).toHaveBeenCalledWith(1)
     })
 
-    it('the status cell opens the status menu; the follow-up cell names the day and opens the popover', () => {
+    it('the status cell opens the status menu; the follow-up cell names the day and opens the popover', async () => {
       useStatusStore.setState({ statuses: [{ id: 10, name: 'Done', icon: 'check', color: '#00ff00', sortOrder: 0 }] })
       const withFollowup = makeTodo({ id: 1, statusId: 10, nextFollowupAt: new Date(2026, 3, 20) })
       useTodoStore.setState({ todos: [withFollowup] })
       render(<><TaskRow todo={withFollowup} /><FollowupPopoverHost /></>)
-      fireEvent.click(screen.getByRole('button', { name: 'Status: Done' }))
-      expect(screen.getByRole('menu', { name: 'Status' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('menuitemradio', { name: 'No Status' }))
-      expect(mockBulk.setStatus).toHaveBeenCalledWith(1, undefined)
-      expect(screen.queryByRole('menu', { name: 'Status' })).toBeNull()
-      const followup = screen.getByRole('button', { name: 'Follow-up: Mon 20' })
+      fireEvent.click(rowBtn('Status: Done'))
+      expect(document.querySelector('[role="menu"][aria-label="Status"]')).toBeInTheDocument()
+      fireEvent.click(mItem('No Status'))
+      expect(spies.update).toHaveBeenCalledWith(1, { statusId: undefined })
+      expect(document.querySelector('[role="menu"][aria-label="Status"]')).toBeNull()
+      const followup = rowBtn('Follow-up: Mon 20')
       expect(followup).toHaveAttribute('data-followup', 'upcoming')
       expect(followup.textContent).toBe('Mon')
       fireEvent.click(followup)
-      const popover = screen.getByRole('dialog', { name: 'Follow-up' })
+      const popover = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')!
+      expect(popover).toBeInTheDocument()
       // Its Mark followed up hands the row's action the field's date (here: cleared → none).
-      fireEvent.click(within(popover).getByRole('button', { name: 'Clear next follow-up' }))
-      fireEvent.click(within(popover).getByRole('button', { name: 'Mark followed up' }))
-      expect(mockBulk.markFollowedUp).toHaveBeenCalledWith(1, null, undefined)
+      fireEvent.click(popover.querySelector<HTMLButtonElement>('button[aria-label="Clear next follow-up"]')!)
+      fireEvent.click(Array.from(popover.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Mark followed up')!)
+      await vi.waitFor(() => expect(spies.markFollowedUp).toHaveBeenCalledWith([1], { next: null }))
     })
 
     it('the status menu is the app’s menu: the focus on the current status, the arrows move, Esc hands the focus back to the cell (cr34 M9)', () => {
@@ -620,31 +626,31 @@ describe('TaskRow', () => {
         { id: 11, name: 'Waiting', icon: 'circle', color: '#ffaa00', sortOrder: 1 },
       ] })
       render(<TaskRow todo={makeTodo({ id: 1, statusId: 10 })} />)
-      const cell = screen.getByRole('button', { name: 'Status: Doing' })
+      const cell = rowBtn('Status: Doing')
       act(() => { cell.focus() })
       fireEvent.click(cell)
-      const doing = screen.getByRole('menuitemradio', { name: 'Doing' })
+      const doing = mItem('Doing')
       expect(doing).toHaveAttribute('aria-checked', 'true')
       expect(document.activeElement).toBe(doing)
       fireEvent.keyDown(doing, { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Waiting' }))
+      expect(document.activeElement).toBe(mItem('Waiting'))
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' })
-      expect(screen.queryByRole('menu', { name: 'Status' })).toBeNull()
+      expect(document.querySelector('[role="menu"][aria-label="Status"]')).toBeNull()
       expect(document.activeElement).toBe(cell)
-      expect(mockBulk.setStatus).not.toHaveBeenCalled()
+      expect(spies.update).not.toHaveBeenCalled()
     })
 
     it('a late follow-up is the filled, late flag; today’s is filled', () => {
       const { unmount } = render(<TaskRow todo={makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 10) })} />)
-      expect(screen.getByRole('button', { name: /, late$/ })).toHaveAttribute('data-followup', 'late')
+      expect(document.querySelector('button[aria-label$=", late"]')).toHaveAttribute('data-followup', 'late')
       unmount()
       render(<TaskRow todo={makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 16) })} />)
-      expect(screen.getByRole('button', { name: 'Follow-up: Today' })).toHaveAttribute('data-followup', 'today')
+      expect(rowBtn('Follow-up: Today')).toHaveAttribute('data-followup', 'today')
     })
 
     it('the notes cell: Add status or notes when empty; Edit status and notes with an update, notes or both', () => {
       const { unmount } = render(<TaskRow todo={makeTodo({ id: 1 })} />)
-      const empty = screen.getByRole('button', { name: 'Add status or notes' })
+      const empty = rowBtn('Add status or notes')
       // Empty: the placeholder glyph only (hidden until hover / focus).
       expect(empty.querySelector('[class*="ph"]')).not.toBeNull()
       unmount()
@@ -652,7 +658,7 @@ describe('TaskRow', () => {
         useStatusUpdateStore.setState({ byTodo: new Map() })
         if (update) withUpdate(update)
         const { unmount: u } = render(<TaskRow todo={makeTodo({ id: 1, notes })} />)
-        const cell = screen.getByRole('button', { name: 'Edit status and notes' })
+        const cell = rowBtn('Edit status and notes')
         // Filled: the glyph itself, not a placeholder.
         expect(cell.querySelector('svg')).not.toBeNull()
         expect(cell.querySelector('[class*="ph"]')).toBeNull()
@@ -663,9 +669,9 @@ describe('TaskRow', () => {
     it('hovering the notes cell previews the newest status update (MM/DD text) and the notes', () => {
       withUpdate('50% done')
       render(<TaskRow todo={makeTodo({ id: 1, notes: '## Call\n- ask about **budget**' })} />)
-      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Edit status and notes' }))
+      fireEvent.pointerEnter(rowBtn('Edit status and notes'))
       act(() => { vi.advanceTimersByTime(400) })
-      const tip = screen.getByRole('tooltip')
+      const tip = tipEl()!
       expect(tip).toHaveTextContent('04/14 50% done')
       expect(tip).toHaveTextContent('Notes')
       expect(tip).toHaveTextContent('Call')
@@ -675,22 +681,22 @@ describe('TaskRow', () => {
 
     it('an empty notes cell shows no preview', () => {
       render(<TaskRow todo={makeTodo({ id: 1 })} />)
-      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Add status or notes' }))
+      fireEvent.pointerEnter(rowBtn('Add status or notes'))
       act(() => { vi.advanceTimersByTime(400) })
-      expect(screen.queryByRole('tooltip')).toBeNull()
+      expect(tipEl()).toBeNull()
     })
 
     it('a click opens the status and notes popover; no preview while it is open', () => {
       withUpdate('50%')
       useTodoStore.setState({ todos: [makeTodo({ id: 1 })] })
       render(<><TaskRow todo={makeTodo({ id: 1 })} /><RowPopoverHost /></>)
-      const cell = screen.getByRole('button', { name: 'Edit status and notes' })
+      const cell = rowBtn('Edit status and notes')
       fireEvent.click(cell)
-      expect(screen.getByRole('dialog', { name: 'Status and notes' })).toBeInTheDocument()
+      expect(document.querySelector('[role="dialog"][aria-label="Status and notes"]')).toBeInTheDocument()
       expect(cell).toHaveAttribute('aria-expanded', 'true')
       fireEvent.pointerEnter(cell)
       act(() => { vi.advanceTimersByTime(400) })
-      expect(screen.queryByRole('tooltip')).toBeNull()
+      expect(tipEl()).toBeNull()
     })
   })
 
@@ -794,7 +800,7 @@ describe('TaskRow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Tags: alpha' }))
       expect(screen.getByPlaceholderText('Search tags...')).toBeInTheDocument()
       fireEvent.click(screen.getByText('beta'))
-      expect(mockBulk.quickAssignTag).toHaveBeenCalledWith(1, 2)
+      expect(spies.assignTag).toHaveBeenCalledWith(1, 2)
     })
 
     it('a ghost row has no cells', () => {
@@ -840,7 +846,7 @@ describe('TaskRow', () => {
         fireEvent.contextMenu(getRow(), { clientX: 50, clientY: 50 })
       })
       fireEvent.click(screen.getByRole('menuitem', { name: 'Mark complete' }))
-      expect(mockBulk.toggleComplete).toHaveBeenCalledWith(7)
+      expect(spies.toggleComplete).toHaveBeenCalledWith(7)
     })
   })
 
@@ -873,6 +879,7 @@ describe('TaskRow — the fields its list has no column for (flair P8)', () => {
   })
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 

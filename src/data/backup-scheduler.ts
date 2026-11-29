@@ -10,7 +10,8 @@ const CHECK_EVERY_MS = 60 * 60 * 1000
 /**
  * How many backups of each kind are kept. Each kind is pruned on its own, so
  * automatic and pre-destructive snapshots never push out a manual backup or
- * the only copy of an old sync file.
+ * a sync file's copy (`sync-file`, `sync-file-original`: kept from when the
+ * app synced to a file, still listed and restorable, no longer written).
  */
 export const BACKUPS_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 10,
@@ -63,6 +64,13 @@ class BackupScheduler {
   private autoFailureReported = false
   /** The pre-destructive snapshot in flight; concurrent callers share it. */
   private destructiveSnapshot: Promise<void> | null = null
+  private autoBackupListeners = new Set<(at: Date) => void>()
+
+  /** Subscribes `listener` to successful automatic backups; returns its unsubscribe. */
+  onAutoBackup(listener: (at: Date) => void): () => void {
+    this.autoBackupListeners.add(listener)
+    return () => { this.autoBackupListeners.delete(listener) }
+  }
 
   /**
    * Takes an automatic backup now if the last one is `intervalMs` old (or
@@ -122,25 +130,6 @@ class BackupScheduler {
     return run
   }
 
-  /**
-   * Saves a sync file's current text as a backup before the file is
-   * overwritten or rewritten (Settings → Backups can restore it). The text
-   * of a file at an older schema version (`olderVersion`) goes to a pool of
-   * its own (`sync-file-original`), so later overwrites never push it out;
-   * the same text again (a retried upgrade) is not stored twice.
-   */
-  async snapshotFileBeforeOverwrite(fileText: string, opts: { olderVersion?: boolean } = {}): Promise<void> {
-    if (opts.olderVersion) {
-      if (await backupRepository.newestSnapshotDataIs('sync-file-original', fileText)) return
-      // Throws if the backup can't be stored — callers must not overwrite then.
-      await backupRepository.createSnapshotFromJson(fileText, 'sync-file-original')
-      await prune('sync-file-original')
-      return
-    }
-    await backupRepository.createSnapshotFromJson(fileText, 'sync-file')
-    await prune('sync-file')
-  }
-
   /** Settings → Backups → Create Backup Now. Rejects when it can't be stored. */
   async createManualBackup(): Promise<void> {
     await backupRepository.createSnapshot('manual')
@@ -164,8 +153,10 @@ class BackupScheduler {
       }
       if (this.lastAutoAt !== null && Date.now() - this.lastAutoAt < this.intervalMs) return
       await backupRepository.createSnapshot('auto')
-      this.lastAutoAt = Date.now()
+      const takenAt = Date.now()
+      this.lastAutoAt = takenAt
       this.autoFailureReported = false
+      for (const listener of [...this.autoBackupListeners]) listener(new Date(takenAt))
       await prune('auto')
     } catch (err) {
       console.warn('[backup] automatic backup failed', err)

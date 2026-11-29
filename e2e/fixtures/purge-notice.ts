@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { readStore } from './db'
 
 /**
  * The purge notice: completed tasks past the retention open no dialog at
@@ -39,10 +40,10 @@ export async function dismissPurgeNotice(page: Page, opts: { phone?: boolean } =
   const section = await openPurgeNotice(page, opts)
   await section.getByRole('button', { name: 'Not now' }).click()
   await expect(section).toBeHidden()
-  await expect.poll(async () => page.evaluate(async () => {
-    const mod = (await import(/* @vite-ignore */ '/src/stores/settings-store.ts' as string)) as { useSettingsStore: { getState: () => { purgePromptLastAt: Date | null } } }
-    return mod.useSettingsStore.getState().purgePromptLastAt != null
-  })).toBe(true)
+  await expect.poll(async () => {
+    const rows = await readStore<{ key: string; value: string }>(page, 'settings')
+    return rows.some((r) => r.key === 'purgePromptLastAt' && r.value != null && r.value !== '')
+  }).toBe(true)
   const panel = opts.phone ? page.getByTestId('sync-status-sheet') : page.getByTestId('storage-popover')
   if (await panel.isVisible()) await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()

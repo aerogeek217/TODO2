@@ -36,7 +36,7 @@ What other operations do with the plan state:
 - Completing a repeating task clears it on the next occurrence (the checkbox and the bulk path — a check-in reply's too); the undo puts it back.
 - Duplicate doesn't copy it.
 - Make subtask of… drops it without naming it.
-- Exports, backups, the sync file, task archives and the append import carry it.
+- Exports, browser and folder backups, task archives and the append import carry it.
 
 ## Which tasks it holds
 

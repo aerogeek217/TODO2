@@ -1,0 +1,312 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../../data/database'
+import { prepareImportText } from '../../data/import-pipeline'
+import { backupFolderService } from '../../services/backup-folder'
+import { DEFAULT_BACKUP_FOLDER_RETENTION as BACKUP_FOLDER_RETENTION } from '../../utils/backup-folder-settings'
+import { useSettingsStore } from '../../stores/settings-store'
+import { useBackupFolderStore } from '../../services/backup-folder-store'
+import { backupHandleStore } from '../../services/file-handle-idb'
+import { useBackupStatusStore } from '../../stores/backup-status-store'
+import { makeTodo, resetDb } from '../helpers'
+import { resetStores } from '../store-tracking'
+
+type FakeEntry = { kind: 'file'; text: string } | { kind: 'directory' }
+
+function createFakeDirHandle(
+  name = 'TODO2 Backups',
+  opts: {
+    initial?: Record<string, FakeEntry>
+    queryPermission?: () => Promise<PermissionState>
+    requestPermission?: () => Promise<PermissionState>
+    failWrite?: Error
+  } = {},
+) {
+  const entries = new Map<string, FakeEntry>(Object.entries(opts.initial ?? {}))
+  const removeEntry = vi.fn(async (entryName: string) => {
+    entries.delete(entryName)
+  })
+  const handle = {
+    kind: 'directory' as const,
+    name,
+    queryPermission: opts.queryPermission ?? vi.fn(async () => 'granted' as const),
+    requestPermission: opts.requestPermission ?? vi.fn(async () => 'granted' as const),
+    getFileHandle: vi.fn(async (fileName: string, options?: { create?: boolean }) => {
+      const existing = entries.get(fileName)
+      if (!existing && !options?.create) {
+        throw new DOMException('Not found', 'NotFoundError')
+      }
+      if (!existing) entries.set(fileName, { kind: 'file', text: '' })
+      return {
+        kind: 'file' as const,
+        name: fileName,
+        createWritable: vi.fn(async () => ({
+          write: vi.fn(async (data: string) => {
+            if (opts.failWrite) throw opts.failWrite
+            entries.set(fileName, { kind: 'file', text: data })
+          }),
+          close: vi.fn(async () => {}),
+        })),
+      } as unknown as FileSystemFileHandle
+    }),
+    entries: vi.fn(async function* () {
+      for (const [entryName, entry] of entries.entries()) {
+        yield [entryName, { kind: entry.kind }] as [string, FileSystemHandle | FileSystemDirectoryHandle]
+      }
+    }),
+    removeEntry,
+  } as unknown as FileSystemDirectoryHandle
+  return { handle, entries, removeEntry }
+}
+
+/** In-memory spy on `backupHandleStore.save`/`load`/`clear` since FileSystemDirectoryHandle methods cannot be `structuredClone`d by `fake-indexeddb`. */
+function spyHandlePersistence(initialHandle: FileSystemDirectoryHandle | null = null) {
+  let saved = initialHandle
+  vi.spyOn(backupHandleStore, 'save').mockImplementation(async (h) => { saved = h })
+  vi.spyOn(backupHandleStore, 'load').mockImplementation(async () => saved)
+  vi.spyOn(backupHandleStore, 'clear').mockImplementation(async () => { saved = null })
+  return { getSaved: () => saved, setSaved: (h: FileSystemDirectoryHandle | null) => { saved = h } }
+}
+
+async function seedLegacySyncHandle(fileName: string): Promise<void> {
+  await backupHandleStore.load()
+  const metaDb = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('todo2-meta', 1)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  await new Promise<void>((resolve, reject) => {
+    const tx = metaDb.transaction('handles', 'readwrite')
+    tx.objectStore('handles').put({ kind: 'file', name: fileName }, 'todo2-primary')
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+  metaDb.close()
+}
+
+beforeEach(async () => {
+  await resetDb()
+  localStorage.clear()
+  resetStores()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('backupFolderService', () => {
+  it('chooseFolder stores the folder handle, writes a dated JSON backup, and marks export freshness', async () => {
+    await db.todos.add(makeTodo({ id: undefined, title: 'Pack bags' }))
+    const { handle, entries } = createFakeDirHandle('CloudDrive Backups')
+    const store = spyHandlePersistence()
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => handle))
+
+    const ok = await useBackupFolderStore.getState().chooseFolder()
+    expect(ok).toBe(true)
+
+    const todayFiles = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k))
+    expect(todayFiles).toHaveLength(1)
+    const saved = JSON.parse((entries.get(todayFiles[0]!) as { kind: 'file'; text: string }).text) as {
+      __schemaVersion: number
+      todos: Array<{ title: string }>
+    }
+    expect(saved.todos.map((t) => t.title)).toEqual(['Pack bags'])
+    // A folder backup is a file Import JSON takes, like an export.
+    const prepared = prepareImportText((entries.get(todayFiles[0]!) as { kind: 'file'; text: string }).text)
+    expect(prepared.ok && prepared.data.todos.map((t) => t.title)).toEqual(['Pack bags'])
+
+    expect(store.getSaved()).toBe(handle)
+    expect(useBackupFolderStore.getState()).toMatchObject({
+      isConnected: true,
+      folderName: 'CloudDrive Backups',
+      needsPermission: false,
+      error: null,
+    })
+    expect(useBackupStatusStore.getState().lastExportedAt).not.toBeNull()
+  })
+
+  it('prunes only dated todo2-backup files past retention (14) and keeps unrelated files untouched', async () => {
+    const initial: Record<string, FakeEntry> = {
+      'notes.txt': { kind: 'file', text: 'personal notes' },
+      'todo2-backup-manual.json': { kind: 'file', text: '{}' },
+      sub: { kind: 'directory' },
+    }
+    for (let day = 1; day <= BACKUP_FOLDER_RETENTION + 2; day++) {
+      const dd = String(day).padStart(2, '0')
+      initial[`todo2-backup-2025-01-${dd}.json`] = { kind: 'file', text: '{}' }
+    }
+    const { handle, entries } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    const dated = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k)).sort()
+    expect(dated).toHaveLength(BACKUP_FOLDER_RETENTION)
+    expect(dated).not.toContain('todo2-backup-2025-01-01.json')
+    expect(dated).not.toContain('todo2-backup-2025-01-02.json')
+    expect(dated).not.toContain('todo2-backup-2025-01-03.json')
+    expect(entries.has('notes.txt')).toBe(true)
+    expect(entries.has('todo2-backup-manual.json')).toBe(true)
+    expect(entries.has('sub')).toBe(true)
+  })
+
+  it('rewrites today’s file within the hour after a change, and not without one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+    await db.todos.add(makeTodo({ id: undefined, title: 'Morning' }))
+    const { handle, entries } = createFakeDirHandle('Backups')
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    const fileText = () => (entries.get('todo2-backup-2026-11-20.json') as { kind: 'file'; text: string }).text
+
+    await backupFolderService.initialize()
+    expect(fileText()).toContain('Morning')
+    const first = useBackupFolderStore.getState().lastBackupAt
+
+    // No change: the hourly check writes nothing.
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(useBackupFolderStore.getState().lastBackupAt).toBe(first)
+
+    // A change: the next hourly check writes today's file again.
+    await db.todos.add(makeTodo({ id: undefined, title: 'Afternoon' }))
+    await vi.waitFor(() => expect(useBackupStatusStore.getState().unbackedSince).not.toBeNull())
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    await vi.waitFor(() => expect(fileText()).toContain('Afternoon'))
+    expect(useBackupFolderStore.getState().lastBackupAt).not.toBe(first)
+    expect(useBackupStatusStore.getState().unbackedSince).toBeNull()
+    expect([...entries.keys()].filter((k) => k.startsWith('todo2-backup-'))).toHaveLength(1)
+  })
+
+  it('with Back up automatically off, launch and the hourly check write nothing; Back up now still does', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+    useSettingsStore.setState({ backupFolderAuto: false })
+    await db.todos.add(makeTodo({ id: undefined, title: 'Manual' }))
+    const { handle, entries } = createFakeDirHandle('Backups')
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+    expect(entries.size).toBe(0)
+    expect(useBackupFolderStore.getState()).toMatchObject({ isConnected: true, lastBackupAt: null })
+
+    expect(await useBackupFolderStore.getState().backupNow()).toBe(true)
+    expect(entries.has('todo2-backup-2026-11-20.json')).toBe(true)
+  })
+
+  it('keeps the newest backups by Settings’ Keep the newest', async () => {
+    useSettingsStore.setState({ backupFolderRetention: 3 })
+    const initial: Record<string, FakeEntry> = {}
+    for (let day = 1; day <= 6; day++) initial[`todo2-backup-2025-01-0${day}.json`] = { kind: 'file', text: '{}' }
+    const { handle, entries } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    const dated = [...entries.keys()].filter((k) => k.startsWith('todo2-backup-')).sort()
+    // Today's file and the two newest before it.
+    expect(dated).toHaveLength(3)
+    expect(dated.slice(0, 2)).toEqual(['todo2-backup-2025-01-05.json', 'todo2-backup-2025-01-06.json'])
+  })
+
+  it('a backup that would not import back is kept but not counted: no freshness stamp, no prune, an error', async () => {
+    // A title of the wrong type: the export's self-check refuses it.
+    await db.todos.add({ ...makeTodo({ id: undefined }), title: 42 as unknown as string })
+    const initial: Record<string, FakeEntry> = {}
+    for (let day = 1; day <= BACKUP_FOLDER_RETENTION; day++) {
+      initial[`todo2-backup-2025-01-${String(day).padStart(2, '0')}.json`] = { kind: 'file', text: '{}' }
+    }
+    const { handle, entries, removeEntry } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await backupFolderService.initialize()
+
+    const dated = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k))
+    expect(dated).toHaveLength(BACKUP_FOLDER_RETENTION + 1)
+    expect(removeEntry).not.toHaveBeenCalled()
+    expect(useBackupStatusStore.getState().lastExportedAt).toBeNull()
+    expect(useBackupFolderStore.getState().lastBackupAt).toBeNull()
+    expect(useBackupFolderStore.getState().error).toMatch(/^Saved, but it would not import back: /)
+    warn.mockRestore()
+  })
+
+  it('initialize migrates a legacy sync file handle into a non-blocking notice without touching browser tasks', async () => {
+    await db.todos.add(makeTodo({ id: undefined, title: 'Browser task stays safe' }))
+    await seedLegacySyncHandle('work-sync.json')
+    localStorage.setItem('todo2-file-sync-state', '{"fileSavedAt":"x"}')
+    localStorage.setItem('todo2-file-sync-banner-dismissed', '1')
+
+    await useBackupFolderStore.getState().initialize()
+
+    expect(useBackupStatusStore.getState().legacySyncFileName).toBe('work-sync.json')
+    expect(await backupHandleStore.readLegacySyncName()).toBeNull()
+    expect(localStorage.getItem('todo2-file-sync-state')).toBeNull()
+    expect(localStorage.getItem('todo2-file-sync-banner-dismissed')).toBeNull()
+    expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Browser task stays safe'])
+  })
+
+  it('initialize with prompt permission sets needsPermission cleanly, and backupNow requests & writes when granted', async () => {
+    let granted = false
+    const { handle, entries } = createFakeDirHandle('Backups', {
+      queryPermission: vi.fn(async (): Promise<PermissionState> => (granted ? 'granted' : 'prompt')),
+      requestPermission: vi.fn(async (): Promise<PermissionState> => {
+        granted = true
+        return 'granted'
+      }),
+    })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    expect(useBackupFolderStore.getState()).toMatchObject({
+      isConnected: true,
+      needsPermission: true,
+    })
+    expect(entries.size).toBe(0)
+
+    const ok = await useBackupFolderStore.getState().backupNow()
+    expect(ok).toBe(true)
+    expect(useBackupFolderStore.getState().needsPermission).toBe(false)
+    expect(entries.size).toBe(1)
+  })
+
+  it('initialize resolves cleanly on hung permission checks and records write errors without throwing', async () => {
+    vi.spyOn(backupHandleStore, 'readLegacySyncName').mockResolvedValue(null)
+    vi.useFakeTimers()
+    const { handle } = createFakeDirHandle('Backups', {
+      queryPermission: vi.fn(() => new Promise<PermissionState>(() => {})),
+    })
+    const persistence = spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    const initPromise = backupFolderService.initialize()
+    await vi.advanceTimersByTimeAsync(5_000)
+    await initPromise
+    expect(useBackupFolderStore.getState()).toMatchObject({
+      isConnected: true,
+      needsPermission: true,
+    })
+
+    vi.useRealTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { handle: failHandle } = createFakeDirHandle('FailDir', {
+      failWrite: new Error('disk full'),
+    })
+    persistence.setSaved(failHandle)
+    await backupFolderService.initialize()
+
+    const state = useBackupFolderStore.getState()
+    expect(state.error).toBe('disk full')
+    state.dismissError()
+    expect(useBackupFolderStore.getState().dismissedError).toBe('disk full')
+
+    await useBackupFolderStore.getState().disconnect()
+    expect(persistence.getSaved()).toBeNull()
+    expect(useBackupFolderStore.getState().isConnected).toBe(false)
+    warn.mockRestore()
+  })
+})

@@ -12,8 +12,7 @@ function focusedElement(): HTMLElement | null {
  * Shows the oldest question in `ui-store.confirmPrompts` (`askConfirmation`,
  * or `askChoice` with its Discard) as the shared confirm dialog, above any
  * other dialog. Mounted outside the
- * app shell, so a question asked during startup (e.g. while the sync file
- * loads) still shows. Questions asked one after another are one run: once
+ * app shell, so a question asked during startup still shows. Questions asked one after another are one run: once
  * the last is answered, the focus goes back to what had it before the first
  * (each next dialog opened from the one before, which is gone by then).
  */

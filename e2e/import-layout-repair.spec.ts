@@ -73,7 +73,11 @@ test('a file with a layout the check rejects imports with the layout repaired an
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const settings = await importFile(page, REPAIRABLE)
-  await expect(settings.getByText('Imported successfully. Fixed 1 layout: "Numbers" (tab name shortened, tab dropped)')).toBeVisible()
+  // The import asks first, naming the repair it will make.
+  const confirm = page.getByRole('dialog', { name: 'Import backup?' })
+  await expect(confirm).toContainText('tab name shortened, tab dropped')
+  await confirm.getByRole('button', { name: 'Replace & Import' }).click()
+  await expect(settings.getByText('Imported 1 task, 1 layout, 0 lists. Fixed 1 layout: "Numbers" (tab name shortened, tab dropped)')).toBeVisible()
 
   // What is stored is the repaired shape, upgraded (v90): the Number in a Numbers widget of its own (a new id,
   // the Number keeps its), its name cut to 80 characters (not reset); the oddly named tab gone.

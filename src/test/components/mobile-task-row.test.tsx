@@ -10,25 +10,10 @@ import { useStatusUpdateStore } from '../../stores/status-update-store'
 import { makeTodo, makePerson } from '../helpers'
 import { escapeRegExp } from '../helpers/escape-reg-exp'
 
-const mockToggleComplete = vi.fn()
-const mockRemove = vi.fn()
-const mockSetFocus = vi.fn()
-const mockMarkFollowedUp = vi.fn()
-vi.mock('../../hooks/use-bulk-actions', () => ({
-  useBulkActions: () => ({
-    toggleComplete: mockToggleComplete,
-    remove: mockRemove,
-    setFocus: mockSetFocus,
-    markFollowedUp: mockMarkFollowedUp,
-    setFollowup: vi.fn(),
-    setDeadline: vi.fn(),
-    setStatus: vi.fn(),
-    quickAssignPerson: vi.fn(),
-    quickUnassignPerson: vi.fn(),
-    quickAssignTag: vi.fn(),
-    quickUnassignTag: vi.fn(),
-  }),
-}))
+let mockToggleComplete: ReturnType<typeof vi.spyOn>
+let mockRemove: ReturnType<typeof vi.spyOn>
+let mockSetFocus: ReturnType<typeof vi.spyOn>
+let mockMarkFollowedUp: ReturnType<typeof vi.spyOn>
 
 /** The row is the element with data-todo-id (avoids matching child buttons) */
 function getRow(): HTMLElement {
@@ -58,10 +43,15 @@ describe('MobileTaskRow', () => {
     vi.clearAllMocks()
     // Some tests seed tag assignments for todo 1; no test may inherit them.
     useTagStore.setState(useTagStore.getInitialState(), true)
+    mockToggleComplete = vi.spyOn(useTodoStore.getState(), 'toggleComplete').mockResolvedValue()
+    mockSetFocus = vi.spyOn(useTodoStore.getState(), 'bulkSetFocus').mockResolvedValue()
+    mockMarkFollowedUp = vi.spyOn(useTodoStore.getState(), 'markFollowedUp').mockResolvedValue()
+    mockRemove = vi.spyOn(useUIStore.getState(), 'showBulkConfirmation').mockImplementation(() => {})
   })
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -339,6 +329,51 @@ describe('MobileTaskRow', () => {
       expect(screen.getByRole('menuitemcheckbox', { name: 'Focus' })).toBeInTheDocument()
     })
 
+    it('a touch held still opens it without any contextmenu (iOS), and its release opens no task', () => {
+      const onOpenDetail = vi.fn()
+      render(<MobileTaskRow todo={makeTodo({ id: 5, title: 'Foo' })} onOpenDetail={onOpenDetail} />)
+      const title = screen.getByRole('button', { name: 'Foo' })
+      fireEvent.pointerDown(title, { pointerType: 'touch', clientX: 40, clientY: 30 })
+      act(() => { vi.advanceTimersByTime(499) })
+      expect(screen.queryByRole('menuitem', { name: 'Open' })).toBeNull()
+      act(() => { vi.advanceTimersByTime(1) })
+      expect(screen.getByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
+      // Android's own contextmenu for the same press, while the finger is down, opens nothing more.
+      expect(fireEvent.contextMenu(getRow(), { clientX: 90, clientY: 90 })).toBe(false)
+      expect(screen.getAllByRole('menuitem', { name: 'Open' })).toHaveLength(1)
+      fireEvent.pointerUp(title, { pointerType: 'touch' })
+      // The lift cancels the browser's mouse events and click (false: its default was prevented).
+      expect(fireEvent.touchEnd(title)).toBe(false)
+      fireEvent.click(title)
+      expect(onOpenDetail).not.toHaveBeenCalled()
+      // The next tap, on a menu item, keeps its click.
+      const open = screen.getByRole('menuitem', { name: 'Open' })
+      expect(fireEvent.touchEnd(open)).toBe(true)
+      fireEvent.click(open)
+      expect(onOpenDetail).toHaveBeenCalledWith(5)
+    })
+
+    it('a touch that moves, lifts early or is a mouse opens no menu; a tap still opens the task', () => {
+      const onOpenDetail = vi.fn()
+      render(<MobileTaskRow todo={makeTodo({ id: 6, title: 'Foo' })} onOpenDetail={onOpenDetail} />)
+      const title = screen.getByRole('button', { name: 'Foo' })
+      fireEvent.pointerDown(title, { pointerType: 'touch', clientX: 40, clientY: 30 })
+      fireEvent.pointerMove(title, { pointerType: 'touch', clientX: 40, clientY: 52 })
+      act(() => { vi.advanceTimersByTime(600) })
+      fireEvent.pointerDown(title, { pointerType: 'touch', clientX: 40, clientY: 30 })
+      act(() => { vi.advanceTimersByTime(200) })
+      fireEvent.pointerUp(title, { pointerType: 'touch' })
+      act(() => { vi.advanceTimersByTime(600) })
+      fireEvent.pointerDown(title, { pointerType: 'mouse', clientX: 40, clientY: 30 })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(screen.queryByRole('menuitem', { name: 'Open' })).toBeNull()
+      fireEvent.pointerDown(title, { pointerType: 'touch', clientX: 40, clientY: 30 })
+      fireEvent.pointerUp(title, { pointerType: 'touch' })
+      expect(fireEvent.touchEnd(title)).toBe(true)
+      fireEvent.click(title)
+      expect(onOpenDetail).toHaveBeenCalledWith(6)
+    })
+
     it('Open opens the task; a pick in the menu doesn’t also open it', () => {
       const onOpenDetail = vi.fn()
       render(<MobileTaskRow todo={makeTodo({ id: 9, title: 'Foo' })} onOpenDetail={onOpenDetail} />)
@@ -348,17 +383,17 @@ describe('MobileTaskRow', () => {
       expect(onOpenDetail).toHaveBeenCalledWith(9)
     })
 
-    it('the Focus item and Mark followed up target the row’s task; Delete routes through bulk.remove', () => {
+    it('the Focus item and Mark followed up target the row’s task; Delete routes through bulk.remove', async () => {
       render(<MobileTaskRow todo={makeTodo({ id: 42, title: 'Foo' })} />)
       longPress()
       fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Focus' }))
-      expect(mockSetFocus).toHaveBeenCalledWith(42, true)
+      expect(mockSetFocus).toHaveBeenCalledWith([42], true)
       longPress()
       fireEvent.click(screen.getByRole('menuitem', { name: /^Mark followed up/ }))
-      expect(mockMarkFollowedUp).toHaveBeenCalledWith(42)
+      await vi.waitFor(() => expect(mockMarkFollowedUp).toHaveBeenCalledWith([42], {}))
       longPress()
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
-      expect(mockRemove).toHaveBeenCalledWith(42)
+      expect(mockRemove).toHaveBeenCalledWith('delete', [42])
     })
 
     it('Assign people… and Add tag… open their pickers at the row', () => {

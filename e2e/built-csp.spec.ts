@@ -8,7 +8,6 @@ import { pathToFileURL } from 'node:url'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { checkOfflineFile } from '../scripts/offline-file'
 import { taskRowByTitle } from './fixtures/seed'
-import { stubFilePermission } from './fixtures/sync-file'
 import { openSettings, pickInReview, seedTaskList, seedWorkspace, TASK_LIST_TAB, wsCell, wsListWidget, wsRow } from './fixtures/workspace'
 
 /**
@@ -22,8 +21,8 @@ import { openSettings, pickInReview, seedTaskList, seedWorkspace, TASK_LIST_TAB,
  *
  * The offline file is also audited for egress: through its main flows —
  * tasks, Settings, the screen filter, the check-in preview, export and import, the
- * glance widgets and the Neglect map, and the sync file end to end — it requests nothing but itself and data: / blob: /
- * about: URLs, and causes no CSP violation.
+ * glance widgets and the Neglect map, and one-way backup folders — it requests
+ * nothing but itself and data: / blob: / about: URLs, and causes no CSP violation.
  *
  * The builds go to a temp folder (no lint / type-check — the build command
  * gates those), so `dist/` is never touched.
@@ -317,7 +316,8 @@ test('the offline file requests nothing but itself through its main flows', asyn
   await openSettings(page, 'Import / Export')
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), io.getByRole('button', { name: 'Import JSON' }).click()])
   await chooser.setFiles(exported)
-  await expect(io.getByText(/^Imported successfully/)).toBeVisible()
+  await page.getByRole('button', { name: 'Replace & Import' }).click()
+  await expect(io.getByText(/^Imported /)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(taskRowByTitle(page, 'Added after the export')).toHaveCount(0)
   await expect(taskRowByTitle(page, 'Added offline')).toBeVisible()
@@ -403,68 +403,76 @@ test('the offline file requests nothing through the glance widgets and the Negle
 })
 
 /**
- * The sync file, end to end, from the built file under its CSP: create a new
- * file, edit, the write lands in the file; reload — the browser asks again
- * for access, as after a restart — grant it, and the next edit lands too.
- *
- * The native file pickers can't be driven, so the save picker hands the app
- * an origin-private (OPFS) file — a real `FileSystemFileHandle`, so
- * everything after the picker is the production path. Chromium serves OPFS
- * to a file:// page only with `--allow-file-access-from-files`, so this test
- * runs its own browser with that switch (it lets file: pages read other
- * files; the CSP's directives apply as without it).
+ * One-way backup folder, end to end, from the built file under its CSP:
+ * choose an OPFS directory, write today's dated backup, edit locally, reload
+ * without blocking startup when permission is needed, then grant access & back up.
  */
-test('the sync file works from the offline file under its CSP: create, write, reload, reconnect', async ({ playwright }) => {
+test('one-way backup folder works from the offline file under its CSP without blocking launch', async ({ playwright }) => {
   test.setTimeout(120_000)
-  const SYNC_FILE = 'todo2-offline-sync.json'
+  const BACKUP_DIR = 'todo2-offline-backups'
   const browser = await playwright.chromium.launch({ args: ['--allow-file-access-from-files'] })
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const requests = watchRequests(context)
     const page = await context.newPage()
     const violations = await watchCsp(page)
-    await page.addInitScript((name) => {
-      const pick = async () => (await navigator.storage.getDirectory()).getFileHandle(name, { create: true })
-      Object.defineProperty(window, 'showSaveFilePicker', { value: pick, configurable: true })
-      Object.defineProperty(window, 'showOpenFilePicker', { value: async () => [await pick()], configurable: true })
-    }, SYNC_FILE)
-    await stubFilePermission(page)
-    const syncedTitles = () => page.evaluate(async (name) => {
-      try {
-        const dir = await navigator.storage.getDirectory()
-        const text = await (await (await dir.getFileHandle(name)).getFile()).text()
-        return (JSON.parse(text) as { todos: Array<{ title: string }> }).todos.map((t) => t.title).sort()
-      } catch {
-        return null // not written yet, or read mid-save
+    await page.addInitScript((dirName) => {
+      const KEY = '__e2eDirPerm'
+      Object.defineProperty(window, 'showDirectoryPicker', {
+        value: async () => {
+          sessionStorage.setItem(KEY, 'granted')
+          const root = await navigator.storage.getDirectory()
+          return root.getDirectoryHandle(dirName, { create: true })
+        },
+        configurable: true,
+      })
+      const proto = FileSystemDirectoryHandle.prototype as FileSystemDirectoryHandle & {
+        queryPermission?: () => Promise<PermissionState>
+        requestPermission?: () => Promise<PermissionState>
       }
-    }, SYNC_FILE)
+      proto.queryPermission = async () => (sessionStorage.getItem(KEY) === 'granted' ? 'granted' : 'prompt')
+      proto.requestPermission = async () => {
+        sessionStorage.setItem(KEY, 'granted')
+        return 'granted'
+      }
+    }, BACKUP_DIR)
+
+    const backedUpTitles = () => page.evaluate(async (dirName) => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle(dirName, { create: true })
+      for await (const [name, entry] of dir.entries()) {
+        if (entry.kind === 'file' && /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name)) {
+          const text = await (await (await dir.getFileHandle(name)).getFile()).text()
+          return (JSON.parse(text) as { todos: Array<{ title: string }> }).todos.map((t) => t.title).sort()
+        }
+      }
+      return null
+    }, BACKUP_DIR)
 
     const fileUrl = pathToFileURL(join(outDir, 'offline', 'todo2.html')).href
-    await seedTaskList(page, { tasks: [{ title: 'Before the sync file' }] }, { url: fileUrl })
+    await seedTaskList(page, { tasks: [{ title: 'Before folder backup' }] }, { url: fileUrl })
 
-    // Create a new sync file: the browser's data is written into it.
-    const settings = await openSettings(page, 'File storage')
-    await settings.getByRole('button', { name: 'Create New File' }).click()
+    const settings = await openSettings(page, 'Backup folder')
+    await settings.getByRole('button', { name: 'Choose backup folder…' }).click()
     const pill = page.getByTestId('storage-pill')
-    await expect(pill).toHaveText('Synced')
-    await expect(pill).toHaveAttribute('data-tooltip', `Syncing to ${SYNC_FILE}`)
-    await expect.poll(syncedTitles).toEqual(['Before the sync file'])
+    await expect(pill).toHaveAttribute('data-state', 'folder')
+    await expect(pill).toHaveAttribute('data-tooltip', `Backing up to ${BACKUP_DIR}`)
+    await expect.poll(backedUpTitles).toEqual(['Before folder backup'])
 
-    // Edits land in the file.
     await page.keyboard.press('Escape')
-    await quickAdd(page, 'Synced from the offline file')
-    await renameRow(page, 'Before the sync file', 'Renamed in the sync file')
-    await expect.poll(syncedTitles).toEqual(['Renamed in the sync file', 'Synced from the offline file'])
+    await quickAdd(page, 'Added after folder backup')
 
-    // Reload: access is asked for again; granted, the file loads and syncs on.
+    // Simulate browser restart resetting session permission -> non-blocking startup, pill shows backup-due.
+    await page.evaluate(() => sessionStorage.removeItem('__e2eDirPerm'))
     await page.reload()
-    const question = page.getByRole('dialog', { name: `Allow access to ${SYNC_FILE}` })
-    await question.getByRole('button', { name: 'Grant access…' }).click()
-    await expect(question).toBeHidden()
-    await expect(pill).toHaveText('Synced')
-    await expect(taskRowByTitle(page, 'Renamed in the sync file')).toBeVisible()
-    await quickAdd(page, 'After reconnecting')
-    await expect.poll(syncedTitles).toEqual(['After reconnecting', 'Renamed in the sync file', 'Synced from the offline file'])
+    await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
+    await expect(taskRowByTitle(page, 'Added after folder backup')).toBeVisible()
+    await expect(pill).toHaveAttribute('data-state', 'backup-due')
+
+    await pill.click()
+    await page.getByRole('button', { name: 'Grant access & back up' }).click()
+    await expect(pill).toHaveAttribute('data-state', 'folder')
+    await expect.poll(backedUpTitles).toEqual(['Added after folder backup', 'Before folder backup'])
 
     expect(requests.all()).toContain(fileUrl)
     expect(requests.remote()).toEqual([])

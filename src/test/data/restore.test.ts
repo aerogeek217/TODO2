@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { db, ALL_DATA_TABLES, CURRENT_DB_VERSION } from '../../data/database'
 import { restoreFromImportData } from '../../data/restore'
 import { prepareImport } from '../../data/import-pipeline'
@@ -262,6 +262,46 @@ describe('restoreFromImportData', () => {
       const todos = await db.todos.toArray()
       expect(todos).toHaveLength(1)
       expect(todos[0]!.title).toBe('Restored Task')
+    })
+
+    it('rolls back the entire restore when a later table write fails mid-transaction', async () => {
+      await db.todos.add({ id: 1, uid: 'u-keep', title: 'Keep me', isCompleted: false, sortOrder: 0, createdAt: now, modifiedAt: now })
+      await db.layouts.add({ id: 1, sortOrder: 0, name: 'Keep Layout', ...emptyBody(), createdAt: now, modifiedAt: now })
+      await db.settings.put({ key: 'themeMode', value: 'dark' })
+
+      const data = makeImportData({
+        todos: [{ id: 2, uid: 'u-bad', title: 'Should roll back', isCompleted: false, sortOrder: 0, createdAt: now, modifiedAt: now }],
+        layouts: [{ id: 2, sortOrder: 0, name: 'Should roll back layout', ...emptyBody(), createdAt: now, modifiedAt: now }],
+        listOrders: [{ id: 1, listDefinitionId: 1, todoId: 2, rank: 1 }],
+      })
+
+      const listOrdersTable = db.table('listOrders')
+      const spy = vi.spyOn(listOrdersTable, 'bulkAdd').mockRejectedValueOnce(new Error('Simulated disk error'))
+      try {
+        await expect(restoreFromImportData(data)).rejects.toThrow('Simulated disk error')
+      } finally {
+        spy.mockRestore()
+      }
+
+      expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Keep me'])
+      expect((await db.layouts.toArray()).map((l) => l.name)).toEqual(['Keep Layout'])
+      expect((await db.settings.get('themeMode'))?.value).toBe('dark')
+    })
+
+    it('restores rows with undefined ids followed by explicit ids without auto-increment collisions', async () => {
+      const data = makeImportData({
+        todos: [
+          { uid: 'u-auto', title: 'Auto numbered', isCompleted: false, sortOrder: 0, createdAt: now, modifiedAt: now },
+          { id: 1, uid: 'u-explicit', title: 'Explicit id 1', isCompleted: false, sortOrder: 1, createdAt: now, modifiedAt: now },
+        ],
+      })
+
+      await restoreFromImportData(data)
+
+      const rows = await db.todos.toArray()
+      expect(rows).toHaveLength(2)
+      expect(rows.find((r) => r.uid === 'u-explicit')?.id).toBe(1)
+      expect(rows.find((r) => r.uid === 'u-auto')?.id).toBeGreaterThan(1)
     })
   })
 

@@ -23,15 +23,39 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The unit / JSDOM suite gates the deploy (Playwright stays local).
-      - run: npm test
-      # Again in a random order (the seed is printed): catches a test that
-      # passes only after, or before, another one.
+      # Full Vitest suite in shuffled order gates the deploy (catches order-dependent flakes).
       - run: npm run test:shuffle
-      # The Playwright specs don't run here, and `tsc -b` doesn't cover them:
-      # type-check them, so a spec that no longer compiles is caught.
+      # `tsc -b` doesn't cover Playwright specs: type-check them before building.
       - run: npx tsc --noEmit -p tsconfig.e2e.json
       - run: npm run build
+      - name: Read Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0c45773b623bea8c8e75f6c82b203c3cf97ea7f2 # v4.2.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
+      - name: Run Tier 1 E2E smoke gate
+        env:
+          PW_PREVIEW: "1"
+          PW_TIMEOUT: "60000"
+        run: npm run test:e2e:ci
+      # A failed gate keeps its traces (`trace: 'retain-on-failure'`) for `npx playwright show-trace`.
+      - name: Keep Playwright traces of a failed gate
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 14
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist

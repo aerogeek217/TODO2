@@ -378,8 +378,12 @@ describe('a recurring task’s completion starts its checklist over', () => {
     const offer = useUndoStore.getState().snackbar?.action
     expect(offer?.label).toBe('Complete task')
     offer?.run()
-    // The one step lands once the advance and the reset after it are both done.
-    await vi.waitFor(() => expect(undoNames()).toHaveLength(3))
+    // The advance and the checklist reset run inside one undo group: wait for the group to close (`endGroup` sets the snackbar and clears `groupToken`).
+    await vi.waitFor(() => {
+      expect(useUndoStore.getState().groupToken).toBeNull()
+      expect(useUndoStore.getState().snackbar?.description).toBe('Advance recurring "Water the plants"')
+      expect(undoNames()).toHaveLength(3)
+    })
     const todo = () => useTodoStore.getState().todos.find((t) => t.id === id)
     expect(todo()).toMatchObject({ isCompleted: false, dueDate: addDays(startOfToday(), 7) })
     expect(list(id)).toEqual([['a', false], ['b', false]])

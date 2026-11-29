@@ -1,5 +1,5 @@
 /* Shared by PurgeCompletedDialog (launch prompt) and AppendImportDialog
- * (duplicate picker). Buttons come from FileSyncDialogs.module.css. */
+ * (duplicate picker). */
 
 .list {
   margin: 12px 0 0;
@@ -109,9 +109,62 @@
   color: var(--color-text-muted);
 }
 
+.cancelButton {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.cancelButton:hover {
+  border-color: var(--color-text-muted);
+}
+
+.primaryButton {
+  background: var(--color-accent);
+  border: none;
+  border-radius: var(--radius-card);
+  color: var(--color-surface);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.dangerButton {
+  background: var(--color-danger);
+  border: none;
+  border-radius: var(--radius-card);
+  color: var(--color-surface);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.primaryButton:hover,
+.dangerButton:hover {
+  opacity: 0.9;
+}
+
+.primaryButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 @media (max-width: 640px) {
   .choiceButton {
     min-height: var(--touch-target-min);
     padding: 6px 12px;
+  }
+
+  .cancelButton,
+  .primaryButton,
+  .dangerButton {
+    min-height: var(--touch-target-min);
+    padding: 10px 18px;
   }
 }

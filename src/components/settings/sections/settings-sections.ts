@@ -8,7 +8,7 @@ import { RulesSection } from './RulesSection'
 import { NewListsSection } from './NewListsSection'
 import { EntitiesSection } from './EntitiesSection'
 import { CompletedTasksSection } from './CompletedTasksSection'
-import { FileStorageSection } from './FileStorageSection'
+import { BackupFolderSection } from './BackupFolderSection'
 import { BackupsSection } from './BackupsSection'
 import { ImportExportSection } from './ImportExportSection'
 import { DataIntegritySection } from './DataIntegritySection'
@@ -54,7 +54,7 @@ function single(id: SettingsSectionId, label: string, Icon: ComponentType, Body:
 }
 
 
-const BACKUPS_HELP = 'Taken automatically every day, before destructive operations, and before the sync file is rewritten. Restoring one backs up the data it replaces first.'
+const BACKUPS_HELP = 'Taken automatically every day and before destructive operations. Restoring one backs up the data it replaces first.'
 
 const AMBIENCE_HELP = 'Quiet signs of the time of day and the season in the top bar and the space around your lists: the sky, the sun and the moon, weather. Nothing changes on your tasks. Desktop only.'
 
@@ -83,8 +83,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     Icon: DatabaseIcon,
     parts: [
       { id: 'import-export', label: 'Import / Export', Body: ImportExportSection, mobile: true },
-      { id: 'file-storage', label: 'File storage', Body: FileStorageSection, mobile: true },
-      { id: 'backups', label: 'Backups', Body: BackupsSection, mobile: false, help: BACKUPS_HELP },
+      { id: 'backup-folder', label: 'Backup folder', Body: BackupFolderSection, mobile: false },
+      { id: 'backups', label: 'Backups', Body: BackupsSection, mobile: true, help: BACKUPS_HELP },
       { id: 'data-integrity', label: 'Data integrity', Body: DataIntegritySection, mobile: false },
     ],
   },

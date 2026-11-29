@@ -108,6 +108,17 @@ export const SETTING_KEYS = {
    */
   tallyMarks: 'tallyMarks',
   /**
+   * "Back up automatically" (Settings › Database › Backup folder): the folder
+   * gets its daily file, and today's again after changes, while the app is
+   * open. `false` = off, only Back up now writes; absent (or `true`) = on.
+   */
+  backupFolderAuto: 'backupFolderAuto',
+  /**
+   * "Keep the newest" (Settings › Database › Backup folder): how many dated
+   * backup files the folder keeps — a whole number 1–365. Absent = 14.
+   */
+  backupFolderRetention: 'backupFolderRetention',
+  /**
    * "Show widget names" (Settings › Appearance › Theme): a widget alone in its cell
    * names itself on a name line (`WidgetNameLine`). `true` = on; absent (or `false`) = off.
    */
@@ -142,13 +153,15 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS]
 
 /**
  * Settings the app writes for itself while nobody changed anything — the
- * purge prompt's last showing, the history log's start, the plan log's start. With file sync, writing one is no unsynced
- * browser change (it reaches the file with the next save, if sync is on),
- * and the browser and the file aren't compared on them: a prompt shown
- * while sync waits never makes the two sides conflict.
+ * purge prompt's last showing, the history log's start, the plan log's start,
+ * and the seeded "Assigned" status pointer. Updating one never marks user data
+ * as needing a fresh manual/folder backup.
  */
-export const SYNC_NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
-  SETTING_KEYS.purgePromptLastAt, SETTING_KEYS.historyLogSince, SETTING_KEYS.planLogSince,
+export const MUTATION_NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
+  SETTING_KEYS.purgePromptLastAt,
+  SETTING_KEYS.historyLogSince,
+  SETTING_KEYS.planLogSince,
+  SETTING_KEYS.seededAssignedStatusId,
 ])
 
 /** Allowlist used by import validation; mirrors `Object.values(SETTING_KEYS)`. */

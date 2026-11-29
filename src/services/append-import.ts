@@ -1,4 +1,5 @@
 import type { PersistedTodoItem, TodoItem } from '../models'
+import type { ArchiveLogSince } from '../data/import-pipeline'
 import type { ImportData } from '../data/import-validation'
 import { todoRepository } from '../data/todo-repository'
 import { appendImportTasks, nameKey, type AppendChoice, type AppendImportResult } from '../data/append-import'
@@ -71,10 +72,11 @@ type RunAppendImportOutcome =
 export async function runAppendImport(
   data: ImportData,
   choices: ReadonlyMap<string, AppendChoice>,
+  archiveSince?: ArchiveLogSince,
 ): Promise<RunAppendImportOutcome> {
   const outcome = await replaceData('append-import', {
     backup: { operation: 'importing the tasks' },
-    write: () => appendImportTasks(data, choices),
+    write: () => appendImportTasks(data, choices, archiveSince),
   })
   if (outcome.status === 'cancelled') return outcome
   // The history log's and the plan log's starts may have moved to the append (`coverAppendedHistory`): read them again.

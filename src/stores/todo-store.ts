@@ -307,7 +307,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
    * loaded) with its people, tags and events, and their dependent rows
    * (`task-dependents`). Every delete, a delete's redo and a create's undo
    * run through here, so each captures afresh: a change made meanwhile
-   * without an undo step of its own (a manual-order move, a sync-file load)
+   * without an undo step of its own (a manual-order move, a data replace)
    * survives the round trip.
    */
   async function takeTasks(ids: readonly number[]): Promise<TakenTasks> {

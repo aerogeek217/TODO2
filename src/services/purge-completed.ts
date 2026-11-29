@@ -26,7 +26,7 @@ export async function listExpiredCompleted(
  * past the retention setting — null when retention is off, none are, or the
  * user was asked less than the interval ago (Settings' "Ask at most every N
  * days", `nextPurgePromptDay`: the dialog opened, or Not now in the notice;
- * whatever was answered). uids survive a sync-file restore; ids don't.
+ * whatever was answered). uids survive a data replace; ids don't.
  */
 export async function expiredCompletedUids(now: Date = new Date()): Promise<ReadonlySet<string> | null> {
   const { completedRetentionDays, purgePromptLastAt, purgePromptIntervalDays } = useSettingsStore.getState()
@@ -47,8 +47,8 @@ export function recordPurgePromptShown(now: Date = new Date()): Promise<void> {
 
 /**
  * Completed tasks past retention are never purged silently, and launch never
- * opens a dialog about them: the check's uids (launch, a later sync-file
- * load) become the storage pill's notice — those not already answered this
+ * opens a dialog about them: the check's uids (launch, a later full
+ * import) become the storage pill's notice — those not already answered this
  * session. Showing it writes nothing.
  */
 export function offerPurgeNotice(uids: ReadonlySet<string> | null): void {
