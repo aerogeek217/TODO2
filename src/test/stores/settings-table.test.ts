@@ -41,6 +41,8 @@ const CASES: Record<string, Case> = {
   staleFade: { value: { staleFade: false }, undo: 'Don’t fade stale tasks', failure: 'Couldn’t save whether stale tasks are faded.' },
   showWidgetNames: { value: { showWidgetNames: true }, undo: 'Widget names shown', failure: 'Couldn’t save whether widgets show their names.' },
   tallyMarks: { value: { tallyMarks: false }, undo: 'Tally of today’s tasks off', failure: 'Couldn’t save whether the top bar shows a tally of today’s tasks.' },
+  backupFolderAuto: { value: { backupFolderAuto: false }, undo: 'Back up to the folder only when asked', failure: 'Couldn’t save whether the backup folder backs up automatically.' },
+  backupFolderRetention: { value: { backupFolderRetention: 30 }, undo: 'Keep the newest 30 folder backups', failure: 'Couldn’t save how many folder backups are kept.' },
   urgentDueWithinDays: { value: { urgentDueWithinDays: 7 }, undo: 'Due within 1 week makes a task urgent', failure: 'Couldn’t save when a due date makes a task urgent.' },
   checkinTaskFilter: { value: { checkinTaskFilter: checkinFilterOf({ ...emptyPredicate(), tags: [4] }) }, undo: null, failure: 'Couldn’t save the check-in filter.' },
   newListSort: { value: { newListSort: 'deadline', newListSortDirection: 'desc' }, undo: 'New lists sort by Due date ↓', failure: 'Couldn’t save how new lists sort.' },
