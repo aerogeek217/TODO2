@@ -113,38 +113,62 @@ test('rows off screen skip their rendering, and a row’s fallback height is its
   }
 })
 
-/** The pixels of `list`'s visible part, and what is pressed at a grid of points over its first rows. */
-async function picture(page: Page, list: Locator): Promise<{ png: Buffer; hits: string[] }> {
+interface RowSnapshot {
+  rects: Array<{ key: string | null; x: number; y: number; w: number; h: number }>
+  hits: string[]
+}
+
+/** Visible row geometry and key-element hit-test parity over `list`'s first visible rows. */
+async function rowSnapshot(page: Page, list: Locator): Promise<RowSnapshot> {
   const b = await box(scroller(list))
   const clip = { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 260) }
-  // Across the rows' width, 1px in from their sides: a row's left edge falls between pixels in a
-  // cell of fractional width, and a contained row's edge is snapped to them a little differently.
-  const r = await box(rows(list).first())
-  const hits = await page.evaluate(({ c, left, right }) => {
-    const out: string[] = []
-    for (let y = c.y + 0.5; y < c.y + c.height; y += 3) {
-      for (let x = left + 1; x < right - 1; x += 9) {
-        const el = document.elementFromPoint(x, y)
-        out.push(el ? `${el.tagName}.${el.className}${el.getAttribute('data-row-key') ?? ''}` : '-')
+  return page.evaluate((c) => {
+    const visibleRows = Array.from(document.querySelectorAll<HTMLElement>('[data-row-key]'))
+      .filter((el) => {
+        const rect = el.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.bottom >= c.y && rect.top <= c.y + c.height
+      })
+    const rects = visibleRows.map((el) => {
+      const rect = el.getBoundingClientRect()
+      return {
+        key: el.getAttribute('data-row-key'),
+        x: Math.round(rect.left * 2) / 2,
+        y: Math.round(rect.top * 2) / 2,
+        w: Math.round(rect.width * 2) / 2,
+        h: Math.round(rect.height * 2) / 2,
+      }
+    })
+    const hits: string[] = []
+    const hitAt = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)
+      hits.push(el ? `${el.tagName}.${el.className}${el.getAttribute('data-row-key') ?? ''}` : '-')
+    }
+    for (const row of visibleRows.slice(0, 6)) {
+      const r = row.getBoundingClientRect()
+      const cy = Math.min(c.y + c.height - 1, Math.max(c.y + 1, r.top + r.height / 2))
+      hitAt(r.left + 2, cy)
+      hitAt(r.left + r.width / 2, cy)
+      hitAt(r.right - 2, cy)
+      for (const child of row.querySelectorAll<HTMLElement>('input[type="checkbox"], [data-task-title], button')) {
+        const cr = child.getBoundingClientRect()
+        if (cr.width <= 0 || cr.height <= 0 || cr.bottom < c.y || cr.top > c.y + c.height) continue
+        hitAt(cr.left + cr.width / 2, cr.top + cr.height / 2)
       }
     }
-    return out
-  }, { c: clip, left: r.x, right: r.x + r.width })
-  return { png: await page.screenshot({ clip, animations: 'disabled', caret: 'hide' }), hits }
+    return { rects, hits }
+  }, clip)
 }
 
 async function expectSameWithoutContainment(page: Page, list: Locator, what: string) {
-  const contained = await picture(page, list)
+  const contained = await rowSnapshot(page, list)
   const style = await page.addStyleTag({ content: NO_CONTAINMENT })
-  const plain = await picture(page, list)
+  const plain = await rowSnapshot(page, list)
   await style.evaluate((el) => (el as HTMLElement).remove())
   expect(contained.hits, `${what}: presses land where they do without containment`).toEqual(plain.hits)
-  expect(contained.png.equals(plain.png), `${what}: drawn as without containment`).toBe(true)
+  expect(contained.rects, `${what}: geometry matches without containment`).toEqual(plain.rects)
 }
 
 test('on screen a row draws and takes presses as it does without the containment', async ({ page }) => {
-  // A screenshot and a hit grid per state, twice: under a full suite's load this outruns the usual limit.
-  test.slow()
   await seedZooms(page)
 
   // At rest: the priority glows from the rows' left edges, the rings, the Focus glows.

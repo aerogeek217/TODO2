@@ -46,7 +46,7 @@ import { expect, test, type Browser, type CDPSession, type Page } from '@playwri
 const PERF = process.env.PERF === '1'
 test.skip(!PERF, 'set PERF=1 to measure the built offline file')
 
-const ROOT = resolve(import.meta.dirname, '..')
+const ROOT = resolve(import.meta.dirname, '../..')
 const FILE = process.env.PERF_FILE ?? join(ROOT, 'dist', 'todo2.html')
 const SEED = join(ROOT, 'dev-data', 'seed-v90.json')
 const OUT = process.env.PERF_OUT ?? join(ROOT, 'test-results', 'perf-offline.json')

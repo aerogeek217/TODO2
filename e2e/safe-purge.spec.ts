@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { CURRENT_DB_VERSION } from '../src/data/database'
 import { expect, test } from './fixtures/test'
 import { gotoSettingsDeepLink, openSettings } from './fixtures/workspace'
 import { readStore, readStores, writeStores } from './fixtures/db'
@@ -210,11 +211,7 @@ async function importBackupWithExpiredTask(page: Page, settings: Array<{ key: st
     completedAt: new Date(now - 60 * 86_400_000).toISOString(),
   }]
   data.settings = [...(data.settings ?? []), { key: 'completedRetentionDays', value: '30' }, ...settings]
-  const schemaVersion = await page.evaluate(async (url) => {
-    const mod = (await import(/* @vite-ignore */ url)) as { CURRENT_DB_VERSION: number }
-    return mod.CURRENT_DB_VERSION
-  }, '/src/data/database.ts')
-  const text = JSON.stringify({ ...data, __schemaVersion: schemaVersion, savedAt: new Date(now).toISOString() })
+  const text = JSON.stringify({ ...data, __schemaVersion: CURRENT_DB_VERSION, savedAt: new Date(now).toISOString() })
   await page.evaluate(async ({ name, text }) => {
     const dir = await navigator.storage.getDirectory()
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable()

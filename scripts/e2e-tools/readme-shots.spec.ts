@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, type Browser, type Locator, type Page } from '@playwright/test'
-import { EDITOR_TASK, README_IDS, REVIEW_PERSON, readmeData } from './fixtures/readme-data'
+import { EDITOR_TASK, README_IDS, REVIEW_PERSON, readmeData } from './readme-data'
 
 /**
  * Not a regression: the README's screenshots (`docs/screenshots/`), over a

@@ -1,8 +1,8 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { openFilterPicker } from './fixtures/filters'
-import { enterLayoutEdit, layoutTab, pickInReview, wsCell } from './fixtures/workspace'
+import { openFilterPicker } from '../../e2e/fixtures/filters'
+import { enterLayoutEdit, layoutTab, pickInReview, wsCell } from '../../e2e/fixtures/workspace'
 
 /**
  * Not a regression: screenshots of most of the app's screens over the dev

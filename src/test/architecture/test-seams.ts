@@ -43,7 +43,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'components/workspace/workspace-drag.ts': ['DROP_FAILED_NOTICE'],
   'data/audit.ts': ['MAX_SAMPLES_PER_ISSUE'],
   'data/backup-scheduler.ts': ['AUTO_BACKUP_FAILED_WARNING', 'BACKUP_BYTES_KEPT', 'BACKUPS_KEPT'],
-  'data/database.ts': ['DatabaseTooNewError', 'DatabaseTooOldError'],
+  'data/database.ts': ['DatabaseTooNewError', 'DatabaseTooOldError', 'FLOOR_STORES', 'parseDexieStoreSpec', 'StoreSchemaSpec'],
   'data/import-pipeline.ts': ['prepareImport'],
   'data/import-validation.ts': ['IMPORT_TABLES'],
   'data/layout-repository.ts': ['storedListRefs'],

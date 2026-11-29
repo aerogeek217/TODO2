@@ -184,7 +184,30 @@ function refuseBelowFloor(): never {
  * versions up to it left them. A later version's declaration lists only
  * what it changes.
  */
-const FLOOR_STORES = {
+export interface StoreSchemaSpec {
+  keyPath: string
+  autoIncrement: boolean
+  indexes: Array<{ name: string; keyPath: string | string[]; unique: boolean }>
+}
+
+/** Parses one Dexie store specification string (e.g. `'++id, &[a+b]'`) into IDB store & index metadata. */
+export function parseDexieStoreSpec(spec: string): StoreSchemaSpec {
+  const parts = spec.split(',').map((s) => s.trim()).filter(Boolean)
+  const pk = parts[0]!
+  const autoIncrement = pk.startsWith('++')
+  const keyPath = autoIncrement ? pk.slice(2) : pk
+  const indexes = parts.slice(1).map((raw) => {
+    const unique = raw.startsWith('&')
+    const name = unique ? raw.slice(1) : raw
+    const idxKeyPath = name.startsWith('[') && name.endsWith(']')
+      ? name.slice(1, -1).split('+').map((k) => k.trim())
+      : name
+    return { name, keyPath: idxKeyPath, unique }
+  })
+  return { keyPath, autoIncrement, indexes }
+}
+
+export const FLOOR_STORES = {
   todos: '++id, isCompleted, dueDate, sortOrder, statusId, &uid',
   people: '++id, name',
   settings: 'key',

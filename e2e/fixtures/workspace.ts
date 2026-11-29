@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
 import { createTab, WIDGET_KINDS, widgetKindAddLabel, widgetKindsOf, type LayoutTab, type WidgetKind } from '../../src/models/workspace-layout'
+import { CURRENT_DB_VERSION, FLOOR_STORES, parseDexieStoreSpec, type StoreSchemaSpec } from '../../src/data/database'
 import { isV77Metric, numberConfigOfMetric } from '../../scripts/number-metrics'
 import { layoutTableOf } from './column-layout'
 import { DB_NAME, readStore } from './db'
@@ -348,24 +349,56 @@ export function staleServerError(hotModule: string): Error {
   )
 }
 
+const SEED_STORE_SCHEMAS: Record<string, StoreSchemaSpec> = Object.fromEntries(
+  Object.entries(FLOOR_STORES).map(([name, spec]) => [name, parseDexieStoreSpec(spec)]),
+)
+
 /**
  * Seeds layouts and list definitions (replacing the app's own), people, tags and
- * tasks straight into IndexedDB, then reloads on the workspace. The app must
- * have booted once (Dexie upgraded) — this opens the workspace (`/#/`, or
- * `url`: a built file's) first.
+ * tasks straight into IndexedDB, then opens the workspace (`url`, default `/#/`).
+ * Relative routes (`/…`) pre-create the IndexedDB schema on a stub page before
+ * booting the app once; non-relative URLs (e.g. `file://`) boot then reload.
  */
 export async function seedWorkspace(page: Page, seed: WorkspaceSeed, { url = '/#/' }: { url?: string } = {}): Promise<void> {
-  const hot = hotModules(page)
-  await page.goto(url)
-  await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
-  const stale = hot[0]
-  if (stale !== undefined) throw staleServerError(stale)
+  const singleBoot = url.startsWith('/')
+  if (singleBoot) {
+    const seedHandler = async (route: Route) => {
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body></body></html>' })
+    }
+    await page.route('**/__e2e_seed__', seedHandler)
+    try {
+      await page.goto('/__e2e_seed__')
+    } finally {
+      await page.unroute('**/__e2e_seed__', seedHandler)
+    }
+  } else {
+    const hot = hotModules(page)
+    await page.goto(url)
+    await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
+    const stale = hot[0]
+    if (stale !== undefined) throw staleServerError(stale)
+  }
   // Every kind's new tab, as the app makes it: the seeded tabs start from these.
   const newTabs = Object.fromEntries(WIDGET_KINDS.map((kind) => [kind, createTab(kind, '')])) as Record<WidgetKind, LayoutTab>
   const payload = { ...seed, tables: seed.layouts.map(wsTableOf).map(withNumberConfigs).map(withNumbersWidgets), predicate: emptyPredicate(), newTabs }
-  await page.evaluate(async ({ db, seed }) => {
+  await page.evaluate(async ({ db, seed, schemaVersion, storeSchemas }) => {
     const idb = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(db)
+      const req = schemaVersion != null ? indexedDB.open(db, schemaVersion) : indexedDB.open(db)
+      if (storeSchemas != null) {
+        req.onupgradeneeded = () => {
+          const d = req.result
+          for (const [name, spec] of Object.entries(storeSchemas)) {
+            const store = d.objectStoreNames.contains(name)
+              ? req.transaction!.objectStore(name)
+              : d.createObjectStore(name, { keyPath: spec.keyPath, autoIncrement: spec.autoIncrement })
+            for (const idx of spec.indexes) {
+              if (!store.indexNames.contains(idx.name)) {
+                store.createIndex(idx.name, idx.keyPath, { unique: idx.unique })
+              }
+            }
+          }
+        }
+      }
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
     })
@@ -533,9 +566,22 @@ export async function seedWorkspace(page: Page, seed: WorkspaceSeed, { url = '/#
     }
     await done
     idb.close()
-  }, { db: DB_NAME, seed: payload })
-  await page.reload()
-  await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
+  }, {
+    db: DB_NAME,
+    seed: payload,
+    schemaVersion: singleBoot ? CURRENT_DB_VERSION * 10 : null,
+    storeSchemas: singleBoot ? SEED_STORE_SCHEMAS : null,
+  })
+  if (singleBoot) {
+    const hot = hotModules(page)
+    await page.goto(url)
+    await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
+    const stale = hot[0]
+    if (stale !== undefined) throw staleServerError(stale)
+  } else {
+    await page.reload()
+    await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
+  }
 }
 
 /** Tab id of the list widget `seedTaskList` opens. */

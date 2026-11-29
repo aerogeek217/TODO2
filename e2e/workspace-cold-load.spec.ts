@@ -66,3 +66,33 @@ test('Settings counts people, statuses and tags on a cold load to an empty layou
   await gotoSettingsDeepLink(page)
   await counts(await openSettings(page, 'People, statuses & tags'))
 })
+
+test('the workspace mounts at / cleanly without console or CSP errors', async ({ page }) => {
+  const consoleErrors: string[] = []
+  const cspViolations: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text())
+  })
+  page.on('pageerror', (err) => consoleErrors.push(err.message))
+  await page.addInitScript(() => {
+    window.addEventListener('securitypolicyviolation', (e) => {
+      const list = (window as unknown as { __csp?: string[] }).__csp ?? []
+      list.push(`${e.violatedDirective}: ${e.blockedURI}`)
+      ;(window as unknown as { __csp?: string[] }).__csp = list
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-ws-area]')).toBeVisible()
+  const collected = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])
+  cspViolations.push(...collected)
+  expect(consoleErrors).toEqual([])
+  expect(cspViolations).toEqual([])
+})
+
+test('former page routes land on the workspace', async ({ page }) => {
+  for (const route of ['/#/list', '/#/calendar', '/#/workspace']) {
+    await page.goto(route)
+    await expect(page).toHaveURL(/\/#\/$/)
+    await expect(page.locator('[data-ws-area]')).toBeVisible()
+  }
+})
