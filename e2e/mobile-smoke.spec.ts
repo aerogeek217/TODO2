@@ -1,9 +1,20 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readStore, writeStores } from './fixtures/db'
 import { box } from './fixtures/geometry'
 import { seedWorkspace, wsCell, wsRow, wsTab, type WsLayoutSeed } from './fixtures/workspace'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+/** Puts a finger down on `target`'s middle and keeps it there; resolves to the lift. */
+async function touchHold(page: Page, target: Locator): Promise<() => Promise<void>> {
+  const b = await box(target)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] })
+  return async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+  }
+}
 
 const weekly: WsLayoutSeed = {
   name: 'Weekly review',
@@ -59,7 +70,10 @@ test.describe('@smoke mobile journeys', () => {
     await expect(wsCell(page, 'a1').locator('[data-todo-id]').filter({ hasText: 'Mobile errand' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: /Mobile errand/ }).first().dispatchEvent('contextmenu')
+    // A real touch held on the row opens its menu (the row's own long-press: iOS Safari fires no contextmenu).
+    const release = await touchHold(page, page.getByRole('button', { name: /Mobile errand/ }).first())
+    await expect(page.getByRole('menuitem', { name: 'Open' })).toBeVisible()
+    await release()
     await page.getByRole('menuitem', { name: 'Open' }).tap()
     const editor = page.getByRole('dialog', { name: 'Edit task' })
     await expect(editor).toBeVisible()
