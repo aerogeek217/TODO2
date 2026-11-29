@@ -31,6 +31,11 @@ test.describe('@smoke task lifecycle journeys', () => {
     await editor.locator('[data-fact="priority"] button[aria-label="Urgent"]').click()
     await page.keyboard.press('Escape')
     await expect(editor).toBeHidden()
+    // The writes land before the reload, not during it.
+    await expect.poll(async () => {
+      const [t] = await readStore<{ title: string; urgent?: boolean }>(page, 'todos')
+      return t ? `${t.title}|${String(t.urgent)}` : null
+    }).toBe('Signed contract|true')
 
     await page.reload()
     await expect(taskRowByTitle(page, 'Signed contract')).toBeVisible()
@@ -83,6 +88,8 @@ test.describe('@smoke task lifecycle journeys', () => {
     await unplannedRow.locator('[data-row-cell="planner-today"]').click()
 
     await expect(todayGroup.locator('[data-task-title="Plan review item"]')).toBeVisible()
+    // The undo step is pushed once the plan write lands: wait for it before Ctrl+Z.
+    await expect.poll(async () => (await readStore<{ doDate?: string }>(page, 'todos'))[0]?.doDate ?? null).not.toBeNull()
     await page.keyboard.press('Control+z')
     await expect(unplanned.locator('[data-task-title="Plan review item"]')).toBeVisible()
     await expect.poll(async () => (await readStore<{ doDate?: string }>(page, 'todos'))[0]?.doDate ?? null).toBeNull()
