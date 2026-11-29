@@ -23,12 +23,12 @@ describe('Settings sections', () => {
     expect(resolveSettingsTarget('rules' satisfies SettingsPartId)).toEqual({ section: 'tasks', part: 'rules' })
   })
 
-  it('the phone lists Database, Appearance, People statuses & tags and About; Database shows Import / Export, File storage and Backups', () => {
+  it('the phone lists Database, Appearance, People statuses & tags and About; Database shows Import / Export and Backups (Backup folder is desktop-only)', () => {
     expect(MOBILE_SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['Database', 'Appearance', 'People, statuses & tags', 'About'])
     render(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Database' }))
     const headings = Array.from(document.querySelectorAll('h3')).map((h) => h.textContent)
-    expect(headings).toEqual(['Import / Export', 'File storage', 'Backups'])
+    expect(headings).toEqual(['Import / Export', 'Backups'])
   })
 
   it('People, statuses & tags is one part, on the phone too, where it shows only the Unused people & tags row', () => {
@@ -48,14 +48,14 @@ describe('Settings sections', () => {
     expect(screen.getByRole('button', { name: 'Back to Settings' })).toBeInTheDocument()
   })
 
-  it('a part in the route state scrolls the phone page to it (File storage sits below Import / Export)', () => {
+  it('a part in the route state scrolls the phone page to it (Backups sits below Import / Export)', () => {
     // JSDOM has no layout: place the part 300px below the page's top.
     const rect = (top: number) => ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) })
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return rect(this.getAttribute('data-settings-part') === 'file-storage' ? 340 : 40)
+      return rect(this.getAttribute('data-settings-part') === 'backups' ? 340 : 40)
     })
     try {
-      render(<MemoryRouter initialEntries={[{ pathname: '/settings', state: { section: 'database', part: 'file-storage' } }]}><SettingsPage /></MemoryRouter>)
+      render(<MemoryRouter initialEntries={[{ pathname: '/settings', state: { section: 'database', part: 'backups' } }]}><SettingsPage /></MemoryRouter>)
       const page = screen.getByRole('heading', { level: 1 }).closest('[data-settings-page]')
       expect(page).not.toBeNull()
       expect((page as HTMLElement).scrollTop).toBe(292)

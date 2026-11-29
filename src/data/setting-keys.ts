@@ -142,13 +142,15 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS]
 
 /**
  * Settings the app writes for itself while nobody changed anything — the
- * purge prompt's last showing, the history log's start, the plan log's start. With file sync, writing one is no unsynced
- * browser change (it reaches the file with the next save, if sync is on),
- * and the browser and the file aren't compared on them: a prompt shown
- * while sync waits never makes the two sides conflict.
+ * purge prompt's last showing, the history log's start, the plan log's start,
+ * and the seeded "Assigned" status pointer. Updating one never marks user data
+ * as needing a fresh manual/folder backup.
  */
-export const SYNC_NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
-  SETTING_KEYS.purgePromptLastAt, SETTING_KEYS.historyLogSince, SETTING_KEYS.planLogSince,
+export const MUTATION_NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
+  SETTING_KEYS.purgePromptLastAt,
+  SETTING_KEYS.historyLogSince,
+  SETTING_KEYS.planLogSince,
+  SETTING_KEYS.seededAssignedStatusId,
 ])
 
 /** Allowlist used by import validation; mirrors `Object.values(SETTING_KEYS)`. */

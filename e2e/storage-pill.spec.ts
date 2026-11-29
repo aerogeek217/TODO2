@@ -2,38 +2,63 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 
 /**
- * The storage pill carries every sync warning — no strip anywhere: its
- * colour per state (amber = waiting for you, red = something failed), the
- * count badge, the narrow-window look and the popover's place. The states
- * are set on the app's own stores (the paths that cause them in real use are
- * covered in `launch-permission`, `file-sync-conflict` and `backup-*`).
+ * The storage pill carries Backup-First status, reminders, legacy-sync notices,
+ * backup snapshot warnings, folder backup errors, and the purge notice.
  */
 
 type Store = { setState: (s: Record<string, unknown>) => void; getState: () => Record<string, unknown> }
 
-async function setStorage(page: Page, fileStorage: Record<string, unknown>, snapshotWarning: string | null = null) {
-  await page.evaluate(async ({ fileStorage, snapshotWarning }) => {
-    const fs = (await import(/* @vite-ignore */ '/src/services/file-storage-store.ts' as string)) as { useFileStorageStore: Store }
+async function setStatus(
+  page: Page,
+  opts: {
+    folder?: Record<string, unknown>
+    freshness?: Record<string, unknown>
+    snapshotWarning?: string | null
+    hasTodo?: boolean
+  },
+) {
+  await page.evaluate(async ({ folder, freshness, snapshotWarning, hasTodo }) => {
+    const bf = (await import(/* @vite-ignore */ '/src/services/backup-folder-store.ts' as string)) as { useBackupFolderStore: Store }
+    const bs = (await import(/* @vite-ignore */ '/src/stores/backup-status-store.ts' as string)) as { useBackupStatusStore: Store }
     const ops = (await import(/* @vite-ignore */ '/src/stores/file-ops-store.ts' as string)) as { useFileOpsStore: Store }
-    fs.useFileStorageStore.setState(fileStorage)
-    ops.useFileOpsStore.setState({ snapshotWarning })
-  }, { fileStorage, snapshotWarning })
+    const ts = (await import(/* @vite-ignore */ '/src/stores/todo-store.ts' as string)) as { useTodoStore: Store }
+
+    if (folder) {
+      bf.useBackupFolderStore.setState({
+        isSupported: true,
+        isConnected: false,
+        folderName: null,
+        needsPermission: false,
+        error: null,
+        dismissedError: null,
+        ...folder,
+      })
+    }
+    if (freshness) {
+      bs.useBackupStatusStore.setState({
+        lastExportedAt: null,
+        lastMutationAt: null,
+        reminderSnoozedUntil: null,
+        legacySyncFileName: null,
+        ...freshness,
+      })
+    }
+    ops.useFileOpsStore.setState({ snapshotWarning: snapshotWarning ?? null })
+    if (hasTodo !== undefined) {
+      ts.useTodoStore.setState({ todos: hasTodo ? [{ id: 1, uid: 'u1', title: 'Task', isCompleted: false, createdAt: new Date(), modifiedAt: new Date(), sortOrder: 1 }] : [] })
+    }
+  }, opts)
 }
 
 async function setTheme(page: Page, mode: 'light' | 'dark') {
-  await page.evaluate(async (mode) => {
-    const mod = (await import(/* @vite-ignore */ '/src/stores/settings-store.ts' as string)) as { useSettingsStore: { getState: () => { setThemeMode: (m: string) => Promise<void> } } }
-    await mod.useSettingsStore.getState().setThemeMode(mode)
+  await page.evaluate(async (m) => {
+    const mod = (await import(/* @vite-ignore */ '/src/stores/settings-store.ts' as string)) as {
+      useSettingsStore: { getState: () => { setThemeMode: (mode: string) => Promise<void> } }
+    }
+    await mod.useSettingsStore.getState().setThemeMode(m)
   }, mode)
   await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
 }
-
-const PAUSED = { reason: 'conflict-cancelled', message: 'File sync paused — this browser and todo2.json have different data. Choose which version to keep.' }
-const STATES = {
-  permission: { fileStorage: { fileName: 'todo2.json', needsPermission: true, paused: null, error: null }, text: 'Permission needed', tone: 'amber' },
-  paused: { fileStorage: { fileName: 'todo2.json', needsPermission: false, paused: PAUSED, error: null }, text: 'Sync paused', tone: 'amber' },
-  error: { fileStorage: { fileName: 'todo2.json', isConnected: true, needsPermission: false, paused: null, error: 'Failed to save to file' }, text: 'Sync error', tone: 'red' },
-} as const
 
 const textColour = (page: Page) => page.getByTestId('storage-pill').evaluate((el) => getComputedStyle(el).color)
 
@@ -53,87 +78,92 @@ test('every warning state in the pill, amber or red, with its icon; never a stri
   const restingTop = await areaTop()
   expect(restingTop).toBeLessThanOrEqual((await topBarBottom()) + 1)
 
-  for (const [kind, s] of Object.entries(STATES)) {
-    await setStorage(page, s.fileStorage)
-    await expect(pill, kind).toHaveAttribute('data-state', kind)
+  const states = [
+    { kind: 'backup-due', text: 'Folder access needed', tone: 'amber', opts: { folder: { isConnected: true, folderName: 'Backups', needsPermission: true }, freshness: {} } },
+    { kind: 'legacy-sync', text: 'Sync replaced', tone: 'amber', opts: { folder: {}, freshness: { legacySyncFileName: 'todo2.json' } } },
+    { kind: 'error', text: 'Backup error', tone: 'red', opts: { folder: { isConnected: true, folderName: 'Backups', error: 'disk full' }, freshness: {} } },
+    { kind: 'backup', text: 'Backup warning', tone: 'amber', opts: { folder: {}, freshness: {}, snapshotWarning: 'Backup snapshot (auto) would not restore: bad title' } },
+  ] as const
+
+  for (const s of states) {
+    await setStatus(page, s.opts)
+    await expect(pill, s.kind).toHaveAttribute('data-state', s.kind)
     await expect(pill).toHaveText(s.text)
     await expect(pill.locator('svg')).toHaveCount(1)
-    // Dark theme: amber text = warning (#f5a623), red = danger (#ee7d77).
-    expect(await textColour(page), kind).toBe(s.tone === 'amber' ? 'rgb(245, 166, 35)' : 'rgb(238, 125, 119)')
-    // No strip: the workspace stays right under the top bar.
+    expect(await textColour(page), s.kind).toBe(s.tone === 'amber' ? 'rgb(245, 166, 35)' : 'rgb(238, 125, 119)')
     expect(await areaTop()).toBe(restingTop)
     await expect(page.getByRole('alert')).toHaveCount(0)
   }
-
-  await setStorage(page, { isConnected: true, fileName: 'todo2.json', needsPermission: false, paused: null, error: null }, 'Backup snapshot (auto) would not restore: 2 tasks have an unreadable date')
-  await expect(pill).toHaveAttribute('data-state', 'backup')
-  await expect(pill).toHaveText('Backup warning')
-  expect(await textColour(page)).toBe('rgb(245, 166, 35)')
-  expect(await areaTop()).toBe(restingTop)
 })
 
 test('two warnings: the most urgent leads, a count badge, both in the popover — right-aligned under the pill', async ({ page }) => {
-  await setStorage(page, STATES.paused.fileStorage, 'No backup was taken before importing the file — the backup could not be saved.')
-  const pill = page.getByRole('button', { name: 'Storage: Sync paused, 2 warnings' })
+  await setStatus(page, {
+    folder: { isConnected: false },
+    freshness: { legacySyncFileName: 'todo2.json' },
+    snapshotWarning: 'No backup was taken before importing the file — the backup could not be saved.',
+  })
+  const pill = page.getByRole('button', { name: 'Storage: Backup warning, 2 warnings' })
   await expect(pill).toBeVisible()
-  await expect(pill).toHaveText('Sync paused2')
+  await expect(pill).toHaveText('Backup warning2')
   await pill.click()
-  const popover = page.getByRole('dialog', { name: 'Sync paused' })
+
+  const popover = page.getByTestId('storage-popover')
+  await expect(page.getByRole('dialog', { name: 'Backup warning' })).toBeVisible()
   await expect(popover.locator('[data-warning]')).toHaveCount(2)
-  await expect(popover.locator('h3')).toHaveText(['Sync paused', 'Backup warning'])
-  await expect(popover.getByRole('button', { name: 'File storage settings…' })).toBeVisible()
+  await expect(popover.locator('h3')).toHaveText(['Backup warning', 'Two-way file sync was replaced'])
+  await expect(popover.getByRole('button', { name: 'Backup & storage settings…' })).toBeVisible()
+
   const p = (await pill.boundingBox())!
   const b = (await popover.boundingBox())!
   expect(Math.abs(b.x + b.width - (p.x + p.width))).toBeLessThanOrEqual(1)
-  // 10: the gap a popover with a caret keeps (`CARET_GAP_PX`).
   expect(Math.round(b.y - (p.y + p.height))).toBe(10)
   expect(Math.round(b.width)).toBe(340)
-  // Dismiss the backup warning: its section goes, the popover stays on the other.
-  await popover.getByRole('button', { name: 'Dismiss' }).click()
+
+  await popover.getByRole('button', { name: 'Dismiss' }).first().click()
   await expect(popover.locator('[data-warning]')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Storage: Sync paused' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Storage: Sync replaced' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 })
 
 test('light theme: darker amber and red text that keep their contrast', async ({ page }) => {
   await setTheme(page, 'light')
-  await setStorage(page, STATES.permission.fileStorage)
-  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'permission')
+  await setStatus(page, { folder: { isConnected: true, folderName: 'Backups', needsPermission: true }, freshness: {} })
+  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'backup-due')
   expect(await textColour(page)).toBe('rgb(148, 96, 10)')
-  await setStorage(page, STATES.error.fileStorage)
+
+  await setStatus(page, { folder: { isConnected: true, folderName: 'Backups', error: 'disk full' }, freshness: {} })
   await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'error')
   expect(await textColour(page)).toBe('rgb(184, 53, 47)')
 })
 
-test('all well, at any width: Local only and Synced are a dot, their words in the tooltip and name; a warning keeps its label', async ({ page }) => {
+test('all well, at any width: Local only and Folder backup are a dot; a warning keeps its label', async ({ page }) => {
   const pill = page.getByTestId('storage-pill')
   for (const width of [1440, 1000]) {
     await page.setViewportSize({ width, height: 800 })
-    await setStorage(page, { isConnected: false, fileName: null, needsPermission: false, paused: null, error: null })
+    await setStatus(page, { folder: {}, freshness: {}, snapshotWarning: null, hasTodo: false })
     await expect(pill).toHaveAttribute('data-state', 'local')
     expect(Math.round((await pill.boundingBox())!.width), `${width}px`).toBe(24)
     await expect(pill.getByText('Local only')).toBeHidden()
     await expect(pill).toHaveAccessibleName('Storage: Local only')
     await expect(pill).toHaveAttribute('data-tooltip', 'Local only')
 
-    await setStorage(page, { isConnected: true, fileName: 'todo2.json', needsPermission: false, paused: null, error: null })
-    await expect(pill).toHaveAttribute('data-state', 'syncing')
+    await setStatus(page, { folder: { isConnected: true, folderName: 'Backups' }, freshness: {}, snapshotWarning: null, hasTodo: false })
+    await expect(pill).toHaveAttribute('data-state', 'folder')
     expect(Math.round((await pill.boundingBox())!.width), `${width}px`).toBe(24)
-    await expect(pill.getByText('Synced')).toBeHidden()
-    await expect(pill).toHaveAccessibleName('Storage: Synced')
-    await expect(pill).toHaveAttribute('data-tooltip', 'Syncing to todo2.json')
+    await expect(pill.getByText('Folder backup')).toBeHidden()
+    await expect(pill).toHaveAccessibleName('Storage: Folder backup')
+    await expect(pill).toHaveAttribute('data-tooltip', 'Backing up to Backups')
 
-    await setStorage(page, STATES.permission.fileStorage)
-    await expect(pill).toHaveAttribute('data-state', 'permission')
-    await expect(pill.getByText('Permission needed')).toBeVisible()
+    await setStatus(page, { folder: { isConnected: true, folderName: 'Backups', needsPermission: true }, freshness: {} })
+    await expect(pill).toHaveAttribute('data-state', 'backup-due')
+    await expect(pill.getByText('Folder access needed')).toBeVisible()
     expect((await pill.boundingBox())!.width, `${width}px`).toBeGreaterThan(100)
   }
 })
 
 test('keyboard: the popover takes the focus, keeps Tab inside, and gives the focus back to the pill', async ({ page }) => {
-  // A warning with several actions (Retry, Keep browser data…, Dismiss, File storage settings…).
-  await setStorage(page, STATES.paused.fileStorage)
+  await setStatus(page, { folder: {}, freshness: { legacySyncFileName: 'todo2.json' } })
   const pill = page.getByTestId('storage-pill')
   await pill.focus()
   await page.keyboard.press('Enter')
@@ -144,7 +174,6 @@ test('keyboard: the popover takes the focus, keeps Tab inside, and gives the foc
   await expect.poll(inside).toBe(true)
   const first = await focusedName()
 
-  // Tab through every control and around: never out of the popover.
   const count = await popover.locator('button:visible').count()
   expect(count).toBeGreaterThan(1)
   for (let i = 0; i < count; i++) {

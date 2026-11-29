@@ -5,7 +5,7 @@ import { SCHEMA_VERSION_KEY, tooOldFileMessage } from './file-version'
 import { layoutSizeProblem } from './layout-size'
 import { isRecord } from '../utils/is-record'
 
-export type PrepareImportFailure =
+type PrepareImportFailure =
   | 'too-large'
   | 'invalid-json'
   | 'not-object'

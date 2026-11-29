@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { TodoItem, Person, TodoPerson, Backup, Status, Note, Tag, TodoTag, TodoEvent, StatusUpdate, Subtask, ListOrder } from '../models'
 import type { ListDefinition } from '../models/list-definition'
 import type { WorkspaceLayout } from '../models/workspace-layout'
-import { SETTING_KEYS } from './setting-keys'
+import { MUTATION_NEUTRAL_SETTING_KEYS, SETTING_KEYS } from './setting-keys'
 import { DEFAULT_ENTITY_COLOR } from '../constants'
 import { DATA_TABLE_NAMES, type DataTableName, type DataTableRows } from './tables'
 import { registerModuleReset } from '../utils/module-reset'
@@ -150,13 +150,6 @@ export async function withoutMutationTracking<T>(fn: () => Promise<T>): Promise<
     mutationTrackingSuppressed--
   }
 }
-
-const NEUTRAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
-  SETTING_KEYS.purgePromptLastAt,
-  SETTING_KEYS.historyLogSince,
-  SETTING_KEYS.planLogSince,
-  SETTING_KEYS.seededAssignedStatusId,
-])
 
 function notifyLocalMutation(): void {
   if (mutationTrackingSuppressed > 0 || mutationListeners.size === 0) return
@@ -322,7 +315,7 @@ export const ALL_DATA_TABLES: readonly Table[] = DATA_TABLE_NAMES.map((name) => 
 
 // Lightweight mutation hooks on all data tables (zero-cost when no listener is registered).
 for (const table of ALL_DATA_TABLES) {
-  const isNeutral = (key: unknown) => table.name === 'settings' && typeof key === 'string' && NEUTRAL_SETTING_KEYS.has(key)
+  const isNeutral = (key: unknown) => table.name === 'settings' && typeof key === 'string' && MUTATION_NEUTRAL_SETTING_KEYS.has(key)
   table.hook('creating', function (primKey, obj) {
     const key = primKey ?? (obj as { key?: unknown } | undefined)?.key
     if (!isNeutral(key)) notifyLocalMutation()

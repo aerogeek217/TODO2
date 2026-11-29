@@ -40,24 +40,31 @@ export const useBackupStatusStore = create<BackupStatusState>((set) => ({
   },
 
   markExported: (now) => {
-    set(recordBackupExport(now))
+    const next = recordBackupExport(now)
+    set({
+      lastExportedAt: next.lastExportedAt,
+      reminderSnoozedUntil: next.reminderSnoozedUntil,
+    })
   },
 
   markMutated: (now) => {
     const updated = recordLocalMutation(now)
-    if (updated) set(updated)
+    if (updated) set({ lastMutationAt: updated.lastMutationAt })
   },
 
   dismissEmptyBanner: (now) => {
-    set(dismissEmptyBrowserBanner(now))
+    const next = dismissEmptyBrowserBanner(now)
+    set({ dismissedEmptyAt: next.dismissedEmptyAt })
   },
 
   snoozeReminder: (days, now) => {
-    set(snoozeBackupReminder(days, now))
+    const next = snoozeBackupReminder(days, now)
+    set({ reminderSnoozedUntil: next.reminderSnoozedUntil })
   },
 
   setLegacySyncNotice: (fileName) => {
-    set(setLegacySyncNotice(fileName))
+    const next = setLegacySyncNotice(fileName)
+    set({ legacySyncFileName: next.legacySyncFileName })
   },
 
   setStoragePersisted: (persisted) => {

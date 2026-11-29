@@ -46,7 +46,7 @@ describe('SettingsModal', () => {
     open()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Database', 'Import / Export', 'File storage', 'Backups', 'Data integrity',
+      'Database', 'Import / Export', 'Backup folder', 'Backups', 'Data integrity',
       'Appearance', 'Theme', 'Task rows', 'Ambience',
       'Tasks', 'New tasks', 'Rules', 'New lists', 'Completed tasks',
       'People, statuses & tags',
@@ -57,7 +57,7 @@ describe('SettingsModal', () => {
 
   it('a part in the nav opens its section scrolled to it, and is marked while in view', () => {
     // JSDOM has no layout: the content is 600px high, the Database parts 200px apart, none scrolled.
-    const tops: Record<string, number> = { 'import-export': 0, 'file-storage': 200, backups: 400, 'data-integrity': 580 }
+    const tops: Record<string, number> = { 'import-export': 0, 'backup-folder': 200, backups: 400, 'data-integrity': 580 }
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const part = this.getAttribute('data-settings-part')
       const top = part ? (tops[part] ?? 0) : 0
@@ -152,14 +152,14 @@ describe('SettingsModal', () => {
     })
   })
 
-  it('Tasks holds New tasks, Rules, New lists, then Completed tasks; Database Import / Export, File storage, Backups, Data integrity — each headed', () => {
+  it('Tasks holds New tasks, Rules, New lists, then Completed tasks; Database Import / Export, Backup folder, Backups, Data integrity — each headed', () => {
     render(<SettingsModal />)
     open('tasks')
     const parts = () => Array.from(screen.getByRole('dialog', { name: 'Settings' }).querySelectorAll('h3')).map((h) => h.textContent)
     expect(parts()).toEqual(['New tasks', 'Rules', 'New lists', 'Completed tasks'])
     expect(screen.getByRole('region', { name: 'Completed tasks' })).toHaveAttribute('data-settings-part', 'completed')
     fireEvent.click(screen.getByRole('button', { name: 'Database' }))
-    expect(parts()).toEqual(['Import / Export', 'File storage', 'Backups', 'Data integrity'])
+    expect(parts()).toEqual(['Import / Export', 'Backup folder', 'Backups', 'Data integrity'])
   })
 
   it('a deep link to a part opens its section (the old section ids still work)', () => {

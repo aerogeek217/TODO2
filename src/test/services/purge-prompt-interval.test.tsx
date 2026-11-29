@@ -6,8 +6,6 @@ import { SETTING_KEYS } from '../../data/setting-keys'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useUndoStore } from '../../stores/undo-store'
-import { useFileStorageStore } from '../../services/file-storage-store'
-import { fileStorageService, type SyncConflictInfo } from '../../services/file-storage'
 import { backupScheduler } from '../../data/backup-scheduler'
 import { dismissPurgeNotice, expiredCompletedUids, offerPurgeNotice, recordPurgePromptShown, reviewPurgeNotice } from '../../services/purge-completed'
 import { runAppStartup } from '../../services/app-startup'
@@ -82,7 +80,6 @@ describe('the purge check (launch, and after a sync-file load)', () => {
   })
 
   it('launch: no prompt to show while inside the interval (read from the stored setting)', async () => {
-    vi.spyOn(fileStorageService, 'initialize').mockResolvedValue(undefined)
     vi.spyOn(backupScheduler, 'start').mockImplementation(() => {})
     await db.settings.put({ key: SETTING_KEYS.purgePromptLastAt, value: daysAgo(2).toISOString() })
     await expect(runAppStartup()).resolves.toEqual({ expiredUids: null })
@@ -167,22 +164,9 @@ describe('PurgeNoticeHost — the notice counts, the dialog opens on Review…, 
     expect(useSettingsStore.getState().purgePromptLastAt).toBeNull()
   })
 
-  it('no count, no dialog and no stamp while a sync-file prompt waits, or when nothing is left to ask about', async () => {
-    // The host's read of the expired tasks, watched so the test waits for
-    // it (not for a timer) before saying nothing showed.
+  it('no count, no dialog and no stamp when nothing is left to ask about', async () => {
     const reads = vi.spyOn(todoRepository, 'getByUids')
-    act(() => useFileStorageStore.setState({ pendingConflict: { fileName: 'f.json' } as unknown as SyncConflictInfo }))
     offerPurgeNotice(new Set([expiredUid]))
-    const view = render(<PurgeNoticeHost />)
-    await act(async () => {})
-    expect(reads).not.toHaveBeenCalled()
-    expect(usePurgeNoticeStore.getState().count).toBe(0)
-    act(() => reviewPurgeNotice())
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(useSettingsStore.getState().purgePromptLastAt).toBeNull()
-    view.unmount()
-
-    act(() => useFileStorageStore.setState({ pendingConflict: null }))
     await db.todos.clear()
     useTodoStore.setState({ todosVersion: useTodoStore.getState().todosVersion + 1 })
     render(<PurgeNoticeHost />)

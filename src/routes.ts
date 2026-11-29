@@ -16,5 +16,5 @@ export const LEGACY_ROUTES: readonly string[] = ['/workspace', '/list', '/calend
  */
 export interface SettingsRouteState {
   section?: 'database'
-  part?: 'file-storage' | 'import-export' | 'backup-folder'
+  part?: 'import-export' | 'backup-folder' | 'backups'
 }

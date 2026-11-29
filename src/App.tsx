@@ -5,10 +5,8 @@ import { usePersonStore } from './stores/person-store'
 import { appliedScreenFilter, useFilterStore } from './stores/filter-store'
 import { useSettingsStore } from './stores/settings-store'
 import { useWorkspaceStore } from './stores/workspace-store'
-import { useFileStorageStore } from './services/file-storage-store'
 import { TopBar } from './components/layout/TopBar'
 import { StartScreen } from './components/layout/StartScreen'
-import { removeLegacySyncKeys } from './components/layout/sync-status'
 import { useUIStore } from './stores/ui-store'
 import { BulkConfirmDialog } from './components/overlays/BulkConfirmDialog'
 import { QuickAddBar, type QuickAddDraft, type QuickAddPreset } from './components/task/QuickAddBar'
@@ -31,6 +29,8 @@ import { currentTaskDialogEnv, screenTaskCount } from './services/task-dialog'
 import type { ShortcutCallbacks } from './services/keyboard-shortcuts'
 import { openTaskCounts } from './services/checkin-email/recipients'
 import { backupScheduler } from './data/backup-scheduler'
+import { backupFolderService } from './services/backup-folder'
+import { useBackupFolderStore } from './services/backup-folder-store'
 import { CURRENT_DB_VERSION, findDatabaseTooNew, findDatabaseTooOld } from './data/database'
 import { runAppStartup, type LaunchStep } from './services/app-startup'
 import { onDataReplaced } from './services/replace-data'
@@ -39,10 +39,7 @@ import { getFilterDefaults, markerFlags, withoutRemoved } from './utils/filter-d
 import { checkTooNewDB, checkTooOldDB } from './services/migration-check'
 import type { TooNewDBInfo, TooOldDBInfo } from './services/migration-check'
 import { DatabaseChangedElsewhereGuard, DatabaseTooNewDialog, DatabaseTooOldDialog } from './components/overlays/DatabaseVersionDialog'
-import { SyncConflictDialog } from './components/overlays/SyncConflictDialog'
-import { FileUpgradeDialog } from './components/overlays/FileUpgradeDialog'
 import { PurgeNoticeHost } from './components/overlays/PurgeNoticeHost'
-import { LaunchPermissionDialog } from './components/overlays/LaunchPermissionDialog'
 import { expiredCompletedUids, offerPurgeNotice } from './services/purge-completed'
 import { KeyboardShortcutsModal } from './components/settings/KeyboardShortcutsModal'
 import { BottomTabBar } from './components/layout/BottomTabBar'
@@ -287,8 +284,6 @@ function AppShell() {
   const [initTooOld, setInitTooOld] = useState<{ storedVersion: number | null } | null>(null)
   // The palette's and the shortcuts list's open flags: read by their hosts only, so opening one doesn't render the shell.
   const [overlays] = useState(() => ({ palette: createValueStore(false), shortcuts: createValueStore(false) }))
-  /** Set once launch's completed-task check began reading: a sync-file load from then on gets its own check. */
-  const purgeCheckStartedRef = useRef(false)
   const location = useLocation()
   // Desktop: New task leads the top bar. Mobile: a floating + above the tab bar.
   const showFab = isMobile && location.pathname !== ROUTE_SETTINGS
@@ -319,17 +314,14 @@ function AppShell() {
   }, [location.pathname])
 
   useEffect(() => {
-    removeLegacySyncKeys()
-    // Waits at the sync file's step for the launch question's answer when
-    // the file needs permission (`runAppStartup`).
-    runAppStartup({ onPurgeCheck: () => { purgeCheckStartedRef.current = true }, onStep: setLaunchStep })
+    runAppStartup({ onStep: setLaunchStep })
       .then(({ expiredUids }) => {
         // Completed tasks past retention are never purged silently, and
         // launch opens no dialog about them: the storage pill's notice
-        // offers the ones expired once the sync file was loaded (or its
-        // prompts answered), so its list reflects the data kept.
+        // offers any expired tasks cleanly without blocking startup.
         offerPurgeNotice(expiredUids)
         setInitialized(true)
+        void useBackupFolderStore.getState().initialize()
       })
       .catch((err) => {
         console.error('App initialization failed:', err)
@@ -339,19 +331,18 @@ function AppShell() {
         if (tooOld) setInitTooOld({ storedVersion: tooOld.storedVersion })
         setInitError(err instanceof Error ? err.message : String(err))
       })
-    return () => backupScheduler.stop()
+    return () => {
+      backupScheduler.stop()
+      backupFolderService.stop()
+    }
   }, [])
 
-  // A sync file loaded once launch's check began (Grant access, Attach /
-  // Open file, a retry or a resolved conflict) replaced the data: the notice
-  // offers its expired tasks too — those not already answered this session
-  // (`usePurgeNoticeStore.offer`) — unless the loaded data says the user was
-  // asked within the interval (`expiredCompletedUids`). A load before that
-  // is covered by launch's own check. Runs after the stores reloaded
-  // (`replaceData`), so the interval is the loaded data's.
+  // A full JSON import replaces browser data: re-run the retention check so
+  // imported old completed tasks are offered in the storage notice unless
+  // the imported data already prompted within its interval.
   useEffect(() => {
     return onDataReplaced(async (source) => {
-      if (source !== 'sync-file' || !purgeCheckStartedRef.current) return
+      if (source !== 'import') return
       try {
         offerPurgeNotice(await expiredCompletedUids())
       } catch (err) {
@@ -391,7 +382,6 @@ function AppShell() {
     )
   }
 
-  // The start screen; the launch question (`LaunchPermissionDialog`) shows over it.
   if (!initialized) return <StartScreen step={launchStep} />
 
   return (
@@ -477,7 +467,6 @@ export default function App() {
   return (
     <ErrorBoundary scope="App">
       <RouterProvider router={router} />
-      <FileMigrationOverlay />
       <TaskPickerHost />
       <FollowupPopoverHost />
       <RowPopoverHost />
@@ -485,30 +474,4 @@ export default function App() {
       <DatabaseChangedElsewhereGuard />
     </ErrorBoundary>
   )
-}
-
-/**
- * Sync-file prompts raised by `fileStorageService` while it waits for the user
- * (permission at launch, browser/file conflict, older-file upgrade). Rendered
- * outside AppShell so they show even while startup is still pending.
- */
-function FileMigrationOverlay() {
-  const conflict = useFileStorageStore((s) => s.pendingConflict)
-  const resolveConflict = useFileStorageStore((s) => s.resolveConflict)
-  const upgrade = useFileStorageStore((s) => s.pendingFileUpgrade)
-  const resolveFileUpgrade = useFileStorageStore((s) => s.resolveFileUpgrade)
-  const launchPermission = useFileStorageStore((s) => s.pendingLaunchPermission)
-
-  if (launchPermission) return <LaunchPermissionDialog prompt={launchPermission} />
-  if (conflict) return <SyncConflictDialog info={conflict} onChoose={resolveConflict} />
-  if (upgrade) {
-    return (
-      <FileUpgradeDialog
-        info={upgrade}
-        onConfirm={() => resolveFileUpgrade(true)}
-        onCancel={() => resolveFileUpgrade(false)}
-      />
-    )
-  }
-  return null
 }

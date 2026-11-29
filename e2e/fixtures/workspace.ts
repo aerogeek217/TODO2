@@ -1097,7 +1097,7 @@ const SETTINGS_PART_SECTION: Readonly<Record<string, string>> = {
   'New lists': 'Tasks',
   'Task rows': 'Appearance',
   'Completed tasks': 'Tasks',
-  'File storage': 'Database',
+  'Backup folder': 'Database',
   Backups: 'Database',
   'Import / Export': 'Database',
   'Data integrity': 'Database',

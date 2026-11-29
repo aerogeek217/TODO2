@@ -104,6 +104,7 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   await failBackups(page, true)
   await openSettings(page, 'Import / Export')
   await settings.getByRole('button', { name: 'Import JSON' }).click()
+  await page.getByRole('button', { name: 'Replace & Import' }).click()
   const prompt = backupPrompt(page)
   await expect(prompt).toBeVisible()
   await expect(prompt).toContainText('before importing the file')
@@ -117,9 +118,10 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   expect(await dbTitles(page)).toEqual(['Exported task', 'Newer task'])
 
   await settings.getByRole('button', { name: 'Import JSON' }).click()
+  await page.getByRole('button', { name: 'Replace & Import' }).click()
   await expect(prompt).toBeVisible()
   await prompt.getByRole('button', { name: 'Continue' }).click()
-  await expect(settings.getByText('Imported successfully. No backup was taken.')).toBeVisible()
+  await expect(settings.getByText(/Imported .*No backup was taken\./)).toBeVisible()
   expect(await dbTitles(page)).toEqual(['Exported task'])
   expect((await dbBackups(page)).filter((b) => b.trigger !== 'auto')).toEqual([])
 
@@ -301,8 +303,8 @@ test.describe('phone', () => {
     await status.tap()
     const sheet = page.getByRole('dialog', { name: 'Backup warning' })
     await expect(sheet).toContainText('No backup was taken before deleting 1 completed task')
-    // The phone has no Backups part: Dismiss only.
-    await expect(sheet.getByRole('button', { name: 'Open Backups…' })).toHaveCount(0)
+    // Mobile now includes Settings › Database › Backups: both Open Backups… and Dismiss are available.
+    await expect(sheet.getByRole('button', { name: 'Open Backups…' })).toBeVisible()
     await sheet.getByRole('button', { name: 'Dismiss' }).tap()
     await expect(sheet).toBeHidden()
     await expect(status).toBeHidden()

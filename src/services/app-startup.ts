@@ -4,7 +4,7 @@ import { useStatusStore } from '../stores/status-store'
 import { useTagStore } from '../stores/tag-store'
 import { backupScheduler } from '../data/backup-scheduler'
 import { db, findDatabaseTooNew, findDatabaseTooOld } from '../data/database'
-import { useFileStorageStore } from './file-storage-store'
+import { useBackupStatusStore } from '../stores/backup-status-store'
 import { expiredCompletedUids } from './purge-completed'
 
 interface AppStartupResult {
@@ -17,7 +17,7 @@ interface AppStartupResult {
  * (`StartScreen`): the database opening (the version check before launch is
  * part of it), the sync file's step, then everything read after it.
  */
-export type LaunchStep = 'database' | 'sync-file' | 'tasks'
+export type LaunchStep = 'database' | 'tasks'
 
 interface AppStartupOptions {
   /** Called just before the completed-task check reads the database. */
@@ -60,12 +60,12 @@ export async function runAppStartup({ onPurgeCheck, onStep }: AppStartupOptions 
     if (findDatabaseTooNew(err) || findDatabaseTooOld(err)) throw err
   })
   await useSettingsStore.getState().load()
-  onStep?.('sync-file')
-  await useFileStorageStore.getState().initialize()
+  useBackupStatusStore.getState().refreshFromStorage()
   onStep?.('tasks')
   await useSettingsStore.getState().stampHistoryLogSince()
   await useSettingsStore.getState().stampPlanLogSince()
-  await navigator.storage?.persist?.().catch(() => false)
+  const persisted = await navigator.storage?.persist?.().catch(() => false)
+  useBackupStatusStore.getState().setStoragePersisted(Boolean(persisted))
   await Promise.all([
     usePersonStore.getState().ensureLoaded(),
     useStatusStore.getState().ensureLoaded(),
@@ -73,6 +73,7 @@ export async function runAppStartup({ onPurgeCheck, onStep }: AppStartupOptions 
   ])
   onPurgeCheck?.()
   const expiredUids = await expiredCompletedUids()
+  await useBackupStatusStore.getState().loadLastAutoBackupAt()
   backupScheduler.start()
   return { expiredUids }
 }

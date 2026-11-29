@@ -530,8 +530,8 @@ export function DashIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size} strokeWidth={2}><path d="M4.5 8h7" /></Svg>
 }
 
-/** A page with a folded corner: the sync file. */
-export function FileIcon({ size = 14 }: { size?: number }) {
+/** A page with a folded corner. */
+function FileIcon({ size = 14 }: { size?: number }) {
   return (
     <Svg size={size}>
       <path d="M4 2h5l3.5 3.5V14H4z" />
@@ -540,8 +540,8 @@ export function FileIcon({ size = 14 }: { size?: number }) {
   )
 }
 
-/** A padlock: access to the sync file is needed. */
-export function LockIcon({ size = 14 }: { size?: number }) {
+/** A padlock. */
+function LockIcon({ size = 14 }: { size?: number }) {
   return (
     <Svg size={size}>
       <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />

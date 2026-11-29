@@ -10,7 +10,8 @@ import { useTagStore } from '../../../stores/tag-store'
 import { useTodoStore } from '../../../stores/todo-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { useSettingsStore } from '../../../stores/settings-store'
-import { useFileStorageStore } from '../../../services/file-storage-store'
+import { useBackupFolderStore } from '../../../services/backup-folder-store'
+import { useBackupStatusStore } from '../../../stores/backup-status-store'
 import { makeTodo } from '../../helpers'
 
 function renderBar() {
@@ -29,7 +30,8 @@ describe('TopBar — app shell', () => {
     usePersonStore.setState(usePersonStore.getInitialState(), true)
     useStatusStore.setState(useStatusStore.getInitialState(), true)
     useTagStore.setState(useTagStore.getInitialState(), true)
-    useFileStorageStore.setState(useFileStorageStore.getInitialState(), true)
+    useBackupFolderStore.setState(useBackupFolderStore.getInitialState(), true)
+    useBackupStatusStore.setState(useBackupStatusStore.getInitialState(), true)
   })
 
   afterEach(cleanup)

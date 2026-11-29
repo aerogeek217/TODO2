@@ -129,25 +129,6 @@ class BackupScheduler {
     return run
   }
 
-  /**
-   * Saves a sync file's current text as a backup before the file is
-   * overwritten or rewritten (Settings → Backups can restore it). The text
-   * of a file at an older schema version (`olderVersion`) goes to a pool of
-   * its own (`sync-file-original`), so later overwrites never push it out;
-   * the same text again (a retried upgrade) is not stored twice.
-   */
-  async snapshotFileBeforeOverwrite(fileText: string, opts: { olderVersion?: boolean } = {}): Promise<void> {
-    if (opts.olderVersion) {
-      if (await backupRepository.newestSnapshotDataIs('sync-file-original', fileText)) return
-      // Throws if the backup can't be stored — callers must not overwrite then.
-      await backupRepository.createSnapshotFromJson(fileText, 'sync-file-original')
-      await prune('sync-file-original')
-      return
-    }
-    await backupRepository.createSnapshotFromJson(fileText, 'sync-file')
-    await prune('sync-file')
-  }
-
   /** Settings → Backups → Create Backup Now. Rejects when it can't be stored. */
   async createManualBackup(): Promise<void> {
     await backupRepository.createSnapshot('manual')

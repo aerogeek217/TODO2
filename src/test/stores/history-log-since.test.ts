@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '../../data/database'
-import { SETTING_KEYS, SYNC_NEUTRAL_SETTING_KEYS } from '../../data/setting-keys'
+import { MUTATION_NEUTRAL_SETTING_KEYS, SETTING_KEYS } from '../../data/setting-keys'
 import { refreshAllStores } from '../../services/refresh-all'
 import { useSettingsStore } from '../../stores/settings-store'
 import { resetDb } from '../helpers'
@@ -47,8 +47,8 @@ describe('stampHistoryLogSince', () => {
     expect(useSettingsStore.getState().historyLogSince).toEqual(new Date('2026-10-01T00:00:00.000Z'))
   })
 
-  it('is sync-neutral: a launch’s stamp is no unsynced change', () => {
-    expect(SYNC_NEUTRAL_SETTING_KEYS.has(KEY)).toBe(true)
+  it('is mutation-neutral: a launch stamp does not mark user data modified', () => {
+    expect(MUTATION_NEUTRAL_SETTING_KEYS.has(KEY)).toBe(true)
   })
 })
 
@@ -95,11 +95,11 @@ describe('stampPlanLogSince', () => {
     expect(useSettingsStore.getState().planLogSince).toEqual(new Date('2026-10-01T00:00:00.000Z'))
   })
 
-  it('loads with the settings and is sync-neutral', async () => {
+  it('loads with the settings and is mutation-neutral', async () => {
     await db.settings.put({ key: PLAN, value: '2026-10-01T00:00:00.000Z' })
     await useSettingsStore.getState().load()
     expect(useSettingsStore.getState().planLogSince).toEqual(new Date('2026-10-01T00:00:00.000Z'))
-    expect(SYNC_NEUTRAL_SETTING_KEYS.has(PLAN)).toBe(true)
+    expect(MUTATION_NEUTRAL_SETTING_KEYS.has(PLAN)).toBe(true)
   })
 
   it('a data replace keeps the start the data brings, or starts the log now', async () => {

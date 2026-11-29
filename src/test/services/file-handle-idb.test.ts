@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { clearFileHandle, loadFileHandle, saveFileHandle, saveLastPickerHandle } from '../../services/file-handle-idb'
+import { backupHandleStore, saveLastPickerHandle } from '../../services/file-handle-idb'
 
 // A write transaction that aborts (e.g. storage quota) fires `abort`, not
 // `error` on the transaction: the write must reject, never hang (Open /
@@ -25,29 +25,51 @@ function abortingTransactions() {
 }
 
 describe('file-handle-idb writes when the transaction aborts', () => {
-  it('saveFileHandle / clearFileHandle / saveLastPickerHandle reject', async () => {
+  it('backupHandleStore.save / clear / saveLastPickerHandle reject', async () => {
     // Opens (and caches) the meta database before the transactions are faked.
-    await clearFileHandle()
+    await backupHandleStore.clear()
     abortingTransactions()
-    const handle = {} as FileSystemFileHandle
-    await expect(saveFileHandle(handle)).rejects.toThrow('quota')
-    await expect(clearFileHandle()).rejects.toThrow('quota')
-    await expect(saveLastPickerHandle(handle)).rejects.toThrow('quota')
+    const dirHandle = { kind: 'directory', name: 'Backups' } as unknown as FileSystemDirectoryHandle
+    const fileHandle = { kind: 'file', name: 'todo2.json' } as unknown as FileSystemHandle
+    await expect(backupHandleStore.save(dirHandle)).rejects.toThrow('quota')
+    await expect(backupHandleStore.clear()).rejects.toThrow('quota')
+    await expect(saveLastPickerHandle(fileHandle)).rejects.toThrow('quota')
+  })
+})
+
+describe('file-handle-idb legacy sync handle helpers', () => {
+  it('reads and clears legacy todo2-primary and primary handles', async () => {
+    await backupHandleStore.clear()
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('todo2-meta', 1)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('handles', 'readwrite')
+      tx.objectStore('handles').put({ kind: 'file', name: 'legacy-sync.json' }, 'todo2-primary')
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+
+    expect(await backupHandleStore.readLegacySyncName()).toBe('legacy-sync.json')
+    await backupHandleStore.clearLegacySync()
+    expect(await backupHandleStore.readLegacySyncName()).toBeNull()
   })
 })
 
 // An open the browser holds up (another connection in the way) fires
-// `blocked` and may never fire anything else: launch reads the stored file
-// handle through it, so it must reject, never hang.
+// `blocked` and may never fire anything else: it must reject, never hang.
 describe('file-handle-idb when the open is blocked', () => {
-  it('loadFileHandle / clearFileHandle reject', async () => {
+  it('backupHandleStore.load / clear reject', async () => {
     const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
       const req = { onblocked: null as null | (() => void) }
       queueMicrotask(() => { req.onblocked?.() })
       return req as unknown as IDBOpenDBRequest
     })
-    await expect(loadFileHandle()).rejects.toThrow(/holding the sync file’s link open/)
-    await expect(clearFileHandle()).rejects.toThrow(/holding the sync file’s link open/)
+    await expect(backupHandleStore.load()).rejects.toThrow(/holding the backup handle store open/)
+    await expect(backupHandleStore.clear()).rejects.toThrow(/holding the backup handle store open/)
     expect(open).toHaveBeenCalledTimes(2)
   })
 
@@ -59,10 +81,10 @@ describe('file-handle-idb when the open is blocked', () => {
       queueMicrotask(() => { req.onblocked?.(new Event('blocked') as IDBVersionChangeEvent) })
       return req
     })
-    await expect(loadFileHandle()).rejects.toThrow()
+    await expect(backupHandleStore.load()).rejects.toThrow()
     // Let the real open land: its connection is kept.
     await new Promise((resolve) => setTimeout(resolve, 20))
-    await expect(loadFileHandle()).resolves.toBeNull()
+    await expect(backupHandleStore.load()).resolves.toBeNull()
     expect(open).toHaveBeenCalledTimes(1)
   })
 })
