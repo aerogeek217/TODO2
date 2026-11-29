@@ -116,13 +116,15 @@ test('rows off screen skip their rendering, and a row’s fallback height is its
 interface RowSnapshot {
   rects: Array<{ key: string | null; x: number; y: number; w: number; h: number }>
   hits: string[]
+  /** The pixels of `list`'s visible part: paint containment clips what is drawn outside a row's box (its priority glow, a focus ring), which neither geometry nor hit-testing sees. */
+  png: Buffer
 }
 
-/** Visible row geometry and key-element hit-test parity over `list`'s first visible rows. */
+/** Visible row geometry, key-element hit-test parity, and the pixels over `list`'s first visible rows. */
 async function rowSnapshot(page: Page, list: Locator): Promise<RowSnapshot> {
   const b = await box(scroller(list))
   const clip = { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 260) }
-  return page.evaluate((c) => {
+  const probe = await page.evaluate((c) => {
     const visibleRows = Array.from(document.querySelectorAll<HTMLElement>('[data-row-key]'))
       .filter((el) => {
         const rect = el.getBoundingClientRect()
@@ -157,6 +159,7 @@ async function rowSnapshot(page: Page, list: Locator): Promise<RowSnapshot> {
     }
     return { rects, hits }
   }, clip)
+  return { ...probe, png: await page.screenshot({ clip, animations: 'disabled', caret: 'hide' }) }
 }
 
 async function expectSameWithoutContainment(page: Page, list: Locator, what: string) {
@@ -166,6 +169,7 @@ async function expectSameWithoutContainment(page: Page, list: Locator, what: str
   await style.evaluate((el) => (el as HTMLElement).remove())
   expect(contained.hits, `${what}: presses land where they do without containment`).toEqual(plain.hits)
   expect(contained.rects, `${what}: geometry matches without containment`).toEqual(plain.rects)
+  expect(contained.png.equals(plain.png), `${what}: drawn as without containment`).toBe(true)
 }
 
 test('on screen a row draws and takes presses as it does without the containment', async ({ page }) => {
