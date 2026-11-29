@@ -1085,17 +1085,16 @@ export function validateImportData(data: unknown, options: ValidateImportOptions
   }
 
   // Cross-row: one rank per (list, task) pair (Dexie index
-  // `&[listDefinitionId+todoId]` — a duplicate would abort the restore), and
-  // one join row per (todo, person) or (todo, tag) pair (prevents duplicate
-  // chips and inflated entity counts).
-  const checkUniquePair = (
-    tableName: 'listOrders' | 'todoPeople' | 'todoTags',
-    leftKey: string,
-    rightKey: string,
-    message: string,
-  ) => {
+  // `&[listDefinitionId+todoId]` — a duplicate would abort the restore).
+  // A (task, person) or (task, tag) pair given twice is repaired instead:
+  // the database has no unique index there, so a backup may hold one, and
+  // refusing it would leave that backup unrestorable. The later copies are
+  // dropped, with a warning.
+  const repeatedPairs = (tableName: 'listOrders' | 'todoPeople' | 'todoTags', leftKey: string, rightKey: string) => {
+    /** Index of each repeat → index of the pair's first row. */
+    const repeats = new Map<number, number>()
     const arr = raw[tableName]
-    if (!Array.isArray(arr)) return
+    if (!Array.isArray(arr)) return repeats
     const firstIndexByPair = new Map<string, number>()
     arr.forEach((row: unknown, i) => {
       if (!isRecord(row)) return
@@ -1104,16 +1103,18 @@ export function validateImportData(data: unknown, options: ValidateImportOptions
       if (!isRef(left) || !isRef(right)) return
       const pair = `${left}:${right}`
       const first = firstIndexByPair.get(pair)
-      if (first === undefined) {
-        firstIndexByPair.set(pair, i)
-        return
-      }
-      rowErrors.push(`Invalid "${tableName}" record at index ${i}: ${message} (same as index ${first})`)
+      if (first === undefined) firstIndexByPair.set(pair, i)
+      else repeats.set(i, first)
     })
+    return repeats
   }
-  checkUniquePair('listOrders', 'listDefinitionId', 'todoId', 'duplicate list + task pair')
-  checkUniquePair('todoPeople', 'todoId', 'personId', 'duplicate todo + person pair')
-  checkUniquePair('todoTags', 'todoId', 'tagId', 'duplicate todo + tag pair')
+  for (const [i, first] of repeatedPairs('listOrders', 'listDefinitionId', 'todoId')) {
+    rowErrors.push(`Invalid "listOrders" record at index ${i}: duplicate list + task pair (same as index ${first})`)
+  }
+  const repeatedJoinRows = new Map<DataTableName, ReadonlySet<number>>([
+    ['todoPeople', new Set(repeatedPairs('todoPeople', 'todoId', 'personId').keys())],
+    ['todoTags', new Set(repeatedPairs('todoTags', 'todoId', 'tagId').keys())],
+  ])
 
   const [firstError] = rowErrors
   if (firstError !== undefined) {
@@ -1127,11 +1128,22 @@ export function validateImportData(data: unknown, options: ValidateImportOptions
   }
 
   const warnings: string[] = []
+  /** A table's rows, the repeated join rows (`repeatedJoinRows`) left out. */
+  const tableRows = (key: DataTableName): unknown => {
+    const arr = raw[key]
+    const drop = repeatedJoinRows.get(key)
+    return drop && drop.size > 0 && Array.isArray(arr) ? arr.filter((_, i) => !drop.has(i)) : arr
+  }
+  for (const [key, drop] of repeatedJoinRows) {
+    if (drop.size === 0) continue
+    const what = key === 'todoPeople' ? 'person' : 'tag'
+    warnings.push(`Dropped ${drop.size} repeated ${what} assignment${drop.size === 1 ? '' : 's'} (the same ${what} on the same task twice)`)
+  }
   /** The picked rows of the tables read once for both their warning and their data (`read`). */
   const readRows = new Map<DataTableName, unknown[]>()
   for (const key of DATA_TABLE_NAMES) {
     const { fixer, read } = IMPORT_TABLES[key]
-    const rows = raw[key]
+    const rows = tableRows(key)
     if (!fixer || !Array.isArray(rows)) continue
     const fixed: string[] = []
     const picked: unknown[] = []
@@ -1166,7 +1178,7 @@ export function validateImportData(data: unknown, options: ValidateImportOptions
     .filter((_, i) => !droppedSettingIdx.has(i))
 
   const rows = Object.fromEntries(DATA_TABLE_NAMES.map((key) =>
-    [key, readRows.get(key) ?? pickRows(key, key === 'settings' ? settingRows : raw[key])],
+    [key, readRows.get(key) ?? pickRows(key, key === 'settings' ? settingRows : tableRows(key))],
   )) as ImportData
   return { ok: true, warnings, data: rows }
 }
