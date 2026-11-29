@@ -158,6 +158,7 @@ describe('StoragePill component', () => {
     useBackupStatusStore.setState({
       legacySyncFileName: 'old-todo2.json',
       lastMutationAt: oldMutation,
+      unbackedSince: oldMutation,
       lastExportedAt: null,
     })
 

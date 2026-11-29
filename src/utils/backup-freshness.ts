@@ -9,6 +9,12 @@ const DEFAULT_SNOOZE_DAYS = 7
 export interface BackupFreshnessState {
   lastExportedAt: string | null
   lastMutationAt: string | null
+  /**
+   * The first change after the last off-browser copy (an export or a folder
+   * backup) — null when every change has one. Recorded at once, not
+   * throttled, so a change right after an export is never missed.
+   */
+  unbackedSince: string | null
   dismissedEmptyAt: string | null
   reminderSnoozedUntil: string | null
   legacySyncFileName: string | null
@@ -17,9 +23,16 @@ export interface BackupFreshnessState {
 const EMPTY_STATE: BackupFreshnessState = {
   lastExportedAt: null,
   lastMutationAt: null,
+  unbackedSince: null,
   dismissedEmptyAt: null,
   reminderSnoozedUntil: null,
   legacySyncFileName: null,
+}
+
+/** Whether stamp `a` is later than stamp `b` (a missing `b` is earlier than anything). */
+function isLater(a: string | null, b: string | null): boolean {
+  if (a === null) return false
+  return b === null || Date.parse(a) > Date.parse(b)
 }
 
 let lastMutationWriteMs = -Infinity
@@ -47,9 +60,16 @@ export function readBackupFreshness(): BackupFreshnessState {
       return { ...EMPTY_STATE }
     }
     const rec = parsed as Record<string, unknown>
+    const lastExportedAt = validStamp(rec.lastExportedAt)
+    const lastMutationAt = validStamp(rec.lastMutationAt)
+    // State saved without `unbackedSince`: the last change, if it came after the last export, stands in for it.
+    const unbackedSince = 'unbackedSince' in rec
+      ? validStamp(rec.unbackedSince)
+      : isLater(lastMutationAt, lastExportedAt) ? lastMutationAt : null
     return {
-      lastExportedAt: validStamp(rec.lastExportedAt),
-      lastMutationAt: validStamp(rec.lastMutationAt),
+      lastExportedAt,
+      lastMutationAt,
+      unbackedSince,
       dismissedEmptyAt: validStamp(rec.dismissedEmptyAt),
       reminderSnoozedUntil: validStamp(rec.reminderSnoozedUntil),
       legacySyncFileName: validNonEmptyString(rec.legacySyncFileName),
@@ -70,30 +90,40 @@ function writeBackupFreshness(next: BackupFreshnessState): BackupFreshnessState 
   return next
 }
 
-/** Records a successful off-browser export or folder backup and clears any active stale-backup snooze. */
+/**
+ * Records a successful off-browser export or folder backup taken at `now`
+ * (when its data was read) and clears any active stale-backup snooze. A
+ * change recorded after `now` is not in it, and stays unbacked.
+ */
 export function recordBackupExport(now: Date = new Date()): BackupFreshnessState {
   const cur = readBackupFreshness()
+  const exportedAt = now.toISOString()
   return writeBackupFreshness({
     ...cur,
-    lastExportedAt: now.toISOString(),
+    lastExportedAt: exportedAt,
+    unbackedSince: isLater(cur.lastMutationAt, exportedAt) ? cur.lastMutationAt : null,
     reminderSnoozedUntil: null,
   })
 }
 
 /**
  * Records a local data mutation, throttled in-memory to once per minute so
- * rapid edits incur negligible localStorage work.
+ * rapid edits incur negligible localStorage work — except the first change
+ * after an off-browser copy, which starts `unbackedSince` at once.
  */
 export function recordLocalMutation(now: Date = new Date()): BackupFreshnessState | null {
   const nowMs = now.getTime()
   const cur = readBackupFreshness()
-  if (cur.lastMutationAt !== null && nowMs - lastMutationWriteMs < MUTATION_THROTTLE_MS) {
+  const first = cur.unbackedSince === null
+  if (!first && cur.lastMutationAt !== null && nowMs - lastMutationWriteMs < MUTATION_THROTTLE_MS) {
     return null
   }
   lastMutationWriteMs = nowMs
+  const stamp = now.toISOString()
   return writeBackupFreshness({
     ...cur,
-    lastMutationAt: now.toISOString(),
+    lastMutationAt: stamp,
+    unbackedSince: first ? stamp : cur.unbackedSince,
   })
 }
 
@@ -126,9 +156,9 @@ export function setLegacySyncNotice(fileName: string | null): BackupFreshnessSta
 }
 
 /**
- * Whether the user has unsaved-off-browser data whose backup export is stale:
- * - Never exported off-browser, and data has existed for at least 1 day; or
- * - Local mutations occurred after the last export and `thresholdDays` have elapsed since that export.
+ * Whether changes lack an off-browser copy for too long:
+ * - never exported, and the first such change is at least a day old; or
+ * - the last export is `thresholdDays` old and changes came after it.
  */
 export function isExportStale(
   state: BackupFreshnessState,
@@ -142,13 +172,13 @@ export function isExportStale(
     const snoozedMs = Date.parse(state.reminderSnoozedUntil)
     if (!Number.isNaN(snoozedMs) && nowMs < snoozedMs) return false
   }
-  if (state.lastMutationAt === null) return false
-  const mutatedMs = Date.parse(state.lastMutationAt)
-  if (Number.isNaN(mutatedMs)) return false
+  if (state.unbackedSince === null) return false
+  const unbackedMs = Date.parse(state.unbackedSince)
+  if (Number.isNaN(unbackedMs)) return false
   if (state.lastExportedAt === null) {
-    return nowMs - mutatedMs >= MS_PER_DAY
+    return nowMs - unbackedMs >= MS_PER_DAY
   }
   const exportedMs = Date.parse(state.lastExportedAt)
   if (Number.isNaN(exportedMs)) return false
-  return mutatedMs > exportedMs && nowMs - exportedMs >= thresholdDays * MS_PER_DAY
+  return nowMs - exportedMs >= thresholdDays * MS_PER_DAY
 }

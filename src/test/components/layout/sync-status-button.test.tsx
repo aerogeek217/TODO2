@@ -55,7 +55,7 @@ describe('SyncStatusButton (phone top bar)', () => {
   it('a warning shows it, coloured by state, with a count from two; tap opens the bottom sheet with sections', () => {
     const staleMutation = new Date(Date.now() - 2 * 86_400_000).toISOString()
     useTodoStore.setState({ todos: [makeTodo({ id: 1, title: 'Task' })] })
-    useBackupStatusStore.setState({ lastMutationAt: staleMutation, lastExportedAt: null })
+    useBackupStatusStore.setState({ lastMutationAt: staleMutation, unbackedSince: staleMutation, lastExportedAt: null })
     useFileOpsStore.setState({ snapshotWarning: 'No backup was taken before importing the file — the backup could not be saved.' })
     renderButton()
 

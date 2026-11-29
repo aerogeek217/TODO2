@@ -212,6 +212,7 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
   const freshness = useBackupStatusStore(useShallow((s) => ({
     lastExportedAt: s.lastExportedAt,
     lastMutationAt: s.lastMutationAt,
+    unbackedSince: s.unbackedSince,
     dismissedEmptyAt: s.dismissedEmptyAt,
     reminderSnoozedUntil: s.reminderSnoozedUntil,
     legacySyncFileName: s.legacySyncFileName,

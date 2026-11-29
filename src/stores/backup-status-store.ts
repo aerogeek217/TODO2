@@ -29,6 +29,7 @@ interface BackupStatusState extends BackupFreshnessState {
 export const useBackupStatusStore = create<BackupStatusState>((set) => ({
   lastExportedAt: null,
   lastMutationAt: null,
+  unbackedSince: null,
   dismissedEmptyAt: null,
   reminderSnoozedUntil: null,
   legacySyncFileName: null,
@@ -43,13 +44,14 @@ export const useBackupStatusStore = create<BackupStatusState>((set) => ({
     const next = recordBackupExport(now)
     set({
       lastExportedAt: next.lastExportedAt,
+      unbackedSince: next.unbackedSince,
       reminderSnoozedUntil: next.reminderSnoozedUntil,
     })
   },
 
   markMutated: (now) => {
     const updated = recordLocalMutation(now)
-    if (updated) set({ lastMutationAt: updated.lastMutationAt })
+    if (updated) set({ lastMutationAt: updated.lastMutationAt, unbackedSince: updated.unbackedSince })
   },
 
   dismissEmptyBanner: (now) => {

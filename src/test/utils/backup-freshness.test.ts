@@ -20,6 +20,7 @@ describe('backup-freshness', () => {
     expect(readBackupFreshness()).toEqual({
       lastExportedAt: null,
       lastMutationAt: null,
+      unbackedSince: null,
       dismissedEmptyAt: null,
       reminderSnoozedUntil: null,
       legacySyncFileName: null,
@@ -37,6 +38,7 @@ describe('backup-freshness', () => {
     expect(readBackupFreshness()).toEqual({
       lastExportedAt: null,
       lastMutationAt: null,
+      unbackedSince: null,
       dismissedEmptyAt: '2026-11-01T00:00:00.000Z',
       reminderSnoozedUntil: null,
       legacySyncFileName: null,
@@ -56,6 +58,44 @@ describe('backup-freshness', () => {
     const exported = recordBackupExport(new Date(t2.getTime() + 5_000))
     expect(exported.lastExportedAt).toBe(new Date(t2.getTime() + 5_000).toISOString())
     expect(exported.reminderSnoozedUntil).toBeNull()
+  })
+
+  it('records the first change after an export at once, even inside the throttle window', () => {
+    const t0 = new Date('2026-11-01T10:00:00.000Z')
+    recordLocalMutation(t0)
+    const exportedAt = new Date(t0.getTime() + 10_000)
+    expect(recordBackupExport(exportedAt).unbackedSince).toBeNull()
+    const after = new Date(t0.getTime() + 20_000)
+    expect(recordLocalMutation(after)?.unbackedSince).toBe(after.toISOString())
+    // Later changes keep the first one's stamp.
+    const later = new Date(t0.getTime() + 120_000)
+    expect(recordLocalMutation(later)?.unbackedSince).toBe(after.toISOString())
+  })
+
+  it('an export keeps a change recorded after its data was read unbacked', () => {
+    const t0 = new Date('2026-11-01T10:00:00.000Z')
+    recordLocalMutation(t0)
+    expect(recordBackupExport(new Date(t0.getTime() - 1_000)).unbackedSince).toBe(t0.toISOString())
+  })
+
+  it('reads state saved without unbackedSince from its last change and export', () => {
+    localStorage.setItem('todo2-backup-freshness', JSON.stringify({
+      lastExportedAt: '2026-11-01T00:00:00.000Z',
+      lastMutationAt: '2026-11-02T00:00:00.000Z',
+    }))
+    expect(readBackupFreshness().unbackedSince).toBe('2026-11-02T00:00:00.000Z')
+    localStorage.setItem('todo2-backup-freshness', JSON.stringify({
+      lastExportedAt: '2026-11-03T00:00:00.000Z',
+      lastMutationAt: '2026-11-02T00:00:00.000Z',
+    }))
+    expect(readBackupFreshness().unbackedSince).toBeNull()
+  })
+
+  it('never exported: due a day after the first change, though changes keep coming', () => {
+    const t0 = new Date('2026-11-01T09:00:00.000Z')
+    recordLocalMutation(t0)
+    for (let h = 2; h <= 26; h += 2) recordLocalMutation(new Date(t0.getTime() + h * 3600_000))
+    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + MS_PER_DAY))).toBe(true)
   })
 
   it('tracks empty banner dismissal and legacy sync notice', () => {
