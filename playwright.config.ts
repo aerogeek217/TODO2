@@ -29,7 +29,10 @@ export default defineConfig({
   // within a spec spread across workers instead of one long spec setting
   // the suite's wall time.
   fullyParallel: true,
+  // CI retries a failed test once so its log says flaky or failed, and
+  // fails the run either way: a test that only passes on retry blocks the deploy.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   use: {
     baseURL: origin,
     trace: 'retain-on-failure',
