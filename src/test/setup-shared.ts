@@ -7,6 +7,17 @@ import { afterAll, beforeAll, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { resetTouchedDbs } from './db-dirty'
 
+// The worker's real timers, taken by its first file before any test fakes
+// them. A spy restored after `vi.useRealTimers()` puts a fake back for good
+// (Testing Library's `waitFor` then never polls again), so each boundary
+// checks them, puts them back and fails the file that left one.
+const TIMER_NAMES = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'Date'] as const
+type TimerName = (typeof TIMER_NAMES)[number]
+const timerSlot = globalThis as typeof globalThis & { __todo2RealTimers?: Record<TimerName, unknown> }
+const realTimers = (timerSlot.__todo2RealTimers ??= Object.fromEntries(
+  TIMER_NAMES.map((name) => [name, globalThis[name]]),
+) as Record<TimerName, unknown>)
+
 beforeAll(async () => {
   await resetTouchedDbs()
   localStorage.clear()
@@ -22,6 +33,8 @@ afterAll(() => {
   window.getSelection()?.removeAllRanges()
   const html = document.documentElement
   for (const name of html.getAttributeNames()) html.removeAttribute(name)
+  // Spies before timers: a spy on a faked timer restores the fake.
+  vi.restoreAllMocks()
   vi.useRealTimers()
   // Clipboard stubs a file defined straight on `navigator` / `globalThis`
   // (jsdom has neither): a later file would find a working clipboard.
@@ -34,5 +47,9 @@ afterAll(() => {
   }
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
-  vi.restoreAllMocks()
+  const leaked = TIMER_NAMES.filter((name) => globalThis[name] !== realTimers[name])
+  for (const name of leaked) Reflect.set(globalThis, name, realTimers[name])
+  if (leaked.length > 0) {
+    throw new Error(`This file left fake ${leaked.join(', ')} on globalThis (restore spies before vi.useRealTimers()).`)
+  }
 })
