@@ -36,7 +36,7 @@ The setters validate (an invalid value is ignored) and write through their entry
 
 Settings takes no Ctrl+Z, so a setting's undo step comes with the undo snackbar.
 
-- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setTallyMarks`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
+- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
 - **Without one:** `setColor(theme, key, value)`, `resetColor(theme, key)`, `resetColors(theme?)`, `setThemeMode`, `setCheckinTaskFilter`, `setShortcut(id, chord)`, `resetShortcut`, `resetAllShortcuts`, `setPurgePromptLastAt(at)` and `stampHistoryLogSince`.
 - `setDefaultStatusId` with `{ record: false }` records none: a status delete that clears the default status records its own.
 
@@ -84,6 +84,13 @@ What each does to a row or a list is in [lists](lists.md).
   - `newListSort` is a `TodoSortBy`; absent = `manual`.
   - The direction is `asc` / `desc`, and only `desc` is written. A stored direction for a sort without one reads as `asc`.
 - `newListGroup`: a `TodoGroupBy`; absent = `none`.
+
+### Backup folder
+
+These drive the backup folder (`services/backup-folder`, [startup and data replaces](startup-and-data-replaces.md)).
+
+- `backupFolderAuto`: "Back up automatically". Off, only Back up now writes, and a folder waiting for access shows no warning. Stored `false` only while off; absent = on.
+- `backupFolderRetention`: "Keep the newest", how many dated files the folder keeps: a whole number 1–365 as text (`utils/backup-folder-settings`); absent = 14. A lowered count prunes at the next backup.
 
 ### Completed tasks
 

@@ -4,6 +4,7 @@ import { usePopoverAnchor } from '../../hooks/use-popover-anchor'
 import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useUIStore, type SettingsTarget } from '../../stores/ui-store'
+import { useSettingsStore } from '../../stores/settings-store'
 import { formatRelativeTime } from '../../utils/date'
 import { GearIcon } from '../shared/icons'
 import { PopoverRoot } from '../shared/PopoverRoot'
@@ -28,6 +29,8 @@ export function StoragePill() {
   const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
   const lastAutoBackupAt = useBackupStatusStore((s) => s.lastAutoBackupAt)
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
+  const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
+  const folderTitle = folderAuto ? `Backing up to ${folderName ?? 'folder'}` : `Backups to ${folderName ?? 'folder'} when asked`
   const { state, warnings } = useStorageStatus()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -94,7 +97,7 @@ export function StoragePill() {
       <>
         <div className={styles.title} id={titleId}>
           <span className={`${styles.titleDot} ${styles.folder}`} aria-hidden="true" />
-          {`Backing up to ${folderName ?? 'folder'}`}
+          {folderTitle}
         </div>
         <p className={styles.line}>
           {lastFolderBackupAt
@@ -157,7 +160,7 @@ export function StoragePill() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={storagePillLabel(state)}
-        data-tooltip={state.kind === 'folder' ? `Backing up to ${folderName ?? 'folder'}` : state.text}
+        data-tooltip={state.kind === 'folder' ? folderTitle : state.text}
         onClick={() => setOpen((o) => !o)}
         data-testid="storage-pill"
         data-state={state.kind}

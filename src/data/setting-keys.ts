@@ -108,6 +108,17 @@ export const SETTING_KEYS = {
    */
   tallyMarks: 'tallyMarks',
   /**
+   * "Back up automatically" (Settings › Database › Backup folder): the folder
+   * gets its daily file, and today's again after changes, while the app is
+   * open. `false` = off, only Back up now writes; absent (or `true`) = on.
+   */
+  backupFolderAuto: 'backupFolderAuto',
+  /**
+   * "Keep the newest" (Settings › Database › Backup folder): how many dated
+   * backup files the folder keeps — a whole number 1–365. Absent = 14.
+   */
+  backupFolderRetention: 'backupFolderRetention',
+  /**
    * "Show widget names" (Settings › Appearance › Theme): a widget alone in its cell
    * names itself on a name line (`WidgetNameLine`). `true` = on; absent (or `false`) = off.
    */

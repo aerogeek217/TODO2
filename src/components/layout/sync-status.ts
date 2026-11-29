@@ -224,15 +224,18 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
   const snapshotWarning = useFileOpsStore((s) => s.snapshotWarning)
   const purgeCount = usePurgeNoticeStore((s) => s.count)
   const retentionDays = useSettingsStore((s) => s.completedRetentionDays)
+  // With "Back up automatically" off, a folder waiting for access is no warning: Back up now asks when clicked.
+  const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
+  const needsPermission = folder.needsPermission && folderAuto
 
   const folderError = folder.error && folder.error !== folder.dismissedError ? folder.error : null
-  const backupDue = !folder.needsPermission && todoCount > 0 && isExportStale(freshness, true, new Date(), EXPORT_STALE_DAYS)
+  const backupDue = !needsPermission && todoCount > 0 && isExportStale(freshness, true, new Date(), EXPORT_STALE_DAYS)
 
   const input: StoragePillInput = {
     folderConnected: folder.isConnected,
     folderName: folder.folderName,
     folderSupported: folder.isSupported,
-    needsPermission: folder.needsPermission,
+    needsPermission,
     folderError,
     lastFolderBackupAt: folder.lastBackupAt,
     snapshotWarning,

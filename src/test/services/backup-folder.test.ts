@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../data/database'
-import { BACKUP_FOLDER_RETENTION, backupFolderService } from '../../services/backup-folder'
+import { backupFolderService } from '../../services/backup-folder'
+import { DEFAULT_BACKUP_FOLDER_RETENTION as BACKUP_FOLDER_RETENTION } from '../../utils/backup-folder-settings'
+import { useSettingsStore } from '../../stores/settings-store'
 import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { backupHandleStore } from '../../services/file-handle-idb'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
@@ -170,6 +172,39 @@ describe('backupFolderService', () => {
     expect(useBackupFolderStore.getState().lastBackupAt).not.toBe(first)
     expect(useBackupStatusStore.getState().unbackedSince).toBeNull()
     expect([...entries.keys()].filter((k) => k.startsWith('todo2-backup-'))).toHaveLength(1)
+  })
+
+  it('with Back up automatically off, launch and the hourly check write nothing; Back up now still does', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+    useSettingsStore.setState({ backupFolderAuto: false })
+    await db.todos.add(makeTodo({ id: undefined, title: 'Manual' }))
+    const { handle, entries } = createFakeDirHandle('Backups')
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+    expect(entries.size).toBe(0)
+    expect(useBackupFolderStore.getState()).toMatchObject({ isConnected: true, lastBackupAt: null })
+
+    expect(await useBackupFolderStore.getState().backupNow()).toBe(true)
+    expect(entries.has('todo2-backup-2026-11-20.json')).toBe(true)
+  })
+
+  it('keeps the newest backups by Settings’ Keep the newest', async () => {
+    useSettingsStore.setState({ backupFolderRetention: 3 })
+    const initial: Record<string, FakeEntry> = {}
+    for (let day = 1; day <= 6; day++) initial[`todo2-backup-2025-01-0${day}.json`] = { kind: 'file', text: '{}' }
+    const { handle, entries } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    const dated = [...entries.keys()].filter((k) => k.startsWith('todo2-backup-')).sort()
+    // Today's file and the two newest before it.
+    expect(dated).toHaveLength(3)
+    expect(dated.slice(0, 2)).toEqual(['todo2-backup-2025-01-05.json', 'todo2-backup-2025-01-06.json'])
   })
 
   it('a backup that would not import back is kept but not counted: no freshness stamp, no prune, an error', async () => {

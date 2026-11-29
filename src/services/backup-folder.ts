@@ -1,11 +1,11 @@
 import { useBackupStatusStore } from '../stores/backup-status-store'
+import { useSettingsStore } from '../stores/settings-store'
 import { dayKey } from '../utils/date'
 import { getDirectoryPicker, queryHandlePermission, requestHandlePermission } from '../utils/file-picker'
 import { registerModuleReset } from '../utils/module-reset'
 import { buildJsonExport, exportImportProblem } from './data-files'
 import { backupHandleStore } from './file-handle-idb'
 
-export const BACKUP_FOLDER_RETENTION = 14
 const BACKUP_FILE_RE = /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/
 const FOLDER_STATE_KEY = 'todo2-backup-folder-state'
 const LEGACY_SYNC_STATE_KEY = 'todo2-file-sync-state'
@@ -289,7 +289,8 @@ class BackupFolderService {
   }
 
   private async maybeAutoBackup(now: Date = new Date()): Promise<void> {
-    if (!this.handle || this._status.needsPermission) return
+    // Settings' "Back up automatically" off: only Back up now writes.
+    if (!this.handle || this._status.needsPermission || !useSettingsStore.getState().backupFolderAuto) return
     if (!isDueForBackup(this._status.lastBackupAt, useBackupStatusStore.getState().lastMutationAt, now)) return
     await this.backupNow(now)
   }
@@ -302,7 +303,8 @@ class BackupFolderService {
       }
     }
     datedNames.sort((a, b) => b.localeCompare(a))
-    for (const stale of datedNames.slice(BACKUP_FOLDER_RETENTION)) {
+    // Settings' "Keep the newest": a lowered count prunes the rest here, at the next backup.
+    for (const stale of datedNames.slice(useSettingsStore.getState().backupFolderRetention)) {
       await handle.removeEntry(stale).catch((err) => {
         console.warn('[backup-folder] pruning old backup failed', stale, err)
       })

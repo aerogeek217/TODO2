@@ -25,7 +25,8 @@ History before 2026-11-19 is in the git log.
 - **Backup folder** (Settings › Database › Backup folder, Chrome and Edge on a computer): pick a folder, such as one in
   OneDrive, iCloud Drive or Dropbox, and TODO2 writes a JSON backup there while it is open: one file a day
   (`todo2-backup-YYYY-MM-DD.json`), written again within the hour after you change something, the newest 14
-  kept. It never reads from the folder: to go back to one of them, import it. After a browser restart the folder may need your OK again; the top bar says **Folder access
+  kept. It never reads from the folder: to go back to one of them, import it. Turn off **Back up automatically** to
+  write only when you click **Back up now**, and set how many files **Keep the newest** keeps. After a browser restart the folder may need your OK again; the top bar says **Folder access
   needed**, and **Back up now** asks for it.
 - **Backup reminders.** The storage dot in the top bar (the status button on a phone) shows when you last exported
   or backed up to the folder, the newest backup kept in this browser, and whether the browser promises to keep your

@@ -14,6 +14,7 @@ import { formatShortcutOverrides, readShortcutOverrides } from '../utils/shortcu
 import { parseStaleAfterDays } from '../utils/stale'
 import { isRowDates } from '../utils/row-dates'
 import { parsePurgePromptIntervalDays } from '../utils/completed-at'
+import { parseBackupFolderRetention } from '../utils/backup-folder-settings'
 import type { WorkspaceLayout } from '../models/workspace-layout'
 import { isListZoom, LAYOUT_NAME_MAX } from '../models/workspace-layout'
 import { isLayoutHue } from '../utils/layout-hue'
@@ -497,6 +498,14 @@ function checkSetting(v: unknown): CheckResult {
   }
   if (v.key === SETTING_KEYS.showWidgetNames) {
     return v.value === 'true' || v.value === 'false' ? true : 'value (showWidgetNames must be true or false)'
+  }
+  if (v.key === SETTING_KEYS.backupFolderAuto) {
+    return v.value === 'true' || v.value === 'false' ? true : 'value (backupFolderAuto must be true or false)'
+  }
+  if (v.key === SETTING_KEYS.backupFolderRetention) {
+    return parseBackupFolderRetention(v.value as string) !== undefined
+      ? true
+      : 'value (backupFolderRetention must be a file count 1–365)'
   }
   if (v.key === SETTING_KEYS.tallyMarks) {
     return v.value === 'true' || v.value === 'false' ? true : 'value (tallyMarks must be true or false)'
