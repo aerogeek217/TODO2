@@ -20,6 +20,23 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- **Often delayed tasks get a folded corner on their checkbox.** A task whose dates keep slipping (its due date,
+  follow-up or planned day passed or moved on the day, 3 times since you last did it or followed up on time, over the
+  last 8 weeks) shows a dog-ear, and its tooltip says how often, for example "Delayed 4 times since Nov 3". Set the
+  count in Settings › Tasks › Rules › **Often delayed after** (0 turns it off), and hide the corner with
+  **Dog-ears on often delayed tasks** in Settings › Appearance › Task rows.
+- The filter word `often delayed` keeps those tasks, in any filter and in the top bar.
+- The week load popover counts the often delayed tasks ("5 tasks often delayed · last 8 weeks"), with a **Review**
+  button that reviews them.
+- The Planner's ⋯ menu has **Review › Today** and **Delayed**, each with its count, to review that group's tasks.
+
+### Changed
+
+- The Review field's sweeps are **Forgotten**, **Needs attention**, **Often delayed** and **No person**. Slipping
+  stays on the Neglect map, and a sweep with no tasks is hidden.
+
 ## 2026-11-30
 
 ### Changed
