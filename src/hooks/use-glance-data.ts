@@ -7,6 +7,7 @@ import { numberHistoryDays, numberIds, numberStages } from '../services/stats/nu
 import { statsFilter, type StatsContext } from '../services/stats/stats-context'
 import { computeTrend, type TrendStats } from '../services/stats/trend'
 import { usePersonStore } from '../stores/person-store'
+import { useOftenDelayedStore } from '../stores/often-delayed-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useStatusStore } from '../stores/status-store'
 import { useStatusUpdateStore } from '../stores/status-update-store'
@@ -66,7 +67,7 @@ const ctxMemo = sharedMemo((
   statuses: StatsContext['statuses'],
 ): StatsContext => ({ today: new Date(todayMs), weekStartsOn, urgentRange, assignedPeopleMap, assignedTagsMap, statuses }))
 
-const settingsMemo = sharedMemo((urgentRange: UrgentDueWithinDays, weekStartsOn: WeekStart, staleAfterDays: number): FilterSettings => ({ urgentRange, weekStartsOn, staleAfterDays }))
+const settingsMemo = sharedMemo((urgentRange: UrgentDueWithinDays, weekStartsOn: WeekStart, staleAfterDays: number, oftenDelayedIds: ReadonlySet<number>): FilterSettings => ({ urgentRange, weekStartsOn, staleAfterDays, oftenDelayedIds }))
 
 const lookupsMemo = sharedMemo((
   assignedPeopleMap: TodoNameLookups['assignedPeopleMap'],
@@ -100,10 +101,11 @@ export function useStatsBase(): StatsBase {
   const weekStartsOn = useSettingsStore((s) => s.weekStartsOn)
   const urgentRange = useSettingsStore((s) => s.urgentDueWithinDays)
   const staleAfterDays = useSettingsStore((s) => s.staleAfterDays)
+  const oftenDelayedIds = useOftenDelayedStore((s) => s.ids)
   const screen = useScreenFilter().filters
 
   const ctx = ctxMemo(today.getTime(), weekStartsOn, urgentRange, assignedPeopleMap, assignedTagsMap, statuses)
-  const markerSettings = settingsMemo(urgentRange, weekStartsOn, staleAfterDays)
+  const markerSettings = settingsMemo(urgentRange, weekStartsOn, staleAfterDays, oftenDelayedIds)
   const lookups = lookupsMemo(assignedPeopleMap, assignedTagsMap, statuses, statusUpdatesByTodo, subtasksByTodo)
   const shown = shownMemo(screen, todos, lookups, ctx, markerSettings)
   const todoById = byIdMemo(todos)

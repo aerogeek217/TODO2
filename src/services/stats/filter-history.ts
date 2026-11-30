@@ -133,13 +133,14 @@ export function filterHistory(
  *   for as long as the log has run;
  * - `followup`, `lastFollowup`, `markers`, `people`, `tags` — the history log
  *   H3's: exact from the `historyLogSince` day on;
- * - `text`, `modified` — never logged — and `planned` — logged since
- *   `planLogSince`, but not replayed here: always read as they are now.
+ * - `text`, `modified` — never logged —, `planned` — logged since
+ *   `planLogSince`, but not replayed here — and `delays` (`often delayed`,
+ *   which reads today's often delayed tasks): always read as they are now.
  */
 export type HistoryField =
   | 'state' | 'due' | 'status' | 'completed' | 'created'
   | 'followup' | 'lastFollowup' | 'markers' | 'people' | 'tags'
-  | 'text' | 'modified' | 'planned'
+  | 'text' | 'modified' | 'planned' | 'delays'
 
 const DATE_FIELD_READS: Record<DateField, HistoryField> = {
   deadline: 'due',
@@ -154,7 +155,7 @@ const DATE_FIELD_READS: Record<DateField, HistoryField> = {
 /** The fields exact only from the history log H3's start. */
 const H3_FIELDS: ReadonlySet<HistoryField> = new Set(['followup', 'lastFollowup', 'markers', 'people', 'tags'])
 /** The fields a filter's history reads as they are now (`planned` is logged, but not replayed here). */
-const UNLOGGED_FIELDS: ReadonlySet<HistoryField> = new Set(['text', 'modified', 'planned'])
+const UNLOGGED_FIELDS: ReadonlySet<HistoryField> = new Set(['text', 'modified', 'planned', 'delays'])
 
 /** Every field `filter` (its clauses, its expression) reads; completion (`state`) always. */
 export function filterHistoryFields(filter: FilterCriteria | readonly FilterCriteria[]): Set<HistoryField> {
@@ -180,6 +181,8 @@ export function filterHistoryFields(filter: FilterCriteria | readonly FilterCrit
           case 'date': out.add(DATE_FIELD_READS[atom.field]); break
           case 'soon': out.add(DATE_FIELD_READS[atom.field]); break
           case 'stale': out.add('modified'); break
+          // Past days read today's often delayed tasks.
+          case 'oftenDelayed': out.add('delays'); break
         }
       }
     }

@@ -49,6 +49,8 @@ import { expressionDepth, expressionSize, normalizeExpression } from './tree'
  *   or within Settings' due-soon range). The older words `before` / `by` /
  *   `after` / `from` a day still read (as `<` / `<=` / `>` / `>=`);
  * - `stale` — untouched for Settings' Stale after;
+ * - `often delayed` — the two words together: delayed Settings' Often
+ *   delayed after times since the last success (`often` alone is text);
  * - a day: `today`, `tomorrow`, `yesterday`, `+3d` / `-30d` (days from
  *   today), `fri`, `next fri`, `11/30`, `start of next week`, and the older
  *   `in 3 days` / `3 days ago`;
@@ -459,6 +461,11 @@ class Parser {
       this.span(t, 'date')
       return { kind: 'stale' }
     }
+    if (this.oftenDelayedAt(0, w)) {
+      const delayed = this.next()
+      this.span({ start: t.start, end: delayed?.end ?? t.end }, 'date')
+      return { kind: 'oftenDelayed' }
+    }
     if (w === 'no') return this.noTerm(t)
     if (w === 'any') return this.anyTerm(t)
     if (w === 'never') {
@@ -472,6 +479,15 @@ class Parser {
     if (field === 'completed' && this.opts.searchForms) return this.completedOrDone(t)
     if (field) return this.dateTerm(t, field)
     return this.phrase(t)
+  }
+
+  /**
+   * Whether the word `w` (already read, or the next one) and the word
+   * `offset` tokens on make `often delayed`: a term only as the two words
+   * together (`often` alone, as in "call often", stays text).
+   */
+  private oftenDelayedAt(offset: number, w: string): boolean {
+    return w === 'often' && lower(this.peek(offset)) === 'delayed'
   }
 
   /** `completed` in the search box's forms: a Completed date when a day follows that reads, else `done`. */
@@ -496,7 +512,7 @@ class Parser {
     let end = first.end
     for (;;) {
       const t = this.peek()
-      if (t?.kind !== 'word' || KEYWORDS.has(t.value.toLowerCase())) break
+      if (t?.kind !== 'word' || KEYWORDS.has(t.value.toLowerCase()) || this.oftenDelayedAt(1, t.value.toLowerCase())) break
       words.push(t.value)
       end = t.end
       this.next()

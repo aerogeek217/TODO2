@@ -125,6 +125,7 @@ const APPROXIMATE_WORDS: Record<HistoryField, string> = {
   text: 'text',
   modified: 'modified dates',
   planned: 'planned dates',
+  delays: 'delays',
 }
 
 /** The tooltip of an approximate line, bar or point: which fields some days read as they are now. */

@@ -64,6 +64,7 @@ const SECTIONS: SyntaxSection[] = [
       { syntax: 'overdue  ·  followup late', meaning: 'Due / next follow-up before today' },
       { syntax: 'due soon  ·  followup soon', meaning: 'Late, or within Settings’ due-soon range' },
       { syntax: 'stale', meaning: 'Not changed for Settings’ Stale after (off: none)' },
+      { syntax: 'often delayed', meaning: 'Delayed Settings’ Often delayed after times since last done on time (off: none)' },
     ],
   },
   {

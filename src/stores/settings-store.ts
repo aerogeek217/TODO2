@@ -51,6 +51,8 @@ import {
 } from '../utils/completed-at'
 import { formatCheckinFilterSetting, readCheckinFilterSetting } from '../data/checkin-filter-shape'
 import { DEFAULT_STALE_AFTER_DAYS, isStaleAfterDays, parseStaleAfterDays } from '../utils/stale'
+import { DEFAULT_OFTEN_DELAYED_AFTER, isOftenDelayedAfter, parseOftenDelayedAfter } from '../utils/often-delayed'
+import { useOftenDelayedStore } from './often-delayed-store'
 import {
   DEFAULT_BACKUP_FOLDER_RETENTION, DEFAULT_BACKUP_INTERVAL, backupIntervalWords, formatBackupInterval, isBackupFolderRetention,
   isBackupInterval, parseBackupFolderRetention, parseBackupInterval, type BackupInterval,
@@ -124,6 +126,8 @@ interface SettingsData {
   staleCobwebs: boolean
   /** "Fade stale tasks": a stale row is drawn faded until hovered (the `staleAfterDays` threshold). On by default. */
   staleFade: boolean
+  /** "Dog-ears on often delayed tasks": an often delayed row's checkbox folds a corner (the `oftenDelayedAfter` threshold). On by default. */
+  oftenDelayedDogEars: boolean
   /** "Today’s tally": the top bar scratches a mark per task completed today. On by default. */
   tallyMarks: boolean
   /** "Back up automatically": the backup folder is written while the app is open; off = only Back up now. On by default. */
@@ -166,6 +170,8 @@ interface SettingsData {
   planLogSince: Date | null
   /** "Stale after" (Tasks › Rules): days without a change after which an open task is stale; 0 = never. */
   staleAfterDays: number
+  /** "Often delayed after" (Tasks › Rules): slips since its last success after which an open task is often delayed; 0 = off. */
+  oftenDelayedAfter: number
   /** What a list tab's badges count, unless the list has its own (`utils/tab-badges`). */
   tabBadges: TabBadgeRanges
   /** What each priority adds to a task's row (`utils/priority-cues`). */
@@ -208,6 +214,7 @@ interface SettingsState extends SettingsData {
   setRemoveConvertedLines: (on: boolean) => Promise<void>
   setStaleCobwebs: (on: boolean) => Promise<void>
   setStaleFade: (on: boolean) => Promise<void>
+  setOftenDelayedDogEars: (on: boolean) => Promise<void>
   setTallyMarks: (on: boolean) => Promise<void>
   setBackupFolderAuto: (on: boolean) => Promise<void>
   /** How many dated files the backup folder keeps (1–365; anything else is ignored); stored only when not 14. */
@@ -245,6 +252,8 @@ interface SettingsState extends SettingsData {
   stampPlanLogSince: (now?: Date) => Promise<void>
   /** Tasks go stale after `days` (0–365 whole days, 0 = never; anything else is ignored); stored only when not 30. */
   setStaleAfterDays: (days: number) => Promise<void>
+  /** Tasks are often delayed after `after` slips (0–20 whole, 0 = off; anything else is ignored); stored only when not 3. */
+  setOftenDelayedAfter: (after: number) => Promise<void>
   setTabBadges: (ranges: TabBadgeRanges) => Promise<void>
   setPriorityCues: (cues: PriorityCues) => Promise<void>
   /** The default list zoom (an unknown value is ignored); stored only when not `auto` (Auto is the absent row). */
@@ -561,6 +570,14 @@ export const SETTINGS = {
     failure: 'Couldn’t save whether stale tasks are faded.',
     undo: ({ staleFade: on }) => (on ? 'Fade stale tasks' : 'Don’t fade stale tasks'),
   }),
+  oftenDelayedDogEars: setting(['oftenDelayedDogEars'], {
+    read: (rows) => ({ oftenDelayedDogEars: rows.get(K.oftenDelayedDogEars) !== 'false' }),
+    // Stored only when off: absent = on.
+    rows: ({ oftenDelayedDogEars: on }) => rowUnlessDefault(K.oftenDelayedDogEars, 'false', on),
+    label: 'whether often delayed tasks show dog-ears',
+    failure: 'Couldn’t save whether often delayed tasks show dog-ears.',
+    undo: ({ oftenDelayedDogEars: on }) => (on ? 'Dog-ears on often delayed tasks' : 'No dog-ears on often delayed tasks'),
+  }),
   tallyMarks: setting(['tallyMarks'], {
     read: (rows) => ({ tallyMarks: rows.get(K.tallyMarks) !== 'false' }),
     // Stored only when off: absent = on.
@@ -677,6 +694,15 @@ export const SETTINGS = {
     label: 'the stale threshold',
     failure: 'Couldn’t save when tasks go stale.',
     undo: ({ staleAfterDays: days }) => (days === 0 ? 'Tasks never go stale' : `Tasks go stale after ${days === 1 ? 'a day' : `${days} days`}`),
+  }),
+  oftenDelayedAfter: setting(['oftenDelayedAfter'], {
+    read: (rows) => ({ oftenDelayedAfter: rowOr(rows, K.oftenDelayedAfter, DEFAULT_OFTEN_DELAYED_AFTER, (v) => parseOftenDelayedAfter(v) ?? DEFAULT_OFTEN_DELAYED_AFTER) }),
+    rows: ({ oftenDelayedAfter: after }) => rowUnlessDefault(K.oftenDelayedAfter, String(after), after === DEFAULT_OFTEN_DELAYED_AFTER),
+    label: 'the often delayed threshold',
+    failure: 'Couldn’t save when tasks are often delayed.',
+    undo: ({ oftenDelayedAfter: after }) => (after === 0
+      ? 'Tasks are never often delayed'
+      : `Tasks are often delayed after ${after === 1 ? 'a delay' : `${after} delays`}`),
   }),
   tabBadges: setting(['tabBadges'], {
     read: (rows) => {
@@ -826,6 +852,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await SETTINGS.staleFade.write({ staleFade: on })
   },
 
+  async setOftenDelayedDogEars(on) {
+    await SETTINGS.oftenDelayedDogEars.write({ oftenDelayedDogEars: on })
+  },
+
   async setTallyMarks(on) {
     await SETTINGS.tallyMarks.write({ tallyMarks: on })
   },
@@ -896,6 +926,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     if (isStaleAfterDays(days)) await SETTINGS.staleAfterDays.write({ staleAfterDays: days })
   },
 
+  async setOftenDelayedAfter(after) {
+    if (isOftenDelayedAfter(after)) await SETTINGS.oftenDelayedAfter.write({ oftenDelayedAfter: after })
+  },
+
   async setTabBadges(ranges) {
     await SETTINGS.tabBadges.write({ tabBadges: ranges })
   },
@@ -952,12 +986,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
 /**
  * The settings filters are evaluated with (urgent range, week
- * start, Stale after), as they are now. A memoized caller uses
- * `useFilterSettings` instead, so a settings change re-runs it.
+ * start, Stale after, the often delayed tasks), as they are now. A memoized
+ * caller uses `useFilterSettings` instead, so a settings change re-runs it.
  */
 export function currentFilterSettings(): FilterSettings {
   const { urgentDueWithinDays, weekStartsOn, staleAfterDays } = useSettingsStore.getState()
-  return { urgentRange: urgentDueWithinDays, weekStartsOn, staleAfterDays }
+  return { urgentRange: urgentDueWithinDays, weekStartsOn, staleAfterDays, oftenDelayedIds: useOftenDelayedStore.getState().ids }
 }
 
 /** The two settings the automatic next follow-up is read from. */

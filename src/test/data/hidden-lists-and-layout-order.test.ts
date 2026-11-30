@@ -89,6 +89,14 @@ describe('import: a layout’s order and the new-task follow-up setting', () => 
     expect(validateRow('settings', { key: 'staleFade', value }) === true).toBe(ok)
   })
 
+  it.each([['true', true], ['false', true], ['no', false], ['', false]])('oftenDelayedDogEars %j reads: %s', (value, ok) => {
+    expect(validateRow('settings', { key: 'oftenDelayedDogEars', value }) === true).toBe(ok)
+  })
+
+  it.each([['0', true], ['3', true], ['20', true], ['21', false], ['-1', false], ['03', false], ['2.5', false], ['', false]])('oftenDelayedAfter %j reads: %s', (value, ok) => {
+    expect(validateRow('settings', { key: 'oftenDelayedAfter', value }) === true).toBe(ok)
+  })
+
   it.each([['true', true], ['false', true], ['no', false]])('showWidgetNames %j reads: %s', (value, ok) => {
     expect(validateRow('settings', { key: 'showWidgetNames', value }) === true).toBe(ok)
   })

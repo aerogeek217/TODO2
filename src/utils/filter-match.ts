@@ -12,7 +12,8 @@ import { isDueNear } from './urgency'
 /**
  * The settings a filter is evaluated with: the Markers filter's (urgent
  * range, which `due soon` / `followup soon` read too), the week start that
- * relative date anchors resolve against, and Stale after (`stale`).
+ * relative date anchors resolve against, Stale after (`stale`) and the
+ * often delayed tasks (`often delayed`).
  * `settings-store.currentFilterSettings` reads them as they are now; a
  * memoized caller passes its own subscribed copy (`useFilterSettings`) so a
  * settings change re-runs it.
@@ -21,6 +22,12 @@ export interface FilterSettings extends MarkerSettings {
   weekStartsOn: WeekStart
   /** Settings' Stale after, in days (`0`: off, so `stale` keeps nothing). */
   staleAfterDays: number
+  /**
+   * The often delayed tasks (`stores/often-delayed-store`'s `ids`; empty
+   * while Often delayed after is off or before the first read), which
+   * `often delayed` keeps.
+   */
+  oftenDelayedIds: ReadonlySet<number>
 }
 
 
@@ -119,6 +126,7 @@ function matchesExpression(e: FilterExpr, t: ClauseTask): boolean {
     case 'text': return matchTodoText(t.todo, e.text, t.searchCtx).matched
     case 'date': return matchesDateMatch(t.todo, e.field, e.match, t.today, t.settings.weekStartsOn)
     case 'stale': return isStale(t.todo, t.today, t.settings.staleAfterDays)
+    case 'oftenDelayed': return t.todo.id != null && t.settings.oftenDelayedIds.has(t.todo.id)
     case 'soon': {
       const dueIn = daysUntil(e.field === 'deadline' ? t.todo.dueDate : t.todo.nextFollowupAt, t.today)
       return dueIn != null && isDueNear(dueIn, t.settings.urgentRange)

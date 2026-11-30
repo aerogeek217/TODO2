@@ -31,6 +31,8 @@ export type FilterAtom =
   | { kind: 'date'; field: DateField; match: DateMatch }
   /** `stale`: an open task untouched for Settings' Stale after (`utils/stale`; off: none). */
   | { kind: 'stale' }
+  /** `often delayed`: an open task delayed Settings' Often delayed after times since its last success (`services/stats/often-delayed`; off: none). */
+  | { kind: 'oftenDelayed' }
   /** `due soon` / `followup soon`: that date late or within Settings' due-soon range (`urgentDueWithinDays`). */
   | { kind: 'soon'; field: SoonField }
 

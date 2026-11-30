@@ -77,6 +77,12 @@ export const SETTING_KEYS = {
    * task's row is drawn faded — a whole number 0–365, `0` = off. Absent = 30.
    */
   staleAfterDays: 'staleAfterDays',
+  /**
+   * "Often delayed after" (Tasks › Rules): the slips since its last success
+   * after which an open task is often delayed (`services/stats/often-delayed`)
+   * — a whole number 0–20, `0` = off. Absent = 3.
+   */
+  oftenDelayedAfter: 'oftenDelayedAfter',
   /** What a list tab's due badge counts (`utils/tab-badges`): `off`, `overdue` or a day count; absent = the default. */
   tabBadgeDue: 'tabBadgeDue',
   /** What a list tab's follow-up badge counts, as `tabBadgeDue`. */
@@ -102,6 +108,12 @@ export const SETTING_KEYS = {
    * `staleAfterDays`.
    */
   staleFade: 'staleFade',
+  /**
+   * "Dog-ears on often delayed tasks" (Settings › Appearance › Task rows): an often
+   * delayed row's checkbox folds its bottom-right corner. `false` = off; absent (or
+   * `true`) = on. Which tasks are often delayed is `oftenDelayedAfter`.
+   */
+  oftenDelayedDogEars: 'oftenDelayedDogEars',
   /**
    * "Today’s tally" (Settings › Appearance › Theme, flair P3): the top bar
    * scratches a mark for each task completed today. `false` = off; absent (or `true`) = on.
