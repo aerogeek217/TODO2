@@ -178,7 +178,7 @@ function emptyCounts(): WeekLoadCounts {
 }
 
 /** A repeating task's advance: a `deadline` event to exactly the day its rule advances the old date to on the event's day. */
-export function isRepeatAdvance(task: Pick<PersistedTodoItem, 'recurrenceRule'>, e: DatedEvent): boolean {
+function isRepeatAdvance(task: Pick<PersistedTodoItem, 'recurrenceRule'>, e: DatedEvent): boolean {
   if (e.type !== 'deadline' || !task.recurrenceRule) return false
   const from = dateOf(e.fromValue)
   const to = dateOf(e.toValue)
@@ -188,7 +188,7 @@ export function isRepeatAdvance(task: Pick<PersistedTodoItem, 'recurrenceRule'>,
 }
 
 /** One task's history, read for the week load. */
-export interface TaskTimeline {
+interface TaskTimeline {
   fieldsAt: (time: number) => TaskFields | null
   /** Every moment something changed, oldest first (event times, and an unlogged completion's). */
   times: readonly number[]
@@ -322,7 +322,7 @@ export function landingFrame(now: Date, weekStartsOn: WeekStart, planLogSince: D
 }
 
 /** One day a task landed on, and what became of it. */
-export interface Landing {
+interface Landing {
   /** In days from the frame's origin. */
   day: number
   kind: WeekLoadKind

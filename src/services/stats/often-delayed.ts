@@ -29,7 +29,7 @@ import { landingFrame, taskLandings, WEEK_LOAD_EVENT_TYPES, type LandingFrame } 
  * follow-ups don't (and there are no `followedUp` events).
  */
 
-export interface OftenDelayedInput {
+interface OftenDelayedInput {
   /** Every task (never screen-filtered); completed ones are skipped. */
   tasks: readonly PersistedTodoItem[]
   /** Their events of the week load's types from its first day on (`trend-events-store`'s `week-load` window). */
