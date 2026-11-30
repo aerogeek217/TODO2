@@ -5,7 +5,7 @@ const BORDER = 1.5
 /** The box's corner radius (`--radius-checkbox`), px. */
 const CORNER = 5
 /** How far up each side, from the far corner's outline, the fold runs, px. */
-export const DOG_EAR_FOLD = 6.5
+const DOG_EAR_FOLD = 6.5
 
 /**
  * The plain checkbox's outline with its bottom-right corner folded in — an
