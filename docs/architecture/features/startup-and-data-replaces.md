@@ -10,17 +10,20 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 4. People, statuses, and tags load.
 5. Expired-task purge check runs (`onPurgeCheck` + `expiredCompletedUids`) and `loadLastAutoBackupAt()` populates latest auto-backup status.
 6. `backupScheduler.start()` takes an in-browser automatic backup if ≥ 24 h since the previous one (each backup kind keeps its newest few within a byte budget).
-7. Once startup marks initialized, `useBackupFolderStore.initialize()` runs non-blockingly in the background: migrates any legacy sync-file handle into a one-time notice, checks directory handle permission (5 s timeout), and writes a daily JSON backup if due.
+7. Once startup marks initialized, `useBackupFolderStore.initialize()` runs non-blockingly in the background: silently clears the retired file sync's handle and settings, checks directory handle permission (5 s timeout), and writes a JSON backup if one is due.
 
 ## The database version check
 
 - Below the floor → `DatabaseTooOldDialog`. Nothing is read or written. It offers **Download this data**, **Import a file…** (which replaces the data after asking) or **Reload**.
 - Saved by a newer build → `DatabaseTooNewDialog`. **Reload** only; nothing is read or written.
 
-## One-way backup folder and legacy notice
+## One-way backup folder
 
-- Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way dated JSON exports (`todo2-backup-YYYY-MM-DD.json`): one a day, today's rewritten within the hour after changes (both only while Settings' **Back up automatically** is on), the newest 14 kept (Settings' **Keep the newest**), never read back automatically.
-- If a prior session stored a legacy sync-file handle in `todo2-meta`, startup clears that handle once, sets `legacySyncFileName` in `todo2-backup-freshness`, and surfaces a dismissible notice in the top-bar storage popover (`Sync replaced`): the app no longer reads or writes that file, and a user who edited on another computer since imports it first. It links to the backup folder (where supported) and Import / Export. The file itself is never read.
+- Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way JSON exports, never read back automatically.
+- **Every backup is a new file**, named like a manual export with its UTC time (`todo2-backup-2026-11-29_21-05-03-123.json`); a name already in the folder gets `-2`, `-3`, … — a file is never written over.
+- **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and the storage pill's **Backup due** is the reminder.
+- **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). A file not named like a backup is never touched.
+- A handle the retired two-way file sync stored in `todo2-meta`, and its `localStorage` keys, are deleted at startup without a word; the file itself is never read.
 
 ## The start screen
 

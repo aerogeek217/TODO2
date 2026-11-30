@@ -51,7 +51,10 @@ import {
 } from '../utils/completed-at'
 import { formatCheckinFilterSetting, readCheckinFilterSetting } from '../data/checkin-filter-shape'
 import { DEFAULT_STALE_AFTER_DAYS, isStaleAfterDays, parseStaleAfterDays } from '../utils/stale'
-import { DEFAULT_BACKUP_FOLDER_RETENTION, isBackupFolderRetention, parseBackupFolderRetention } from '../utils/backup-folder-settings'
+import {
+  DEFAULT_BACKUP_FOLDER_RETENTION, DEFAULT_BACKUP_INTERVAL, backupIntervalWords, formatBackupInterval, isBackupFolderRetention,
+  isBackupInterval, parseBackupFolderRetention, parseBackupInterval, type BackupInterval,
+} from '../utils/backup-folder-settings'
 import { DEFAULT_LIST_ZOOM, isListZoomSetting, LIST_ZOOM_SETTING_LABELS, parseListZoomSetting, type ListZoomSetting } from '../utils/list-zoom'
 import { DEFAULT_ROW_DATES, isRowDates, type RowDates } from '../utils/row-dates'
 import { DEFAULT_AMBIENCE, SKY_STRENGTH_LABELS, type AmbienceSettings } from '../models/ambience'
@@ -125,8 +128,10 @@ interface SettingsData {
   tallyMarks: boolean
   /** "Back up automatically": the backup folder is written while the app is open; off = only Back up now. On by default. */
   backupFolderAuto: boolean
-  /** "Keep the newest": how many dated files the backup folder keeps (1–365). 14 by default. */
+  /** "Keep the last": how many days of backup files the backup folder keeps (1–365). 14 by default. */
   backupFolderRetention: number
+  /** "Back up every": the last backup's age, with changes after it, at which the next is due (the folder writes it, or Backup due shows). 1 day by default. */
+  backupInterval: BackupInterval
   /** "Show widget names": a widget alone in its cell names itself on its name line. Off by default. */
   showWidgetNames: boolean
   /** "Due date makes a task urgent": days ahead (0 = today), null = off. */
@@ -207,6 +212,8 @@ interface SettingsState extends SettingsData {
   setBackupFolderAuto: (on: boolean) => Promise<void>
   /** How many dated files the backup folder keeps (1–365; anything else is ignored); stored only when not 14. */
   setBackupFolderRetention: (count: number) => Promise<void>
+  /** "Back up every" (1–720 hours or 1–365 days; anything else is ignored); stored only when not 1 day. */
+  setBackupInterval: (interval: BackupInterval) => Promise<void>
   setShowWidgetNames: (on: boolean) => Promise<void>
   setUrgentDueWithinDays: (range: UrgentDueWithinDays) => Promise<void>
   /**
@@ -575,9 +582,18 @@ export const SETTINGS = {
       backupFolderRetention: rowOr(rows, K.backupFolderRetention, DEFAULT_BACKUP_FOLDER_RETENTION, (v) => parseBackupFolderRetention(v) ?? DEFAULT_BACKUP_FOLDER_RETENTION),
     }),
     rows: ({ backupFolderRetention: n }) => rowUnlessDefault(K.backupFolderRetention, String(n), n === DEFAULT_BACKUP_FOLDER_RETENTION),
-    label: 'how many folder backups are kept',
-    failure: 'Couldn’t save how many folder backups are kept.',
-    undo: ({ backupFolderRetention: n }) => `Keep the newest ${n === 1 ? 'folder backup' : `${n} folder backups`}`,
+    label: 'how many days of folder backups are kept',
+    failure: 'Couldn’t save how many days of folder backups are kept.',
+    undo: ({ backupFolderRetention: n }) => `Keep folder backups for ${n === 1 ? '1 day' : `${n} days`}`,
+  }),
+  backupInterval: setting(['backupInterval'], {
+    read: (rows) => ({
+      backupInterval: rowOr(rows, K.backupInterval, DEFAULT_BACKUP_INTERVAL, (v) => parseBackupInterval(v) ?? DEFAULT_BACKUP_INTERVAL),
+    }),
+    rows: ({ backupInterval: i }) => rowUnlessDefault(K.backupInterval, formatBackupInterval(i), formatBackupInterval(i) === formatBackupInterval(DEFAULT_BACKUP_INTERVAL)),
+    label: 'how often to back up',
+    failure: 'Couldn’t save how often to back up.',
+    undo: ({ backupInterval: i }) => `Back up every ${backupIntervalWords(i)}`,
   }),
   showWidgetNames: setting(['showWidgetNames'], {
     read: (rows) => ({ showWidgetNames: rows.get(K.showWidgetNames) === 'true' }),
@@ -820,6 +836,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async setBackupFolderRetention(count) {
     if (isBackupFolderRetention(count)) await SETTINGS.backupFolderRetention.write({ backupFolderRetention: count })
+  },
+
+  async setBackupInterval(interval) {
+    if (isBackupInterval(interval.count, interval.unit)) await SETTINGS.backupInterval.write({ backupInterval: { count: interval.count, unit: interval.unit } })
   },
 
   async setShowWidgetNames(on) {

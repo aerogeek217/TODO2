@@ -2,12 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { MS_PER_DAY } from '../../utils/date'
 import {
   dismissEmptyBrowserBanner,
-  EXPORT_STALE_DAYS,
   isExportStale,
   readBackupFreshness,
   recordBackupExport,
   recordLocalMutation,
-  setLegacySyncNotice,
   snoozeBackupReminder,
 } from '../../utils/backup-freshness'
 
@@ -23,7 +21,6 @@ describe('backup-freshness', () => {
       unbackedSince: null,
       dismissedEmptyAt: null,
       reminderSnoozedUntil: null,
-      legacySyncFileName: null,
     })
 
     localStorage.setItem('todo2-backup-freshness', '{not json')
@@ -33,7 +30,8 @@ describe('backup-freshness', () => {
       lastExportedAt: 'not-a-date',
       lastMutationAt: 12345,
       dismissedEmptyAt: '2026-11-01T00:00:00.000Z',
-      legacySyncFileName: '',
+      // A field no longer read (the retired sync notice) is ignored.
+      legacySyncFileName: 'old.json',
     }))
     expect(readBackupFreshness()).toEqual({
       lastExportedAt: null,
@@ -41,7 +39,6 @@ describe('backup-freshness', () => {
       unbackedSince: null,
       dismissedEmptyAt: '2026-11-01T00:00:00.000Z',
       reminderSnoozedUntil: null,
-      legacySyncFileName: null,
     })
   })
 
@@ -91,49 +88,46 @@ describe('backup-freshness', () => {
     expect(readBackupFreshness().unbackedSince).toBeNull()
   })
 
-  it('never exported: due a day after the first change, though changes keep coming', () => {
+  it('never exported: due one interval after the first change, though changes keep coming', () => {
     const t0 = new Date('2026-11-01T09:00:00.000Z')
     recordLocalMutation(t0)
     for (let h = 2; h <= 26; h += 2) recordLocalMutation(new Date(t0.getTime() + h * 3600_000))
-    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + MS_PER_DAY))).toBe(true)
+    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + MS_PER_DAY), MS_PER_DAY)).toBe(true)
   })
 
-  it('tracks empty banner dismissal and legacy sync notice', () => {
+  it('tracks empty banner dismissal', () => {
     const t0 = new Date('2026-11-10T12:00:00.000Z')
     dismissEmptyBrowserBanner(t0)
-    setLegacySyncNotice('work-tasks.json')
-    expect(readBackupFreshness()).toMatchObject({
-      dismissedEmptyAt: t0.toISOString(),
-      legacySyncFileName: 'work-tasks.json',
-    })
-    setLegacySyncNotice(null)
-    expect(readBackupFreshness().legacySyncFileName).toBeNull()
+    expect(readBackupFreshness()).toMatchObject({ dismissedEmptyAt: t0.toISOString() })
   })
 
   it('computes staleness for never-exported and stale-with-changes states', () => {
     const t0 = new Date('2026-11-01T00:00:00.000Z')
+    const WEEK = 7 * MS_PER_DAY
     // Empty browser with no tasks never triggers stale export.
-    expect(isExportStale(readBackupFreshness(), false, new Date(t0.getTime() + 30 * MS_PER_DAY))).toBe(false)
+    expect(isExportStale(readBackupFreshness(), false, new Date(t0.getTime() + 30 * MS_PER_DAY), WEEK)).toBe(false)
 
-    // Never exported: quiet on day 0, stale after 1 day with data.
+    // Never exported: quiet before one interval, due after it.
     recordLocalMutation(t0)
-    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + 12 * 3600_000))).toBe(false)
-    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + MS_PER_DAY))).toBe(true)
+    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + 6 * MS_PER_DAY), WEEK)).toBe(false)
+    expect(isExportStale(readBackupFreshness(), true, new Date(t0.getTime() + WEEK), WEEK)).toBe(true)
 
-    // Exported: stays fresh for EXPORT_STALE_DAYS even with later edits; stale once threshold passes.
-    const exp = new Date(t0.getTime() + 2 * MS_PER_DAY)
+    // Exported, nothing changed since: never due, however long.
+    const exp = new Date(t0.getTime() + 8 * MS_PER_DAY)
     recordBackupExport(exp)
-    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + 20 * MS_PER_DAY))).toBe(false)
+    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + 60 * MS_PER_DAY), WEEK)).toBe(false)
 
-    const editAfter = new Date(exp.getTime() + 3 * MS_PER_DAY)
-    recordLocalMutation(editAfter)
-    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + (EXPORT_STALE_DAYS - 1) * MS_PER_DAY))).toBe(false)
-    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + EXPORT_STALE_DAYS * MS_PER_DAY))).toBe(true)
+    // A change after it: due once the export is one interval old, counted from the export.
+    recordLocalMutation(new Date(exp.getTime() + 3 * MS_PER_DAY))
+    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + 6 * MS_PER_DAY), WEEK)).toBe(false)
+    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + WEEK), WEEK)).toBe(true)
+    // A shorter interval: due sooner.
+    expect(isExportStale(readBackupFreshness(), true, new Date(exp.getTime() + 4 * MS_PER_DAY), 4 * 3_600_000)).toBe(true)
 
     // Snoozing suppresses until expiry.
-    const checkNow = new Date(exp.getTime() + EXPORT_STALE_DAYS * MS_PER_DAY)
+    const checkNow = new Date(exp.getTime() + WEEK)
     snoozeBackupReminder(7, checkNow)
-    expect(isExportStale(readBackupFreshness(), true, new Date(checkNow.getTime() + 6 * MS_PER_DAY))).toBe(false)
-    expect(isExportStale(readBackupFreshness(), true, new Date(checkNow.getTime() + 7 * MS_PER_DAY))).toBe(true)
+    expect(isExportStale(readBackupFreshness(), true, new Date(checkNow.getTime() + 6 * MS_PER_DAY), WEEK)).toBe(false)
+    expect(isExportStale(readBackupFreshness(), true, new Date(checkNow.getTime() + 7 * MS_PER_DAY), WEEK)).toBe(true)
   })
 })

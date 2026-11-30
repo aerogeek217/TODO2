@@ -49,7 +49,7 @@ describe('SyncStatusButton (phone top bar)', () => {
     renderButton()
     expect(screen.getByTestId('sync-announcer')).toHaveTextContent('')
     act(() => useBackupFolderStore.setState({ isConnected: true, folderName: 'Backups', error: 'Failed to write backup' }))
-    expect(screen.getByTestId('sync-announcer')).toHaveTextContent('Folder backup failed: Today’s backup')
+    expect(screen.getByTestId('sync-announcer')).toHaveTextContent('Folder backup failed: The last backup')
   })
 
   it('a warning shows it, coloured by state, with a count from two; tap opens the bottom sheet with sections', () => {

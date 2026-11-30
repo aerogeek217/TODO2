@@ -68,6 +68,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'models/number-shapes.ts': ['isNumberGoal'],
   'models/workspace-layout.ts': ['GlanceWidgetKind', 'UNKNOWN_WIDGET_LABEL', 'WIDGET_KINDS'],
   'services/append-import.ts': ['findAppendDuplicates'],
+  'services/backup-folder.ts': ['backupFileTime'],
   'services/build-list.ts': ['matchesMembership'],
   'services/calendar-entries.ts': ['isEntryOverdue'],
   'services/checkin-email/build.ts': [

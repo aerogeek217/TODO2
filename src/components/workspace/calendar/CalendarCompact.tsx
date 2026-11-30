@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { type CalendarEntry } from '../../../services/calendar-entries'
 import { dayLabel } from '../../../utils/calendar-grid'
 import { dayKey } from '../../../utils/date'
@@ -21,7 +22,7 @@ export function CompactDay({ day, month, entries, selected, ctx, onSelect }: {
   entries: CalendarEntry[]
   selected: boolean
   ctx: DayContext
-  onSelect: (day: Date) => void
+  onSelect: (day: Date, el: HTMLElement) => void
 }) {
   const { setNodeRef, highlighted } = useDayTarget(ctx, day)
   const isToday = day.getTime() === ctx.today.getTime()
@@ -42,7 +43,7 @@ export function CompactDay({ day, month, entries, selected, ctx, onSelect }: {
       data-today={isToday ? 'true' : undefined}
       data-outside={outside ? 'true' : undefined}
       data-drop-target={highlighted ? 'true' : undefined}
-      onClick={() => onSelect(day)}
+      onClick={(e) => onSelect(day, e.currentTarget)}
     >
       <span className={isToday ? styles.todayPill : styles.compactNumber}>{day.getDate()}</span>
       <DayTicks ticks={dayTicks(entryDayMarks(entries))} size="sm" className={styles.compactTicks} />
@@ -50,10 +51,11 @@ export function CompactDay({ day, month, entries, selected, ctx, onSelect }: {
   )
 }
 
-export function DayList({ day, entries, ctx, touch }: { day: Date; entries: CalendarEntry[]; ctx: DayContext; touch: boolean }) {
+/** The picked day's list under the compact month; `ref` measures the room it has (a short cell leaves it none). */
+export function DayList({ day, entries, ctx, touch, ref }: { day: Date; entries: CalendarEntry[]; ctx: DayContext; touch: boolean; ref?: Ref<HTMLDivElement> }) {
   const isToday = day.getTime() === ctx.today.getTime()
   return (
-    <div className={styles.dayList} data-cal-day-list={dayKey(day)}>
+    <div ref={ref} className={styles.dayList} data-cal-day-list={dayKey(day)}>
       <div className={styles.dayListHeader}>
         <span className={styles.dayListTitle}>{dayLabel(day)}</span>
         {isToday && <span className={styles.dayListToday}>Today</span>}

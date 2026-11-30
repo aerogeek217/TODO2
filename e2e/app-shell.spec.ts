@@ -246,16 +246,13 @@ test('without a folder picker, the pill’s settings button opens Database scrol
   // The nav marks it as the part in view.
   await expect(settings.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Import / Export' }))
     .toHaveAttribute('aria-current', 'location')
-  // The content scrolled to it: as far as it goes (Database may fit, not scrolling at all), or until the part is at the top.
+  // Database's first part: the section shows from its top, the part right under its heading — no scroll down past it.
   const scroll = await part.evaluate((h) => {
     const content = h.closest('section[aria-labelledby]')?.parentElement?.closest('section') as HTMLElement
-    return {
-      top: content.scrollTop,
-      max: content.scrollHeight - content.clientHeight,
-      offset: h.getBoundingClientRect().top - content.getBoundingClientRect().top,
-    }
+    return { top: content.scrollTop, offset: h.getBoundingClientRect().top - content.getBoundingClientRect().top }
   })
-  expect(scroll.top >= scroll.max - 1 || scroll.offset < 40).toBe(true)
+  expect(scroll.top).toBe(0)
+  expect(scroll.offset).toBeLessThan(120)
 })
 
 test('at 1280px the bar fits with a filter on: the funnel, the field with its pills, the Filter button, New task the + alone', async ({ page }) => {

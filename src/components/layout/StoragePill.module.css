@@ -46,8 +46,9 @@
   text-overflow: ellipsis;
 }
 
+.local .dot,
 .folder .dot {
-  background: var(--color-accent);
+  background: var(--color-success);
 }
 
 .open,
@@ -165,13 +166,11 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-text-muted);
+  /* The popover's heading while all is well (Stored in this browser, Backing up to …). */
+  background: var(--color-success);
   flex-shrink: 0;
 }
 
-.titleDot.folder {
-  background: var(--color-accent);
-}
 
 .body {
   margin: 0;

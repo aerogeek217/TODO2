@@ -7,14 +7,14 @@ import { useFileOpsStore } from '../../stores/file-ops-store'
 import { usePurgeNoticeStore } from '../../stores/purge-notice-store'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useTodoStore } from '../../stores/todo-store'
-import { EXPORT_STALE_DAYS, isExportStale } from '../../utils/backup-freshness'
+import { isExportStale } from '../../utils/backup-freshness'
+import { backupIntervalMs } from '../../utils/backup-folder-settings'
 
 /** What the storage pill in the top bar (and mobile status button) shows. */
 type StoragePillKind =
   | 'local'
   | 'folder'
   | 'backup-due'
-  | 'legacy-sync'
   | 'backup'
   | 'error'
   | 'purge'
@@ -22,12 +22,10 @@ type StoragePillKind =
 export interface StoragePillInput {
   folderConnected: boolean
   folderName: string | null
-  folderSupported: boolean
   needsPermission: boolean
   folderError: string | null
   lastFolderBackupAt: string | null
   snapshotWarning: string | null
-  legacySyncFileName: string | null
   backupDue: boolean
   purgeCount: number
   retentionDays: number | null
@@ -37,7 +35,6 @@ export interface StoragePillInput {
 export type SyncWarning =
   | { kind: 'error'; error: string; folderName: string | null }
   | { kind: 'backup'; message: string }
-  | { kind: 'legacy-sync'; fileName: string; canPickFolder: boolean }
   | { kind: 'backup-due'; needsPermission: boolean; folderName: string | null }
   | { kind: 'purge'; count: number; retentionDays: number }
 
@@ -58,9 +55,6 @@ export function syncWarnings(s: StoragePillInput): SyncWarning[] {
   }
   if (s.snapshotWarning) {
     warnings.push({ kind: 'backup', message: s.snapshotWarning })
-  }
-  if (s.legacySyncFileName) {
-    warnings.push({ kind: 'legacy-sync', fileName: s.legacySyncFileName, canPickFolder: s.folderSupported })
   }
   if (s.needsPermission || s.backupDue) {
     warnings.push({ kind: 'backup-due', needsPermission: s.needsPermission, folderName: s.folderName })
@@ -83,9 +77,6 @@ export function storagePillState(s: StoragePillInput): StoragePillState {
         break
       case 'backup':
         text = 'Backup warning'
-        break
-      case 'legacy-sync':
-        text = 'Sync replaced'
         break
       case 'backup-due':
         text = first.needsPermission ? 'Folder access needed' : 'Backup due'
@@ -114,7 +105,6 @@ export function warningTone(kind: StoragePillKind): 'danger' | 'warning' | 'noti
     case 'error':
       return 'danger'
     case 'backup':
-    case 'legacy-sync':
     case 'backup-due':
       return 'warning'
     case 'purge':
@@ -139,8 +129,8 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
       return {
         title: 'Folder backup failed',
         why: w.folderName
-          ? `Today’s backup to “${w.folderName}” did not complete.`
-          : 'Today’s backup to the selected folder did not complete.',
+          ? `The last backup to “${w.folderName}” did not complete.`
+          : 'The last backup to the selected folder did not complete.',
         flag: w.error,
         body: 'Your tasks are safe in this browser. Try backing up again or pick another folder in Settings.',
       }
@@ -152,20 +142,12 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
           ? 'It was saved anyway — a partly restorable backup beats none.'
           : 'Free up browser storage so the next one works, or delete old backups.',
       }
-    case 'legacy-sync':
-      return {
-        title: 'File sync is off',
-        why: `TODO2 no longer reads or writes “${w.fileName}”. The file keeps what this browser last saved to it.`,
-        body: w.canPickFolder
-          ? 'Changed tasks on another computer since? Import that file first (Import / Export → Import JSON backup); it replaces this browser’s data. For a copy off this browser, set up a daily backup folder or export a JSON backup.'
-          : 'Changed tasks on another computer since? Import that file first (Import / Export → Import JSON backup); it replaces this browser’s data. For a copy off this browser, export a JSON backup.',
-      }
     case 'backup-due':
       if (w.needsPermission) {
         return {
           title: 'Backup folder needs access',
-          why: `This browser needs permission to write daily backups to “${w.folderName ?? 'your folder'}”.`,
-          body: 'Grant write access to resume automatic one-way daily JSON backups.',
+          why: `This browser needs permission to write backups to “${w.folderName ?? 'your folder'}”.`,
+          body: 'Grant write access to resume automatic one-way JSON backups.',
         }
       }
       return {
@@ -218,7 +200,6 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
     unbackedSince: s.unbackedSince,
     dismissedEmptyAt: s.dismissedEmptyAt,
     reminderSnoozedUntil: s.reminderSnoozedUntil,
-    legacySyncFileName: s.legacySyncFileName,
   })))
   const todoCount = useTodoStore((s) => s.todos.length)
   const snapshotWarning = useFileOpsStore((s) => s.snapshotWarning)
@@ -229,17 +210,17 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
   const needsPermission = folder.needsPermission && folderAuto
 
   const folderError = folder.error && folder.error !== folder.dismissedError ? folder.error : null
-  const backupDue = !needsPermission && todoCount > 0 && isExportStale(freshness, true, new Date(), EXPORT_STALE_DAYS)
+  // "Back up every": with the folder backing up on its own this rarely shows; manual, or with no folder, it is the reminder.
+  const backupInterval = useSettingsStore((s) => s.backupInterval)
+  const backupDue = !needsPermission && todoCount > 0 && isExportStale(freshness, true, new Date(), backupIntervalMs(backupInterval))
 
   const input: StoragePillInput = {
     folderConnected: folder.isConnected,
     folderName: folder.folderName,
-    folderSupported: folder.isSupported,
     needsPermission,
     folderError,
     lastFolderBackupAt: folder.lastBackupAt,
     snapshotWarning,
-    legacySyncFileName: freshness.legacySyncFileName,
     backupDue,
     purgeCount,
     retentionDays,

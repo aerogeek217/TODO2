@@ -19,7 +19,7 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 
 ## Backup freshness tracking
 
-- A Dexie middleware in `data/database.ts` (`onLocalDataMutated`) counts each committed write transaction to the data tables (not `backups`, not `MUTATION_NEUTRAL_SETTING_KEYS`, not a restore) and tells `useBackupStatusStore`. It records the first change after an off-browser copy at once (`unbackedSince`), later ones at most once a minute. **Backup due** shows when that first change is a day old and nothing was ever exported, or when the last export is 14 days old with changes after it.
+- A Dexie middleware in `data/database.ts` (`onLocalDataMutated`) counts each committed write transaction to the data tables (not `backups`, not `MUTATION_NEUTRAL_SETTING_KEYS`, not a restore) and tells `useBackupStatusStore`. It records the first change after an off-browser copy at once (`unbackedSince`), later ones at most once a minute. **Backup due** shows when there are changes without an off-browser copy and the last copy — or, with none, that first change — is as old as Settings' **Back up every** (1 day by default; `isExportStale`).
 
 ## The task store
 

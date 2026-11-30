@@ -51,7 +51,6 @@ describe('runAppStartup', () => {
       lastMutationAt: null,
       dismissedEmptyAt: null,
       reminderSnoozedUntil: null,
-      legacySyncFileName: 'old-sync.json',
     }))
     const persistMock = vi.fn().mockResolvedValue(true)
     vi.stubGlobal('navigator', { ...navigator, storage: { persist: persistMock } })
@@ -63,7 +62,6 @@ describe('runAppStartup', () => {
     expect(useSettingsStore.getState().completedRetentionDays).toBe(30)
     expect(useBackupStatusStore.getState()).toMatchObject({
       lastExportedAt: '2026-11-01T10:00:00.000Z',
-      legacySyncFileName: 'old-sync.json',
       storagePersisted: true,
       lastAutoBackupAt: autoAt.toISOString(),
     })

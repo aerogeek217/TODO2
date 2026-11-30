@@ -3,7 +3,6 @@ import { registerModuleReset } from './module-reset'
 
 const BACKUP_FRESHNESS_KEY = 'todo2-backup-freshness'
 const MUTATION_THROTTLE_MS = 60_000
-export const EXPORT_STALE_DAYS = 14
 const DEFAULT_SNOOZE_DAYS = 7
 
 export interface BackupFreshnessState {
@@ -17,7 +16,6 @@ export interface BackupFreshnessState {
   unbackedSince: string | null
   dismissedEmptyAt: string | null
   reminderSnoozedUntil: string | null
-  legacySyncFileName: string | null
 }
 
 const EMPTY_STATE: BackupFreshnessState = {
@@ -26,7 +24,6 @@ const EMPTY_STATE: BackupFreshnessState = {
   unbackedSince: null,
   dismissedEmptyAt: null,
   reminderSnoozedUntil: null,
-  legacySyncFileName: null,
 }
 
 /** Whether stamp `a` is later than stamp `b` (a missing `b` is earlier than anything). */
@@ -43,10 +40,6 @@ registerModuleReset(() => {
 function validStamp(value: unknown): string | null {
   if (typeof value !== 'string' || !value) return null
   return Number.isNaN(Date.parse(value)) ? null : value
-}
-
-function validNonEmptyString(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null
 }
 
 /** Reads persisted backup-freshness metadata, returning clean defaults on missing, blocked, or corrupt localStorage. */
@@ -72,7 +65,6 @@ export function readBackupFreshness(): BackupFreshnessState {
       unbackedSince,
       dismissedEmptyAt: validStamp(rec.dismissedEmptyAt),
       reminderSnoozedUntil: validStamp(rec.reminderSnoozedUntil),
-      legacySyncFileName: validNonEmptyString(rec.legacySyncFileName),
     }
   } catch {
     return { ...EMPTY_STATE }
@@ -146,25 +138,16 @@ export function snoozeBackupReminder(days: number = DEFAULT_SNOOZE_DAYS, now: Da
   })
 }
 
-/** Stores or clears the one-time legacy sync-file migration notice name. */
-export function setLegacySyncNotice(fileName: string | null): BackupFreshnessState {
-  const cur = readBackupFreshness()
-  return writeBackupFreshness({
-    ...cur,
-    legacySyncFileName: fileName,
-  })
-}
-
 /**
- * Whether changes lack an off-browser copy for too long:
- * - never exported, and the first such change is at least a day old; or
- * - the last export is `thresholdDays` old and changes came after it.
+ * Whether a backup is overdue (Settings' "Back up every", `intervalMs`):
+ * changes lack an off-browser copy, and the last copy — or, with none yet,
+ * the first such change — is at least `intervalMs` old. Snoozed: never.
  */
 export function isExportStale(
   state: BackupFreshnessState,
   hasData: boolean,
-  now: Date = new Date(),
-  thresholdDays: number = EXPORT_STALE_DAYS,
+  now: Date,
+  intervalMs: number,
 ): boolean {
   if (!hasData) return false
   const nowMs = now.getTime()
@@ -175,10 +158,6 @@ export function isExportStale(
   if (state.unbackedSince === null) return false
   const unbackedMs = Date.parse(state.unbackedSince)
   if (Number.isNaN(unbackedMs)) return false
-  if (state.lastExportedAt === null) {
-    return nowMs - unbackedMs >= MS_PER_DAY
-  }
-  const exportedMs = Date.parse(state.lastExportedAt)
-  if (Number.isNaN(exportedMs)) return false
-  return nowMs - exportedMs >= thresholdDays * MS_PER_DAY
+  const exportedMs = state.lastExportedAt === null ? Number.NaN : Date.parse(state.lastExportedAt)
+  return nowMs - (Number.isNaN(exportedMs) ? unbackedMs : exportedMs) >= intervalMs
 }

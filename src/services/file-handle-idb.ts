@@ -91,14 +91,6 @@ async function clearBackupFolderHandle(): Promise<void> {
   })
 }
 
-async function readLegacySyncHandleName(): Promise<string | null> {
-  const db = await openMetaDB()
-  const handle =
-    (await readStoredHandle<{ name?: unknown }>(db, LEGACY_SYNC_KEY)) ??
-    (await readStoredHandle<{ name?: unknown }>(db, LEGACY_SYNC_KEY_OLD))
-  return handle && typeof handle.name === 'string' && handle.name.length > 0 ? handle.name : null
-}
-
 async function clearLegacySyncHandle(): Promise<void> {
   const db = await openMetaDB()
   return new Promise((resolve, reject) => {
@@ -114,7 +106,6 @@ export const backupHandleStore = {
   save: saveBackupFolderHandle,
   load: loadBackupFolderHandle,
   clear: clearBackupFolderHandle,
-  readLegacySyncName: readLegacySyncHandleName,
   clearLegacySync: clearLegacySyncHandle,
 }
 

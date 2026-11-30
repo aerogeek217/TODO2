@@ -378,6 +378,45 @@ test('a narrow calendar shows ticks; selecting a day lists its entries', async (
   await expect(list.locator('[data-cal-entry="followup"]')).toContainText('Vendor contract')
 })
 
+test('a narrow calendar too short for its day list opens a picked day’s tasks in the day popover', async ({ page }) => {
+  await seedWorkspace(page, {
+    listDefinitions: [TASK_LIST],
+    tasks: [{ title: 'Pick up prescriptions', dueInDays: 2 }, { title: 'Vendor contract', followupInDays: 2 }],
+    layouts: [{
+      name: 'Main',
+      columns: [
+        { id: 'colA', weight: 3, rows: [wsRow({ id: 'a1', tabs: [{ id: 'lensTab', kind: 'lens', listDefIdx: 0 }] })] },
+        {
+          id: 'colB',
+          weight: 1,
+          rows: [
+            // About 320px wide (the compact month) and just tall enough for its grid.
+            wsRow({ id: 'b1', tabs: [{ id: 'calTab', kind: 'calendar', view: 'month', offset: 0 }] }, { weight: 0.5 }),
+            wsRow({ id: 'b2', tabs: [{ id: 'notesTab', kind: 'notes' }] }, { weight: 0.5 }),
+          ],
+        },
+      ],
+    }],
+  })
+  await expect(calendar(page)).toHaveAttribute('data-mode', 'compact')
+  // The grid takes the cell's height: the list under it has no room for a task.
+  const listHeight = await calendar(page).locator('[data-cal-day-list]').evaluate((el) => el.clientHeight)
+  expect(listHeight).toBeLessThan(68)
+
+  const target = await day(page, 2)
+  await target.click()
+  await expect(target).toHaveAttribute('aria-pressed', 'true')
+  const popover = page.getByTestId('calendar-day-popover')
+  await expect(popover).toBeVisible()
+  await expect(popover).toHaveAttribute('aria-label', /2 tasks$/)
+  await expect(popover.locator('[data-cal-entry="due"]')).toContainText('Pick up prescriptions')
+  // Esc closes it; a day with nothing on it opens nothing.
+  await page.keyboard.press('Escape')
+  await expect(popover).toHaveCount(0)
+  await (await day(page, 3)).click()
+  await expect(popover).toHaveCount(0)
+})
+
 /** The calendar in week rows (under 560px wide), in a cell `calWeight` of its column's height (the rest is a notes cell). */
 function weekRowsLayout(calWeight: number): WorkspaceSeed['layouts'] {
   return [{

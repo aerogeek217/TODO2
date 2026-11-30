@@ -20,6 +20,35 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-29, second deployment
+
+### Added
+
+- **Back up every** (Settings › Database › Backup folder; on a phone, Import / Export): how often a backup is due, in
+  hours or days, 1 day to start. With **Back up automatically** on, the backup folder writes a new backup once the last
+  one is that old and you've changed something since; otherwise the top bar shows **Backup due** at that point, in
+  place of the fixed two weeks. **Remind me later** waits one interval.
+
+### Changed
+
+- **Folder backups never write over a file.** Each backup is a new file named with its date and time, like a manual
+  export (`todo2-backup-2026-11-29_21-05-03-123.json`, UTC), and nothing is written when nothing changed.
+- **Keep the newest** is now **Keep the last N days**: every backup from those days stays in the folder, older ones
+  are deleted (14 days to start).
+- The backup folder settings are rows like the rest of Settings, their explanations behind ⓘ, and **Back up
+  automatically** shows before a folder is chosen.
+- The top bar's storage dot is green while all is well.
+- A **Delayed** row in the Planner offers **Today** on hover, in place of Snooze, beside **Unplan**.
+
+### Fixed
+
+- In a narrow, short Calendar, clicking a day opens its tasks in a popover; the list under the month had no room to
+  show them.
+
+### Removed
+
+- The one-time **Sync replaced** notice. What the old file sync left in the browser is cleared without it.
+
 ## 2026-11-29
 
 ### Added

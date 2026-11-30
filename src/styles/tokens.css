@@ -406,6 +406,8 @@
   /* Danger ghost hover, Urgent toggle on. */
   --color-danger-bg: rgba(238, 125, 119, 0.12);
   --color-warning: #f5a623;
+  /* All is well: the storage pill's dot while nothing about backups needs you. */
+  --color-success: var(--hue-green);
   /* Sync status (storage pill, its popover, the launch question): amber =
      waiting for you, red = something failed. Mixed from warning / danger so
      theme colour overrides carry over; text keeps 4.5:1. */
@@ -711,6 +713,7 @@
   --color-danger: #d94a43;
   --color-danger-bg: rgba(196, 60, 53, 0.10);
   --color-warning: #d08a12;
+  --color-success: var(--hue-green);
   --color-warning-text: #94600a;
   --color-warning-bg: color-mix(in srgb, var(--color-warning) 14%, transparent);
   --color-warning-bg-strong: color-mix(in srgb, var(--color-warning) 24%, transparent);
