@@ -157,7 +157,7 @@ The card's **surface** (`data-edit-surface`, a Tab stop) lies under the card's d
 - A drag (past dnd-kit's 5px) moves the whole card through the [drop model](#drops-in-the-mode).
 - A short click selects it (`selectEditCell`, the accent ring, `data-edit-selected`), and only that: a click on one card, then on another, selects the other and moves neither.
 
-The selected card's toolbar **Move** (or Space on the card) **arms a move** (`edit-card-actions.toggleEditMove`); pressed again it disarms. With a move armed, the button shows pressed and the mode bar's tray gives way to `Click a slot to move “X” there, a card to swap, or its tab bar to join it · Esc cancels`. The next click:
+The selected card's toolbar **Move** (or Space on the card) **arms a move** (`edit-card-actions.toggleEditMove`); pressed again it disarms. With a move armed, the button shows pressed and the mode bar's tray gives way to `Click where it goes · Esc cancels` (its tooltip: `Click a slot to move “X” there, a card to swap, or its tab bar to join it`). The next click:
 
 - on a slot moves the card there;
 - on another card's middle swaps the two;

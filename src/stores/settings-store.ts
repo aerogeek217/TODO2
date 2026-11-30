@@ -110,7 +110,7 @@ interface SettingsData {
   /** The quick follow-up intervals: the chips beside every next-follow-up field, the task menu's Follow-up ›, `/followup`'s rows. */
   followupQuickIntervals: readonly FollowupInterval[]
   /**
-   * "Set a next follow-up automatically": new tasks and "Mark followed up"
+   * "Auto next follow-up": new tasks and "Mark followed up"
    * set it to today + `followupDefaultInterval`; off, new tasks get none and
    * Mark followed up clears it ({@link autoNextFollowup}) — Mark followed up
    * only on a task whose next follow-up isn't after today (one after today is
@@ -118,13 +118,13 @@ interface SettingsData {
    * `SETTING_KEYS.newTaskFollowup`.
    */
   autoFollowup: boolean
-  /** "Remove note lines after converting": a converted line leaves the note instead of becoming `✓ <title>`. Off by default. */
+  /** "Remove converted lines": a converted line leaves the note instead of becoming `✓ <title>`. Off by default. */
   removeConvertedLines: boolean
   /** "Cobwebs on stale tasks": a stale row's checkbox draws a cobweb (the `staleAfterDays` threshold). On by default. */
   staleCobwebs: boolean
   /** "Fade stale tasks": a stale row is drawn faded until hovered (the `staleAfterDays` threshold). On by default. */
   staleFade: boolean
-  /** "Tally of today’s tasks": the top bar scratches a mark per task completed today. On by default. */
+  /** "Today’s tally": the top bar scratches a mark per task completed today. On by default. */
   tallyMarks: boolean
   /** "Back up automatically": the backup folder is written while the app is open; off = only Back up now. On by default. */
   backupFolderAuto: boolean
@@ -203,7 +203,7 @@ interface SettingsState extends SettingsData {
   setWeekStartsOn: (day: WeekStart) => Promise<void>
   setFollowupDefaultInterval: (interval: FollowupInterval) => Promise<void>
   setFollowupQuickIntervals: (intervals: readonly FollowupInterval[]) => Promise<void>
-  /** "Set a next follow-up automatically". */
+  /** "Auto next follow-up". */
   setAutoFollowup: (on: boolean) => Promise<void>
   setRemoveConvertedLines: (on: boolean) => Promise<void>
   setStaleCobwebs: (on: boolean) => Promise<void>
@@ -567,7 +567,7 @@ export const SETTINGS = {
     rows: ({ tallyMarks: on }) => rowUnlessDefault(K.tallyMarks, 'false', on),
     label: 'whether the top bar shows a tally of today’s tasks',
     failure: 'Couldn’t save whether the top bar shows a tally of today’s tasks.',
-    undo: ({ tallyMarks: on }) => (on ? 'Tally of today’s tasks on' : 'Tally of today’s tasks off'),
+    undo: ({ tallyMarks: on }) => (on ? 'Today’s tally on' : 'Today’s tally off'),
   }),
   backupFolderAuto: setting(['backupFolderAuto'], {
     read: (rows) => ({ backupFolderAuto: rows.get(K.backupFolderAuto) !== 'false' }),
@@ -976,7 +976,7 @@ export function autoFollowupInterval(s: AutoFollowupSettings): FollowupInterval 
  * followed up" (every path to it: the task menu, the bulk bar, the follow-up
  * popover's proposal, the editor, a check-in sent or its reply applied) and
  * for a new task that names none: the day `now` falls on + the Settings
- * interval while "Set a next follow-up automatically" is on, else none
+ * interval while "Auto next follow-up" is on, else none
  * (`null` — Mark followed up then clears the next follow-up). Mark followed
  * up applies it only where the task's next follow-up isn't after today
  * (`utils/followup.nextAfterFollowup`). `s` defaults

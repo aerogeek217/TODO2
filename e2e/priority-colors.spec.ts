@@ -118,7 +118,7 @@ for (const theme of THEMES) {
     test('answer 18 · a row’s Reset removes that one override; the priority follows its color again', async ({ page }) => {
       await seedWorkspace(page, seed(theme, { danger: VIOLET, urgent: BLUE, focus: GREEN }))
       const settings = await openSettings(page, 'Appearance')
-      await settings.getByRole('button', { name: 'Customize colors…' }).click()
+      await settings.getByRole('button', { name: 'Customize…' }).click()
       const editor = page.getByRole('dialog').filter({ hasText: `Theme Colors — ${theme === 'dark' ? 'Dark' : 'Light'}` })
       await expect(editor).toBeVisible()
       const swatch = (label: string) => editor.locator(`input[type="color"][aria-label="${label}"]`)

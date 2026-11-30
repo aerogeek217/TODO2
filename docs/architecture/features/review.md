@@ -274,7 +274,7 @@ Only the rail's sort is view state, saved at once: **Priority** where the tab st
 
 **Small**: `Review · <filter>` (`Review · Pick who or what` with none) and `N left · M followed up`. A click opens the whole widget in the widget popup, where its field is usable.
 
-**No filter**: `Pick who or what to review`, `Click the field, or type @person, #tag, !status or any filter. It is temporary and isn’t saved.` and a **Pick** button that focuses the field.
+**No filter**: `Pick who or what to review`, `Type @person, #tag, !status or any filter.` and a **Pick** button that focuses the field.
 
 ### Writes, focus and the phone
 

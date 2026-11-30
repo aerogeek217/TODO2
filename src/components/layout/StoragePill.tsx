@@ -69,7 +69,7 @@ export function StoragePill() {
     <div className={styles.footer}>
       <button type="button" className={styles.footerLink} onClick={() => openSettings(settingsTarget)}>
         <GearIcon size={14} />
-        Backup &amp; storage settings…
+        Settings…
       </button>
     </div>
   )
@@ -112,7 +112,7 @@ export function StoragePill() {
             {isBackingUp ? 'Backing up…' : 'Back up now'}
           </button>
           <button type="button" className={styles.secondary} onClick={() => openSettings('backup-folder')}>
-            Backup &amp; storage settings…
+            Settings…
           </button>
         </div>
       </>
@@ -130,7 +130,7 @@ export function StoragePill() {
         <p className={styles.line}>{lastExportLine}</p>
         <p className={styles.line}>{persistenceLabel}</p>
         <p className={styles.body}>
-          Your tasks stay locally in this browser. Keep regular JSON exports (or set up a backup folder on desktop).
+          Your data is stored in this browser’s cache. Export regularly, or set up a backup folder.
         </p>
         <div className={styles.actions}>
           <button
@@ -141,7 +141,7 @@ export function StoragePill() {
             Export JSON backup
           </button>
           <button type="button" className={styles.secondary} onClick={() => openSettings(settingsTarget)}>
-            Backup &amp; storage settings…
+            Settings…
           </button>
         </div>
       </>

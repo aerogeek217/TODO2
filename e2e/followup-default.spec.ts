@@ -3,7 +3,7 @@ import { taskRowByTitle } from './fixtures/seed'
 import { seedTaskList } from './fixtures/workspace'
 
 /**
- * Settings' "Set a next follow-up automatically" (on: today + the interval,
+ * Settings' "Auto next follow-up" (on: today + the interval,
  * off: none) governs new tasks and "Mark followed up" — but Mark followed up
  * keeps a next follow-up after today, the setting on or off; one today, past
  * or none gets the rule. The follow-up popover's Next field shows what Mark

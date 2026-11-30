@@ -77,6 +77,13 @@
   cursor: pointer;
 }
 
+/* A label with its ⓘ after it. */
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .hint {
   font-size: var(--font-size-xs);
   line-height: 1.45;

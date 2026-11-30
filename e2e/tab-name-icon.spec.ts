@@ -120,7 +120,7 @@ test.describe('desktop', () => {
       layouts: [{ name: 'Main', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 'list', kind: 'lens', listDefIdx: 0 }, { id: 'n', kind: 'notes' }], activeTabId: 'list' })] }] }],
     })
     const popover = await openNameAndIcon(page, 'k1')
-    await expect(popover).toContainText('This tab shows a list, so the name is the list’s name.')
+    await expect(popover).toContainText('Named after its list')
     await popover.getByRole('textbox', { name: 'Name' }).fill('This week')
     await page.mouse.click(1000, 600)
     await expect(popover).toHaveCount(0)

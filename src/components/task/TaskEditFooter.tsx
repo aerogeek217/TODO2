@@ -49,7 +49,6 @@ export function TaskEditFooter(props: TaskEditFooterProps) {
   if (props.isDraft) {
     return (
       <div className={`${styles.footer} ${styles.draftFooter}`} data-task-footer="">
-        <span className={styles.draftNote}>Nothing is saved until you create the tasks</span>
         {followup}
         <button className={styles.cancelButton} onClick={onClose}>
           Cancel <kbd className={styles.footerKbd}>Esc</kbd>

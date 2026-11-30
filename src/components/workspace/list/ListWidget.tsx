@@ -432,7 +432,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
       <EmptyState
         illustration={definition.runtimeFilter?.field === 'person' ? 'person' : 'list'}
         title={`Pick a ${promptLabel.toLowerCase()} to show this list`}
-        text={`Type in the ${promptLabel} field above. The pick is temporary and isn’t saved.`}
+        text={`Type in the ${promptLabel} field above.`}
         action={{ label: RUNTIME_PICK_ACTION[definition.runtimeFilter?.field ?? 'person'], onClick: () => runtimeInputRef.current?.focus() }}
       />
     )
@@ -591,8 +591,6 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
       )}
       {pendingSwitch && (
         <SwitchToManualPopover
-          listName={definition.name}
-          sortLabel={sortSummary(definition.sort, definition.sortDirection)}
           at={pendingSwitch.at}
           onConfirm={switchToManual}
           onCancel={() => setPendingSwitch(null)}

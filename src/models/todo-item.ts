@@ -28,7 +28,7 @@ export interface TodoItem {
   lastFollowupAt?: Date
   /**
    * When to follow up next — a calendar day stored at local midnight. While
-   * Settings' "Set a next follow-up automatically" is on, new tasks get today +
+   * Settings' "Auto next follow-up" is on, new tasks get today +
    * the default interval (`followupDefaultInterval`) and "Mark followed up"
    * moves it there; off, new tasks get none and Mark followed up clears it.
    * Optional: clearing it leaves the task with no follow-up.

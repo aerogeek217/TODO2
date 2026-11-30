@@ -77,7 +77,7 @@ describe('storagePillState & syncWarnings', () => {
     expect(warningTone('folder')).toBeNull()
 
     expect(syncWarningCopy({ kind: 'error', error: 'disk full', folderName: 'Backups' }).why)
-      .toBe('The last backup to “Backups” did not complete.')
+      .toBe('The last backup to “Backups” didn’t finish.')
     const purgeCopy = syncWarningCopy({ kind: 'purge', count: 1, retentionDays: 30 })
     expect(purgeCopy.why).toBe('1 completed task is older than 30 days.')
   })
@@ -115,7 +115,7 @@ describe('StoragePill component', () => {
     expect(popover).toHaveTextContent('Persistent storage')
     expect(within(popover).getByRole('button', { name: 'Export JSON backup' })).toBeInTheDocument()
 
-    fireEvent.click(within(popover).getByRole('button', { name: 'Backup & storage settings…' }))
+    fireEvent.click(within(popover).getByRole('button', { name: 'Settings…' }))
     expect(useUIStore.getState().settingsOpen).toBe(true)
     expect(useUIStore.getState().settingsPart).toBe('backup-folder')
   })

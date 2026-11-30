@@ -52,7 +52,7 @@ test.describe('@smoke data durability journeys', () => {
     await expect(banner).toBeVisible()
     await expect(banner).toContainText('Starting fresh in this browser?')
 
-    await banner.getByRole('button', { name: 'Import JSON backup…' }).click()
+    await banner.getByRole('button', { name: 'Import backup…' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByRole('button', { name: 'Import JSON' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -109,7 +109,7 @@ test.describe('@smoke data durability journeys', () => {
     await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
     const banner = page.getByTestId('empty-browser-banner')
     await expect(banner).toBeVisible()
-    await banner.getByRole('button', { name: 'Import JSON backup…' }).click()
+    await banner.getByRole('button', { name: 'Import backup…' }).click()
 
     const importSettings = page.getByRole('dialog', { name: 'Settings' })
     await uploadImportJson(page, importSettings, 'todo2-backup.json', exportedJson)

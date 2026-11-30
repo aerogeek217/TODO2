@@ -26,7 +26,7 @@ describe('Tasks › New tasks, Rules and New lists', () => {
   it('New tasks holds what a new task gets; Rules what things mean; New lists how a new list starts', () => {
     const { container: newTasks, unmount } = render(<NewTasksSection />)
     expect(rowNames(newTasks)).toEqual([
-      'Default status for new tasks', 'Set a next follow-up automatically', 'Follow-up interval', 'Quick follow-up intervals', 'Remove note lines after converting',
+      'Default status for new tasks', 'Auto next follow-up', 'Follow-up interval', 'Quick follow-up intervals', 'Remove converted lines',
     ])
     unmount()
     const { container: rules, unmount: unmountRules } = render(<RulesSection />)
@@ -37,16 +37,16 @@ describe('Tasks › New tasks, Rules and New lists', () => {
     for (const name of ['New lists sort by', 'New lists group by']) {
       expect(names).toContain(name)
     }
-    for (const name of ['Default status for new tasks', 'Set a next follow-up automatically', 'Follow-up interval', 'Remove note lines after converting']) {
+    for (const name of ['Default status for new tasks', 'Auto next follow-up', 'Follow-up interval', 'Remove converted lines']) {
       expect(names).not.toContain(name)
     }
   })
 })
 
 describe('NewTasksSection — follow-up', () => {
-  it('Set a next follow-up automatically, above the interval: on by default, its help says both uses; off is stored, on removes the row', async () => {
+  it('Auto next follow-up, above the interval: on by default, its help says both uses; off is stored, on removes the row', async () => {
     render(<NewTasksSection />)
-    const sw = screen.getByRole('switch', { name: 'Set a next follow-up automatically' })
+    const sw = screen.getByRole('switch', { name: 'Auto next follow-up' })
     expect(sw).toHaveAttribute('aria-checked', 'true')
     const interval = screen.getByRole('textbox', { name: 'Follow-up interval' })
     expect(sw.compareDocumentPosition(interval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -57,7 +57,7 @@ describe('NewTasksSection — follow-up', () => {
     expect((await db.settings.get('newTaskFollowup'))!.value).toBe('false')
     expect(sw).toHaveAttribute('aria-checked', 'false')
     // Off, the interval waits for the switch.
-    expect(screen.getByText(/^Used while Set a next follow-up automatically is on\./)).toBeInTheDocument()
+    expect(screen.getByText(/^Used while Auto next follow-up is on\./)).toBeInTheDocument()
     expect(screen.queryByText(/^How far ahead/)).toBeNull()
     fireEvent.click(sw)
     await waitFor(() => expect(useSettingsStore.getState().autoFollowup).toBe(true))
@@ -65,10 +65,10 @@ describe('NewTasksSection — follow-up', () => {
   })
 })
 
-describe('NewTasksSection — Remove note lines after converting', () => {
+describe('NewTasksSection — Remove converted lines', () => {
   it('is off by default; the switch saves it, stored only while on', async () => {
     render(<NewTasksSection />)
-    const sw = screen.getByRole('switch', { name: 'Remove note lines after converting' })
+    const sw = screen.getByRole('switch', { name: 'Remove converted lines' })
     expect(sw).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(sw)
     await waitFor(async () => expect((await db.settings.get('removeConvertedLines'))?.value).toBe('true'))

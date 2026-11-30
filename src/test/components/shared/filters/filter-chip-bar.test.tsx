@@ -115,7 +115,7 @@ describe('FilterChipBar — primitive', () => {
       expect(screen.queryByRole('button', { name: /^Focus filter/ })).toBeNull()
 
       openFilterPicker('Priority filter')
-      expect(screen.getByText('Urgent includes urgent by due date.')).toBeInTheDocument()
+      expect(priorityRow('Urgent')).toHaveAttribute('data-tooltip', 'Includes tasks urgent by their due date')
       expect(screen.getByRole('radio', { name: 'Is' })).toHaveAttribute('aria-checked', 'true')
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['No priority', 'Focus', 'Urgent', 'Important'])
       fireEvent.click(priorityRow('Focus'))

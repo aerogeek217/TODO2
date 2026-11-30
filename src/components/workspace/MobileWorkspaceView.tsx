@@ -559,13 +559,12 @@ export function MobileWorkspaceView({ layout: stored, status, onImportBackup }: 
         <div className={styles.emptyLayout} data-ws-area>
           <p className={styles.emptyLayoutTitle}>This layout is empty</p>
           <p className={styles.emptyHint}>{WIDER_SCREEN_HINT}</p>
-          <p className={styles.emptyHint}>Or choose a saved layout from the picker above.</p>
           {onImportBackup && todosEmpty && singleLayout && showEmptyBanner && (
             <div className={styles.emptyOnboarding} data-testid="empty-browser-banner">
               <span className={styles.emptyOnboardingText}>Starting fresh in this browser? Have a TODO2 backup file?</span>
               <div className={styles.emptyOnboardingActions}>
                 <button type="button" className={styles.onboardingPrimary} onClick={onImportBackup}>
-                  Import JSON backup…
+                  Import backup…
                 </button>
                 <button
                   type="button"

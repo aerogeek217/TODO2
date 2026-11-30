@@ -5,7 +5,7 @@ import { useTodoStore } from '../../../stores/todo-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { makeTodo } from '../../helpers'
 
-// Settings › Completed tasks › "Delete completed tasks…" is a modal like the
+// Settings › Completed tasks › "Delete…" is a modal like the
 // app's others (the shared dialog frame): focus moves in, Esc and a backdrop
 // press close it, focus goes back to the button. Before, Esc did nothing
 // (Settings ignores Esc while it is open) and focus stayed behind it.
@@ -16,7 +16,7 @@ function openCleanup() {
   const old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000)
   useTodoStore.setState({ todos: [makeTodo({ id: 1, isCompleted: true, completedAt: old })] })
   render(<CompletedTasksSection />)
-  const opener = screen.getByRole('button', { name: 'Delete completed tasks…' })
+  const opener = screen.getByRole('button', { name: 'Delete…' })
   opener.focus()
   fireEvent.click(opener)
   return { opener, dialog: screen.getByRole('dialog', { name: 'Delete completed tasks' }) }
@@ -42,7 +42,7 @@ describe('the Delete completed tasks dialog', () => {
 })
 
 describe('Offer to delete after', () => {
-  const retention = () => screen.getByRole('combobox', { name: 'Offer to delete completed tasks after' }) as HTMLSelectElement
+  const retention = () => screen.getByRole('combobox', { name: 'Offer cleanup after' }) as HTMLSelectElement
   const labels = () => Array.from(retention().options).map((o) => o.textContent)
 
   it('a stored value outside the choices (e.g. from an import) shows as an extra choice', () => {

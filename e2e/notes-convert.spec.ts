@@ -67,7 +67,6 @@ test.describe('notes → tasks', () => {
     await rows.nth(1).locator('[data-task-title]').dblclick()
     const title = page.getByRole('textbox', { name: /^New task…/ })
     await expect(title).toHaveValue('Ask for analytics access')
-    await expect(page.getByText('Nothing is saved until you create the tasks')).toBeVisible()
     await expect(page.getByLabel('Last follow-up')).toHaveCount(0)
     await title.fill('Ask for analytics access today')
     // Esc in the title only leaves the field; a second Esc closes the editor, not the preview.
@@ -715,11 +714,11 @@ test.describe('notes → tasks', () => {
     expect((await storedTodos(page)).map((t) => t.title)).toEqual(['Book the venue'])
   })
 
-  test('Settings’ Remove note lines after converting: the lines go, asking nothing; Ctrl+Z brings them back', async ({ page }) => {
+  test('Settings’ Remove converted lines: the lines go, asking nothing; Ctrl+Z brings them back', async ({ page }) => {
     const text = ['- first', '- second', 'plain'].join('\n')
     const editor = await writeNote(page, text)
     const settings = await openSettings(page, 'New tasks')
-    const setting = settings.getByRole('switch', { name: 'Remove note lines after converting' })
+    const setting = settings.getByRole('switch', { name: 'Remove converted lines' })
     await setting.click()
     await expect(setting).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { DatePendingNotContext, type PendingNot } from './date-pending-not'
+import { HelpTip } from '../HelpTip'
 import type { DateAnchor, DateFilters, DateRangeMatch } from '../../../models'
 import type { DateField } from '../../../models/app-view'
 import {
@@ -181,7 +182,6 @@ export function DateFilterPanel({ dates, initialField, onChange, variant = 'popo
   const negatable = isNegatableDateField(field)
   const not = negatable && (hasEnd ? range.not : pendingNot[field] === true)
   const noDateWords = optional ? NO_DATE_WORDS[field] : undefined
-  const rangeNote = field === 'completed' ? COMPLETED_NOTE : undefined
   const shortName = DATE_FIELD_LABELS_SHORT[field]
 
   const forgetHidden = (f: DateField) => setHidden((h) => {
@@ -348,6 +348,7 @@ export function DateFilterPanel({ dates, initialField, onChange, variant = 'popo
       <div className={styles.body} role="group" id={panelId} aria-labelledby={titleId}>
         <div className={styles.header}>
           <span className={styles.title} id={titleId}>{DATE_FIELD_LABELS[field]}</span>
+          {field === 'completed' && <HelpTip label={DATE_FIELD_LABELS[field]} text={COMPLETED_NOTE} />}
           {on && clause
             ? <span className={styles.words} data-tooltip={describeDateMatch(clause, field)}>{describeDateMatch(clause, field)}</span>
             : <span className={styles.off}>Not filtering</span>}
@@ -444,7 +445,6 @@ export function DateFilterPanel({ dates, initialField, onChange, variant = 'popo
                 {noDateLabel}
               </label>
             ))}
-            {rangeNote && <p className={styles.explain}>{rangeNote}</p>}
           </>
         ) : (
           <p className={styles.explain}>

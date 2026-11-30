@@ -151,7 +151,7 @@ describe('the Planner settings', () => {
     expect(within(dialog).getByRole('group', { name: 'Unplanned holds' })).toBeInTheDocument()
     expect(within(dialog).getByRole('radio', { name: 'Graphical' })).toHaveAttribute('aria-checked', 'true')
     expect(within(dialog).getByTestId('list-filter-chip')).toHaveTextContent('Focus')
-    expect(dialog).toHaveTextContent('An open task with no day and no plan that matches joins Unplanned. Empty, Unplanned stays empty.')
+    expect(dialog).toHaveTextContent('Open tasks with no day or plan that match.')
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(settings()).toBeNull()

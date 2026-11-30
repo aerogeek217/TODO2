@@ -68,12 +68,6 @@
   padding: 24px 16px;
 }
 
-.emptyHint {
-  margin: 0;
-  font-size: var(--font-size-meta);
-  color: var(--color-text-muted);
-}
-
 .emptyOnboarding {
   display: flex;
   flex-direction: column;

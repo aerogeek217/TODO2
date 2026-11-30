@@ -120,7 +120,7 @@ export function NotesConvertPreview({
         <span className={styles.countBadge}>{plural(rows.length, 'draft', 'drafts')}</span>
         <DialogCloseButton size={24} className={styles.closeBtn} onClick={onDismiss} />
       </div>
-      <p className={styles.subline}>{sourceName} · not saved yet · click a title to rename, double-click for every detail</p>
+      <p className={styles.subline} data-tooltip="Click a title to rename it, double-click for every detail">{sourceName} · not saved yet</p>
       <TaskRowGrid className={styles.list}>
         <ul className={styles.items} aria-label="Drafts">
           {rows.length === 0 && <li className={styles.empty}>No drafts left</li>}

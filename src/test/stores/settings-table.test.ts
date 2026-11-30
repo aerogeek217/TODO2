@@ -40,7 +40,7 @@ const CASES: Record<string, Case> = {
   staleCobwebs: { value: { staleCobwebs: false }, undo: 'No cobwebs on stale tasks', failure: 'Couldn’t save whether stale tasks show cobwebs.' },
   staleFade: { value: { staleFade: false }, undo: 'Don’t fade stale tasks', failure: 'Couldn’t save whether stale tasks are faded.' },
   showWidgetNames: { value: { showWidgetNames: true }, undo: 'Widget names shown', failure: 'Couldn’t save whether widgets show their names.' },
-  tallyMarks: { value: { tallyMarks: false }, undo: 'Tally of today’s tasks off', failure: 'Couldn’t save whether the top bar shows a tally of today’s tasks.' },
+  tallyMarks: { value: { tallyMarks: false }, undo: 'Today’s tally off', failure: 'Couldn’t save whether the top bar shows a tally of today’s tasks.' },
   backupFolderAuto: { value: { backupFolderAuto: false }, undo: 'Back up to the folder only when asked', failure: 'Couldn’t save whether the backup folder backs up automatically.' },
   backupFolderRetention: { value: { backupFolderRetention: 30 }, undo: 'Keep folder backups for 30 days', failure: 'Couldn’t save how many days of folder backups are kept.' },
   backupInterval: { value: { backupInterval: { count: 6, unit: 'h' } }, undo: 'Back up every 6 hours', failure: 'Couldn’t save how often to back up.' },

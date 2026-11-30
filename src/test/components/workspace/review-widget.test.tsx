@@ -131,7 +131,7 @@ describe('the Review widget: nothing to review', () => {
     renderAt('medium')
     const empty = screen.getByTestId('review-empty')
     expect(empty).toHaveTextContent('Pick who or what to review')
-    expect(empty).toHaveTextContent('Click the field, or type @person, #tag, !status or any filter. It is temporary and isn’t saved.')
+    expect(empty).toHaveTextContent('Type @person, #tag, !status or any filter.')
     expect(field()).toHaveAttribute('placeholder', 'Who or what to review…')
     expect(screen.queryByTestId('review-widget-progress')).toBeNull()
     fireEvent.click(within(empty).getByRole('button', { name: 'Pick' }))

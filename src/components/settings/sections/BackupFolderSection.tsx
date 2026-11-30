@@ -81,7 +81,7 @@ export function BackupFolderSection() {
             </>
           ) : (
             <button type="button" className={primary} onClick={() => { void handleChoose() }}>
-              Choose backup folder…
+              Choose folder…
             </button>
           )}
         </div>

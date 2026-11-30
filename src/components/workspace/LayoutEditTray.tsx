@@ -87,8 +87,12 @@ function MoveHint({ cellId }: { cellId: string }) {
   const tabs = useWorkspaceStore((s) => s.working?.cells.find((c) => c.id === cellId)?.tabs ?? NO_TABS)
   const name = useCardName({ tabs })
   return (
-    <span className={styles.hint} data-testid="layout-edit-move-hint">
-      Click a slot to move “{name}” there, a card to swap, or its tab bar to join it · Esc cancels
+    <span
+      className={styles.hint}
+      data-testid="layout-edit-move-hint"
+      data-tooltip={`Click a slot to move “${name}” there, a card to swap, or its tab bar to join it`}
+    >
+      Click where it goes · Esc cancels
     </span>
   )
 }

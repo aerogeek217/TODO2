@@ -159,7 +159,7 @@ Note lines convert to tasks three ways: the toolbar's **Convert**, Alt+T, or the
 - One line opens Quick Add on its text, **Details** handing off to the editor.
 - Two or more open a preview that shows drafts on task rows, edited in place. Nothing is stored until it is confirmed.
 - A draft checked off makes no task. Its line goes on confirm, in the one note edit that a Ctrl+Z undoes.
-- Settings › Tasks › New tasks' **Remove note lines after converting** (off by default) makes every converted line go that way too, asking nothing, instead of becoming `✓ <title>`.
+- Settings › Tasks › New tasks' **Remove converted lines** (off by default) makes every converted line go that way too, asking nothing, instead of becoming `✓ <title>`.
 - A draft's × leaves its line in the note.
 - The indented list lines under a bullet become its task's subtasks (plain titles).
 - Tab / ⇧Tab, or the toolbar's **Indent** / **Outdent**, indent list lines in every notes editor.

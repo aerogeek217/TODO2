@@ -421,7 +421,6 @@ function EditListPopover({ listDefinitionId, tabId, onClose }: SurfaceProps) {
       <ExpressionReportProvider value={model.reportExpression}>
         <div className={styles.body}>
           <ListEditorBody draft={model.def} saved={model.saved} onChange={model.onChange} variant="popover" nameRef={nameRef} copyFrom={model.copyFrom} />
-          <p className={styles.hint}>Changes show in the list right away. Save keeps them; Discard puts the list back.</p>
         </div>
       </ExpressionReportProvider>
       <Footer model={model} className={styles.footer} buttonClass={styles.footerButton} saveClass={styles.footerSave}>

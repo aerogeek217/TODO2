@@ -121,7 +121,7 @@ describe('a task’s notes convert to subtasks', () => {
     await waitFor(() => expect(checklist(id)).toEqual([['A thought', false], ['Finished', true]]))
   })
 
-  it('with Remove note lines after converting, the lines and their children go', async () => {
+  it('with Remove converted lines, the lines and their children go', async () => {
     useSettingsStore.setState({ removeConvertedLines: true })
     const { id } = await setup(NOTE)
     fireEvent.click(screen.getByRole('button', { name: /^Convert 2 bullet lines to subtasks/ }))

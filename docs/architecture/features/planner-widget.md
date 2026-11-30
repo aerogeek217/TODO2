@@ -128,7 +128,7 @@ Alone in its cell, the top line holds the **week load meter** (`planner/WeekLoad
 A click on it, or **Unplanned filter…** in the widget's ⋯, opens the **Planner settings** (`planner/PlannerSettings`, `role=dialog` `Planner settings`, hosted on the workspace page like the other widget editors, `planner-store.settingsTabId`). It opens beside the filter line, else the folded bar, else the widget.
 
 - Its title is `Planner`. **Unplanned holds** is the Number editor's filter field (`PredicateChips` stacked: Graphical / Expression, Reads as, Syntax…); an empty one reads `No filter — nothing joins`.
-- A muted line under it: `An open task with no day and no plan that matches joins Unplanned. Empty, Unplanned stays empty.`
+- A muted line under it: `Open tasks with no day or plan that match.`
 - Its foot is Cancel · Save (`EditorFooter`'s `discardLabel`).
 - It is a [widget editor](glance-widgets.md#the-widget-editors-save--discard): the Planner draws the filter as edited (`widget-preview-store`), Save writes it as one layout config update and one undo step (`Changed what counts as unplanned`), and leaving it with changes asks Save / Discard / Keep editing (`Save changes to the Planner?`).
 

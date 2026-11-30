@@ -310,7 +310,6 @@ function CalendarFull({ tab, faceRef }: { tab: CalendarTab; faceRef: (el: HTMLEl
                   Nothing {calendarTypesWords(dateTypes)}
                   {' '}{view === 'week' && rangeName === 'this week' ? rangeName : `in ${rangeName}`}
                 </div>
-                <div className={styles.emptyLine2}>Drag a task from a list onto a day to set its date.</div>
               </div>
             )}
           </div>

@@ -128,38 +128,32 @@ export function syncWarningCopy(w: SyncWarning): SyncWarningCopy {
     case 'error':
       return {
         title: 'Folder backup failed',
-        why: w.folderName
-          ? `The last backup to “${w.folderName}” did not complete.`
-          : 'The last backup to the selected folder did not complete.',
+        why: w.folderName ? `The last backup to “${w.folderName}” didn’t finish.` : 'The last folder backup didn’t finish.',
         flag: w.error,
-        body: 'Your tasks are safe in this browser. Try backing up again or pick another folder in Settings.',
       }
     case 'backup':
       return {
         title: 'Backup warning',
         why: w.message,
         body: w.message.startsWith('Backup snapshot ')
-          ? 'It was saved anyway — a partly restorable backup beats none.'
-          : 'Free up browser storage so the next one works, or delete old backups.',
+          ? 'It was saved anyway.'
+          : 'Free up storage or delete old backups.',
       }
     case 'backup-due':
       if (w.needsPermission) {
         return {
           title: 'Backup folder needs access',
-          why: `This browser needs permission to write backups to “${w.folderName ?? 'your folder'}”.`,
-          body: 'Grant write access to resume automatic one-way JSON backups.',
+          why: `Needs permission to write to “${w.folderName ?? 'your folder'}”.`,
         }
       }
       return {
         title: 'Time for a backup',
-        why: 'You have recent changes in this browser that haven’t been backed up off-browser.',
-        body: 'Export a JSON backup (or back up to your folder) so clearing browser site data cannot lose your work.',
+        why: 'Changes since your last backup.',
       }
     case 'purge':
       return {
         title: 'Old completed tasks',
         why: `${w.count} completed task${w.count === 1 ? ' is' : 's are'} older than ${w.retentionDays} days.`,
-        body: 'Nothing has been deleted yet. Review lets you export them to an archive file or delete them now.',
       }
   }
 }

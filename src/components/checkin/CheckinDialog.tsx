@@ -29,6 +29,7 @@ import { DialogFrame } from '../shared/Dialog'
 import { PredicateChips } from '../shared/filters/PredicateChips'
 import type { DateFilterHost } from '../shared/filters/DateFilterPanel'
 import { DialogCloseButton } from '../shared/DialogCloseButton'
+import { HelpTip } from '../shared/HelpTip'
 import { CopyIcon } from '../shared/icons'
 import { useTooltip } from '../shared/use-tooltip'
 import styles from './CheckinDialog.module.css'
@@ -230,7 +231,10 @@ function CheckinDialogPanel({ openedFor }: { openedFor: number[] }) {
           </section>
 
           <section className={styles.group} aria-labelledby={`${titleId}-filter`}>
-            <div id={`${titleId}-filter`} className={styles.groupLabel}>Which tasks · remembered for every check-in</div>
+            <div className={styles.groupLabelRow}>
+              <div id={`${titleId}-filter`} className={styles.groupLabel}>Which tasks</div>
+              <HelpTip label="Which tasks" text="Remembered for every check-in." />
+            </div>
             <div className={styles.filterLine} data-testid="checkin-filter">
               <PredicateChips
                 predicate={filter}

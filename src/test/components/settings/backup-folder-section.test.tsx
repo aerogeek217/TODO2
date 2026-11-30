@@ -47,10 +47,10 @@ describe('BackupFolderSection', () => {
     useBackupFolderStore.setState({ isSupported: false, isConnected: false })
     render(<BackupFolderSection />)
     expect(screen.getByText(/Needs Chrome or Edge on a computer/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Choose backup folder/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Choose folder/i })).toBeNull()
   })
 
-  it('with no folder chosen: Choose backup folder, and every setting already there', () => {
+  it('with no folder chosen: Choose folder, and every setting already there', () => {
     const chooseFolder = vi.fn().mockResolvedValue(true)
     useBackupFolderStore.setState({ isSupported: true, isConnected: false, chooseFolder })
     render(<BackupFolderSection />)
@@ -58,7 +58,7 @@ describe('BackupFolderSection', () => {
     expect(screen.getByRole('switch', { name: 'Back up automatically' })).toBeInTheDocument()
     expect(screen.getByRole('spinbutton', { name: 'Back up every' })).toBeInTheDocument()
     expect(screen.getByRole('spinbutton', { name: 'Keep the last (days)' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Choose backup folder…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
     expect(chooseFolder).toHaveBeenCalledTimes(1)
   })
 

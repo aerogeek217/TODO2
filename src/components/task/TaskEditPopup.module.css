@@ -458,20 +458,6 @@
   align-items: center;
 }
 
-.draftNote {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.footer > .draftNote {
-  flex-shrink: 1;
-}
-
 .footerKbd {
   margin-left: 4px;
   font-family: inherit;

@@ -134,7 +134,7 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   await pill.click()
   const popover = page.getByRole('dialog', { name: 'Backup warning' })
   await expect(popover).toContainText('No backup was taken before importing the file')
-  await expect(popover).toContainText('Free up browser storage so the next one works, or delete old backups.')
+  await expect(popover).toContainText('Free up storage or delete old backups.')
   await popover.getByRole('button', { name: 'Dismiss' }).click()
   await expect(popover).toBeHidden()
   await expect(pill).toHaveAttribute('data-state', 'local')

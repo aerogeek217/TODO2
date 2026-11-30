@@ -32,14 +32,14 @@ export function NewTasksSection() {
       </SettingRow>
       <FollowupIntervalSetting />
       <SettingRow
-        label="Remove note lines after converting"
+        label="Remove converted lines"
         help="A line made into a task goes from the note, without asking. Ctrl+Z in the note brings it back. Off: one converted line stays marked ✓, and converting several asks."
       >
         <button
           type="button"
           role="switch"
           aria-checked={removeConvertedLines}
-          aria-label="Remove note lines after converting"
+          aria-label="Remove converted lines"
           className={`${styles.switch} ${removeConvertedLines ? styles.switchOn : ''}`}
           onClick={() => void setRemoveConvertedLines(!removeConvertedLines)}
         />

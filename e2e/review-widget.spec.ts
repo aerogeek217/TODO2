@@ -90,7 +90,7 @@ test('added from the cell’s ⋯: nothing to review; a click lists who or what 
   await expect(w.getByTestId('review-by')).toHaveCount(0)
   const empty = w.getByTestId('review-empty')
   await expect(empty).toContainText('Pick who or what to review')
-  await expect(empty).toContainText('Click the field, or type @person, #tag, !status or any filter. It is temporary and isn’t saved.')
+  await expect(empty).toContainText('Type @person, #tag, !status or any filter.')
   const field = reviewField(page, tabId)
   await expect(field).toHaveAttribute('placeholder', 'Who or what to review…')
   await page.mouse.move(0, 0)
