@@ -129,3 +129,52 @@ describe('priorityRing', () => {
     expect(priorityRing({ focus: true, urgent: 'flag', important: true }, true)).toEqual({ kind: 'none', urgentDashed: false, focusGlow: false })
   })
 })
+
+describe('PriorityRing — an often delayed task’s dog-ear', () => {
+  function folded(marks: Partial<Marks>) {
+    const { container } = render(<PriorityRing summary={{ ...NONE, ...marks }} completed={false} size={18} dogEar />)
+    const svg = container.querySelector('svg')
+    const parts = Array.from(container.querySelectorAll<SVGElement>('[data-ring-part]'))
+    const flap = Array.from(container.querySelectorAll<SVGElement>('[data-dog-ear-flap]'))
+    return { svg, parts, flap }
+  }
+
+  it('a single ring folds its bottom-right corner 6.5px up each side, its flap filled faintly in its colour', () => {
+    const { svg, parts, flap } = folded({ urgent: 'flag' })
+    expect(svg).toHaveAttribute('data-dog-ear')
+    expect(parts).toHaveLength(1)
+    const [outline] = parts
+    expect(outline?.tagName.toLowerCase()).toBe('path')
+    // lo 1, hi 17, r 4: the right side runs down to the fold at 10.5, then across to (10.5, 17).
+    expect(outline?.getAttribute('d')).toContain('V10.5 L10.5 17')
+    expect(outline?.style.fill).toBe('var(--color-marker-urgent-fill)')
+    expect(flap[0]?.getAttribute('d')).toBe('M17 10.5 L10.5 10.5 L10.5 17 Z')
+    expect(flap[0]?.style.fill).toBe('var(--color-marker-urgent)')
+    expect(flap[0]?.style.fillOpacity).toBe('0.32')
+    expect(flap[1]?.style.stroke).toBe('var(--color-marker-urgent)')
+  })
+
+  it('a split ring: urgent runs through the fold, important starts where it ends, the flap urgent’s', () => {
+    const { parts, flap } = folded({ urgent: 'flag', important: true })
+    expect(parts.map((p) => p.getAttribute('data-ring-part'))).toEqual(['urgent', 'important'])
+    expect(parts[0]?.getAttribute('d')).toMatch(/V10\.5 L10\.5 17$/)
+    expect(parts[1]?.getAttribute('d')).toMatch(/^M10\.5 17 /)
+    expect(flap[0]?.style.fill).toBe('var(--color-marker-urgent)')
+  })
+
+  it('dashed: a whole number of dashes round the folded outline (shorter than the box’s), and the fold drawn whole', () => {
+    const { parts, flap } = folded({ urgent: 'date' })
+    const length = Number(parts[0]?.getAttribute('pathLength'))
+    expect(length % 3.5).toBeCloseTo(0)
+    // 57.1 less the cut corner (2 × 2.5 + 2π) plus the diagonal (6.5√2 ≈ 9.19) ≈ 55.0.
+    expect(Math.abs(length - 55)).toBeLessThan(1.75)
+    // The flap's edges and the solid fold: no dashes.
+    expect(flap).toHaveLength(3)
+    for (const f of flap) expect(f.getAttribute('stroke-dasharray')).toBeNull()
+  })
+
+  it('without a ring there is nothing to fold here (the row draws the plain box’s dog-ear)', () => {
+    expect(folded({}).svg).toBeNull()
+    expect(folded({ focus: true }).svg).toBeNull()
+  })
+})
