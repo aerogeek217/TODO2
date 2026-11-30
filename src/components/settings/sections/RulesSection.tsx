@@ -8,6 +8,7 @@ import {
   type UrgentDueWithinDays,
 } from '../../../utils/urgency'
 import { STALE_AFTER_MAX_DAYS, isStaleAfterDays } from '../../../utils/stale'
+import { OFTEN_DELAYED_AFTER_MAX, isOftenDelayedAfter } from '../../../utils/often-delayed'
 import { formatTabBadgeRange, parseTabBadgeRange, TAB_BADGE_CHOICES, tabBadgeRangeLabel } from '../../../utils/tab-badges'
 import type { TabBadgeRange } from '../../../models/list-definition'
 import { SettingRow } from './SettingRow'
@@ -40,8 +41,8 @@ function TabBadgeRangeSelect({ label, value, onChange }: { label: string; value:
 
 /**
  * Tasks › Rules: what things mean — when a due date makes a task urgent, when
- * an untouched task is stale, the tab badges' ranges and the first day of the
- * week. How a stale or priority task looks is Appearance › Task rows.
+ * an untouched task is stale, when a task is often delayed, the tab badges'
+ * ranges and the first day of the week. How a stale or priority task looks is Appearance › Task rows.
  */
 export function RulesSection() {
   const weekStartsOn = useSettingsStore((s) => s.weekStartsOn)
@@ -78,6 +79,7 @@ export function RulesSection() {
         </select>
       </SettingRow>
       <StaleAfterDaysSetting />
+      <OftenDelayedAfterSetting />
       <SettingRow
         label="Tab badges"
         help="A list's tab counts its open tasks due, and due for a follow-up, in these ranges. Edit list can change them for one list."
@@ -108,15 +110,21 @@ export function RulesSection() {
 }
 
 /**
- * "Stale after": the days without a change after which an open task is stale
- * (0 = never) — faded and cobwebbed per Appearance › Task rows. A whole
- * number, committed on Enter
- * / blur; anything else reverts. Each change is one undo step.
+ * A rule's count (0 = off): a whole number from 0 to `max`, committed on
+ * Enter / blur; anything else reverts. Esc reverts a changed draft. Each
+ * change is one undo step (the setter's).
  */
-function StaleAfterDaysSetting() {
-  const days = useSettingsStore((s) => s.staleAfterDays)
-  const setDays = useSettingsStore((s) => s.setStaleAfterDays)
-  const stored = String(days)
+function RuleCountSetting({ label, help, unit, value, max, isValid, onCommit }: {
+  label: string
+  help: string
+  /** The unit after the input: `[one, many]` (`['day', 'days']`); at 0 the many's, `(never)`. */
+  unit: readonly [string, string]
+  value: number
+  max: number
+  isValid: (n: number) => boolean
+  onCommit: (n: number) => void
+}) {
+  const stored = String(value)
   const [draft, setDraft] = useState(stored)
   const [syncedFrom, setSyncedFrom] = useState(stored)
   if (stored !== syncedFrom) {
@@ -124,7 +132,7 @@ function StaleAfterDaysSetting() {
     setDraft(stored)
   }
   const parsed = /^\d+$/.test(draft.trim()) ? Number(draft.trim()) : Number.NaN
-  const valid = isStaleAfterDays(parsed)
+  const valid = isValid(parsed)
 
   const commit = () => {
     if (!valid) {
@@ -132,19 +140,16 @@ function StaleAfterDaysSetting() {
       return
     }
     setDraft(String(parsed))
-    if (parsed !== days) void setDays(parsed)
+    if (parsed !== value) onCommit(parsed)
   }
 
   return (
-    <SettingRow
-      label="Stale after"
-      help="An open task nobody has changed for this many days is stale: Appearance › Task rows fades it and puts a cobweb in its checkbox. 0: nothing goes stale."
-    >
+    <SettingRow label={label} help={help}>
       <input
         type="number"
         inputMode="numeric"
         min={0}
-        max={STALE_AFTER_MAX_DAYS}
+        max={max}
         step={1}
         className={styles.input}
         value={draft}
@@ -160,12 +165,56 @@ function StaleAfterDaysSetting() {
             setDraft(stored)
           }
         }}
-        aria-label="Stale after (days)"
+        aria-label={`${label} (${unit[1]})`}
         aria-invalid={!valid}
         style={{ width: 64, textAlign: 'right' }}
         autoComplete="off"
       />
-      <span className={styles.muted}>{parsed === 0 ? 'days (never)' : parsed === 1 ? 'day' : 'days'}</span>
+      <span className={styles.muted}>{parsed === 0 ? `${unit[1]} (never)` : parsed === 1 ? unit[0] : unit[1]}</span>
     </SettingRow>
+  )
+}
+
+const DAYS = ['day', 'days'] as const
+const TIMES = ['time', 'times'] as const
+
+/**
+ * "Stale after": the days without a change after which an open task is stale
+ * (0 = never) — faded and cobwebbed per Appearance › Task rows.
+ */
+function StaleAfterDaysSetting() {
+  const days = useSettingsStore((s) => s.staleAfterDays)
+  const setDays = useSettingsStore((s) => s.setStaleAfterDays)
+  return (
+    <RuleCountSetting
+      label="Stale after"
+      help="An open task nobody has changed for this many days is stale: Appearance › Task rows fades it and puts a cobweb in its checkbox. 0: nothing goes stale."
+      unit={DAYS}
+      value={days}
+      max={STALE_AFTER_MAX_DAYS}
+      isValid={isStaleAfterDays}
+      onCommit={(n) => void setDays(n)}
+    />
+  )
+}
+
+/**
+ * "Often delayed after": the missed dates in a row after which an open task
+ * is often delayed (0 = never, at most 20) — dog-eared per Appearance › Task
+ * rows.
+ */
+function OftenDelayedAfterSetting() {
+  const after = useSettingsStore((s) => s.oftenDelayedAfter)
+  const setAfter = useSettingsStore((s) => s.setOftenDelayedAfter)
+  return (
+    <RuleCountSetting
+      label="Often delayed after"
+      help="An open task whose dates were missed this many times in a row is often delayed: Appearance › Task rows folds a corner of its checkbox. Doing it, or following up, on time starts the count again. 0: nothing is often delayed."
+      unit={TIMES}
+      value={after}
+      max={OFTEN_DELAYED_AFTER_MAX}
+      isValid={isOftenDelayedAfter}
+      onCommit={(n) => void setAfter(n)}
+    />
   )
 }
