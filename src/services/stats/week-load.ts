@@ -4,7 +4,7 @@ import { startOfDay } from '../../utils/date'
 import { daysUntil, type WeekStart } from '../../utils/effective-date'
 import { computeNextDueDate } from '../../utils/recurrence'
 import { WEEK_LOAD_PAST_WEEKS } from '../../utils/trend-window'
-import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskFields } from './task-history'
+import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type TaskFields } from './task-history'
 
 /**
  * The week load: how the dates that put tasks on each day — due, follow-up,
@@ -25,7 +25,9 @@ import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskFields } fro
  * **What became of it.** Done when, by D's end, the task was completed
  * (a repeating task's advance counts: a `deadline` event to exactly the
  * date its rule advances to that day), or — follow-up and planned — followed
- * up (a `followedUp` event), or — planned only — had a status update dated
+ * up (a `followedUp` event moving the last follow-up forward; one taken
+ * back by an undo counts as neither, `followedUpsOf`), or — planned only —
+ * had a status update dated
  * from the day it was planned for D (or D itself) through D. Otherwise,
  * scanning the changes after the landing: a done signal later → **late**;
  * the Planner day leaving D → **removed** when the date that put it there
@@ -127,7 +129,7 @@ interface WeekLoadInput {
 }
 
 /** The event types the week load replays. */
-const WEEK_LOAD_EVENT_TYPES: readonly TodoEventType[] = ['created', 'completed', 'reopened', 'deadline', 'followup', 'followedUp', 'planned']
+export const WEEK_LOAD_EVENT_TYPES: readonly TodoEventType[] = ['created', 'completed', 'reopened', 'deadline', 'followup', 'followedUp', 'planned']
 
 /** What became of a landing: a key of `WeekLoadCounts`. */
 export type WeekLoadOutcome = keyof WeekLoadCounts
@@ -178,7 +180,7 @@ function emptyCounts(): WeekLoadCounts {
 }
 
 /** A repeating task's advance: a `deadline` event to exactly the day its rule advances the old date to on the event's day. */
-function isRepeatAdvance(task: PersistedTodoItem, e: DatedEvent): boolean {
+function isRepeatAdvance(task: Pick<PersistedTodoItem, 'recurrenceRule'>, e: DatedEvent): boolean {
   if (e.type !== 'deadline' || !task.recurrenceRule) return false
   const from = dateOf(e.fromValue)
   const to = dateOf(e.toValue)
@@ -194,12 +196,51 @@ interface TaskTimeline {
   times: readonly number[]
   /** Completions, a repeating task's advances included. */
   completions: readonly number[]
-  followedUps: readonly number[]
+  /**
+   * The follow-ups (`followedUpsOf`): when each was recorded (`time`), and
+   * when it says it happened (`on`: the earlier of that and the date it set,
+   * so a status update dated back is a follow-up on its own day).
+   */
+  followedUps: readonly { time: number; on: number }[]
   /** `planned` events: when, and the day (from `origin`) they planned. */
   plans: readonly { time: number; day: number | null }[]
   /** Status updates' days (from `origin`). */
   statusDays: readonly number[]
 }
+
+/**
+ * The follow-ups a task's `followedUp` events record. One is a follow-up
+ * when it moves the last follow-up forward (from none, or to a later date):
+ * Mark followed up, a status update entered after the last follow-up, a
+ * redo. One that moves it back (to an earlier date, or to none) is not: it
+ * takes back the latest follow-up still standing that set the date it moves
+ * from — an undo, or the date edited back by hand — and the two are left out
+ * together, with the moments they were written (`undone`), so the replay
+ * reads past them as though neither happened.
+ */
+function followedUpsOf(events: readonly DatedEvent[]): { followedUps: { time: number; on: number }[]; undone: Set<number> } {
+  const standing: { time: number; on: number; value: string | number | null }[] = []
+  const undone = new Set<number>()
+  for (const e of events) {
+    if (e.type !== 'followedUp') continue
+    const from = dateOf(e.fromValue)
+    const to = dateOf(e.toValue)
+    if (to && (!from || to.getTime() > from.getTime())) {
+      standing.push({ time: e.time, on: Math.min(e.time, to.getTime()), value: e.toValue })
+      continue
+    }
+    let i = standing.length - 1
+    while (i >= 0 && standing[i]?.value !== e.fromValue) i--
+    const taken = standing[i]
+    if (!taken) continue
+    standing.splice(i, 1)
+    undone.add(taken.time).add(e.time)
+  }
+  return { followedUps: standing.map(({ time, on }) => ({ time, on })), undone }
+}
+
+/** The types a follow-up and its undo write (`todo-store.followUp`): the last and the next follow-up. */
+const FOLLOW_UP_TYPES: ReadonlySet<string> = new Set(['followedUp', 'followup'])
 
 function timelineOf(
   task: PersistedTodoItem,
@@ -209,14 +250,15 @@ function timelineOf(
   origin: Date,
 ): TaskTimeline {
   const completions: number[] = []
-  const followedUps: number[] = []
   const plans: { time: number; day: number | null }[] = []
   for (const e of events) {
     if (e.type === 'completed' || isRepeatAdvance(task, e)) completions.push(e.time)
-    else if (e.type === 'followedUp' && e.toValue != null) followedUps.push(e.time)
     else if (e.type === 'planned') plans.push({ time: e.time, day: daysUntil(dateOf(e.toValue), origin) })
   }
-  const times = new Set(events.map((e) => e.time))
+  const { followedUps, undone } = followedUpsOf(events)
+  // A follow-up taken back, and its taking back, are no moments of change (when nothing else was written then).
+  const otherWrites = new Set(events.filter((e) => !FOLLOW_UP_TYPES.has(e.type)).map((e) => e.time))
+  const times = new Set(events.filter((e) => !undone.has(e.time) || otherWrites.has(e.time)).map((e) => e.time))
   // Completed now with no completion logged after its last state event (an import, a gap): its own time.
   const lastState = events.filter((e) => e.type === 'created' || e.type === 'completed' || e.type === 'reopened').at(-1)
   if (task.isCompleted && lastState?.type !== 'completed') {
@@ -239,7 +281,12 @@ function timelineOf(
   }
 }
 
-/** What became of a landing on day `d` (see the module comment). `today` is `d === todayIndex`. */
+/**
+ * What became of a landing on day `d` (see the module comment), and when it
+ * settled (`at`): the done signal's time (a status update's: D's end), the
+ * change that moved or removed it, D's end when late; `null` while ahead.
+ * `today` is `d === todayIndex`.
+ */
 function outcomeOf(
   t: TaskTimeline,
   landing: { time: number; kind: WeekLoadKind },
@@ -248,34 +295,125 @@ function outcomeOf(
   mode: PlaceMode,
   origin: Date,
   today: boolean,
-): Outcome {
+): { outcome: Outcome; at: number | null } {
+  const late: { outcome: Outcome; at: number | null } = today ? { outcome: 'ahead', at: null } : { outcome: 'late', at: dayEnd }
   const { kind } = landing
-  const signals = kind === 'due' ? t.completions : [...t.completions, ...t.followedUps]
+  const signals = kind === 'due' ? t.completions : [...t.completions, ...t.followedUps.map((f) => f.time)]
   let from = landing.time
   if (kind === 'planned') {
     // From when the task was planned for this day, if the log says.
     const set = t.plans.filter((p) => p.day === d && p.time <= landing.time).at(-1)
     if (set) from = Math.min(from, set.time)
   }
-  if (signals.some((s) => s >= from && s < dayEnd)) return 'done'
+  let signal: number | null = null
+  for (const s of signals) if (s >= from && s < dayEnd && (signal == null || s < signal)) signal = s
+  if (signal != null) return { outcome: 'done', at: signal }
   if (kind === 'planned') {
     const fromDay = daysUntil(new Date(from), origin) ?? d
-    if (t.statusDays.some((s) => s >= fromDay && s <= d)) return 'done'
+    if (t.statusDays.some((s) => s >= fromDay && s <= d)) return { outcome: 'done', at: dayEnd }
   }
   let current = kind
   for (const time of t.times) {
     if (time <= landing.time) continue
-    if (signals.includes(time)) return today ? 'ahead' : 'late'
+    if (signals.includes(time)) return late
     const f = t.fieldsAt(time)
-    if (!f || f.state === 'done') return today ? 'ahead' : 'late'
+    if (!f || f.state === 'done') return late
     const placed = plannerDayOf(f, mode, origin)
     if (placed?.day === d) {
       current = placed.kind
       continue
     }
-    return kindDate(f, current) == null ? 'removed' : 'moved'
+    return { outcome: kindDate(f, current) == null ? 'removed' : 'moved', at: time }
   }
-  return today ? 'ahead' : 'late'
+  return late
+}
+
+/** The days the week load reads, in days from `origin` (this week's start, `WEEK_LOAD_PAST_WEEKS` weeks back). */
+export interface LandingFrame {
+  origin: Date
+  todayIndex: number
+  /** Every day of the week load's weeks, past and to come. */
+  dayCount: number
+  /** Each day's start (epoch ms), `dayCount + 1` of them (the last ends the last day). */
+  dayStarts: readonly number[]
+  /** The first day planned days place tasks (`planLogSince`'s day), and follow-ups (`historyLogSince`'s). */
+  planDay: number
+  historyDay: number
+  /** When the two logs began (now, while not stamped). */
+  planSince: Date
+  historySince: Date
+}
+
+/** The week load's frame at `now` (see {@link LandingFrame}). */
+export function landingFrame(now: Date, weekStartsOn: WeekStart, planLogSince: Date | null, historyLogSince: Date | null): LandingFrame {
+  const today = startOfDay(now)
+  const origin = addDays(weekStartOf(today, weekStartsOn), -7 * WEEK_LOAD_PAST_WEEKS)
+  const dayCount = (WEEK_LOAD_PAST_WEEKS + 1 + WEEK_LOAD_FUTURE_WEEKS) * 7
+  const planSince = planLogSince ?? now
+  const historySince = historyLogSince ?? now
+  return {
+    origin,
+    todayIndex: daysUntil(today, origin) ?? 0,
+    dayCount,
+    dayStarts: Array.from({ length: dayCount + 1 }, (_, i) => addDays(origin, i).getTime()),
+    planDay: daysUntil(planSince, origin) ?? 0,
+    historyDay: daysUntil(historySince, origin) ?? 0,
+    planSince,
+    historySince,
+  }
+}
+
+/** One day a task landed on, and what became of it. */
+interface Landing {
+  /** In days from the frame's origin. */
+  day: number
+  kind: WeekLoadKind
+  /** When it landed: the day's start, or the change during it that put the task there. */
+  time: number
+  outcome: WeekLoadOutcome
+  /** The done signal's time (a status update's: the day's end); the change that moved or removed it; the day's end when late; `null` while ahead. */
+  settledAt: number | null
+}
+
+const NO_ASSIGNMENTS = { personIds: [], tagIds: [] }
+
+/**
+ * Every day gone by, and today, that `task` landed on (see the module
+ * comment), oldest first, with its replayed history. `events` are the
+ * task's, from `eventsByTask` with `WEEK_LOAD_EVENT_TYPES` and the frame's
+ * origin.
+ */
+export function taskLandings(
+  task: PersistedTodoItem,
+  events: TaskEvents | undefined,
+  statusUpdates: readonly Pick<StatusUpdate, 'date'>[] | undefined,
+  frame: LandingFrame,
+): { landings: Landing[]; timeline: TaskTimeline } {
+  const { origin, dayStarts, todayIndex } = frame
+  const t = timelineOf(task, events?.all ?? [], statusUpdates, taskFieldReplayAt(task, events, NO_ASSIGNMENTS), origin)
+  const landings: Landing[] = []
+  for (let d = 0; d <= todayIndex && d < frame.dayCount; d++) {
+    const dayStart = dayStarts[d] ?? 0
+    const dayEnd = dayStarts[d + 1] ?? 0
+    const mode: PlaceMode = { planned: d >= frame.planDay, followup: d >= frame.historyDay }
+    let landing: { time: number; kind: WeekLoadKind } | null = null
+    const atStart = t.fieldsAt(dayStart - 1)
+    const startPlaced = atStart?.state === 'open' ? plannerDayOf(atStart, mode, origin) : null
+    if (startPlaced?.day === d) landing = { time: dayStart, kind: startPlaced.kind }
+    for (const time of t.times) {
+      if (landing) break
+      if (time < dayStart) continue
+      if (time >= dayEnd) break
+      const f = t.fieldsAt(time)
+      const placed = f?.state === 'open' ? plannerDayOf(f, mode, origin) : null
+      if (placed?.day === d) landing = { time, kind: placed.kind }
+    }
+    if (landing) {
+      const { outcome, at } = outcomeOf(t, landing, d, dayEnd, mode, origin, d === todayIndex)
+      landings.push({ day: d, kind: landing.kind, time: landing.time, outcome, settledAt: at })
+    }
+  }
+  return { landings, timeline: t }
 }
 
 /** The median of `values` (the mean of the middle two for an even count); 0 for none. */
@@ -288,16 +426,10 @@ function median(values: readonly number[]): number {
 
 /** The week load (see the module comment). */
 export function computeWeekLoad(input: WeekLoadInput): WeekLoad {
-  const { tasks, now } = input
-  const today = startOfDay(now)
-  const origin = addDays(weekStartOf(today, input.weekStartsOn), -7 * WEEK_LOAD_PAST_WEEKS)
-  const weekCount = WEEK_LOAD_PAST_WEEKS + 1 + WEEK_LOAD_FUTURE_WEEKS
-  const dayCount = weekCount * 7
-  const todayIndex = daysUntil(today, origin) ?? 0
-  const planSince = input.planLogSince ?? now
-  const historySince = input.historyLogSince ?? now
-  const planDay = daysUntil(planSince, origin) ?? 0
-  const historyDay = daysUntil(historySince, origin) ?? 0
+  const { tasks } = input
+  const frame = landingFrame(input.now, input.weekStartsOn, input.planLogSince, input.historyLogSince)
+  const { origin, dayCount, todayIndex, planDay, historyDay, planSince, historySince } = frame
+  const weekCount = dayCount / 7
 
   const counts: Record<WeekLoadKind, WeekLoadCounts>[] = Array.from({ length: dayCount }, () => ({
     due: emptyCounts(), followup: emptyCounts(), planned: emptyCounts(),
@@ -310,37 +442,17 @@ export function computeWeekLoad(input: WeekLoadInput): WeekLoad {
     if (c) c[kind][outcome] += 1
     ids[day]?.[kind][outcome].push(taskId)
   }
-  const dayStarts = Array.from({ length: dayCount + 1 }, (_, i) => addDays(origin, i).getTime())
   const completionDays: number[] = []
 
   const byTask = eventsByTask(input.events, new Set(tasks.map((t) => t.id)), WEEK_LOAD_EVENT_TYPES, origin)
-  const noAssignments = { personIds: [], tagIds: [] }
   for (const task of tasks) {
-    const events = byTask.get(task.id)
-    const t = timelineOf(task, events?.all ?? [], input.statusUpdates.get(task.id), taskFieldReplayAt(task, events, noAssignments), origin)
-    for (const c of t.completions) {
+    // Days gone by and today: replayed.
+    const { landings, timeline } = taskLandings(task, byTask.get(task.id), input.statusUpdates.get(task.id), frame)
+    for (const c of timeline.completions) {
       const day = daysUntil(new Date(c), origin)
       if (day != null) completionDays.push(day)
     }
-    // Days gone by and today: replayed.
-    for (let d = 0; d <= todayIndex && d < dayCount; d++) {
-      const dayStart = dayStarts[d] ?? 0
-      const dayEnd = dayStarts[d + 1] ?? 0
-      const mode: PlaceMode = { planned: d >= planDay, followup: d >= historyDay }
-      let landing: { time: number; kind: WeekLoadKind } | null = null
-      const atStart = t.fieldsAt(dayStart - 1)
-      const startPlaced = atStart?.state === 'open' ? plannerDayOf(atStart, mode, origin) : null
-      if (startPlaced?.day === d) landing = { time: dayStart, kind: startPlaced.kind }
-      for (const time of t.times) {
-        if (landing) break
-        if (time < dayStart) continue
-        if (time >= dayEnd) break
-        const f = t.fieldsAt(time)
-        const placed = f?.state === 'open' ? plannerDayOf(f, mode, origin) : null
-        if (placed?.day === d) landing = { time, kind: placed.kind }
-      }
-      if (landing) add(d, landing.kind, outcomeOf(t, landing, d, dayEnd, mode, origin, d === todayIndex), task.id)
-    }
+    for (const l of landings) add(l.day, l.kind, l.outcome, task.id)
     // Days to come: the task's dates now.
     if (!task.isCompleted) {
       const placed = plannerDayOf({ dueDate: task.dueDate ?? null, nextFollowupAt: task.nextFollowupAt ?? null, doDate: task.doDate ?? null }, ALL_DATES, origin)

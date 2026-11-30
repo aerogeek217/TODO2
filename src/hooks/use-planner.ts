@@ -120,9 +120,11 @@ function useUnplannedCompare(sort: PlannerUnplannedSort | undefined): ((a: Task,
  *
  * It also **reports Reset plan** for the tab (`planner-store.resets`, by
  * `windowKey`): the counts each scope would clear, over the view without
- * the lingering rows, and the action — so the top line's button and the
- * cell's ⋯ menu read them from the store instead of building the view again.
- * Written only when a count changes; removed when the widget unmounts.
+ * the lingering rows, and the action, with the Today and Delayed groups'
+ * sizes and the window's offset for the ⋯ menu's Review › — so the top
+ * line's button and the cell's ⋯ menu read them from the store instead of
+ * building the view again. Written only when a value changes; removed when
+ * the widget unmounts.
  */
 export function usePlanner(tab: PlannerTab, linger: boolean): PlannerData {
   const tabId = tab.id
@@ -150,7 +152,7 @@ export function usePlanner(tab: PlannerTab, linger: boolean): PlannerData {
     const before = [...dropped].flatMap((id) => leaving.get(id)?.before ?? [])
     return { view: plannerView([...screenTasks.filter((t) => !dropped.has(t.id)), ...before], options), kept: dropped, current: built }
   }, [screenTasks, today, offset, order, joins, unplannedCompare, leaving])
-  usePlannerResetReport(windowKey, current)
+  usePlannerResetReport(windowKey, offset, current)
 
   useEffect(() => { shownIdsRef.current = new Set(groupIds([view.today, ...view.days, view.delayed, view.unplanned])) })
   const keptTodos = useKeptTodos(kept, leaving)
@@ -165,21 +167,30 @@ export function usePlanner(tab: PlannerTab, linger: boolean): PlannerData {
 
 /**
  * Reports what Reset plan would do in `view` — the Planner as it is, no
- * lingering row — to `planner-store.resets[windowKey]`: its counts and the
- * week scope's name (a new report only when one of them changes) and its
- * action, which reads the view of the moment it is called. The report goes
- * when the widget unmounts.
+ * lingering row — to `planner-store.resets[windowKey]`: its counts, the
+ * week scope's name, the Today and Delayed groups' sizes and the window's
+ * `offset` (Review ›'s counts and filter; a new report only when one of
+ * them changes) and its action, which reads the view of the moment it is
+ * called. The report goes when the widget unmounts.
  */
-function usePlannerResetReport(windowKey: string, view: PlannerView<Task>): void {
+function usePlannerResetReport(windowKey: string, offset: number, view: PlannerView<Task>): void {
   const viewRef = useRef(view)
   useEffect(() => { viewRef.current = view })
   const counts = useMemo(() => plannerResetCounts(view), [view])
   const { week, today, delayed } = counts
+  const inToday = view.today.tasks.length
+  const inDelayed = view.delayed.tasks.length
   const weekLabel = plannerResetWeekLabel(view.window)
   useEffect(() => {
     const run = (scope: PlannerResetScope) => { void resetPlannerPlan(viewRef.current, scope) }
-    usePlannerStore.getState().setReset(windowKey, { counts: { week, today, delayed }, week: weekLabel, run })
-  }, [windowKey, week, today, delayed, weekLabel])
+    usePlannerStore.getState().setReset(windowKey, {
+      counts: { week, today, delayed },
+      groups: { today: inToday, delayed: inDelayed },
+      offset,
+      week: weekLabel,
+      run,
+    })
+  }, [windowKey, week, today, delayed, inToday, inDelayed, offset, weekLabel])
   useEffect(() => () => usePlannerStore.getState().setReset(windowKey, null), [windowKey])
 }
 

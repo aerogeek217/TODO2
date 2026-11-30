@@ -5,6 +5,7 @@ import { pickPredicate } from '../../data/predicate-shape'
 import { filterHistoryFields } from '../../services/stats/filter-history'
 import { numberOrderField } from '../../services/stats/number-count'
 import { useSettingsStore, currentFilterSettings } from '../../stores/settings-store'
+import { useOftenDelayedStore } from '../../stores/often-delayed-store'
 import { predicateToCriteria } from '../../utils/filter-criteria'
 import { expressionToClauses, expressionWords, parseExpression, printExpression, type ExpressionNames } from '../../utils/filter-expression'
 import { matchesFilter, type FilterSettings } from '../../utils/filter-match'
@@ -36,7 +37,7 @@ function errorOf(text: string): string {
   return r.error.message
 }
 
-const settings = (over: Partial<FilterSettings> = {}): FilterSettings => ({ urgentRange: 3, weekStartsOn: 1, staleAfterDays: 30, ...over })
+const settings = (over: Partial<FilterSettings> = {}): FilterSettings => ({ urgentRange: 3, weekStartsOn: 1, staleAfterDays: 30, oftenDelayedIds: new Set<number>(), ...over })
 
 /** Whether `todo` passes the typed filter under `s`. */
 function passes(text: string, todo: TodoItem, s: FilterSettings = settings()): boolean {
@@ -144,5 +145,55 @@ describe('stale and soon: what they keep', () => {
     expect(currentFilterSettings().staleAfterDays).toBe(14)
     await useSettingsStore.getState().setStaleAfterDays(0)
     expect(currentFilterSettings().staleAfterDays).toBe(0)
+  })
+})
+
+describe('often delayed', () => {
+  it('reads `often delayed` as its atom, only as the two words together', () => {
+    expect(tree('often delayed')).toEqual({ kind: 'oftenDelayed' })
+    expect(tree('Often Delayed')).toEqual({ kind: 'oftenDelayed' })
+    expect(tree('not often delayed and stale')).toEqual({ kind: 'and', items: [{ kind: 'not', item: { kind: 'oftenDelayed' } }, { kind: 'stale' }] })
+    // `often` alone, and "call often", stay text; so does `delayed`.
+    expect(tree('often')).toEqual({ kind: 'text', text: 'often' })
+    expect(tree('call often')).toEqual({ kind: 'text', text: 'call often' })
+    expect(tree('delayed')).toEqual({ kind: 'text', text: 'delayed' })
+    expect(tree('"often delayed"')).toEqual({ kind: 'text', text: 'often delayed' })
+  })
+
+  it('ends a text phrase, as a keyword does', () => {
+    expect(errorOf('budget often delayed')).toBe('Add and / or before “often”')
+  })
+
+  it('prints back as typed and reads back in words', () => {
+    for (const text of ['often delayed', 'often delayed and not stale', '"often delayed" or often delayed']) {
+      const t = tree(text)
+      expect(tree(printExpression(t, false, names)), text).toEqual(t)
+    }
+    expect(printExpression(tree('often delayed'), false, names)).toBe('often delayed')
+    expect(expressionWords(tree('often delayed')!, names).text).toBe('Often delayed')
+    expect(expressionToClauses(tree('often delayed'))).toBeNull()
+  })
+
+  it('a stored expression with it reads back', () => {
+    const stored = { ...emptyPredicate(), expression: { kind: 'oftenDelayed' } }
+    expect(pickPredicate(stored).predicate.expression).toEqual({ kind: 'oftenDelayed' })
+  })
+
+  it('a Number’s history reads today’s often delayed tasks on every day: approximate', () => {
+    const c = predicateToCriteria(withExpression(emptyPredicate(), tree('often delayed'), false))
+    expect([...filterHistoryFields(c)].sort()).toEqual(['delays', 'state'])
+  })
+
+  it('keeps the tasks in the settings’ often delayed set', () => {
+    const s = settings({ oftenDelayedIds: new Set([7]) })
+    expect(passes('often delayed', makeTodo({ id: 7 }), s)).toBe(true)
+    expect(passes('often delayed', makeTodo({ id: 8 }), s)).toBe(false)
+    expect(passes('not often delayed', makeTodo({ id: 8 }), s)).toBe(true)
+    expect(passes('often delayed', makeTodo({ id: 7 }))).toBe(false)
+  })
+
+  it('currentFilterSettings reads the often delayed store', () => {
+    useOftenDelayedStore.getState().publish(new Map([[4, { count: 3, since: day(-10) }]]))
+    expect([...currentFilterSettings().oftenDelayedIds]).toEqual([4])
   })
 })

@@ -79,6 +79,17 @@ describe('planner-store', () => {
     expect(win(plannerWindowKey(11, 'q')).offset).toBe(7)
   })
 
+  it('holds each drawn Planner’s report — Reset plan’s counts, Review ›’s group sizes and window offset — until it goes', () => {
+    const key = plannerWindowKey(1, 'p')
+    const report = { counts: { week: 4, today: 1, delayed: 2 }, groups: { today: 3, delayed: 2 }, offset: 7, week: 'Nov 27 – Dec 3', run: () => {} }
+    usePlannerStore.getState().setReset(key, report)
+    expect(usePlannerStore.getState().resets[key]).toBe(report)
+    expect(usePlannerStore.getState().resets[key]?.groups).toEqual({ today: 3, delayed: 2 })
+    expect(usePlannerStore.getState().resets[key]?.offset).toBe(7)
+    usePlannerStore.getState().setReset(key, null)
+    expect(usePlannerStore.getState().resets).toEqual({})
+  })
+
   it('is back at its start in the next test (the setup resets every store)', () => {
     expect(usePlannerStore.getState().windows).toEqual({})
   })

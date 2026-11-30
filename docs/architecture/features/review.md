@@ -37,20 +37,11 @@ Either way:
   - N is the open tasks it shows.
 - **A person or a tag**: the right-click menu's **Review with X** / **Review #tag tasks**, the person task dialog's **Review** and the palette's **Review With ›**. They send `@X` / `#tag`.
 - **The top bar's People filter** sends `@A or @B`.
-- **A Breakdown row's Review icon** sends the Breakdown's own filter AND the row (`breakdownRowTerm`):
-  - a person, tag or status;
-  - a people or tags row under picks on both the Breakdown and the top bar also gets `not` the ones every pick names, so the review keeps what the row counts;
-  - a priority group as the exclusive priority groups (`/urgent and /important and not /focus`, …);
-  - a due or age bucket as a day-offset range of the due or created date;
-  - the none row: Unassigned / No tags / No status / No priority / No due date.
-- **A Breakdown count column's count** sends the same, AND that column's filter.
+- **A Breakdown row's Review icon and a count column's count** send the Breakdown's own filter AND the row, and a count its column's filter too ([Charts](charts.md#rows) has the row terms and when the task dialog opens instead).
 - **The filtered-tasks panel's Review these N tasks** sends the top bar's chips and its text search as one expression.
 - **A Neglect map zone's Review** sends the zone in the words that read Settings, and always opens the popup review, even beside a layout's Review widget ([Task maps](task-maps.md#review-these)).
-
-Two Breakdown cases open the task dialog instead of a review:
-
-- A row no filter says. Every split's rows are expressible.
-- Every row and count of a Breakdown whose filter lets completed tasks through (Show completed, a Completed range), since a review takes open tasks only (`breakdownReviews`).
+- **The Planner's ⋯ menu › Review › Today / Delayed** sends what that group holds for the window as it shows ([Planner widget](planner-widget.md#menus)).
+- **The week load popover's often delayed line's Review** sends `often delayed` ([Week load](week-load.md#often-delayed)).
 
 See [Glance widgets](glance-widgets.md), [Lists](lists.md) and [Screen filter](screen-filter.md).
 
@@ -199,7 +190,7 @@ What it reviews is **a filter typed into its field** (`ReviewFilterField`).
 ### The list and picks
 
 - A click on the field lists people, tags and statuses under their headings, each with its open tasks under the widget's screen filter, the most counted first. So do a focus while it is empty, the empty state's **Pick** and the **▾** at the field's end (`Browse people, tags, statuses and sweeps`; a second press closes it).
-- In an empty field **Sweeps** come first, each with the open tasks it would queue (`REVIEW_SWEEPS`): **Forgotten** and **Slipping** as the Neglect map's Review sends them, **Needs attention** (`due soon or followup <= today`) and **No person**. A pick replaces the field with its filter, which reads Settings live ([Filters](filters.md#the-words-that-read-settings)).
+- In an empty field **Sweeps** come first, each with the open tasks it would queue (`REVIEW_SWEEPS`): **Forgotten** as the Neglect map's Review sends it, **Needs attention** (`due soon or followup <= today`), **Often delayed** (`often delayed`) and **No person**. A sweep with no tasks is not listed. Slipping is reviewed from the Neglect map only. A pick replaces the field with its filter, which reads Settings live ([Filters](filters.md#the-words-that-read-settings)).
 - Bare letters where a term may go match all three at once (no `@` first). ⏎ takes the first.
 - `@ # ! /` still open the expression popup.
 - The list comes from `services/review-field.reviewFieldAutocomplete` and is drawn by the shared `NlpPopup` with its `mixed` marks, counts and section headings.

@@ -31,6 +31,7 @@ function atomText(a: FilterAtom, names: ExpressionNames): string {
     case 'text': return quoteText(a.text)
     case 'date': return dateClauseWords(a.field, a.match)
     case 'stale': return 'stale'
+    case 'oftenDelayed': return 'often delayed'
     case 'soon': return `${DATE_WORD[a.field]} soon`
   }
 }

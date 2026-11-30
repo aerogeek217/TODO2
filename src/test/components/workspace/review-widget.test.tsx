@@ -9,6 +9,7 @@ import type { FilterExpr, Person, Status, Tag } from '../../../models'
 import type { ReviewTab } from '../../../models/workspace-layout'
 import { REVIEW_SWEEPS } from '../../../services/review'
 import { useListWidgetStore } from '../../../stores/list-widget-store'
+import { useOftenDelayedStore } from '../../../stores/often-delayed-store'
 import { usePersonStore } from '../../../stores/person-store'
 import { clearReviewSessions, reviewWidgetSession } from '../../../stores/review-session'
 import { useSettingsStore } from '../../../stores/settings-store'
@@ -153,13 +154,13 @@ describe('the Review widget: nothing to review', () => {
 })
 
 describe('the Review widget: its field', () => {
-  it('a click lists the sweeps, then people, tags and statuses under their headings, each with its open tasks, the most counted first', () => {
+  it('a click lists the sweeps with tasks, then people, tags and statuses under their headings, each with its open tasks, the most counted first', () => {
     renderAt('medium')
     fireEvent.click(field())
     const list = screen.getByRole('listbox')
     expect(list).toHaveTextContent(/^Sweeps.*People.*Tags.*Status/)
     expect(options()).toEqual([
-      'Forgotten0', 'Slipping0', 'Needs attention0', 'No person1',
+      'No person1',
       'AAisha3', 'BBen2', 'legal2', 'q42', 'Waiting2', 'Blocked1',
     ])
   })
@@ -760,7 +761,7 @@ describe('the Review widget: sweeps and the footer', () => {
     d.setDate(d.getDate() + n)
     return d
   }
-  /** Tasks in each sweep: 1 Forgotten, 2 Slipping (and needing attention), 3 and 4 needing attention, 3 and 6 with no person. */
+  /** Tasks in each sweep: 1 Forgotten, 2, 3 and 4 needing attention, 6 often delayed, 3 and 6 with no person. */
   const seedSweeps = () => act(() => {
     useSettingsStore.setState({ staleAfterDays: 30, urgentDueWithinDays: 3 })
     useTodoStore.setState({
@@ -774,6 +775,7 @@ describe('the Review widget: sweeps and the footer', () => {
       ],
     })
     usePersonStore.setState({ assignedPeopleMap: new Map([[1, [aisha]], [2, [aisha]], [4, [ben]], [5, [ben]]]) })
+    useOftenDelayedStore.getState().publish(new Map([[6, { count: 3, since: daysFromNow(-20) }]]))
   })
   const sweepCounts = () => Object.fromEntries([...document.querySelectorAll('[data-sweep]')].map((o) => [o.getAttribute('data-sweep'), o.textContent]))
 
@@ -781,10 +783,13 @@ describe('the Review widget: sweeps and the footer', () => {
     seedSweeps()
     renderAt('medium')
     fireEvent.click(field())
-    expect(sweepCounts()).toEqual({ forgotten: 'Forgotten1', slipping: 'Slipping1', attention: 'Needs attention3', unassigned: 'No person2' })
-    // Stale after off: nothing is stale, so nothing is Forgotten or Slipping.
+    expect(sweepCounts()).toEqual({ forgotten: 'Forgotten1', attention: 'Needs attention3', oftenDelayed: 'Often delayed1', unassigned: 'No person2' })
+    // Stale after off: nothing is stale, so nothing is Forgotten, and a sweep with no tasks isn't listed.
     act(() => useSettingsStore.setState({ staleAfterDays: 0 }))
-    expect(sweepCounts()).toMatchObject({ forgotten: 'Forgotten0', slipping: 'Slipping0', attention: 'Needs attention3' })
+    expect(sweepCounts()).toEqual({ attention: 'Needs attention3', oftenDelayed: 'Often delayed1', unassigned: 'No person2' })
+    // No task often delayed any more.
+    act(() => useOftenDelayedStore.getState().publish(new Map()))
+    expect(sweepCounts()).toEqual({ attention: 'Needs attention3', unassigned: 'No person2' })
     // A narrower due-soon range: task 4 (due in 2 days) is no longer soon.
     act(() => useSettingsStore.setState({ urgentDueWithinDays: 1 }))
     expect(sweepCounts()).toMatchObject({ attention: 'Needs attention2' })
@@ -794,11 +799,11 @@ describe('the Review widget: sweeps and the footer', () => {
     seedSweeps()
     renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
     fireEvent.click(field())
-    fireEvent.mouseDown(optionMatching(/Slipping/))
-    expect(field()).toHaveValue('(due soon or followup soon) and stale ')
-    expect(stored()).toEqual(REVIEW_SWEEPS.find((s) => s.id === 'slipping')?.filter)
+    fireEvent.mouseDown(optionMatching(/Often delayed/))
+    expect(field()).toHaveValue('often delayed ')
+    expect(stored()).toEqual(REVIEW_SWEEPS.find((s) => s.id === 'oftenDelayed')?.filter)
     expect(document.querySelector('[role="listbox"]')).toBeNull()
-    expect(rowIds()).toEqual(['2'])
+    expect(rowIds()).toEqual(['6'])
     // The Neglect map's Forgotten, as its Review sends it; Needs attention and No person in the field's words.
     for (const [name, text] of [
       [/Forgotten/, 'no due and no followup and planned none and stale '],

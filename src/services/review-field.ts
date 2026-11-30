@@ -107,13 +107,15 @@ function operatorPrefix(word: string): boolean {
 const countOf = (counts: ReviewFieldCounts, item: AutocompleteItem) => counts[item.kind].get(item.id) ?? 0
 
 /** The sweeps' icon colors: the Neglect map's zones. */
-const SWEEP_TONE: Partial<Record<ReviewSweepId, 'deadline' | 'followup'>> = { slipping: 'deadline', forgotten: 'followup' }
+const SWEEP_TONE: Partial<Record<ReviewSweepId, 'deadline' | 'followup'>> = { forgotten: 'followup' }
 
-/** The sweeps under their heading, in their own order, each with its open tasks. */
+/** The sweeps under their heading, in their own order, each with its open tasks; a sweep with none isn't listed. */
 function sweepRows(counts: ReviewFieldCounts): AutocompleteRow[] {
-  return REVIEW_SWEEPS.map((s) => {
+  return REVIEW_SWEEPS.flatMap((s): AutocompleteRow[] => {
+    const count = counts.sweep?.get(s.id) ?? 0
+    if (count === 0) return []
     const tone = SWEEP_TONE[s.id]
-    return { kind: 'sweep', id: s.id, label: s.label, count: counts.sweep?.get(s.id) ?? 0, section: 'Sweeps', ...(tone ? { tone } : {}) }
+    return [{ kind: 'sweep', id: s.id, label: s.label, count, section: 'Sweeps', ...(tone ? { tone } : {}) }]
   })
 }
 

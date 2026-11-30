@@ -36,7 +36,7 @@ The setters validate (an invalid value is ignored) and write through their entry
 
 Settings takes no Ctrl+Z, so a setting's undo step comes with the undo snackbar.
 
-- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
+- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setOftenDelayedDogEars`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setOftenDelayedAfter`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
 - **Without one:** `setColor(theme, key, value)`, `resetColor(theme, key)`, `resetColors(theme?)`, `setThemeMode`, `setCheckinTaskFilter`, `setShortcut(id, chord)`, `resetShortcut`, `resetAllShortcuts`, `setPurgePromptLastAt(at)` and `stampHistoryLogSince`.
 - `setDefaultStatusId` with `{ record: false }` records none: a status delete that clears the default status records its own.
 
@@ -67,6 +67,7 @@ Each is a store field. Its row has the field's name unless one is given.
 - `weekStartsOn`: 0 = Sunday, 1 = Monday. The default is 1.
 - `urgentDueWithinDays`: days ahead, `0` = today, `null` = off (`utils/urgency`). Stored `off` or the day count, 0–365; absent = 3. Its undo step reads `Due within 1 week makes a task urgent`.
 - `staleAfterDays`: 0–365, 0 = off, default 30 (`utils/stale`).
+- `oftenDelayedAfter`: the slips since its last success after which an open task is often delayed ([week load](week-load.md#often-delayed)): a whole number 0–20 as text, 0 = off; absent = 3 (`utils/often-delayed`). Its undo step reads `Tasks are often delayed after 4 delays`. Its control in Tasks › Rules sits under Stale after, a number of `times` (`times (never)` at 0). Both are `RulesSection`'s `RuleCountSetting`: Enter or blur commits a whole number in range, anything else reverts, Esc reverts a changed draft.
 
 ### Rows and lists
 
@@ -74,6 +75,7 @@ What each does to a row or a list is in [lists](lists.md).
 
 - `staleCobwebs`: Cobwebs on stale tasks. Stored `false` only while off; absent = on.
 - `staleFade`: Fade stale tasks, a stale row's `data-faded`. Stored `false` only while off; absent = on.
+- `oftenDelayedDogEars`: Dog-ears on often delayed tasks, the checkbox's folded corner: a switch in Appearance › Task rows under Cobwebs on stale tasks, whose ⓘ names the threshold (`Often delayed: 3 missed dates in a row (Tasks › Rules).`). Stored `false` only while off; absent = on.
 - `tallyMarks`: Today’s tally, the top bar's `TallyMarks`. Stored `false` only while off; absent = on.
 - `showWidgetNames`: Show widget names (Appearance › Theme), read by `WidgetNameLine`. Stored `true` only while on; absent = off.
 - `tabBadges`: its rows are `tabBadgeDue` and `tabBadgeFollowup`, both written in one transaction.
@@ -146,13 +148,13 @@ These drive [the purge notice](startup-and-data-replaces.md).
 
 ## Filter settings
 
-`currentFilterSettings()` returns `FilterSettings` (urgent range, week start, Stale after) as they are now. Memoized callers use `hooks/use-filter-settings`.
+`currentFilterSettings()` returns `FilterSettings` (urgent range, week start, Stale after, and the often delayed tasks' ids from `often-delayed-store`) as they are now. Memoized callers use `hooks/use-filter-settings`.
 
 ## Settings rows on import
 
 `ALL_SETTING_KEYS` is the allowlist ([import and export](import-and-export.md)).
 
-- A row's value is validated by its key, among them `urgentDueWithinDays`, `newListSort`, `newListSortDirection`, `newListGroup`, `purgePromptIntervalDays`, `purgePromptLastAt`, `historyLogSince` and `planLogSince`.
+- A row's value is validated by its key, among them `urgentDueWithinDays`, `oftenDelayedAfter` (0–20), `oftenDelayedDogEars` (`true` / `false`), `newListSort`, `newListSortDirection`, `newListGroup`, `purgePromptIntervalDays`, `purgePromptLastAt`, `historyLogSince` and `planLogSince`.
 - `checkinTaskFilter`: any text passes the check. Import keeps the parts that read (no people, completed off) and names the rest in a warning, `check-in filter (…)`.
 - `keyboardShortcuts`: any text passes the check. Import keeps only the bindings that read, pass the rules and don't clash, and names the rest in a warning.
 

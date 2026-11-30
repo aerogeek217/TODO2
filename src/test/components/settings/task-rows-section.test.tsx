@@ -71,6 +71,25 @@ describe('TaskRowsSection — cobwebs on stale tasks', () => {
   })
 })
 
+describe('TaskRowsSection — dog-ears on often delayed tasks', () => {
+  it('right after Cobwebs, on by default; off is saved as false and on removes the row', async () => {
+    render(<TaskRowsSection />)
+    const cobwebs = screen.getByRole('switch', { name: 'Cobwebs on stale tasks' })
+    const toggle = screen.getByRole('switch', { name: 'Dog-ears on often delayed tasks' })
+    expect(cobwebs.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(useSettingsStore.getState().oftenDelayedDogEars).toBe(false))
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await waitFor(async () => expect((await db.settings.get('oftenDelayedDogEars'))?.value).toBe('false'))
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(useSettingsStore.getState().oftenDelayedDogEars).toBe(true))
+    await waitFor(async () => expect(await db.settings.get('oftenDelayedDogEars')).toBeUndefined())
+  })
+})
+
 describe('TaskRowsSection — Priority cues', () => {
   it('each priority shows its checkbox mark as the rows draw it (D25 B): Focus the glow, Urgent / Important their rings', () => {
     render(<TaskRowsSection />)

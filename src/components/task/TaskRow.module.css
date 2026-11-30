@@ -133,6 +133,15 @@
   border-color: transparent;
 }
 
+/* So does an often delayed task's folded outline (`DogEar`), which lightens with the box on hover. */
+.checkWrap:has([data-dog-ear]) .checkbox:not(:checked) {
+  border-color: transparent;
+}
+
+.checkWrap:has(.checkbox:hover) [data-dog-ear] {
+  color: var(--color-text-secondary);
+}
+
 .checkbox:checked {
   background: var(--color-accent);
   border-color: var(--color-accent);

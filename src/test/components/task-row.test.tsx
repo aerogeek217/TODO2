@@ -9,6 +9,7 @@ import { useSettingsStore } from '../../stores/settings-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useTagStore } from '../../stores/tag-store'
 import { useStatusUpdateStore } from '../../stores/status-update-store'
+import { useOftenDelayedStore } from '../../stores/often-delayed-store'
 import { TaskRowColumnsContext } from '../../components/task/task-row-grid-context'
 import { createValueStore } from '../../utils/value-store'
 import { taskRowColumns } from '../../utils/task-row-columns'
@@ -273,6 +274,59 @@ describe('TaskRow', () => {
       fireEvent.pointerEnter(screen.getByText('Short'))
       act(() => { vi.advanceTimersByTime(400) })
       expect(screen.queryByRole('tooltip')).toBeNull()
+    })
+  })
+
+  describe('often delayed', () => {
+    const delayed = (count = 4) => useOftenDelayedStore.getState().publish(new Map([[1, { count, since: new Date(2026, 3, 3) }]]))
+    const wrap = (c: HTMLElement) => c.querySelector('[data-row-cell="checkbox"]')?.parentElement ?? null
+
+    it('a plain box folds its corner (DogEar), its checkbox says how often; a row not often delayed, none', () => {
+      const plain = render(<TaskRow todo={makeTodo({ id: 1 })} />)
+      expect(wrap(plain.container)?.querySelector('[data-dog-ear]')).toBeNull()
+      expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-description')
+      plain.unmount()
+      delayed()
+      const { container } = render(<TaskRow todo={makeTodo({ id: 1 })} />)
+      const ear = wrap(container)?.querySelector('[data-dog-ear]')
+      expect(ear?.tagName.toLowerCase()).toBe('svg')
+      expect(ear).not.toHaveAttribute('data-priority-ring')
+      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-description', 'Delayed 4 times since Apr 3')
+    })
+
+    it('a priority ring folds its own corner: no second outline', () => {
+      delayed()
+      const { container } = render(<TaskRow todo={makeTodo({ id: 1, urgent: true })} />)
+      const ears = wrap(container)?.querySelectorAll('[data-dog-ear]') ?? []
+      expect(ears).toHaveLength(1)
+      expect(ears[0]).toHaveAttribute('data-priority-ring', 'urgent')
+    })
+
+    it('a completed task, or with Dog-ears off, has none; with them off the words stay', () => {
+      delayed()
+      const done = render(<TaskRow todo={makeTodo({ id: 1, isCompleted: true })} />)
+      expect(wrap(done.container)?.querySelector('[data-dog-ear]')).toBeNull()
+      expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-description')
+      done.unmount()
+      useSettingsStore.setState({ oftenDelayedDogEars: false })
+      const off = render(<TaskRow todo={makeTodo({ id: 1 })} />)
+      expect(wrap(off.container)?.querySelector('[data-dog-ear]')).toBeNull()
+      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-description', 'Delayed 4 times since Apr 3')
+    })
+
+    it('beside a stale task’s cobweb', () => {
+      delayed()
+      const { container } = render(<TaskRow todo={makeTodo({ id: 1, modifiedAt: new Date(2026, 2, 1) })} />)
+      expect(wrap(container)?.querySelector('[data-cobweb]')).not.toBeNull()
+      expect(wrap(container)?.querySelector('[data-dog-ear]')).not.toBeNull()
+    })
+
+    it('the title tooltip opens even when the title fits, with the stale line, then the delayed one', () => {
+      delayed(1)
+      render(<TaskRow todo={makeTodo({ id: 1, title: 'Short', modifiedAt: new Date(2026, 2, 5, 14) })} />)
+      fireEvent.pointerEnter(screen.getByText('Short'))
+      act(() => { vi.advanceTimersByTime(400) })
+      expect(screen.getByRole('tooltip')).toHaveTextContent('ShortLast edited 42 days ago · Mar 5, 2026Delayed once since Apr 3')
     })
   })
 

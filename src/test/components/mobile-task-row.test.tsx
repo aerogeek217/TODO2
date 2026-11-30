@@ -7,6 +7,7 @@ import { useTagStore } from '../../stores/tag-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useStatusUpdateStore } from '../../stores/status-update-store'
+import { useOftenDelayedStore } from '../../stores/often-delayed-store'
 import { makeTodo, makePerson } from '../helpers'
 import { escapeRegExp } from '../helpers/escape-reg-exp'
 
@@ -117,6 +118,30 @@ describe('MobileTaskRow', () => {
       useSettingsStore.setState({ staleCobwebs: false })
       const off = render(<MobileTaskRow todo={makeTodo({ id: 1, modifiedAt: new Date(2026, 0, 1) })} />)
       expect(off.container.querySelector('[data-cobweb]')).toBeNull()
+    })
+
+    it('an often delayed task’s 20px box folds its corner, a ring its own; the title’s description says how often', () => {
+      const since = new Date()
+      since.setDate(since.getDate() - 10)
+      useOftenDelayedStore.getState().publish(new Map([[1, { count: 3, since }]]))
+      const plain = render(<MobileTaskRow todo={makeTodo({ id: 1, title: 'Plain' })} />)
+      const ear = plain.container.querySelector('[data-dog-ear]')
+      expect(ear).not.toHaveAttribute('data-priority-ring')
+      expect(ear).toHaveAttribute('viewBox', '0 0 20 20')
+      expect(screen.getByRole('button', { name: 'Plain' }).getAttribute('aria-description')).toMatch(/Delayed 3 times since /)
+      plain.unmount()
+      const ring = render(<MobileTaskRow todo={makeTodo({ id: 1, urgent: true })} />)
+      const ears = ring.container.querySelectorAll('[data-dog-ear]')
+      expect(ears).toHaveLength(1)
+      expect(ears[0]).toHaveAttribute('data-priority-ring', 'urgent')
+      ring.unmount()
+      useSettingsStore.setState({ oftenDelayedDogEars: false })
+      const off = render(<MobileTaskRow todo={makeTodo({ id: 1 })} />)
+      expect(off.container.querySelector('[data-dog-ear]')).toBeNull()
+      off.unmount()
+      useSettingsStore.setState({ oftenDelayedDogEars: true })
+      const done = render(<MobileTaskRow todo={makeTodo({ id: 1, isCompleted: true })} />)
+      expect(done.container.querySelector('[data-dog-ear]')).toBeNull()
     })
 
     it('a stale task fades only while Fade stale tasks is on', () => {

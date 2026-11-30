@@ -214,6 +214,7 @@ function atomChip(a: FilterAtom, names: ExpressionNames): { label: string; value
     case 'text': return { label: 'Text', value: `“${a.text}”` }
     case 'date': return { label: DATE_FIELD_LABELS_SHORT[a.field], value: describeDateMatch(a.match, a.field) }
     case 'stale': return { label: 'Modified', value: 'stale (Settings’ Stale after)' }
+    case 'oftenDelayed': return { label: 'History', value: 'often delayed' }
     case 'soon': return { label: DATE_FIELD_LABELS_SHORT[a.field], value: 'soon or late' }
   }
 }

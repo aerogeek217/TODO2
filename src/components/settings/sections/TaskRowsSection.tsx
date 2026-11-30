@@ -54,10 +54,18 @@ function staleWords(days: number): string {
     : `Stale: no change for ${days} ${days === 1 ? 'day' : 'days'} (Tasks › Rules).`
 }
 
+/** Which tasks are often delayed, in words, for the dog-ear's help (the threshold is Tasks › Rules). */
+function oftenDelayedWords(after: number): string {
+  return after === 0
+    ? 'Nothing is often delayed now: Tasks › Rules › Often delayed after is 0.'
+    : `Often delayed: ${after === 1 ? 'a missed date' : `${after} missed dates in a row`} (Tasks › Rules).`
+}
+
 /**
  * Appearance › Task rows: how a task's row looks — the default list zoom, how
  * dates read, what a priority adds, and how a stale task shows (its fade and
- * its cobweb; which tasks are stale is Tasks › Rules).
+ * its cobweb; which tasks are stale is Tasks › Rules) and an often delayed
+ * task's dog-ear.
  */
 export function TaskRowsSection() {
   const listZoom = useSettingsStore((s) => s.listZoom)
@@ -69,6 +77,9 @@ export function TaskRowsSection() {
   const setStaleFade = useSettingsStore((s) => s.setStaleFade)
   const staleCobwebs = useSettingsStore((s) => s.staleCobwebs)
   const setStaleCobwebs = useSettingsStore((s) => s.setStaleCobwebs)
+  const oftenDelayedAfter = useSettingsStore((s) => s.oftenDelayedAfter)
+  const dogEars = useSettingsStore((s) => s.oftenDelayedDogEars)
+  const setDogEars = useSettingsStore((s) => s.setOftenDelayedDogEars)
 
   return (
     <div className={styles.section}>
@@ -113,6 +124,9 @@ export function TaskRowsSection() {
       </SettingRow>
       <SettingRow label="Cobwebs on stale tasks" help="A stale task gathers a small cobweb in its checkbox.">
         <SettingSwitch label="Cobwebs on stale tasks" on={staleCobwebs} onFlip={() => void setStaleCobwebs(!staleCobwebs)} />
+      </SettingRow>
+      <SettingRow label="Dog-ears on often delayed tasks" help={`An often delayed task's checkbox gets a folded corner. ${oftenDelayedWords(oftenDelayedAfter)}`}>
+        <SettingSwitch label="Dog-ears on often delayed tasks" on={dogEars} onFlip={() => void setDogEars(!dogEars)} />
       </SettingRow>
     </div>
   )

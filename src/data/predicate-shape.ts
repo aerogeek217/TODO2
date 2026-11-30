@@ -405,6 +405,8 @@ function readExpressionNode(v: unknown, fixes: PredicateFix[], depth: number, bu
     }
     case 'stale':
       return { kind: 'stale' }
+    case 'oftenDelayed':
+      return { kind: 'oftenDelayed' }
     case 'soon':
       if (v.field !== 'deadline' && v.field !== 'followup') throw new BadExpression()
       return { kind: 'soon', field: v.field }

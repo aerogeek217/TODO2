@@ -126,7 +126,7 @@ test('dragging in a sorted list asks to switch to manual order', async ({ page }
     await expect(page.getByTestId('sorted-drop-hint')).toContainText('Sorted by name · drop to switch to manual')
   })
   const prompt = page.getByTestId('switch-to-manual')
-  await expect(prompt).toContainText('“Sorted” is sorted by name.')
+  await expect(prompt).toContainText('Manual order starts from what you see now.')
 
   // Cancel: nothing changes.
   await prompt.getByRole('button', { name: /Cancel/ }).click()

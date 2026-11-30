@@ -60,7 +60,7 @@ export interface DatedEvent {
 }
 
 /** One task's events, oldest first: all of them, its state events, its `deadline` events. */
-interface TaskEvents {
+export interface TaskEvents {
   all: readonly DatedEvent[]
   states: readonly DatedEvent[]
   deadlines: readonly DatedEvent[]

@@ -19,7 +19,7 @@ import { normalizeExpression } from './tree'
  * - Everything else is a word term: a date as its Graphical chip says it
  *   (`due within the next 7 days`, `last follow-up 7+ days ago`), a named
  *   period by its name (`completed this month`), `overdue`, `follow-up
- *   late`, `due soon`, `follow-up soon`, `stale`; text as `mentions
+ *   late`, `due soon`, `follow-up soon`, `stale`, `often delayed`; text as `mentions
  *   “invoice”`; the "none" choices (`unassigned`, `no tags`) and their
  *   "any" (`assigned`, `has a tag`).
  * - The top-level `and`'s terms are joined by ` · ` (a `not` term reads
@@ -166,6 +166,9 @@ class Reader {
         return
       case 'stale':
         this.push('word', 'stale')
+        return
+      case 'oftenDelayed':
+        this.push('word', 'often delayed')
         return
       case 'soon':
         this.push('word', e.field === 'deadline' ? 'due soon' : 'follow-up soon')

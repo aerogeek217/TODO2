@@ -140,8 +140,8 @@ A cell of tabs and the widget popup have no top line, so the same three are unde
 
 Both read what the drawn Planner reports, so no menu builds the view: it is built once per change, and a cell with no Planner reads nothing. The report is `planner-store.resets[key]`, under the [window](#the-window)'s key, set by `setReset(key, report | null)`:
 
-- It is `{ counts, week, run }`: how many tasks each scope would clear, the first scope's name (`This week`, or the shown range while the window is shifted) and the action. `run` resets the Planner as it shows when it is called.
-- `hooks/use-planner` writes it from the view it already holds, only when a count or the name changes, and removes it when the widget unmounts.
+- It is `{ counts, groups, offset, week, run }`: how many tasks each scope would clear, how many the Today and Delayed groups hold (the ⋯ menu's [Review ›](planner-widget.md#menus)), the window's offset from today, the first scope's name (`This week`, or the shown range while the window is shifted) and the action. `run` resets the Planner as it shows when it is called.
+- `hooks/use-planner` writes it from the view it already holds, no row lingering after its completion, only when one of its values changes, and removes it when the widget unmounts.
 - A Planner that isn't drawn (a tab behind another) offers none.
 
 ## Drops

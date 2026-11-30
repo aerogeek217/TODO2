@@ -26,7 +26,9 @@
  * status updates (a few per task, one added with a follow-up); 8 weeks of
  * finished work for the week load (due dates kept, done late, moved and
  * cleared; follow-ups followed up or missed; planned days kept, kept by a
- * status update or moved; `planLogSince` 8 weeks back); the global note; two layouts, each a
+ * status update or moved; `planLogSince` 8 weeks back); four open tasks
+ * whose dates kept slipping (three often delayed, one control followed up on
+ * time in between); the global note; two layouts, each a
  * table (D26) — Default (tall cells over a collapsed row, a fit row of
  * Numbers, a fixed strip of glance widgets) and Planning (a fit row of
  * Numbers across the top, lists — a tab at each zoom —, next week's
@@ -99,6 +101,13 @@ const HISTORY_DUE_TITLES = [
 ] as const
 const HISTORY_FOLLOWUP_TITLES = ['Chase the contract signature', 'Check in on the data export', 'Nudge finance about the PO'] as const
 const HISTORY_PLAN_TITLES = ['Draft the retro notes', 'Tidy the team wiki', 'Write up the incident review'] as const
+/** The open tasks whose dates kept slipping, and a control that was followed up on time in between (`dev-seed.test` pins which are often delayed). */
+export const OFTEN_DELAYED_TITLES = {
+  dueMoved: 'Renew the vendor insurance certificate',
+  followupMissed: 'Get sign-off on the Q1 hiring plan',
+  planMoved: 'Sort the conference receipts',
+  control: 'Confirm the offsite venue',
+} as const
 /** Weeks of history before this one (the week load's usual week reads 8). */
 const HISTORY_WEEKS = 8
 
@@ -909,6 +918,57 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
       }
     }
   }
+
+  // ── Often delayed: open tasks whose dates kept slipping (Settings' Often delayed after, 3 by default) ──
+  const delayedTask = (title: string, createdDay: number, fields: Partial<TodoRow>, history: (ev: (type: TodoEvent['type'], ts: number, from?: string | null, to?: string | null) => void) => void) => {
+    const id = todos.length + 1
+    const created = at(createdDay, 9).getTime()
+    let lastMs = created
+    const ev = (type: TodoEvent['type'], ts: number, from: string | null = null, to: string | null = null) => {
+      lastMs = Math.max(lastMs, ts)
+      events.push({ todoId: id, type, fromValue: from, toValue: to, timestamp: iso(ts) })
+    }
+    ev('created', created)
+    history(ev)
+    const row: TodoRow = {
+      id, uid: seededUid(uidRng), title, isCompleted: false, ...fields,
+      createdAt: iso(created), modifiedAt: iso(lastMs), sortOrder: id - 1,
+    }
+    todos.push(reorder(row, ['id', 'uid', 'title', 'isCompleted', 'dueDate', 'lastFollowupAt', 'nextFollowupAt', 'doDate', 'createdAt', 'modifiedAt', 'sortOrder']))
+  }
+  // Its due date moved on its own day three times: delayed 3 times.
+  delayedTask(OFTEN_DELAYED_TITLES.dueMoved, -25, { dueDate: iso(day(5)) }, (ev) => {
+    ev('deadline', at(-25, 9).getTime(), null, iso(day(-20)))
+    ev('deadline', at(-20, 11).getTime(), iso(day(-20)), iso(day(-15)))
+    ev('deadline', at(-15, 11).getTime(), iso(day(-15)), iso(day(-10)))
+    ev('deadline', at(-10, 11).getTime(), iso(day(-10)), iso(day(5)))
+  })
+  // Its follow-up missed three times, each moved on a couple of days later: delayed 3 times.
+  delayedTask(OFTEN_DELAYED_TITLES.followupMissed, -25, { nextFollowupAt: iso(day(3)) }, (ev) => {
+    ev('followup', at(-25, 9).getTime(), null, iso(day(-18)))
+    ev('followup', at(-16, 10).getTime(), iso(day(-18)), iso(day(-12)))
+    ev('followup', at(-10, 10).getTime(), iso(day(-12)), iso(day(-6)))
+    ev('followup', at(-4, 10).getTime(), iso(day(-6)), iso(day(3)))
+  })
+  // Its planned day moved on the day four times: delayed 4 times.
+  delayedTask(OFTEN_DELAYED_TITLES.planMoved, -25, { doDate: iso(day(2)) }, (ev) => {
+    ev('planned', at(-21, 17).getTime(), null, iso(day(-20)))
+    ev('planned', at(-20, 10).getTime(), iso(day(-20)), iso(day(-17)))
+    ev('planned', at(-17, 10).getTime(), iso(day(-17)), iso(day(-14)))
+    ev('planned', at(-14, 10).getTime(), iso(day(-14)), iso(day(-11)))
+    ev('planned', at(-11, 10).getTime(), iso(day(-11)), iso(day(2)))
+  })
+  // The control: three missed follow-ups, then one on time (the count starts again), then one more missed: not often delayed.
+  const onTimeMs = at(-8, 10).getTime()
+  delayedTask(OFTEN_DELAYED_TITLES.control, -25, { nextFollowupAt: iso(day(-1)), lastFollowupAt: iso(onTimeMs) }, (ev) => {
+    ev('followup', at(-25, 9).getTime(), null, iso(day(-20)))
+    ev('followup', at(-19, 10).getTime(), iso(day(-20)), iso(day(-16)))
+    ev('followup', at(-15, 10).getTime(), iso(day(-16)), iso(day(-12)))
+    ev('followup', at(-11, 10).getTime(), iso(day(-12)), iso(day(-8)))
+    // Followed up on its day: the last follow-up moves forward, and the next one is set for a week on.
+    ev('followedUp', onTimeMs, null, iso(onTimeMs))
+    ev('followup', onTimeMs, iso(day(-8)), iso(day(-1)))
+  })
 
   const idOf = (title: string): number => {
     const t = todos.find((r) => r.title === title)

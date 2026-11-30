@@ -43,14 +43,19 @@ export interface PlannerDragPreview {
 }
 
 /**
- * What **Reset plan** would do in a Planner as it shows now, reported by the
- * widget itself (`hooks/use-planner`, which already holds the view) for the
- * menus that offer it — its top line's button and its cell's ⋯ menu — so
- * neither builds the view again, and a cell with no Planner reads nothing.
+ * What **Reset plan** would do in a Planner as it shows now, and what its
+ * ⋯ menu's **Review ›** would review, reported by the widget itself
+ * (`hooks/use-planner`, which already holds the view) for the menus that
+ * offer them — its top line's button and its cell's ⋯ menu — so neither
+ * builds the view again, and a cell with no Planner reads nothing.
  */
 interface PlannerResetReport {
   /** How many tasks each scope would clear (`utils/planner.plannerResetCounts`). */
   counts: Record<PlannerResetScope, number>
+  /** How many tasks the Today and Delayed groups hold (no row lingering after its completion): Review ›'s counts. */
+  groups: { today: number; delayed: number }
+  /** The window's offset from today, days: what Review › Today's filter is built for (`services/review.plannerReviewFilter`). */
+  offset: number
   /** The week scope's name: `This week`, or — the window shifted — the days shown (`Nov 27 – Dec 3`). */
   week: string
   /** Clears the scope's plans in the Planner as it shows when called. */

@@ -441,7 +441,7 @@ test('one-way backup folder works from the offline file under its CSP without bl
       const root = await navigator.storage.getDirectory()
       const dir = await root.getDirectoryHandle(dirName, { create: true })
       for await (const [name, entry] of dir.entries()) {
-        if (entry.kind === 'file' && /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name)) {
+        if (entry.kind === 'file' && /^todo2-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}\.json$/.test(name)) {
           const text = await (await (await dir.getFileHandle(name)).getFile()).text()
           return (JSON.parse(text) as { todos: Array<{ title: string }> }).todos.map((t) => t.title).sort()
         }

@@ -91,6 +91,18 @@ A task untouched for Settings' `staleAfterDays` (default 30) is stale (Settings 
 - Its checkbox gathers a small cobweb in its top-left corner while **Cobwebs on stale tasks** is on (`task/Cobweb`, `staleCobwebs`): three spokes and two arcs spread evenly across the corner's 90°. Desktop and phone rows have it; Lines rows don't.
 - Both are on by default.
 
+### Often delayed tasks
+
+An open task delayed Settings' Often delayed after times since it was last done on time is often delayed (Settings › Tasks › Rules › Often delayed after; the rule is in [Week load](week-load.md#often-delayed)). Rows read it from `stores/often-delayed-store` (`hooks/use-often-delayed.useOftenDelayed`).
+
+- Its unchecked checkbox folds its bottom-right corner, a dog-ear, while Settings › Appearance › Task rows › **Dog-ears on often delayed tasks** is on (`oftenDelayedDogEars`, on by default). Desktop and phone rows have it; Lines rows and the review card don't.
+- **How it is drawn.** Nothing clips or masks the checkbox input, so its hit target stays whole.
+  - A plain box: the row's `checkWrap` hides the box's own border while a `[data-dog-ear]` shows, and `task/DogEar` draws the box's outline in SVG with the corner cut by the fold and a faint flap over the box, 6.5px up each side. It lightens with the box on hover.
+  - A priority ring draws its own fold (`PriorityRing`'s `dogEar`): the outline cut at the same corner, the flap in the ring's color. A split ring's flap is urgent's. On a dashed ring the fold is drawn solid.
+  - A Focus glow follows the fold: `PriorityRing` draws it in SVG round the folded edge (blurred, the box's inside masked out) instead of the rounded shadow span.
+- **The words**: `Delayed 4 times since Nov 3`. On desktop they are a line of the title's tooltip, which then always shows (after the stale line on a stale row), and the checkbox's accessible description, before the Planner's flag words. On the phone they join the row's description.
+- The words stay while the switch is off, as a stale row's do.
+
 ## The phone row
 
 **The phone row follows the same rule** (`task/MobileTaskRow`).

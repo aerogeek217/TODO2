@@ -11,14 +11,16 @@ import { useToday } from './use-today'
  * once per (range, day) through `trend-events-store`, and read again after
  * any event write (the store invalidates itself). `null` until the first read
  * lands; afterwards the last read stays on show while a re-read runs.
+ * `enabled: false` reads nothing and returns `null` (a caller with nothing
+ * to compute, as the often delayed host at Often delayed after 0).
  */
-export function useTrendEvents(range: EventsWindow): readonly TodoEvent[] | null {
+export function useTrendEvents(range: EventsWindow, enabled = true): readonly TodoEvent[] | null {
   const today = useToday()
   const weekStartsOn = useSettingsStore((s) => s.weekStartsOn)
   const key = trendEventsKey(range, today, weekStartsOn)
-  const entry = useTrendEventsStore((s) => s.entries.get(key))
+  const entry = useTrendEventsStore((s) => (enabled ? s.entries.get(key) : undefined))
 
-  const needsLoad = entry == null || (entry.stale && !entry.loading)
+  const needsLoad = enabled && (entry == null || (entry.stale && !entry.loading))
   useEffect(() => {
     if (needsLoad) void useTrendEventsStore.getState().load(range, today, weekStartsOn)
   }, [needsLoad, range, today, weekStartsOn])

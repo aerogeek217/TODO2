@@ -7,6 +7,7 @@ import { useStatusStore } from '../stores/status-store'
 import { useTodoStore } from '../stores/todo-store'
 import { admitsCompleted, criteriaToPredicate, predicateToCriteria } from '../utils/filter-criteria'
 import { normalizeExpression, wholeExpression } from '../utils/filter-expression'
+import { PLANNER_WINDOW_DAYS, plannerOffset } from '../utils/planner'
 import { applyRuntimeFilter } from './build-list'
 import { zoomTargetTab } from './list-zoom'
 import type { AgeBucket, BreakdownRow, DueBucket, PriorityGroupKey } from './stats/breakdown'
@@ -161,7 +162,7 @@ export function neglectZoneReviewFilter(zone: NeglectReviewZone, hiddenStatusIds
 // ── Sweeps ──────────────────────────────────────────────────────────────────
 
 /** The Review field's sweeps (its browse list's first section). */
-export type ReviewSweepId = 'forgotten' | 'slipping' | 'attention' | 'unassigned'
+export type ReviewSweepId = 'forgotten' | 'attention' | 'oftenDelayed' | 'unassigned'
 
 interface ReviewSweep {
   id: ReviewSweepId
@@ -176,22 +177,75 @@ const FOLLOWUP_BY_TODAY: FilterExpr = {
   match: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } },
 }
 
+/** The often delayed tasks' review: `often delayed` (the week load popover's Review, the Often delayed sweep). */
+export function oftenDelayedReviewFilter(): ReviewFilter {
+  return reviewFilterOf({ kind: 'oftenDelayed' })
+}
+
 /**
  * The sweeps the Review field's browse list starts with, in order, each a
- * whole filter the field shows as its expression. Forgotten and Slipping are
- * the Neglect map's zones as its Review buttons send them, so both follow
- * Settings (Stale after, the due-soon range) as they change:
+ * whole filter the field shows as its expression; the field lists only
+ * those with tasks. Forgotten is the Neglect map's zone as its Review
+ * button sends it; it and Often delayed follow Settings (Stale after, the
+ * due-soon range, Often delayed after) as they change:
  * - Forgotten: `no due and no followup and planned none and stale`;
- * - Slipping: `(due soon or followup soon) and stale`;
  * - Needs attention: `due soon or followup <= today`;
+ * - Often delayed: `often delayed`;
  * - No person: `no person`.
  */
 export const REVIEW_SWEEPS: readonly ReviewSweep[] = [
   { id: 'forgotten', label: 'Forgotten', filter: reviewFilterOf(allOf(NEGLECT_ZONE_TERMS.forgotten)) },
-  { id: 'slipping', label: 'Slipping', filter: reviewFilterOf(allOf(NEGLECT_ZONE_TERMS.slipping)) },
   { id: 'attention', label: 'Needs attention', filter: reviewFilterOf({ kind: 'or', items: [DUE_SOON, FOLLOWUP_BY_TODAY] }) },
+  { id: 'oftenDelayed', label: 'Often delayed', filter: oftenDelayedReviewFilter() },
   { id: 'unassigned', label: 'No person', filter: reviewFilterOf({ kind: 'person', id: 0 }) },
 ]
+
+// ── A Planner group ─────────────────────────────────────────────────────────
+
+/** `field` on a day from `start` through `end` days from today (null: open). */
+const offsetRange = (field: 'planned', start: number | null, end: number | null): FilterExpr => ({
+  kind: 'date',
+  field,
+  match: {
+    match: 'range',
+    start: start == null ? null : { kind: 'offset', days: start },
+    end: end == null ? null : { kind: 'offset', days: end },
+  },
+})
+
+/** `field <= today`. */
+const byToday = (field: 'deadline' | 'followup'): FilterExpr => ({
+  kind: 'date',
+  field,
+  match: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } },
+})
+
+/**
+ * A Planner group's review (the ⋯ menu's Review › Today / Delayed), as an
+ * expression that keeps what `utils/planner.plannerView` puts in the group
+ * for a window `offset` days on (a multiple of 7):
+ * - Delayed: `planned < today`;
+ * - Today: `planned = today`, or — not planned, or planned past the
+ *   window (`planned >= +{offset + 7}d`), where it sits on its natural day —
+ *   `due <= today or followup <= today`.
+ */
+export function plannerReviewFilter(group: 'today' | 'delayed', offset: number): ReviewFilter {
+  if (group === 'delayed') return reviewFilterOf(offsetRange('planned', null, -1))
+  const pastWindow = plannerOffset(offset) + PLANNER_WINDOW_DAYS
+  return reviewFilterOf({
+    kind: 'or',
+    items: [
+      offsetRange('planned', 0, 0),
+      {
+        kind: 'and',
+        items: [
+          { kind: 'or', items: [{ kind: 'date', field: 'planned', match: { match: 'unset' } }, offsetRange('planned', pastWindow, null)] },
+          { kind: 'or', items: [byToday('deadline'), byToday('followup')] },
+        ],
+      },
+    ],
+  })
+}
 
 // ── A Breakdown row ─────────────────────────────────────────────────────────
 

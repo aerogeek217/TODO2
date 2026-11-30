@@ -99,6 +99,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   ],
   'services/stats/filter-history.ts': ['filterHistory', 'filterHistoryFields', 'FilterHistoryOptions', 'HistoryExactFrom', 'ReplayedTask'],
   'services/stats/number-count.ts': ['numberOrderField'],
+  'services/stats/often-delayed.ts': ['taskDelays'],
   'services/stats/number-shapes.ts': ['oldestDate', 'percentOf', 'weekDaysGone'],
   'services/stats/trend.ts': ['TrendFilter'],
   'services/subtask-convert.ts': ['droppedFields', 'makeSubtaskPrompt'],

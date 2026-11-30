@@ -3,6 +3,7 @@ import type { TaskDialogPayload } from '../../../stores/task-dialog-payload'
 import { addDays } from '../../../utils/calendar-grid'
 import { formatDateWith } from '../../../utils/date'
 import { plannerDayLabel, plannerRangeLabel } from '../../../utils/planner'
+import { WEEK_LOAD_PAST_WEEKS } from '../../../utils/trend-window'
 
 /**
  * The week load's words and numbers as the meter and the popover show them
@@ -210,4 +211,26 @@ export function weekLoadDrill(day: WeekLoadDay, kind: WeekLoadKind, part: WeekLo
         .map(({ outcome, label }) => ({ key: outcome, label, todoIds: [...ids[outcome]] })),
     },
   }
+}
+
+/** The often delayed line's parts: `5 tasks` (emphasized), `often delayed`, `· last 8 weeks` (muted). */
+interface OftenDelayedWords {
+  count: string
+  words: string
+  reach: string
+}
+
+/**
+ * The popover's often delayed line for `n` tasks — every one, the screen
+ * filter not applied, as the week load counts: `5 tasks often delayed · last
+ * 8 weeks` (`1 task` for one), reaching back as far as the week load
+ * (`WEEK_LOAD_PAST_WEEKS`).
+ */
+export function oftenDelayedWords(n: number): OftenDelayedWords {
+  return { count: n === 1 ? '1 task' : `${n} tasks`, words: 'often delayed', reach: `· last ${WEEK_LOAD_PAST_WEEKS} weeks` }
+}
+
+/** The line's Review button's name: `Review the 5 often delayed tasks`, `Review the often delayed task`. */
+export function oftenDelayedReviewName(n: number): string {
+  return n === 1 ? 'Review the often delayed task' : `Review the ${n} often delayed tasks`
 }

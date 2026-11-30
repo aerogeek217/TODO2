@@ -54,7 +54,13 @@ The sort is per split. It is view state, saved at once: `{ sorts?: { [split]: { 
 - It shows while the row is hovered or holds the focus (opacity only, so nothing shifts), and always where there is no hover.
 - It is drawn wherever a Review jump is offered (`useEntityMenuOffers`): everywhere but in a dialog the task dialog can't show above.
 - Its Review button and a count column's count jump to the Review widget with those tasks as its filter: the open layout's Review widget, else the popup review ([Review](review.md)).
-- They open the tasks in the task dialog instead for a row no filter can say, and for every row of a Breakdown whose filter lets completed tasks through (`breakdownReviews`): a review takes open tasks only.
+- A row's Review sends the Breakdown's own filter AND the row's term (`services/review.breakdownRowTerm`), and a count its column's filter too:
+  - a person, tag or status;
+  - a people or tags row under picks on both the Breakdown and the top bar also gets `not` the ones every pick names, so the review keeps what the row counts;
+  - a priority group as the exclusive priority groups (`/urgent and /important and not /focus`, …);
+  - a due or age bucket as a day-offset range of the due or created date;
+  - the none row: Unassigned / No tags / No status / No priority / No due date.
+- They open the tasks in the task dialog instead for a row no filter can say (every split's rows are expressible), and for every row of a Breakdown whose filter lets completed tasks through (Show completed, a Completed range; `breakdownReviews`): a review takes open tasks only.
 - Where no Review is offered, a count's click opens its tasks in the task dialog too.
 
 ### Count columns

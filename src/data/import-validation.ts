@@ -12,6 +12,7 @@ import { parseFollowupInterval, parseQuickFollowupIntervals } from '../utils/fol
 import { parseUrgentDueWithinDays } from '../utils/urgency'
 import { formatShortcutOverrides, readShortcutOverrides } from '../utils/shortcut-bindings'
 import { parseStaleAfterDays } from '../utils/stale'
+import { parseOftenDelayedAfter } from '../utils/often-delayed'
 import { isRowDates } from '../utils/row-dates'
 import { parsePurgePromptIntervalDays } from '../utils/completed-at'
 import { parseBackupFolderRetention, parseBackupInterval } from '../utils/backup-folder-settings'
@@ -486,6 +487,14 @@ function checkSetting(v: unknown): CheckResult {
     return parseStaleAfterDays(v.value as string) !== undefined
       ? true
       : 'value (staleAfterDays must be a day count 0–365)'
+  }
+  if (v.key === SETTING_KEYS.oftenDelayedAfter) {
+    return parseOftenDelayedAfter(v.value as string) !== undefined
+      ? true
+      : 'value (oftenDelayedAfter must be a whole number 0–20)'
+  }
+  if (v.key === SETTING_KEYS.oftenDelayedDogEars) {
+    return v.value === 'true' || v.value === 'false' ? true : 'value (oftenDelayedDogEars must be true or false)'
   }
   if (v.key === SETTING_KEYS.removeConvertedLines) {
     return v.value === 'true' || v.value === 'false' ? true : 'value (removeConvertedLines must be true or false)'
