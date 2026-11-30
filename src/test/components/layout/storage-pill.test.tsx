@@ -101,7 +101,7 @@ describe('StoragePill component', () => {
   })
 
   it('healthy local popover displays storage details, export action, and settings link', () => {
-    useBackupStatusStore.setState({ storagePersisted: true, lastExportedAt: null, lastAutoBackupAt: null })
+    useBackupStatusStore.setState({ storagePersisted: true, lastExportedAt: null })
     useBackupFolderStore.setState({ isSupported: true, isConnected: false })
     render(<StoragePill />)
 
@@ -138,6 +138,8 @@ describe('StoragePill component', () => {
     fireEvent.click(pill)
     const popover = screen.getByTestId('storage-popover')
     expect(popover).toHaveTextContent('Folder backup · Automatic · every 1 day')
+    // Only the backup the user runs: the browser's own snapshots aren't listed.
+    expect(popover).not.toHaveTextContent(/in browser/i)
     fireEvent.click(within(popover).getByRole('button', { name: 'Back up now' }))
     expect(backupNow).toHaveBeenCalledTimes(1)
   })

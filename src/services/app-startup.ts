@@ -69,7 +69,6 @@ export async function runAppStartup({ onPurgeCheck, onStep }: AppStartupOptions 
   ])
   onPurgeCheck?.()
   const expiredUids = await expiredCompletedUids()
-  await useBackupStatusStore.getState().loadLastAutoBackupAt()
   backupScheduler.start()
   return { expiredUids }
 }

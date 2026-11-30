@@ -27,7 +27,6 @@ export function StoragePill() {
   const isBackingUp = useBackupFolderStore((s) => s.isBackingUp)
   const backupNow = useBackupFolderStore((s) => s.backupNow)
   const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
-  const lastAutoBackupAt = useBackupStatusStore((s) => s.lastAutoBackupAt)
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
   const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
   const interval = useSettingsStore((s) => s.backupInterval)
@@ -63,9 +62,6 @@ export function StoragePill() {
     : storagePersisted === false
       ? 'Browser-managed storage'
       : 'Storage status pending'
-  const autoBackupLine = lastAutoBackupAt
-    ? `Auto-backup in browser: ${formatRelativeTime(new Date(lastAutoBackupAt))}`
-    : 'Auto-backup in browser: not yet'
 
   const tone = warningTone(state.kind)
   const settingsTarget: SettingsTarget = isSupported ? 'backup-folder' : 'import-export'
@@ -105,7 +101,7 @@ export function StoragePill() {
             ? `Last folder backup: ${formatRelativeTime(new Date(lastFolderBackupAt))}`
             : 'No folder backup written yet.'}
         </p>
-        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
+        <p className={styles.line}>{persistenceLabel}</p>
         <div className={styles.actions}>
           <button
             type="button"
@@ -132,7 +128,7 @@ export function StoragePill() {
           Stored in this browser
         </div>
         <p className={styles.line}>{lastExportLine}</p>
-        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
+        <p className={styles.line}>{persistenceLabel}</p>
         <p className={styles.body}>
           Your tasks stay locally in this browser. Keep regular JSON exports (or set up a backup folder on desktop).
         </p>

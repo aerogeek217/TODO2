@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backupRepository } from '../../data/backup-repository'
 import { backupScheduler } from '../../data/backup-scheduler'
 import { db } from '../../data/database'
 import { SETTING_KEYS } from '../../data/setting-keys'
@@ -54,8 +53,6 @@ describe('runAppStartup', () => {
     }))
     const persistMock = vi.fn().mockResolvedValue(true)
     vi.stubGlobal('navigator', { ...navigator, storage: { persist: persistMock } })
-    const autoAt = new Date('2026-11-20T08:00:00.000Z')
-    vi.spyOn(backupRepository, 'newestSnapshotAt').mockResolvedValue(autoAt)
 
     const result = await runAppStartup({ onPurgeCheck })
 
@@ -63,7 +60,6 @@ describe('runAppStartup', () => {
     expect(useBackupStatusStore.getState()).toMatchObject({
       lastExportedAt: '2026-11-01T10:00:00.000Z',
       storagePersisted: true,
-      lastAutoBackupAt: autoAt.toISOString(),
     })
     expect(work.people).toHaveBeenCalledTimes(1)
     expect(work.statuses).toHaveBeenCalledTimes(1)

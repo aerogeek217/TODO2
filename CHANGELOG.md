@@ -24,6 +24,8 @@ History before 2026-11-19 is in the git log.
 
 - The storage indicator's folder backup heading reads as its mode and interval (for example "Folder backup ·
   Automatic · every 1 day") instead of naming the folder.
+- The storage indicator no longer lists the browser's own automatic snapshots, only the backups you make: the
+  folder's or the exported JSON. The snapshots still run and are in Settings → Backups.
 
 ## 2026-11-29, third deployment
 
