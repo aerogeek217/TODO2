@@ -105,10 +105,10 @@ export function PlannerRowTag({ tabId, todoId, tag, window }: { tabId: string; t
  * placeholders are: hover, focus within; desktop only): **Snooze** — the
  * next day — and, on a placed row, **Unplan** — its plan cleared; it reads
  * **Remove** when that takes the task out of the Planner (`leaves`:
- * `plannerClearLeaves`). A row in Unplanned has neither: nothing there is
- * planned, so it has **Today** — planned for today (Plan for day › Today in
- * its menu). Pressed from the keyboard, the focus follows the row to its
- * new place (`planner-focus`).
+ * `plannerClearLeaves`). A row in Delayed or Unplanned has **Today** in
+ * Snooze's place — planned for today (Plan for day › Today in its menu) —,
+ * a Delayed one Unplan beside it. Pressed from the keyboard, the focus
+ * follows the row to its new place (`planner-focus`).
  */
 export function PlannerRowActions({ tabId, todoId, placement, window, leaves = false }: {
   tabId: string
@@ -118,9 +118,20 @@ export function PlannerRowActions({ tabId, todoId, placement, window, leaves = f
   /** Clearing its plan takes the task out of the Planner. */
   leaves?: boolean
 }) {
-  if (placement.where === 'unplanned') {
-    return (
-      <span className={styles.rowActions} data-planner-actions="">
+  const snoozeTo = plannerDayWords(plannerSnoozeDay(placement, window.today), window.today)
+  return (
+    <span className={styles.rowActions} data-planner-actions="">
+      {placement.where === 'day' ? (
+        <button
+          type="button"
+          className={styles.rowAction}
+          data-row-cell="planner-snooze"
+          data-tooltip={`Plan for ${snoozeTo === 'Today' ? 'today' : snoozeTo}`}
+          onClick={rowClick((e) => moveRow(e.currentTarget, fromKeyboard(e), todoId, () => snoozePlannerTask(tabId, todoId, window)))}
+        >
+          Snooze
+        </button>
+      ) : (
         <button
           type="button"
           className={styles.rowAction}
@@ -130,21 +141,7 @@ export function PlannerRowActions({ tabId, todoId, placement, window, leaves = f
         >
           Today
         </button>
-      </span>
-    )
-  }
-  const snoozeTo = plannerDayWords(plannerSnoozeDay(placement, window.today), window.today)
-  return (
-    <span className={styles.rowActions} data-planner-actions="">
-      <button
-        type="button"
-        className={styles.rowAction}
-        data-row-cell="planner-snooze"
-        data-tooltip={`Plan for ${snoozeTo === 'Today' ? 'today' : snoozeTo}`}
-        onClick={rowClick((e) => moveRow(e.currentTarget, fromKeyboard(e), todoId, () => snoozePlannerTask(tabId, todoId, window)))}
-      >
-        Snooze
-      </button>
+      )}
       {placement.placed && (
         <button
           type="button"

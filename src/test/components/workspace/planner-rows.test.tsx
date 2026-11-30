@@ -379,14 +379,16 @@ describe('the date a plan falls after', () => {
 })
 
 describe('the hover buttons', () => {
-  it('Snooze on a row of a day and of Delayed, with Unplan on a placed one — Remove when clearing takes it out; Today alone in Unplanned', () => {
+  it('Snooze on a row of a day, Today on a Delayed one, with Unplan on a placed one — Remove when clearing takes it out; Today alone in Unplanned', () => {
     show()
     // There by its own date: nothing to unplan.
     for (const title of ['Due today', 'Monday deadline']) expect(actionsOf(title)).toEqual(['Snooze'])
     // Placed, and its own date keeps it in the Planner once cleared.
     for (const title of ['Past its due date', 'Past both dates', 'Past its follow-up']) expect(actionsOf(title)).toEqual(['Snooze', 'Unplan'])
     // Placed, with no date in the window and not in Focus: clearing takes it out.
-    for (const title of ['Planned for today', 'Monday plan', 'Missed plan']) expect(actionsOf(title)).toEqual(['Snooze', 'Remove'])
+    for (const title of ['Planned for today', 'Monday plan']) expect(actionsOf(title)).toEqual(['Snooze', 'Remove'])
+    // Delayed: Today in Snooze's place, and its plan to clear.
+    expect(actionsOf('Missed plan')).toEqual(['Today', 'Remove'])
     // In Unplanned: never placed, so only Today — no Clear or Remove there.
     expect(actionsOf('Someday focus')).toEqual(['Today'])
     expect(rowOf('Someday focus').querySelector('[data-row-cell="planner-clear"], [data-row-cell="planner-unplan"]')).toBeNull()
@@ -407,7 +409,7 @@ describe('the hover buttons', () => {
     expect(root().querySelector('[data-planner-actions]')).toBeNull()
   })
 
-  it('Snooze plans the row for the next day; Unplan clears its plan, Remove too, saying so — and none opens the task', () => {
+  it('Snooze plans the row for the next day, a Delayed row’s Today for today; Unplan clears its plan, Remove too, saying so — and none opens the task', () => {
     const { setPlan, update } = watch()
     show()
     const press = (title: string, name: string) => fireEvent.click(
@@ -418,9 +420,9 @@ describe('the hover buttons', () => {
     // From Mon 23 to Tue 24.
     press('Monday plan', 'Snooze')
     expect(setPlan).toHaveBeenLastCalledWith([4], { day: day(4) })
-    // A Delayed row: tomorrow.
-    press('Missed plan', 'Snooze')
-    expect(setPlan).toHaveBeenLastCalledWith([8], { day: day(1) })
+    // A Delayed row's Today: today.
+    press('Missed plan', 'Today')
+    expect(setPlan).toHaveBeenLastCalledWith([8], { day: day(0) })
     // Back to its due day: the plain plan write.
     press('Past its due date', 'Unplan')
     expect(setPlan).toHaveBeenLastCalledWith([5], null)
