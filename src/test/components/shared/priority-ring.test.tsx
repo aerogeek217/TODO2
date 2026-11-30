@@ -175,6 +175,29 @@ describe('PriorityRing — an often delayed task’s dog-ear', () => {
 
   it('without a ring there is nothing to fold here (the row draws the plain box’s dog-ear)', () => {
     expect(folded({}).svg).toBeNull()
-    expect(folded({ focus: true }).svg).toBeNull()
+    const focus = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={18} dogEar />)
+    expect(focus.container.querySelector('[data-priority-ring]')).toBeNull()
+  })
+
+  it('Focus’s glow follows the fold: drawn round the folded edge, the box’s inside masked out — no rounded box-shadow span', () => {
+    const edgeOf = (marks: Partial<Marks>) => {
+      const { container, unmount } = render(<PriorityRing summary={{ ...NONE, ...marks }} completed={false} size={18} dogEar />)
+      const glow = container.querySelector<SVGElement>('[data-focus-glow]')
+      expect(glow?.tagName.toLowerCase()).toBe('svg')
+      expect(glow).toHaveAttribute('data-folded')
+      expect(container.querySelector<HTMLElement>('span[data-focus-glow]')).toBeNull()
+      // The glow's shape and the mask's hole are the same folded edge.
+      const glowPath = glow?.querySelector('g[mask] path')?.getAttribute('d')
+      const hole = glow?.querySelector('mask path')?.getAttribute('d')
+      expect(glowPath).toBe(hole)
+      unmount()
+      return glowPath
+    }
+    // The fold's outer edge: the plain 1.5px border's (x + y = 29.06), a ring's 2px (x + y = 28.91).
+    expect(edgeOf({ focus: true })).toContain('H13A5 5 0 0 1 18 5V11.061L11.061 18H5')
+    expect(edgeOf({ focus: true, urgent: 'flag' })).toContain('V10.914L10.914 18')
+    // Unfolded, the glow stays the rounded box-shadow span.
+    const { container } = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={18} />)
+    expect(container.querySelector<HTMLElement>('span[data-focus-glow]')?.style.boxShadow).toBe('0 0 4px 1px var(--color-marker-focus-glow)')
   })
 })
