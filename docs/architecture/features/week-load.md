@@ -22,7 +22,7 @@ The result holds 15 weeks, 8 back to 6 ahead, this week at offset 0. Each week h
 On a day gone by, a landing is **done** when, by the end of D:
 
 - **due**: the task was completed (a repeating task's advance counts: a `deadline` event to exactly the date its rule advances to that day);
-- **follow-up**: the task was followed up (a `followedUp` event) or completed — a follow-up moved by Mark followed up is followed up, not moved;
+- **follow-up**: the task was followed up (a `followedUp` event that moves the last follow-up forward; an undo writes the earlier date back and is no follow-up) or completed — a follow-up moved by Mark followed up is followed up, not moved;
 - **planned**: the task was completed, followed up, or got a status update dated from the day it was planned for D through D.
 
 Otherwise it **slipped**. It was **late** if the date was still on D when D ended (completed later, or still open), **moved** if its Planner day changed to another day, or **removed** if the date was cleared and nothing else put it on D.
@@ -113,8 +113,8 @@ An open task is **often delayed** when it has Settings' **Often delayed after** 
 - **A slip** is a landing that slipped: late, moved or removed, at the moment it settled (a move or removal at that change, a late landing at its day's end). A date moved before its day never lands, so it is no slip. A task left overdue lands once, so it counts once. Today, a move or removal counts at once; a landing still on today is ahead, not a slip.
 - **A success** resets the count to zero:
   - a landing done, as the chart counts it (completed, followed up, or for a planned day a status update by the day's end);
-  - a follow-up (a `followedUp` event) made on or before the next follow-up date it answered, or with none set. An early one counts; a late one does not;
-  - a completion, or a repeating task's round, on or before the due date it had, or with none.
+  - a follow-up made on or before the next follow-up date it answered, or with none set. An early one counts; a late one does not. Only a `followedUp` event that moves the last follow-up forward is a follow-up: undoing one writes the earlier date back and is not. A follow-up entered late but dated earlier (a status update dated on a past day) is judged on the day it says it happened, not on the moment it was entered;
+  - a completion, or a repeating task's round, on or before the due date it had, or with none. A completion reopened the same day is not a success.
 - **A tie** between a slip and a success at the same moment goes to the success.
 - **The count** is the slips after the last success. `since` is the earliest day among them that a counted slip's date was on. A row reads them as `Delayed 4 times since Nov 3`, with the year when it isn't this one (`utils/often-delayed.oftenDelayedLine`).
 - **The logs' limits** hold: before `planLogSince` planned days place no task, and before `historyLogSince` follow-ups place none and there are no `followedUp` events to succeed with.
@@ -123,8 +123,9 @@ Where a date lands sets what can slip:
 
 - While a due date sits overdue, it is the task's Planner day, so later follow-up dates never land and cannot slip. An on-time follow-up still resets the count.
 - A planned day outranks the due date: a planned task's due date passing does not land.
+- Moving a repeating task's due date forward by exactly its interval reads as a completed round: the week load cannot tell skipping a round from doing it, so it counts as done and resets the count.
 
-**Computed once.** `hooks/use-often-delayed.useOftenDelayedSync` runs in `OftenDelayedHost`, on the workspace page beside `WeekLoadHost`, on desktop and the phone. It reads what `useWeekLoad` reads (the `week-load` events window is the same cache entry, so one read serves both) plus the threshold, and publishes to `stores/often-delayed-store`: `byId` (count and `since`) for the rows, `ids` for the filter word `often delayed`. A task whose count and `since` are unchanged keeps its object and an unchanged set keeps its `ids`, so rows and filters re-render only on a change. A new day recomputes. While the threshold is `0` it reads no events and publishes an empty result.
+**Computed once.** `hooks/use-often-delayed.useOftenDelayedSync` runs in `OftenDelayedHost`, mounted once for the app, on desktop and the phone. It reads what `useWeekLoad` reads (the `week-load` events window is the same cache entry, so one read serves both) plus the threshold, and publishes to `stores/often-delayed-store`: `byId` (count and `since`) for the rows, `ids` for the filter word `often delayed`. A task whose count and `since` are unchanged keeps its object and an unchanged set keeps its `ids`, so rows and filters re-render only on a change. A new day recomputes. While the threshold is `0` it reads no events and publishes an empty result.
 
 Where it shows:
 
