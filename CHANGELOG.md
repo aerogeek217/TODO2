@@ -37,6 +37,11 @@ History before 2026-11-19 is in the git log.
 - The Review field's sweeps are **Forgotten**, **Needs attention**, **Often delayed** and **No person**. Slipping
   stays on the Neglect map, and a sweep with no tasks is hidden.
 
+### Fixed
+
+- The week load no longer counts a follow-up you undid as done, and no longer shows that undo as a moved follow-up
+  date.
+
 ## 2026-11-30
 
 ### Changed
