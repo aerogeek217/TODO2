@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-29, second deployment
+
 ### Added
 
 - **Back up every** (Settings › Database › Backup folder; on a phone, Import / Export): how often a backup is due, in
