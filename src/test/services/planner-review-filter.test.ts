@@ -34,7 +34,7 @@ function grid(): PersistedTodoItem[] {
   tasks.push(makeTodo({ id: ++id, dueDate: at(0), doDate: at(-1), isCompleted: true, completedAt: at(-1) }))
   tasks.push(makeTodo({ id: ++id, doDate: at(0), isCompleted: true, completedAt: at(0) }))
   tasks.push(makeTodo({ id: ++id, focus: true }))
-  tasks.push(makeTodo({ id: ++id, focus: true, doDate: at(30) }))
+  tasks.push(makeTodo({ id: id + 1, focus: true, doDate: at(30) }))
   return tasks
 }
 
