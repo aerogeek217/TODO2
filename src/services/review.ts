@@ -4,6 +4,7 @@ import { currentScreenFilter } from '../stores/screen-filter'
 import { listAsShownNow } from '../stores/list-draft-store'
 import { useListWidgetStore, type ReviewFilter, type ShownListSection } from '../stores/list-widget-store'
 import { useStatusStore } from '../stores/status-store'
+import type { TaskDialogPayload } from '../stores/task-dialog-payload'
 import { useTodoStore } from '../stores/todo-store'
 import { admitsCompleted, criteriaToPredicate, predicateToCriteria } from '../utils/filter-criteria'
 import { normalizeExpression, wholeExpression } from '../utils/filter-expression'
@@ -120,6 +121,32 @@ export function reviewTargetTabId(): string | null {
 /** The filtered-tasks panel's review: the top bar's chips, its text search and the expression typed beside them, as one expression (none while the filter is paused). */
 export function screenReviewFilter(): ReviewFilter {
   return reviewFilterOf(wholeExpression(criteriaToPredicate(currentScreenFilter())))
+}
+
+// ── The task dialog ─────────────────────────────────────────────────────────
+
+/** A review of exactly `ids` (open ones), named `name` (the task dialog's title): no filter says what it lists. */
+export function givenTasksReviewFilter(ids: readonly number[], name: string): ReviewFilter {
+  return { ...reviewFilterOf(null), tasks: { ids: [...ids], name } }
+}
+
+/** What the Review field and the small face say for a review of given tasks: `Tasks from “Late · Tue”`. */
+export function givenTasksWords(name: string): string {
+  return `Tasks from “${name}”`
+}
+
+/**
+ * The task dialog's Review these N tasks: the screen filter's tasks as the
+ * screen filter, a person's as `@Name`, a tag's (any other predicate) as
+ * that filter, and given tasks — a Number, a chart's row, a week load day,
+ * the often delayed tasks — as exactly the open tasks it lists (`listed`).
+ */
+export function taskDialogReviewFilter(payload: TaskDialogPayload, listed: readonly number[]): ReviewFilter {
+  const { source } = payload
+  if (source.kind === 'screen') return screenReviewFilter()
+  if (payload.personId != null) return personReviewFilter({ id: payload.personId })
+  if (source.kind === 'predicate') return reviewFilterOf(wholeExpression(source.predicate))
+  return givenTasksReviewFilter(listed, payload.title)
 }
 
 // ── A Neglect map zone ──────────────────────────────────────────────────────

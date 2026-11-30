@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, act, fireEvent, within } from '@testing-library/react'
 import { TaskDialog } from '../../../components/overlays/TaskDialog'
 import { personTaskDialog, screenTaskDialog } from '../../../services/task-dialog'
+import { REVIEW_POPUP_TAB_ID } from '../../../models/review'
 import { createTab } from '../../../models/workspace-layout'
+import { givenTasksReviewFilter } from '../../../services/review'
 import { useFilterStore } from '../../../stores/filter-store'
 import { useListWidgetStore } from '../../../stores/list-widget-store'
 import type { TaskDialogPayload } from '../../../stores/task-dialog-payload'
@@ -174,27 +176,37 @@ describe('TaskDialog', () => {
     expect(within(dialog()!).getByRole('button', { name: /Copy tasks/ })).toHaveProperty('disabled', true)
   })
 
-  it('a person’s dialog has no check-in buttons; without a Review widget its Review still shows (the popup review); the footer only Copy tasks and Close', () => {
+  it('a person’s dialog has no check-in buttons; its footer: Copy tasks, Review these N tasks, Close', () => {
     const priya = PEOPLE.find((p) => p.name === 'Priya Nair')!
     open(personTaskDialog(priya))
-    const actions = within(dialog()!).getByRole('group', { name: 'Actions for Priya Nair' })
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Review'])
     expect(within(dialog()!).queryByRole('button', { name: /Check-in|Paste reply/ })).toBeNull()
     const footerButtons = Array.from(dialog()!.querySelectorAll('[class*="footer"] button')).map((b) => b.textContent)
-    expect(footerButtons).toEqual(['Copy tasks', 'CloseEsc'])
+    expect(footerButtons).toEqual(['Copy tasks', expect.stringMatching(/^Review (these \d+ tasks|this task)$/), 'CloseEsc'])
   })
-  it('a person’s dialog’s Review (with a Review widget on the layout) closes the dialog and jumps with @<name>', async () => {
+
+  it('a person’s Review opens the popup review with @<name> in the dialog’s place, even beside a layout’s Review widget', async () => {
     const priya = PEOPLE.find((p) => p.name === 'Priya Nair')!
     const layout = { id: 1, name: 'Main', sortOrder: 0, createdAt: new Date(0), modifiedAt: new Date(0), ...grid([[cell('a', [createTab('review', 'rv')])]]) }
     useWorkspaceStore.setState({ working: layout, saved: layout, layouts: [layout], activeLayoutId: 1 })
     open(personTaskDialog(priya))
-    const actions = within(dialog()!).getByRole('group', { name: 'Actions for Priya Nair' })
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Review'])
-    // Under the title, before the rows.
-    expect(within(dialog()!).getByRole('heading').compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(within(actions).getByRole('button', { name: 'Review with Priya Nair' }))
+    fireEvent.click(within(dialog()!).getByRole('button', { name: /^Review / }))
+    await vi.waitFor(() => expect(useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]).toEqual({ expression: { kind: 'person', id: priya.id }, showCompleted: false }))
     expect(useUIStore.getState().taskDialog).toBeNull()
-    await vi.waitFor(() => expect(useListWidgetStore.getState().reviewFilters.rv).toEqual({ expression: { kind: 'person', id: priya.id }, showCompleted: false }))
+    expect(useListWidgetStore.getState().reviewFilters.rv).toBeUndefined()
+  })
+
+  it('given tasks: Review these N tasks reviews exactly the open ones listed, in the popup review', async () => {
+    useTodoStore.setState({ todos: SAMPLE_TASKS.map((t) => (t.id === 1 ? { ...t, isCompleted: true } : t)) })
+    open(HOT)
+    fireEvent.click(within(dialog()!).getByRole('button', { name: 'Review these 3 tasks' }))
+    await vi.waitFor(() => expect(useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]).toEqual(givenTasksReviewFilter([2, 3, 4], 'Hot tasks')))
+    expect(useUIStore.getState().taskDialog).toBeNull()
+  })
+
+  it('no Review when nothing listed is open', () => {
+    useTodoStore.setState({ todos: SAMPLE_TASKS.map((t) => (t.id === 1 ? { ...t, isCompleted: true } : t)) })
+    open({ ...HOT, source: { kind: 'todos', todoIds: [1] } })
+    expect(within(dialog()!).queryByRole('button', { name: /^Review/ })).toBeNull()
   })
 
   it('other dialogs have no Check-in', () => {

@@ -146,6 +146,12 @@ A Number's click and a chart's bar open their tasks in the task dialog (`overlay
 - The pick is in memory only: it is every popup list's until a reload. `task-dialog.currentTaskDialogEnv` reads it over Settings' new-list defaults.
 - `App.tsx` closes a `screen` task dialog (the screen filter's tasks) when the window turns desktop-sized. There the filtered-tasks panel shows them ([Screen filter](screen-filter.md)).
 
+**Review these N tasks**, in the footer beside Copy tasks, is on every task dialog while it lists an open task; N is the open tasks listed, each once. It opens the popup review in the dialog's place (`review-jump.jumpToPopupReview`), even beside a layout's Review widget. What it reviews is `services/review.taskDialogReviewFilter`:
+
+- the screen filter's tasks: the screen filter;
+- a person's: `@Name`; a tag's: `#tag`;
+- every other source (a Number, a chart's row or bar, a Neglect zone, a cluster, a week load day, the often delayed tasks): exactly the open tasks listed (`givenTasksReviewFilter`). The Review field shows `Tasks from “<the dialog's title>”` at rest; the queue keeps those tasks while they are open, the screen filter not applied, and typing a filter replaces them.
+
 ## History log
 
 ### What is logged

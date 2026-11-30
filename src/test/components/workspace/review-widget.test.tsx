@@ -7,7 +7,7 @@ import { db } from '../../../data/database'
 import { WidgetFaceContext } from '../../../hooks/use-widget-face'
 import type { FilterExpr, Person, Status, Tag } from '../../../models'
 import type { ReviewTab } from '../../../models/workspace-layout'
-import { REVIEW_SWEEPS } from '../../../services/review'
+import { givenTasksReviewFilter, REVIEW_SWEEPS } from '../../../services/review'
 import { useListWidgetStore } from '../../../stores/list-widget-store'
 import { useOftenDelayedStore } from '../../../stores/often-delayed-store'
 import { usePersonStore } from '../../../stores/person-store'
@@ -243,6 +243,22 @@ describe('the Review widget: its field', () => {
     expect(stored()).toBeUndefined()
     expect(screen.getByTestId('review-empty')).toHaveTextContent('Pick who or what to review')
     expect(clearBtn()).toBeDisabled()
+  })
+
+  it('a review of given tasks (the task dialog’s Review): those still open, the field naming where they were listed', () => {
+    renderAt('large')
+    act(() => useListWidgetStore.getState().setReviewFilter('rv', givenTasksReviewFilter([3, 5, 1], 'Late · Tue')))
+    expect(rowIds().sort()).toEqual(['1', '3'])
+    expect(screen.getByTestId('review-field-pills')).toHaveTextContent(/^Tasks from “Late · Tue”$/)
+    expect(field()).toHaveAccessibleDescription('Tasks from “Late · Tue”')
+    // A focus and a blur keep it; a typed filter replaces it.
+    fireEvent.focus(field())
+    fireEvent.blur(field())
+    expect(stored()?.tasks).toEqual({ ids: [3, 5, 1], name: 'Late · Tue' })
+    fireEvent.focus(field())
+    type('@Ben ')
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    expect(stored()).toEqual({ expression: person(2), showCompleted: false })
   })
 
   it('bare letters match people, tags and statuses at once; ⏎ takes the first', () => {

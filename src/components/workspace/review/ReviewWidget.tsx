@@ -5,6 +5,7 @@ import { useElementSize } from '../../../hooks/use-element-size'
 import { useReviewWidgetQueue } from '../../../hooks/use-review-widget-queue'
 import { useToday } from '../../../hooks/use-today'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
+import { givenTasksWords } from '../../../services/review'
 import { setReviewQueue } from '../../../services/review-queue'
 import { reviewFilterKey, useListWidgetStore } from '../../../stores/list-widget-store'
 import { usePersonStore } from '../../../stores/person-store'
@@ -115,7 +116,7 @@ function ReviewWidgetBody({ tab, face, width, session, focusOnOpen }: {
   const statuses = useStatusStore((s) => s.statuses)
   // A jump from a list that narrows by nothing sends a filter that prints as nothing: every open task.
   const filterText = useMemo(
-    () => (filter ? printExpression(filter.expression, filter.showCompleted, expressionNamesOf({ people, tags, statuses })) || 'Every open task' : ''),
+    () => (filter?.tasks ? givenTasksWords(filter.tasks.name) : filter ? printExpression(filter.expression, filter.showCompleted, expressionNamesOf({ people, tags, statuses })) || 'Every open task' : ''),
     [filter, people, tags, statuses],
   )
   const queue = useReviewWidgetQueue(filter)
