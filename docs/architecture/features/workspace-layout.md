@@ -277,7 +277,7 @@ Small day cells draw **ticks** (`shared/DayTicks` over `utils/day-ticks`, the Pl
 
 - the small face's seven-day strip, under today's count and its words (`due, to follow up or planned today`): today ringed, a late day underlined in its color;
 - the medium face's seven day cells, under each day's count: today ringed, a late day's number in its color; each takes a drop and opens its entries;
-- the compact month (a narrow cell, the phone), under each day's number, Titles on or off: a past day still open is washed in its late color. Titles has no toggle there.
+- the compact month (a narrow cell, the phone), under each day's number, Titles on or off: a past day still open is washed in its late color. Titles has no toggle there. A click picks the day and lists its entries under the grid; in a cell too short for that list (under 68px left), a day with entries opens the day popover instead.
 - a month cell or week row with more entries than fit, in its last slot: the ticks of the entries it leaves out (`CalendarDayParts.MoreButton`, named `3 more tasks`), a button opening the day popover.
 
 The full month keeps its **heat map** with Titles off: a day's tint counts every entry, plans included, and its tooltip names them (`4 due · 1 follow-up · 2 planned`). The legend names what counts (`Due, follow-ups and plans`). A missed plan doesn't make a day late.

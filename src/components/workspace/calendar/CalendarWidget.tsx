@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CALENDAR_DATE_TYPES, clampCalendarOffset, kindTabTitle, shownCalendarDateTypes, toggleCalendarDateType, type CalendarDateType, type CalendarTab, type CalendarView } from '../../../models/workspace-layout'
 import { useTodoStore } from '../../../stores/todo-store'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
@@ -26,6 +26,8 @@ import { CalendarFace } from './CalendarFace'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
 /** Width assumed before the widget is measured. */
 const UNMEASURED_WIDTH = 1000
+/** The compact month's day list needs this much height to show its header and a task (32 + padding + a row). */
+const DAY_LIST_MIN_HEIGHT = 68
 
 interface MoreState {
   dayMs: number
@@ -61,6 +63,7 @@ function CalendarFull({ tab, faceRef }: { tab: CalendarTab; faceRef: (el: HTMLEl
   }, [sizeRef, faceRef])
   const [selectedMs, setSelectedMs] = useState<number | null>(null)
   const [more, setMore] = useState<MoreState | null>(null)
+  const dayListRef = useRef<HTMLDivElement>(null)
 
   const dateTypes = tab.config.dateTypes
   const view: CalendarView = tab.viewState?.view ?? 'month'
@@ -163,11 +166,17 @@ function CalendarFull({ tab, faceRef }: { tab: CalendarTab; faceRef: (el: HTMLEl
                 entries={entriesByDay.get(dayKey(day)) ?? []}
                 selected={day.getTime() === selectedDay.getTime()}
                 ctx={ctx}
-                onSelect={(d) => setSelectedMs(d.getTime())}
+                onSelect={(d, el) => {
+                  setSelectedMs(d.getTime())
+                  // A cell too short for the list under the grid: the day's tasks open in its popover instead.
+                  const roomy = (dayListRef.current?.clientHeight ?? 0) >= DAY_LIST_MIN_HEIGHT
+                  if (roomy || (entriesByDay.get(dayKey(d)) ?? []).length === 0) setMore(null)
+                  else openMore(d, el)
+                }}
               />
             ))}
           </div>
-          <DayList day={selectedDay} entries={entriesByDay.get(dayKey(selectedDay)) ?? []} ctx={ctx} touch={isMobile} />
+          <DayList ref={dayListRef} day={selectedDay} entries={entriesByDay.get(dayKey(selectedDay)) ?? []} ctx={ctx} touch={isMobile} />
         </>
       )
       break
