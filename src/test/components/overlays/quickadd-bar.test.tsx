@@ -62,6 +62,7 @@ describe('QuickAddBar', () => {
   })
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   it('mounts when open=true and unmounts when open=false', () => {
@@ -106,6 +107,9 @@ describe('QuickAddBar', () => {
   })
 
   it('renders chips for "@anna #x /due tomorrow /urgent" in task-row order', () => {
+    // Mid-month, so tomorrow is in the same month (a date in another month names it: `Tue 1 Dec`).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 10, 9))
     render(<QuickAddBar open onClose={noop} onSubmit={noop} />)
     changeInput('Fix the build @anna #x /due tomorrow /urgent')
 
@@ -114,7 +118,7 @@ describe('QuickAddBar', () => {
     expect(chips[0]).toBe('Urgent')
     expect(chips[1]).toBe('#x')
     expect(chips[2]).toBe('AN@Anna')
-    expect(chips[3]).toMatch(/^\w{3} \d+$/) // tomorrow: `Sun 11`
+    expect(chips[3]).toBe('Wed 11')
     expect(chips[4]).toMatch(/· default$/)
   })
 
