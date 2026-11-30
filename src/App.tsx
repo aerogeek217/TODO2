@@ -19,6 +19,7 @@ import { RowPopoverHost } from './components/overlays/RowPopoverHost'
 import { TaskPickerHost } from './components/overlays/TaskPickerHost'
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts'
 import { useIsMobile } from './hooks/use-is-mobile'
+import { useOftenDelayedSync } from './hooks/use-often-delayed'
 import { useStatusStore } from './stores/status-store'
 import { useShortcutLabel } from './hooks/use-shortcut-label'
 import { createValueStore, type ValueStore } from './utils/value-store'
@@ -249,6 +250,15 @@ function SettingsDeepLink() {
   return <Navigate to={ROUTE_WORKSPACE} replace />
 }
 
+/**
+ * The often delayed tasks' one host (`useOftenDelayedSync`), on every route
+ * once launch is done: its own component, so a recompute renders nothing else.
+ */
+function OftenDelayedHost() {
+  useOftenDelayedSync()
+  return null
+}
+
 /** The command palette while `open` says so: the flag is read here, not by the shell, so opening it renders nothing else. */
 function PaletteHost({ open, shortcuts }: { open: ValueStore<boolean>; shortcuts: ShortcutCallbacks }) {
   const shown = useSyncExternalStore(open.subscribe, open.get)
@@ -421,6 +431,7 @@ function AppShell() {
 
       <AppBulkConfirmDialog />
       <PurgeNoticeHost />
+      <OftenDelayedHost />
       <AppQuickAddBar />
       <RecentTaskPill />
       <UndoSnackbar />

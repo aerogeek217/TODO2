@@ -33,7 +33,6 @@ import { MobileWorkspaceView } from '../components/workspace/MobileWorkspaceView
 import { SyncStatusButton } from '../components/layout/SyncStatusButton'
 import { useIsMobile } from '../hooks/use-is-mobile'
 import { usePlannerWindowsOf } from '../hooks/use-planner'
-import { useOftenDelayedSync } from '../hooks/use-often-delayed'
 import { measureWorkspace } from '../components/workspace/measure'
 import { EditListHost } from '../components/workspace/list/EditList'
 import { WidgetPopupHost } from '../components/workspace/WidgetPopup'
@@ -362,15 +361,6 @@ function PanelGhost({ tabs }: { tabs: WorkspaceDragState['tabs'] }) {
  * (a route change nothing could ask about: a hash typed in) closes it, its
  * draft dropped — said so when it held changes.
  */
-/**
- * The often delayed tasks' one host (`useOftenDelayedSync`), on desktop and
- * the phone: its own component, so a recompute never re-renders the page.
- */
-function OftenDelayedHost() {
-  useOftenDelayedSync()
-  return null
-}
-
 function EditorLeaveGuard() {
   const blocker = useBlocker(
     useCallback(
@@ -646,7 +636,6 @@ export function WorkspacePage() {
       <TrendEditorHost />
       <PlannerSettingsHost />
       <WeekLoadHost />
-      <OftenDelayedHost />
     </DndContext>
   )
 }

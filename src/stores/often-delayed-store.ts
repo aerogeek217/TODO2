@@ -3,8 +3,8 @@ import type { OftenDelayed } from '../utils/often-delayed'
 
 /**
  * The often delayed tasks (`services/stats/often-delayed`), published by the
- * one host (`hooks/use-often-delayed.useOftenDelayedSync`, mounted on the
- * workspace page) so rows read one Map lookup and the filter word
+ * one host (`hooks/use-often-delayed.useOftenDelayedSync`, mounted in the
+ * app's shell) so rows read one Map lookup and the filter word
  * `often delayed` reads `ids` — `currentFilterSettings` runs outside React.
  * Empty until the first read of the events lands, and while "Often delayed
  * after" is 0. Session state only — never stored.

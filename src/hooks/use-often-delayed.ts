@@ -10,7 +10,7 @@ import { useTrendEvents } from './use-trend-events'
 
 /**
  * The one host of the often delayed tasks (`services/stats/often-delayed`),
- * mounted once on the workspace page: it reads what `useWeekLoad` reads —
+ * mounted once in the app's shell (every route, once launch is done): it reads what `useWeekLoad` reads —
  * every task, the `week-load` events window (the same cache entry, so one
  * read serves both), the status updates, the first day of the week, the two
  * log stamps and the day — plus "Often delayed after", and publishes the
