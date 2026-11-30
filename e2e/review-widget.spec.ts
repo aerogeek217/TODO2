@@ -96,7 +96,7 @@ test('added from the cell’s ⋯: nothing to review; a click lists who or what 
   await page.mouse.move(0, 0)
   await shot(page, 'rf-empty')
 
-  // Pick focuses the field and lists people, tags and statuses, each with its open tasks.
+  // Pick focuses the field and lists the sweeps, people, tags and statuses, each with its open tasks.
   await empty.getByRole('button', { name: 'Pick' }).click()
   await expect(field).toBeFocused()
   await expect(popup(page)).toBeVisible()
@@ -105,8 +105,9 @@ test('added from the cell’s ⋯: nothing to review; a click lists who or what 
   await expect(popup(page)).toContainText('Tags')
   await expect(popup(page)).toContainText('Status')
   const options = popup(page).getByRole('option')
+  // Only the sweeps with tasks.
   await expect(options).toHaveText([
-    /Forgotten\s*0$/, /Slipping\s*0$/, /Needs attention\s*2$/, /No person\s*0$/,
+    /Needs attention\s*2$/,
     /Aisha\s*4$/, /Ben\s*2$/, /Marcus Chen\s*0$/, /legal\s*2$/, /Waiting\s*1$/,
   ])
   // The list hangs under the field.
