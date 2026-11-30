@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 
 /**
- * The storage pill carries backup status, reminders, legacy-sync notices,
+ * The storage pill carries backup status, reminders,
  * backup snapshot warnings, folder backup errors, and the purge notice.
  */
 
@@ -38,8 +38,8 @@ async function setStatus(
       bs.useBackupStatusStore.setState({
         lastExportedAt: null,
         lastMutationAt: null,
+        unbackedSince: null,
         reminderSnoozedUntil: null,
-        legacySyncFileName: null,
         ...freshness,
       })
     }
@@ -80,7 +80,7 @@ test('every warning state in the pill, amber or red, with its icon; never a stri
 
   const states = [
     { kind: 'backup-due', text: 'Folder access needed', tone: 'amber', opts: { folder: { isConnected: true, folderName: 'Backups', needsPermission: true }, freshness: {} } },
-    { kind: 'legacy-sync', text: 'Sync replaced', tone: 'amber', opts: { folder: {}, freshness: { legacySyncFileName: 'todo2.json' } } },
+    { kind: 'backup-due', text: 'Backup due', tone: 'amber', opts: { folder: {}, freshness: { unbackedSince: '2026-01-01T00:00:00.000Z', lastExportedAt: '2026-01-01T00:00:00.000Z' }, hasTodo: true } },
     { kind: 'error', text: 'Backup error', tone: 'red', opts: { folder: { isConnected: true, folderName: 'Backups', error: 'disk full' }, freshness: {} } },
     { kind: 'backup', text: 'Backup warning', tone: 'amber', opts: { folder: {}, freshness: {}, snapshotWarning: 'Backup snapshot (auto) would not restore: bad title' } },
   ] as const
@@ -99,7 +99,8 @@ test('every warning state in the pill, amber or red, with its icon; never a stri
 test('two warnings: the most urgent leads, a count badge, both in the popover â€” right-aligned under the pill', async ({ page }) => {
   await setStatus(page, {
     folder: { isConnected: false },
-    freshness: { legacySyncFileName: 'todo2.json' },
+    freshness: { unbackedSince: '2026-01-01T00:00:00.000Z', lastExportedAt: '2026-01-01T00:00:00.000Z' },
+    hasTodo: true,
     snapshotWarning: 'No backup was taken before importing the file â€” the backup could not be saved.',
   })
   const pill = page.getByRole('button', { name: 'Storage: Backup warning, 2 warnings' })
@@ -110,7 +111,7 @@ test('two warnings: the most urgent leads, a count badge, both in the popover â€
   const popover = page.getByTestId('storage-popover')
   await expect(page.getByRole('dialog', { name: 'Backup warning' })).toBeVisible()
   await expect(popover.locator('[data-warning]')).toHaveCount(2)
-  await expect(popover.locator('h3')).toHaveText(['Backup warning', 'File sync is off'])
+  await expect(popover.locator('h3')).toHaveText(['Backup warning', 'Time for a backup'])
   await expect(popover.getByRole('button', { name: 'Backup & storage settingsâ€¦' })).toBeVisible()
 
   const p = (await pill.boundingBox())!
@@ -121,7 +122,7 @@ test('two warnings: the most urgent leads, a count badge, both in the popover â€
 
   await popover.getByRole('button', { name: 'Dismiss' }).first().click()
   await expect(popover.locator('[data-warning]')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Storage: Sync replaced' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Storage: Backup due' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 })
@@ -147,6 +148,8 @@ test('all well, at any width: Local only and Folder backup are a dot; a warning 
     await expect(pill.getByText('Local only')).toBeHidden()
     await expect(pill).toHaveAccessibleName('Storage: Local only')
     await expect(pill).toHaveAttribute('data-tooltip', 'Local only')
+    // All well: a green dot (--color-success), not the accent.
+    expect(await pill.locator('span').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(79, 178, 134)')
 
     await setStatus(page, { folder: { isConnected: true, folderName: 'Backups' }, freshness: {}, snapshotWarning: null, hasTodo: false })
     await expect(pill).toHaveAttribute('data-state', 'folder')
@@ -163,7 +166,7 @@ test('all well, at any width: Local only and Folder backup are a dot; a warning 
 })
 
 test('keyboard: the popover takes the focus, keeps Tab inside, and gives the focus back to the pill', async ({ page }) => {
-  await setStatus(page, { folder: {}, freshness: { legacySyncFileName: 'todo2.json' } })
+  await setStatus(page, { folder: {}, freshness: { unbackedSince: '2026-01-01T00:00:00.000Z', lastExportedAt: '2026-01-01T00:00:00.000Z' }, hasTodo: true })
   const pill = page.getByTestId('storage-pill')
   await pill.focus()
   await page.keyboard.press('Enter')

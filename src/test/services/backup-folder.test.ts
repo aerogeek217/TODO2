@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../data/database'
 import { prepareImportText } from '../../data/import-pipeline'
-import { backupFolderService } from '../../services/backup-folder'
-import { DEFAULT_BACKUP_FOLDER_RETENTION as BACKUP_FOLDER_RETENTION } from '../../utils/backup-folder-settings'
+import { backupFileTime, backupFolderService } from '../../services/backup-folder'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { backupHandleStore } from '../../services/file-handle-idb'
@@ -67,6 +66,26 @@ function spyHandlePersistence(initialHandle: FileSystemDirectoryHandle | null = 
   return { getSaved: () => saved, setSaved: (h: FileSystemDirectoryHandle | null) => { saved = h } }
 }
 
+/** A backup file's name: `todo2-backup-` and a manual export's UTC stamp. */
+const STAMPED = /^todo2-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}(-\d+)?\.json$/
+const backupNames = (entries: Map<string, FakeEntry>) => [...entries.keys()].filter((k) => STAMPED.test(k)).sort()
+const textOf = (entries: Map<string, FakeEntry>, name: string) => (entries.get(name) as { kind: 'file'; text: string }).text
+
+async function readMetaHandle(key: string): Promise<unknown> {
+  const metaDb = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('todo2-meta', 1)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  const value = await new Promise<unknown>((resolve, reject) => {
+    const req = metaDb.transaction('handles', 'readonly').objectStore('handles').get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  metaDb.close()
+  return value
+}
+
 async function seedLegacySyncHandle(fileName: string): Promise<void> {
   await backupHandleStore.load()
   const metaDb = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -96,7 +115,7 @@ afterEach(() => {
 })
 
 describe('backupFolderService', () => {
-  it('chooseFolder stores the folder handle, writes a dated JSON backup, and marks export freshness', async () => {
+  it('chooseFolder stores the folder handle, writes a timestamped JSON backup, and marks export freshness', async () => {
     await db.todos.add(makeTodo({ id: undefined, title: 'Pack bags' }))
     const { handle, entries } = createFakeDirHandle('CloudDrive Backups')
     const store = spyHandlePersistence()
@@ -105,7 +124,7 @@ describe('backupFolderService', () => {
     const ok = await useBackupFolderStore.getState().chooseFolder()
     expect(ok).toBe(true)
 
-    const todayFiles = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k))
+    const todayFiles = backupNames(entries)
     expect(todayFiles).toHaveLength(1)
     const saved = JSON.parse((entries.get(todayFiles[0]!) as { kind: 'file'; text: string }).text) as {
       __schemaVersion: number
@@ -126,56 +145,91 @@ describe('backupFolderService', () => {
     expect(useBackupStatusStore.getState().lastExportedAt).not.toBeNull()
   })
 
-  it('prunes only dated todo2-backup files past retention (14) and keeps unrelated files untouched', async () => {
+  it('prunes backups older than Keep the last (14 days), by the time in their names; other files untouched', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00.000Z'))
     const initial: Record<string, FakeEntry> = {
       'notes.txt': { kind: 'file', text: 'personal notes' },
       'todo2-backup-manual.json': { kind: 'file', text: '{}' },
       sub: { kind: 'directory' },
-    }
-    for (let day = 1; day <= BACKUP_FOLDER_RETENTION + 2; day++) {
-      const dd = String(day).padStart(2, '0')
-      initial[`todo2-backup-2025-01-${dd}.json`] = { kind: 'file', text: '{}' }
+      // 15 days old: pruned. 13 days: kept.
+      'todo2-backup-2026-11-05_11-00-00-000.json': { kind: 'file', text: '{}' },
+      'todo2-backup-2026-11-07_11-00-00-000.json': { kind: 'file', text: '{}' },
+      // An older day-only name: that local day.
+      'todo2-backup-2026-10-30.json': { kind: 'file', text: '{}' },
+      'todo2-backup-2026-11-19.json': { kind: 'file', text: '{}' },
     }
     const { handle, entries } = createFakeDirHandle('Backups', { initial })
     spyHandlePersistence(handle)
     vi.stubGlobal('showDirectoryPicker', vi.fn())
 
     await backupFolderService.initialize()
-    const dated = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k)).sort()
-    expect(dated).toHaveLength(BACKUP_FOLDER_RETENTION)
-    expect(dated).not.toContain('todo2-backup-2025-01-01.json')
-    expect(dated).not.toContain('todo2-backup-2025-01-02.json')
-    expect(dated).not.toContain('todo2-backup-2025-01-03.json')
+    expect(entries.has('todo2-backup-2026-11-05_11-00-00-000.json')).toBe(false)
+    expect(entries.has('todo2-backup-2026-10-30.json')).toBe(false)
+    expect(entries.has('todo2-backup-2026-11-07_11-00-00-000.json')).toBe(true)
+    expect(entries.has('todo2-backup-2026-11-19.json')).toBe(true)
+    expect(entries.has('todo2-backup-2026-11-20_12-00-00-000.json')).toBe(true)
     expect(entries.has('notes.txt')).toBe(true)
     expect(entries.has('todo2-backup-manual.json')).toBe(true)
     expect(entries.has('sub')).toBe(true)
   })
 
-  it('rewrites today’s file within the hour after a change, and not without one', async () => {
+  it('reads a backup’s time from its name: a UTC stamp, or a day-only name’s local day', () => {
+    expect(backupFileTime('todo2-backup-2026-11-29_21-05-03-123.json')).toBe(Date.UTC(2026, 10, 29, 21, 5, 3, 123))
+    expect(backupFileTime('todo2-backup-2026-11-29_21-05-03-123-2.json')).toBe(Date.UTC(2026, 10, 29, 21, 5, 3, 123))
+    expect(backupFileTime('todo2-backup-2026-11-29.json')).toBe(new Date(2026, 10, 29).getTime())
+    expect(backupFileTime('todo2-backup-manual.json')).toBeNull()
+    expect(backupFileTime('notes.txt')).toBeNull()
+  })
+
+  it('never writes over a file: a taken name gets -2', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00.000Z'))
+    const taken = 'todo2-backup-2026-11-20_12-00-00-000.json'
+    const { handle, entries } = createFakeDirHandle('Backups', { initial: { [taken]: { kind: 'file', text: 'keep me' } } })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    expect(textOf(entries, taken)).toBe('keep me')
+    expect(textOf(entries, 'todo2-backup-2026-11-20_12-00-00-000-2.json')).toContain('__schemaVersion')
+  })
+
+  it('writes a new file once the last is Back up every old and there are changes, and nothing without them', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+    useSettingsStore.setState({ backupInterval: { count: 2, unit: 'h' } })
     await db.todos.add(makeTodo({ id: undefined, title: 'Morning' }))
     const { handle, entries } = createFakeDirHandle('Backups')
     spyHandlePersistence(handle)
     vi.stubGlobal('showDirectoryPicker', vi.fn())
-    const fileText = () => (entries.get('todo2-backup-2026-11-20.json') as { kind: 'file'; text: string }).text
 
     await backupFolderService.initialize()
-    expect(fileText()).toContain('Morning')
-    const first = useBackupFolderStore.getState().lastBackupAt
+    const [first] = backupNames(entries)
+    expect(textOf(entries, first!)).toContain('Morning')
 
-    // No change: the hourly check writes nothing.
-    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
-    expect(useBackupFolderStore.getState().lastBackupAt).toBe(first)
+    // No change: nothing, however long.
+    await vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000)
+    expect(backupNames(entries)).toEqual([first])
 
-    // A change: the next hourly check writes today's file again.
+    // A change: nothing before the last backup is 2 hours old… (it is 3 hours old: due at the next check)
     await db.todos.add(makeTodo({ id: undefined, title: 'Afternoon' }))
     await vi.waitFor(() => expect(useBackupStatusStore.getState().unbackedSince).not.toBeNull())
-    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
-    await vi.waitFor(() => expect(fileText()).toContain('Afternoon'))
-    expect(useBackupFolderStore.getState().lastBackupAt).not.toBe(first)
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000)
+    await vi.waitFor(() => expect(backupNames(entries)).toHaveLength(2))
+    const second = backupNames(entries).find((n) => n !== first)!
+    expect(textOf(entries, second)).toContain('Afternoon')
+    // The first file is left as it was.
+    expect(textOf(entries, first!)).not.toContain('Afternoon')
     expect(useBackupStatusStore.getState().unbackedSince).toBeNull()
-    expect([...entries.keys()].filter((k) => k.startsWith('todo2-backup-'))).toHaveLength(1)
+
+    // …and another change right after waits for the interval.
+    await db.todos.add(makeTodo({ id: undefined, title: 'Evening' }))
+    await vi.waitFor(() => expect(useBackupStatusStore.getState().unbackedSince).not.toBeNull())
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(backupNames(entries)).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    await vi.waitFor(() => expect(backupNames(entries)).toHaveLength(3))
   })
 
   it('with Back up automatically off, launch and the hourly check write nothing; Back up now still does', async () => {
@@ -193,31 +247,37 @@ describe('backupFolderService', () => {
     expect(useBackupFolderStore.getState()).toMatchObject({ isConnected: true, lastBackupAt: null })
 
     expect(await useBackupFolderStore.getState().backupNow()).toBe(true)
-    expect(entries.has('todo2-backup-2026-11-20.json')).toBe(true)
+    expect(backupNames(entries)).toHaveLength(1)
   })
 
-  it('keeps the newest backups by Settings’ Keep the newest', async () => {
+  it('keeps every backup from Settings’ Keep the last N days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00.000Z'))
     useSettingsStore.setState({ backupFolderRetention: 3 })
     const initial: Record<string, FakeEntry> = {}
-    for (let day = 1; day <= 6; day++) initial[`todo2-backup-2025-01-0${day}.json`] = { kind: 'file', text: '{}' }
+    for (const stamp of ['2026-11-16_12-00-00-000', '2026-11-17_13-00-00-000', '2026-11-18_08-00-00-000', '2026-11-18_09-00-00-000', '2026-11-19_23-00-00-000']) {
+      initial[`todo2-backup-${stamp}.json`] = { kind: 'file', text: '{}' }
+    }
     const { handle, entries } = createFakeDirHandle('Backups', { initial })
     spyHandlePersistence(handle)
     vi.stubGlobal('showDirectoryPicker', vi.fn())
 
     await backupFolderService.initialize()
-    const dated = [...entries.keys()].filter((k) => k.startsWith('todo2-backup-')).sort()
-    // Today's file and the two newest before it.
-    expect(dated).toHaveLength(3)
-    expect(dated.slice(0, 2)).toEqual(['todo2-backup-2025-01-05.json', 'todo2-backup-2025-01-06.json'])
+    // Three days back from noon on the 20th: from noon on the 17th, several a day kept.
+    expect(backupNames(entries)).toEqual([
+      'todo2-backup-2026-11-17_13-00-00-000.json',
+      'todo2-backup-2026-11-18_08-00-00-000.json',
+      'todo2-backup-2026-11-18_09-00-00-000.json',
+      'todo2-backup-2026-11-19_23-00-00-000.json',
+      'todo2-backup-2026-11-20_12-00-00-000.json',
+    ])
   })
 
   it('a backup that would not import back is kept but not counted: no freshness stamp, no prune, an error', async () => {
     // A title of the wrong type: the export's self-check refuses it.
     await db.todos.add({ ...makeTodo({ id: undefined }), title: 42 as unknown as string })
-    const initial: Record<string, FakeEntry> = {}
-    for (let day = 1; day <= BACKUP_FOLDER_RETENTION; day++) {
-      initial[`todo2-backup-2025-01-${String(day).padStart(2, '0')}.json`] = { kind: 'file', text: '{}' }
-    }
+    // Long past Keep the last: pruned by any backup that counts.
+    const initial: Record<string, FakeEntry> = { 'todo2-backup-2025-01-01_00-00-00-000.json': { kind: 'file', text: '{}' } }
     const { handle, entries, removeEntry } = createFakeDirHandle('Backups', { initial })
     spyHandlePersistence(handle)
     vi.stubGlobal('showDirectoryPicker', vi.fn())
@@ -225,8 +285,7 @@ describe('backupFolderService', () => {
 
     await backupFolderService.initialize()
 
-    const dated = [...entries.keys()].filter((k) => /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/.test(k))
-    expect(dated).toHaveLength(BACKUP_FOLDER_RETENTION + 1)
+    expect(backupNames(entries)).toHaveLength(2)
     expect(removeEntry).not.toHaveBeenCalled()
     expect(useBackupStatusStore.getState().lastExportedAt).toBeNull()
     expect(useBackupFolderStore.getState().lastBackupAt).toBeNull()
@@ -234,7 +293,7 @@ describe('backupFolderService', () => {
     warn.mockRestore()
   })
 
-  it('initialize migrates a legacy sync file handle into a non-blocking notice without touching browser tasks', async () => {
+  it('initialize silently clears the retired file sync’s handle and settings, leaving browser tasks alone', async () => {
     await db.todos.add(makeTodo({ id: undefined, title: 'Browser task stays safe' }))
     await seedLegacySyncHandle('work-sync.json')
     localStorage.setItem('todo2-file-sync-state', '{"fileSavedAt":"x"}')
@@ -242,8 +301,7 @@ describe('backupFolderService', () => {
 
     await useBackupFolderStore.getState().initialize()
 
-    expect(useBackupStatusStore.getState().legacySyncFileName).toBe('work-sync.json')
-    expect(await backupHandleStore.readLegacySyncName()).toBeNull()
+    expect(await readMetaHandle('todo2-primary')).toBeUndefined()
     expect(localStorage.getItem('todo2-file-sync-state')).toBeNull()
     expect(localStorage.getItem('todo2-file-sync-banner-dismissed')).toBeNull()
     expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Browser task stays safe'])
@@ -275,7 +333,7 @@ describe('backupFolderService', () => {
   })
 
   it('initialize resolves cleanly on hung permission checks and records write errors without throwing', async () => {
-    vi.spyOn(backupHandleStore, 'readLegacySyncName').mockResolvedValue(null)
+    vi.spyOn(backupHandleStore, 'clearLegacySync').mockResolvedValue(undefined)
     vi.useFakeTimers()
     const { handle } = createFakeDirHandle('Backups', {
       queryPermission: vi.fn(() => new Promise<PermissionState>(() => {})),

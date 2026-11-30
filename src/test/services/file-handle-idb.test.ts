@@ -38,7 +38,7 @@ describe('file-handle-idb writes when the transaction aborts', () => {
 })
 
 describe('file-handle-idb legacy sync handle helpers', () => {
-  it('reads and clears legacy todo2-primary and primary handles', async () => {
+  it('clears legacy todo2-primary and primary handles', async () => {
     await backupHandleStore.clear()
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('todo2-meta', 1)
@@ -53,9 +53,19 @@ describe('file-handle-idb legacy sync handle helpers', () => {
     })
     db.close()
 
-    expect(await backupHandleStore.readLegacySyncName()).toBe('legacy-sync.json')
     await backupHandleStore.clearLegacySync()
-    expect(await backupHandleStore.readLegacySyncName()).toBeNull()
+    const after = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('todo2-meta', 1)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const left = await new Promise<unknown>((resolve, reject) => {
+      const req = after.transaction('handles', 'readonly').objectStore('handles').get('todo2-primary')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    after.close()
+    expect(left).toBeUndefined()
   })
 })
 

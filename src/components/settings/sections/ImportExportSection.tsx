@@ -3,6 +3,8 @@ import { useFlashMessage } from '../../../hooks/use-flash-message'
 import type { ImportData } from '../../../data/import-validation'
 import type { ArchiveLogSince } from '../../../data/import-pipeline'
 import { buildJsonExport, exportFileTimestamp, exportImportProblem, readImportFile, recordJsonBackupSaved } from '../../../services/data-files'
+import { useBackupFolderStore } from '../../../services/backup-folder-store'
+import { BackupIntervalSetting } from './BackupFolderSection'
 import { useIsMobile } from '../../../hooks/use-is-mobile'
 import { buildMarkdownExport } from '../../../services/markdown-export'
 import { saveLastPickerHandle } from '../../../services/file-handle-idb'
@@ -70,6 +72,8 @@ export function ImportExportSection() {
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
   useStackedLayer(pendingAppend !== null || pendingImport !== null)
   const isMobile = useIsMobile()
+  // Where backup folders don't work (a phone, Firefox, Safari), "Back up every" sets the reminder here.
+  const folderSupported = useBackupFolderStore((s) => s.isSupported)
 
   /** Runs an export; a failure says so in the result line (an export never fails silently). */
   const exporting = (run: () => Promise<void>) => async () => {
@@ -257,6 +261,7 @@ export function ImportExportSection() {
           Export Markdown
         </button>
       </SettingRow>
+      {!folderSupported && <BackupIntervalSetting />}
       <SettingRow label="Import" help="Import JSON replaces all data with a backup. Append adds the tasks from a backup or task archive.">
         <button
           type="button"

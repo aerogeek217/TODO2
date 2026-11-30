@@ -2,7 +2,10 @@ import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { dismissPurgeNotice, reviewPurgeNotice } from '../../services/purge-completed'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useFileOpsStore } from '../../stores/file-ops-store'
-import { AlertCircleIcon, InfoIcon, TrashIcon, WarningIcon } from '../shared/icons'
+import { useSettingsStore } from '../../stores/settings-store'
+import { backupIntervalMs } from '../../utils/backup-folder-settings'
+import { MS_PER_DAY } from '../../utils/date'
+import { AlertCircleIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { exportJsonBackupNow, syncWarningCopy, warningTone, type SyncWarning } from './sync-status'
 import styles from './SyncWarningSections.module.css'
 
@@ -11,8 +14,6 @@ export function SyncWarningIcon({ kind, size }: { kind: SyncWarning['kind']; siz
   switch (kind) {
     case 'error':
       return <AlertCircleIcon size={size} />
-    case 'legacy-sync':
-      return <InfoIcon size={size} />
     case 'backup':
     case 'backup-due':
       return <WarningIcon size={size} />
@@ -30,7 +31,6 @@ interface SyncWarningSectionsProps {
   onClose: () => void
   onOpenBackups?: () => void
   onOpenFolderSetup?: () => void
-  onOpenImportExport?: () => void
 }
 
 /**
@@ -45,7 +45,6 @@ export function SyncWarningSections({
   onClose,
   onOpenBackups,
   onOpenFolderSetup,
-  onOpenImportExport,
 }: SyncWarningSectionsProps) {
   const folderConnected = useBackupFolderStore((s) => s.isConnected)
   const backupNow = useBackupFolderStore((s) => s.backupNow)
@@ -84,32 +83,6 @@ export function SyncWarningSections({
             </button>
           </>
         )
-      case 'legacy-sync':
-        return (
-          <>
-            {w.canPickFolder && onOpenFolderSetup && (
-              <button type="button" className={styles.primary} onClick={() => { onClose(); onOpenFolderSetup() }}>
-                Set up backup folder…
-              </button>
-            )}
-            {onOpenImportExport && (
-              <button
-                type="button"
-                className={w.canPickFolder && onOpenFolderSetup ? styles.secondary : styles.primary}
-                onClick={() => { onClose(); onOpenImportExport() }}
-              >
-                Import / Export…
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.ghost}
-              onClick={dismiss(() => useBackupStatusStore.getState().setLegacySyncNotice(null))}
-            >
-              Dismiss
-            </button>
-          </>
-        )
       case 'backup-due':
         if (w.needsPermission) {
           return (
@@ -139,7 +112,7 @@ export function SyncWarningSections({
             <button
               type="button"
               className={styles.ghost}
-              onClick={dismiss(() => useBackupStatusStore.getState().snoozeReminder())}
+              onClick={dismiss(() => useBackupStatusStore.getState().snoozeReminder(backupIntervalMs(useSettingsStore.getState().backupInterval) / MS_PER_DAY))}
             >
               Remind me later
             </button>

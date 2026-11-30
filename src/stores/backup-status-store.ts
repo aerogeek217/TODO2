@@ -7,7 +7,6 @@ import {
   readBackupFreshness,
   recordBackupExport,
   recordLocalMutation,
-  setLegacySyncNotice,
   snoozeBackupReminder,
   type BackupFreshnessState,
 } from '../utils/backup-freshness'
@@ -20,7 +19,6 @@ interface BackupStatusState extends BackupFreshnessState {
   markMutated: (now?: Date) => void
   dismissEmptyBanner: (now?: Date) => void
   snoozeReminder: (days?: number, now?: Date) => void
-  setLegacySyncNotice: (fileName: string | null) => void
   setStoragePersisted: (persisted: boolean) => void
   setLastAutoBackupAt: (at: Date | null) => void
   loadLastAutoBackupAt: () => Promise<void>
@@ -32,7 +30,6 @@ export const useBackupStatusStore = create<BackupStatusState>((set) => ({
   unbackedSince: null,
   dismissedEmptyAt: null,
   reminderSnoozedUntil: null,
-  legacySyncFileName: null,
   storagePersisted: null,
   lastAutoBackupAt: null,
 
@@ -62,11 +59,6 @@ export const useBackupStatusStore = create<BackupStatusState>((set) => ({
   snoozeReminder: (days, now) => {
     const next = snoozeBackupReminder(days, now)
     set({ reminderSnoozedUntil: next.reminderSnoozedUntil })
-  },
-
-  setLegacySyncNotice: (fileName) => {
-    const next = setLegacySyncNotice(fileName)
-    set({ legacySyncFileName: next.legacySyncFileName })
   },
 
   setStoragePersisted: (persisted) => {

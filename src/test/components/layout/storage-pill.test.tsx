@@ -21,21 +21,18 @@ import { makeTodo } from '../../helpers'
 const base: StoragePillInput = {
   folderConnected: false,
   folderName: null,
-  folderSupported: true,
   needsPermission: false,
   folderError: null,
   lastFolderBackupAt: null,
   snapshotWarning: null,
-  legacySyncFileName: null,
   backupDue: false,
   purgeCount: 0,
   retentionDays: 30,
 }
 
-const ON: Record<'error' | 'backup' | 'legacy-sync' | 'backup-due' | 'purge', Partial<StoragePillInput>> = {
+const ON: Record<'error' | 'backup' | 'backup-due' | 'purge', Partial<StoragePillInput>> = {
   error: { folderConnected: true, folderName: 'Backups', folderError: 'disk full' },
   backup: { snapshotWarning: 'No backup was taken before importing the file — the backup could not be saved.' },
-  'legacy-sync': { legacySyncFileName: 'todo2.json' },
   'backup-due': { backupDue: true },
   purge: { purgeCount: 17, retentionDays: 30 },
 }
@@ -51,13 +48,12 @@ describe('storagePillState & syncWarnings', () => {
     })
   })
 
-  it('orders warnings by severity: error > backup > legacy-sync > backup-due > purge', () => {
-    const order = ['error', 'backup', 'legacy-sync', 'backup-due', 'purge'] as const
+  it('orders warnings by severity: error > backup > backup-due > purge', () => {
+    const order = ['error', 'backup', 'backup-due', 'purge'] as const
     expect(syncWarnings({
       ...base,
       ...ON.error,
       ...ON.backup,
-      ...ON['legacy-sync'],
       ...ON['backup-due'],
       ...ON.purge,
     }).map((w) => w.kind)).toEqual([...order])
@@ -75,19 +71,13 @@ describe('storagePillState & syncWarnings', () => {
     expect(storagePillLabel(storagePillState({ ...base, ...ON.error, ...ON.backup }))).toBe('Storage: Backup error, 2 warnings')
     expect(warningTone('error')).toBe('danger')
     expect(warningTone('backup')).toBe('warning')
-    expect(warningTone('legacy-sync')).toBe('warning')
     expect(warningTone('backup-due')).toBe('warning')
     expect(warningTone('purge')).toBe('notice')
     expect(warningTone('local')).toBeNull()
     expect(warningTone('folder')).toBeNull()
 
-    const legacyCopy = syncWarningCopy({ kind: 'legacy-sync', fileName: 'sync.json', canPickFolder: true })
-    expect(legacyCopy.why).toContain('sync.json')
-    expect(legacyCopy.body).toContain('Import that file first')
-    expect(legacyCopy.body).toContain('backup folder')
-    const noFolderCopy = syncWarningCopy({ kind: 'legacy-sync', fileName: 'sync.json', canPickFolder: false })
-    expect(noFolderCopy.body).toContain('Import that file first')
-    expect(noFolderCopy.body).not.toContain('backup folder')
+    expect(syncWarningCopy({ kind: 'error', error: 'disk full', folderName: 'Backups' }).why)
+      .toBe('The last backup to “Backups” did not complete.')
     const purgeCopy = syncWarningCopy({ kind: 'purge', count: 1, retentionDays: 30 })
     expect(purgeCopy.why).toBe('1 completed task is older than 30 days.')
   })
@@ -152,33 +142,31 @@ describe('StoragePill component', () => {
     expect(backupNow).toHaveBeenCalledTimes(1)
   })
 
-  it('legacy-sync notice can be dismissed; backup-due can be snoozed via Remind me later', () => {
+  it('Backup due follows Back up every; Remind me later snoozes it for one interval', () => {
     useTodoStore.setState({ todos: [makeTodo({ id: 1, title: 'Work' })] })
-    const oldMutation = new Date(Date.now() - 2 * 86_400_000).toISOString()
-    useBackupStatusStore.setState({
-      legacySyncFileName: 'old-todo2.json',
-      lastMutationAt: oldMutation,
-      unbackedSince: oldMutation,
-      lastExportedAt: null,
-    })
+    const fiveHoursAgo = new Date(Date.now() - 5 * 3_600_000).toISOString()
+    useBackupStatusStore.setState({ lastMutationAt: fiveHoursAgo, unbackedSince: fiveHoursAgo, lastExportedAt: null })
 
+    // The default, 1 day: five hours of unbacked changes is not due yet.
     render(<StoragePill />)
     const pill = screen.getByTestId('storage-pill')
-    expect(pill).toHaveAttribute('data-state', 'legacy-sync')
-    expect(pill).toHaveTextContent('Sync replaced2')
+    expect(pill).toHaveAttribute('data-state', 'local')
+
+    // Every 6 hours… still not; every 4 hours, due.
+    act(() => { useSettingsStore.setState({ backupInterval: { count: 6, unit: 'h' } }) })
+    expect(pill).toHaveAttribute('data-state', 'local')
+    act(() => { useSettingsStore.setState({ backupInterval: { count: 4, unit: 'h' } }) })
+    expect(pill).toHaveAttribute('data-state', 'backup-due')
+    expect(pill).toHaveTextContent('Backup due')
 
     fireEvent.click(pill)
-    const popover = screen.getByTestId('storage-popover')
-    const legacySection = popover.querySelector('[data-warning="legacy-sync"]')!
-    expect(legacySection).toHaveTextContent('old-todo2.json')
-    fireEvent.click(within(legacySection as HTMLElement).getByRole('button', { name: 'Dismiss' }))
-    expect(useBackupStatusStore.getState().legacySyncFileName).toBeNull()
-
-    expect(pill).toHaveAttribute('data-state', 'backup-due')
     const dueSection = screen.getByTestId('storage-popover').querySelector('[data-warning="backup-due"]')!
     fireEvent.click(within(dueSection as HTMLElement).getByRole('button', { name: 'Remind me later' }))
     expect(screen.queryByTestId('storage-popover')).toBeNull()
     expect(pill).toHaveAttribute('data-state', 'local')
+    const snoozedFor = Date.parse(useBackupStatusStore.getState().reminderSnoozedUntil ?? '') - Date.now()
+    expect(snoozedFor).toBeGreaterThan(3.9 * 3_600_000)
+    expect(snoozedFor).toBeLessThanOrEqual(4 * 3_600_000)
 
     act(() => { useBackupStatusStore.getState().markExported() })
     expect(pill).toHaveAttribute('data-state', 'local')

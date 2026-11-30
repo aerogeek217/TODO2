@@ -1,16 +1,24 @@
 import { useBackupStatusStore } from '../stores/backup-status-store'
 import { useSettingsStore } from '../stores/settings-store'
-import { dayKey } from '../utils/date'
+import { MS_PER_DAY } from '../utils/date'
+import { backupIntervalMs } from '../utils/backup-folder-settings'
 import { getDirectoryPicker, queryHandlePermission, requestHandlePermission } from '../utils/file-picker'
 import { registerModuleReset } from '../utils/module-reset'
-import { buildJsonExport, exportImportProblem } from './data-files'
+import { buildJsonExport, exportFileTimestamp, exportImportProblem } from './data-files'
 import { backupHandleStore } from './file-handle-idb'
 
-const BACKUP_FILE_RE = /^todo2-backup-\d{4}-\d{2}-\d{2}\.json$/
+/**
+ * A backup's file name: `todo2-backup-` and a manual export's UTC stamp
+ * (`2026-11-29_21-05-03-123`, a `-2` added only if that name is taken), or
+ * an older day-only name (`2026-11-29`, that local day). Pruning reads the
+ * time from it.
+ */
+const BACKUP_FILE_RE = /^todo2-backup-(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})-(\d{2})-(\d{2})-(\d{3})(?:-\d+)?)?\.json$/
 const FOLDER_STATE_KEY = 'todo2-backup-folder-state'
 const LEGACY_SYNC_STATE_KEY = 'todo2-file-sync-state'
 const LEGACY_SYNC_BANNER_KEY = 'todo2-file-sync-banner-dismissed'
-const AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000
+/** How often a connected folder checks whether a backup is due ("Back up every" may be an hour). */
+const AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000
 const HANDLE_TIMEOUT_MS = 5_000
 
 export interface BackupFolderStatus {
@@ -82,17 +90,36 @@ function isAbortError(err: unknown): boolean {
 }
 
 /**
- * Whether the folder is due a backup: none yet today, or changes made since
- * the last one (`lastMutationAt` after it) and that one an hour old — today's
- * file is then written again, so it is never more than about an hour behind.
+ * Whether the folder is due a backup: none yet, or changes made since the
+ * last one (`lastMutationAt` after it) and that one at least Settings' "Back
+ * up every" old. Nothing changed, nothing is written.
  */
-function isDueForBackup(lastBackupAt: string | null, lastMutationAt: string | null, now: Date): boolean {
+function isDueForBackup(lastBackupAt: string | null, lastMutationAt: string | null, now: Date, intervalMs: number): boolean {
   if (!lastBackupAt) return true
   const lastMs = Date.parse(lastBackupAt)
   if (Number.isNaN(lastMs)) return true
-  if (dayKey(new Date(lastMs)) !== dayKey(now)) return true
   const mutatedMs = lastMutationAt === null ? Number.NaN : Date.parse(lastMutationAt)
-  return mutatedMs > lastMs && now.getTime() - lastMs >= AUTO_CHECK_INTERVAL_MS
+  return mutatedMs > lastMs && now.getTime() - lastMs >= intervalMs
+}
+
+/** When the backup in file `name` was made (ms), or null when the name isn't a backup's. */
+export function backupFileTime(name: string): number | null {
+  const m = BACKUP_FILE_RE.exec(name)
+  if (!m) return null
+  const [, y, mo, d, h, mi, s, ms] = m.map(Number)
+  if (y === undefined || mo === undefined || d === undefined) return null
+  // A day-only name is that local day's start.
+  if (h === undefined || Number.isNaN(h)) return new Date(y, mo - 1, d).getTime()
+  return Date.UTC(y, mo - 1, d, h, mi ?? 0, s ?? 0, ms ?? 0)
+}
+
+/** `base`.json, or `base`-2.json, -3, … when a file of that name is already in the folder. */
+async function freeBackupName(handle: FileSystemDirectoryHandle, base: string): Promise<string> {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? `${base}.json` : `${base}-${n}.json`
+    const taken = await handle.getFileHandle(name).then(() => true, () => false)
+    if (!taken) return name
+  }
 }
 
 function defaultStatus(): BackupFolderStatus {
@@ -148,7 +175,7 @@ class BackupFolderService {
     const lastBackupAt = readStoredLastBackupAt()
     this.update({ isSupported, lastBackupAt })
 
-    await this.migrateLegacySyncHandle()
+    await this.clearLegacySync()
 
     if (typeof indexedDB === 'undefined') return
 
@@ -181,16 +208,10 @@ class BackupFolderService {
     }
   }
 
-  private async migrateLegacySyncHandle(): Promise<void> {
+  /** Clears what the retired two-way file sync left behind (its file handle and settings), silently. */
+  private async clearLegacySync(): Promise<void> {
     if (typeof indexedDB !== 'undefined') {
-      const legacyName = await withTimeout(backupHandleStore.readLegacySyncName().catch(() => null), null)
-      if (legacyName) {
-        const store = useBackupStatusStore.getState()
-        if (!store.legacySyncFileName) {
-          store.setLegacySyncNotice(legacyName)
-        }
-        await withTimeout(backupHandleStore.clearLegacySync().catch(() => undefined), undefined)
-      }
+      await withTimeout(backupHandleStore.clearLegacySync().catch(() => undefined), undefined)
     }
     removeLegacySyncLocalStorage()
   }
@@ -252,7 +273,8 @@ class BackupFolderService {
       const json = await buildJsonExport(now)
       const problem = exportImportProblem(json)
 
-      const fileName = `todo2-backup-${dayKey(now)}.json`
+      // Every backup is a new file; an existing one is never written over.
+      const fileName = await freeBackupName(handle, `todo2-backup-${exportFileTimestamp(now)}`)
       const fileHandle = await handle.getFileHandle(fileName, { create: true })
       const writable = await fileHandle.createWritable()
       await writable.write(json)
@@ -267,7 +289,7 @@ class BackupFolderService {
         return false
       }
 
-      await this.pruneOldBackups(handle)
+      await this.pruneOldBackups(handle, now)
 
       const iso = now.toISOString()
       writeStoredLastBackupAt(iso)
@@ -291,22 +313,27 @@ class BackupFolderService {
   private async maybeAutoBackup(now: Date = new Date()): Promise<void> {
     // Settings' "Back up automatically" off: only Back up now writes.
     if (!this.handle || this._status.needsPermission || !useSettingsStore.getState().backupFolderAuto) return
-    if (!isDueForBackup(this._status.lastBackupAt, useBackupStatusStore.getState().lastMutationAt, now)) return
+    const intervalMs = backupIntervalMs(useSettingsStore.getState().backupInterval)
+    if (!isDueForBackup(this._status.lastBackupAt, useBackupStatusStore.getState().lastMutationAt, now, intervalMs)) return
     await this.backupNow(now)
   }
 
-  private async pruneOldBackups(handle: FileSystemDirectoryHandle): Promise<void> {
-    const datedNames: string[] = []
+  /**
+   * Settings' "Keep the last N days": deletes the backup files older than N
+   * days, read from their names (a lowered count prunes here, at the next
+   * backup). A file not named like a backup is never touched.
+   */
+  private async pruneOldBackups(handle: FileSystemDirectoryHandle, now: Date): Promise<void> {
+    const cutoff = now.getTime() - useSettingsStore.getState().backupFolderRetention * MS_PER_DAY
+    const stale: string[] = []
     for await (const [name, entry] of handle.entries()) {
-      if (entry.kind === 'file' && BACKUP_FILE_RE.test(name)) {
-        datedNames.push(name)
-      }
+      if (entry.kind !== 'file') continue
+      const at = backupFileTime(name)
+      if (at !== null && at < cutoff) stale.push(name)
     }
-    datedNames.sort((a, b) => b.localeCompare(a))
-    // Settings' "Keep the newest": a lowered count prunes the rest here, at the next backup.
-    for (const stale of datedNames.slice(useSettingsStore.getState().backupFolderRetention)) {
-      await handle.removeEntry(stale).catch((err) => {
-        console.warn('[backup-folder] pruning old backup failed', stale, err)
+    for (const name of stale) {
+      await handle.removeEntry(name).catch((err) => {
+        console.warn('[backup-folder] pruning old backup failed', name, err)
       })
     }
   }

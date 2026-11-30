@@ -13,7 +13,7 @@ const SHEET_PLACEMENT: CSSProperties = { margin: 'auto 0 0', width: '100%' }
 
 /**
  * The phone top bar's storage status button: shown only while a backup warning,
- * legacy-sync notice, backup reminder, or purge notice is active.
+ * backup reminder or purge notice is active.
  */
 export function SyncStatusButton() {
   const { state, warnings } = useStorageStatus()
@@ -68,7 +68,6 @@ export function SyncStatusButton() {
             titleId={titleId}
             onClose={close}
             onOpenBackups={() => navigateToPart('backups')}
-            onOpenImportExport={() => navigateToPart('import-export')}
           />
           <button
             type="button"

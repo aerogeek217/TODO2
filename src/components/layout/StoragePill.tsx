@@ -87,7 +87,6 @@ export function StoragePill() {
           onClose={close}
           onOpenBackups={() => useUIStore.getState().openSettings('backups')}
           onOpenFolderSetup={() => useUIStore.getState().openSettings('backup-folder')}
-          onOpenImportExport={() => useUIStore.getState().openSettings('import-export')}
         />
         {settingsLink}
       </>
@@ -96,7 +95,7 @@ export function StoragePill() {
     content = (
       <>
         <div className={styles.title} id={titleId}>
-          <span className={`${styles.titleDot} ${styles.folder}`} aria-hidden="true" />
+          <span className={styles.titleDot} aria-hidden="true" />
           {folderTitle}
         </div>
         <p className={styles.line}>
@@ -133,7 +132,7 @@ export function StoragePill() {
         <p className={styles.line}>{lastExportLine}</p>
         <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
         <p className={styles.body}>
-          Your tasks stay locally in this browser. Keep regular JSON exports (or set up a daily backup folder on desktop).
+          Your tasks stay locally in this browser. Keep regular JSON exports (or set up a backup folder on desktop).
         </p>
         <div className={styles.actions}>
           <button

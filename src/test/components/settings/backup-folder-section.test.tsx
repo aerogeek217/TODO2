@@ -16,17 +16,15 @@ afterEach(() => {
 })
 
 describe('BackupFolderSection', () => {
-  it('Back up automatically and Keep the newest write their settings; a bad count reverts', async () => {
+  it('Back up automatically and Keep the last write their settings; a bad count reverts', async () => {
     useBackupFolderStore.setState({ isSupported: true, isConnected: true, folderName: 'Backups' })
     render(<BackupFolderSection />)
-    expect(screen.getByText(/Backs up while TODO2 is open\./)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('switch', { name: 'Back up automatically' }))
     await waitFor(() => expect(useSettingsStore.getState().backupFolderAuto).toBe(false))
     await waitFor(async () => expect((await db.settings.get('backupFolderAuto'))?.value).toBe('false'))
-    expect(screen.getByText(/Backs up only when you click Back up now\./)).toBeInTheDocument()
 
-    const count = screen.getByRole('spinbutton', { name: 'Keep the newest (backups)' })
+    const count = screen.getByRole('spinbutton', { name: 'Keep the last (days)' })
     fireEvent.change(count, { target: { value: '30' } })
     fireEvent.blur(count)
     await waitFor(() => expect(useSettingsStore.getState().backupFolderRetention).toBe(30))
@@ -45,19 +43,51 @@ describe('BackupFolderSection', () => {
     expect(screen.queryByText(/Browser permission needed/)).toBeNull()
   })
 
-  it('explains desktop requirement when File System Access directory picker is unsupported', () => {
+  it('says the folder needs Chrome or Edge on a computer where the directory picker is missing', () => {
     useBackupFolderStore.setState({ isSupported: false, isConnected: false })
     render(<BackupFolderSection />)
-    expect(screen.getByText(/Automatic backup folders require Chrome or Edge on desktop/i)).toBeInTheDocument()
+    expect(screen.getByText(/Needs Chrome or Edge on a computer/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose backup folder/i })).toBeNull()
   })
 
-  it('offers Choose backup folder when supported and disconnected', () => {
+  it('with no folder chosen: Choose backup folder, and every setting already there', () => {
     const chooseFolder = vi.fn().mockResolvedValue(true)
     useBackupFolderStore.setState({ isSupported: true, isConnected: false, chooseFolder })
     render(<BackupFolderSection />)
+    expect(screen.getByText('No folder chosen.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Back up automatically' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Back up every' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Keep the last (days)' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Choose backup folder…' }))
     expect(chooseFolder).toHaveBeenCalledTimes(1)
+  })
+
+  it('Back up every takes hours or days: the number on blur, the unit at once, cut to the unit’s most', async () => {
+    useBackupFolderStore.setState({ isSupported: true, isConnected: false })
+    render(<BackupFolderSection />)
+    const count = screen.getByRole('spinbutton', { name: 'Back up every' })
+    const unit = screen.getByRole('combobox', { name: 'Back up every (unit)' })
+    expect(count).toHaveValue(1)
+    expect(unit).toHaveValue('d')
+
+    fireEvent.change(unit, { target: { value: 'h' } })
+    await waitFor(async () => expect((await db.settings.get('backupInterval'))?.value).toBe('1h'))
+    fireEvent.change(count, { target: { value: '6' } })
+    fireEvent.blur(count)
+    await waitFor(() => expect(useSettingsStore.getState().backupInterval).toEqual({ count: 6, unit: 'h' }))
+    await waitFor(async () => expect((await db.settings.get('backupInterval'))?.value).toBe('6h'))
+
+    // Past the most hours: reverts.
+    fireEvent.change(count, { target: { value: '721' } })
+    fireEvent.blur(count)
+    expect(count).toHaveValue(6)
+
+    // 500 hours, then days: cut to 365 days.
+    fireEvent.change(count, { target: { value: '500' } })
+    fireEvent.blur(count)
+    await waitFor(() => expect(useSettingsStore.getState().backupInterval).toEqual({ count: 500, unit: 'h' }))
+    fireEvent.change(unit, { target: { value: 'd' } })
+    await waitFor(() => expect(useSettingsStore.getState().backupInterval).toEqual({ count: 365, unit: 'd' }))
   })
 
   it('displays connected folder, permission warning, error, and action buttons', async () => {

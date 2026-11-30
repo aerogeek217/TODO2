@@ -135,6 +135,7 @@ function buildSeed(): Seed {
       { key: 'tallyMarks', value: 'false' },
       { key: 'backupFolderAuto', value: 'false' },
       { key: 'backupFolderRetention', value: '30' },
+      { key: 'backupInterval', value: '6h' },
       { key: 'showWidgetNames', value: 'true' },
       { key: 'ambience', value: JSON.stringify({ enabled: false, place: { lat: 41.88, lon: -87.63 }, sky: 'subtle', motion: 60, seasons: false }) },
       { key: 'themeMode', value: 'dark' },
