@@ -57,6 +57,13 @@
   min-width: 0;
 }
 
+/* A group label with its ⓘ after it. */
+.groupLabelRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .groupLabel {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);

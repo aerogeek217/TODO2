@@ -168,7 +168,7 @@ test('a priority color set in Settings › Theme colors reaches a typed token, a
 
   // Settings › Appearance › Theme colors: Urgent priority, for the theme on screen.
   const settings = await openSettings(page, 'Appearance')
-  await settings.getByRole('button', { name: 'Customize colors…' }).click()
+  await settings.getByRole('button', { name: 'Customize…' }).click()
   const colors = page.getByRole('dialog', { name: /^Theme Colors/ })
   await colors.getByLabel('Urgent priority').fill('#0a84c8')
   await expect.poll(async () => bytes(page, await tokenColor(page, '--color-marker-urgent'))).toEqual([10, 132, 200])

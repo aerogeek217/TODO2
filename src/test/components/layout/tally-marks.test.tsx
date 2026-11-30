@@ -116,10 +116,10 @@ describe('TallyMarks', () => {
   })
 })
 
-describe('Appearance › Theme: Tally of today’s tasks', () => {
+describe('Appearance › Theme: Today’s tally', () => {
   it('on by default; off is stored, on again removes the row', async () => {
     render(<ThemeSection />)
-    const sw = screen.getByRole('switch', { name: 'Tally of today’s tasks' })
+    const sw = screen.getByRole('switch', { name: 'Today’s tally' })
     expect(sw).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(sw)
     await waitFor(() => expect(useSettingsStore.getState().tallyMarks).toBe(false))

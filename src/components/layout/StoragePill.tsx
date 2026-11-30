@@ -5,6 +5,7 @@ import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useUIStore, type SettingsTarget } from '../../stores/ui-store'
 import { useSettingsStore } from '../../stores/settings-store'
+import { backupIntervalWords } from '../../utils/backup-folder-settings'
 import { formatRelativeTime } from '../../utils/date'
 import { GearIcon } from '../shared/icons'
 import { PopoverRoot } from '../shared/PopoverRoot'
@@ -22,15 +23,15 @@ import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } 
  */
 export function StoragePill() {
   const isSupported = useBackupFolderStore((s) => s.isSupported)
-  const folderName = useBackupFolderStore((s) => s.folderName)
   const lastFolderBackupAt = useBackupFolderStore((s) => s.lastBackupAt)
   const isBackingUp = useBackupFolderStore((s) => s.isBackingUp)
   const backupNow = useBackupFolderStore((s) => s.backupNow)
   const lastExportedAt = useBackupStatusStore((s) => s.lastExportedAt)
-  const lastAutoBackupAt = useBackupStatusStore((s) => s.lastAutoBackupAt)
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
   const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
-  const folderTitle = folderAuto ? `Backing up to ${folderName ?? 'folder'}` : `Backups to ${folderName ?? 'folder'} when asked`
+  const interval = useSettingsStore((s) => s.backupInterval)
+  // The folder's mode and its "Back up every" (manual, the interval is when Backup due reminds).
+  const folderTitle = `Folder backup · ${folderAuto ? 'Automatic' : 'Manual'} · every ${backupIntervalWords(interval)}`
   const { state, warnings } = useStorageStatus()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -61,9 +62,6 @@ export function StoragePill() {
     : storagePersisted === false
       ? 'Browser-managed storage'
       : 'Storage status pending'
-  const autoBackupLine = lastAutoBackupAt
-    ? `Auto-backup in browser: ${formatRelativeTime(new Date(lastAutoBackupAt))}`
-    : 'Auto-backup in browser: not yet'
 
   const tone = warningTone(state.kind)
   const settingsTarget: SettingsTarget = isSupported ? 'backup-folder' : 'import-export'
@@ -71,7 +69,7 @@ export function StoragePill() {
     <div className={styles.footer}>
       <button type="button" className={styles.footerLink} onClick={() => openSettings(settingsTarget)}>
         <GearIcon size={14} />
-        Backup &amp; storage settings…
+        Settings…
       </button>
     </div>
   )
@@ -103,7 +101,7 @@ export function StoragePill() {
             ? `Last folder backup: ${formatRelativeTime(new Date(lastFolderBackupAt))}`
             : 'No folder backup written yet.'}
         </p>
-        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
+        <p className={styles.line}>{persistenceLabel}</p>
         <div className={styles.actions}>
           <button
             type="button"
@@ -114,7 +112,7 @@ export function StoragePill() {
             {isBackingUp ? 'Backing up…' : 'Back up now'}
           </button>
           <button type="button" className={styles.secondary} onClick={() => openSettings('backup-folder')}>
-            Backup &amp; storage settings…
+            Settings…
           </button>
         </div>
       </>
@@ -130,9 +128,9 @@ export function StoragePill() {
           Stored in this browser
         </div>
         <p className={styles.line}>{lastExportLine}</p>
-        <p className={styles.line}>{`${autoBackupLine} · ${persistenceLabel}`}</p>
+        <p className={styles.line}>{persistenceLabel}</p>
         <p className={styles.body}>
-          Your tasks stay locally in this browser. Keep regular JSON exports (or set up a backup folder on desktop).
+          Your data is stored in this browser’s cache. Export regularly, or set up a backup folder.
         </p>
         <div className={styles.actions}>
           <button
@@ -143,7 +141,7 @@ export function StoragePill() {
             Export JSON backup
           </button>
           <button type="button" className={styles.secondary} onClick={() => openSettings(settingsTarget)}>
-            Backup &amp; storage settings…
+            Settings…
           </button>
         </div>
       </>

@@ -12,7 +12,7 @@ import { SettingRow } from './sections/SettingRow'
 import styles from './sections/sections.module.css'
 
 /**
- * Settings › Tasks › New tasks: "Set a next follow-up automatically" and the
+ * Settings › Tasks › New tasks: "Auto next follow-up" and the
  * follow-up interval (`1m`, `2w`, `10d`, `1y`). While the switch is on, new
  * tasks and "Mark followed up" set the next follow-up to today + the
  * interval; off, new tasks get none and Mark followed up clears it. Either
@@ -49,14 +49,14 @@ export function FollowupIntervalSetting() {
   return (
     <>
       <SettingRow
-        label="Set a next follow-up automatically"
+        label="Auto next follow-up"
         help="New tasks and Mark followed up set it to today + the interval. Off: new tasks get none, and Mark followed up clears it. Either way, Mark followed up keeps a next follow-up that’s after today."
       >
         <button
           type="button"
           role="switch"
           aria-checked={autoFollowup}
-          aria-label="Set a next follow-up automatically"
+          aria-label="Auto next follow-up"
           className={`${styles.switch} ${autoFollowup ? styles.switchOn : ''}`}
           onClick={() => void setAutoFollowup(!autoFollowup)}
         />
@@ -65,7 +65,7 @@ export function FollowupIntervalSetting() {
         label="Follow-up interval"
         help={autoFollowup
           ? 'How far ahead new tasks and “Mark followed up” set the next follow-up. Use d, w, m or y — e.g. 10d, 2w, 1m.'
-          : 'Used while Set a next follow-up automatically is on. Use d, w, m or y — e.g. 10d, 2w, 1m.'}
+          : 'Used while Auto next follow-up is on. Use d, w, m or y — e.g. 10d, 2w, 1m.'}
       >
         <input
           type="text"

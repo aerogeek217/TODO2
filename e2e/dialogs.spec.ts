@@ -456,7 +456,7 @@ test.describe('editor modals', () => {
   test('Theme colors and Quick-Add syntax: Esc, focus trap and return, backdrop press', async ({ page }) => {
     await seedWorkspace(page, SEED)
     for (const [section, button, title] of [
-      ['Appearance', 'Customize colors…', /^Theme Colors/],
+      ['Appearance', 'Customize…', /^Theme Colors/],
       ['Keyboard shortcuts', 'Show syntax…', 'Quick-Add Syntax'],
     ] as const) {
       const settings = await openSettings(page, section)

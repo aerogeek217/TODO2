@@ -113,7 +113,7 @@ function PlannerSettings({ tab, anchorRef, onClose }: {
                 before={empty ? <span className={styles.noFilter}>No filter — nothing joins</span> : undefined}
               />
             </div>
-            <span className={styles.hint}>An open task with no day and no plan that matches joins Unplanned. Empty, Unplanned stays empty.</span>
+            <span className={styles.hint}>Open tasks with no day or plan that match.</span>
           </div>
         </div>
       </ExpressionReportProvider>

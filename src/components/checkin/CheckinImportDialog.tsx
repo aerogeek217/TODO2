@@ -280,7 +280,6 @@ function CheckinImportPanel() {
             />
             <p id={`${titleId}-help`} className={styles.help}>
               Open the person’s reply to a check-in email, select all of it (Ctrl+A), copy it (Ctrl+C) and paste it here.
-              Nothing changes until you review the changes and apply them.
             </p>
             {error && <div className={styles.error} role="alert">{error}</div>}
           </>
@@ -301,8 +300,7 @@ function CheckinImportPanel() {
       </div>
 
       <div className={styles.footer}>
-        <span className={styles.hint}>You can undo this after applying.</span>
-        <button type="button" className={styles.footerBtn} onClick={close}>Cancel</button>
+        <button type="button" className={`${styles.footerBtn} ${styles.footerEnd}`} onClick={close}>Cancel</button>
         <button
           type="button"
           className={styles.applyBtn}

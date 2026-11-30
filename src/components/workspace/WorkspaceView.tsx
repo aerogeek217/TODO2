@@ -42,7 +42,6 @@ function EmptyLayout() {
         <div className={styles.tiles}>
           <AddWidgetButtons target={{ kind: 'layout' }} buttonClassName={styles.tile} iconClassName={styles.tileIcon} iconSize={16} />
         </div>
-        <p className={styles.emptyHint}>Or open another layout from the top bar.</p>
         {todosEmpty && singleLayout && showEmptyBanner && (
           <div className={styles.emptyOnboarding} data-testid="empty-browser-banner">
             <span className={styles.emptyOnboardingText}>Starting fresh in this browser? Have a TODO2 backup file?</span>
@@ -52,7 +51,7 @@ function EmptyLayout() {
                 className={styles.onboardingPrimary}
                 onClick={() => useUIStore.getState().openSettings('import-export')}
               >
-                Import JSON backup…
+                Import backup…
               </button>
               <button
                 type="button"

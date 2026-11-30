@@ -112,7 +112,7 @@ test('two warnings: the most urgent leads, a count badge, both in the popover �
   await expect(page.getByRole('dialog', { name: 'Backup warning' })).toBeVisible()
   await expect(popover.locator('[data-warning]')).toHaveCount(2)
   await expect(popover.locator('h3')).toHaveText(['Backup warning', 'Time for a backup'])
-  await expect(popover.getByRole('button', { name: 'Backup & storage settings…' })).toBeVisible()
+  await expect(popover.getByRole('button', { name: 'Settings…' })).toBeVisible()
 
   const p = (await pill.boundingBox())!
   const b = (await popover.boundingBox())!
@@ -156,7 +156,7 @@ test('all well, at any width: Local only and Folder backup are a dot; a warning 
     expect(Math.round((await pill.boundingBox())!.width), `${width}px`).toBe(24)
     await expect(pill.getByText('Folder backup')).toBeHidden()
     await expect(pill).toHaveAccessibleName('Storage: Folder backup')
-    await expect(pill).toHaveAttribute('data-tooltip', 'Backing up to Backups')
+    await expect(pill).toHaveAttribute('data-tooltip', 'Folder backup · Automatic · every 1 day')
 
     await setStatus(page, { folder: { isConnected: true, folderName: 'Backups', needsPermission: true }, freshness: {} })
     await expect(pill).toHaveAttribute('data-state', 'backup-due')

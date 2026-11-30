@@ -212,7 +212,7 @@ function ReviewWidgetBody({ tab, face, width, session, focusOnOpen }: {
         <EmptyState
           illustration="person"
           title="Pick who or what to review"
-          text="Click the field, or type @person, #tag, !status or any filter. It is temporary and isn’t saved."
+          text="Type @person, #tag, !status or any filter."
           action={{ label: 'Pick', onClick: () => fieldRef.current?.focus() }}
         />
       </div>

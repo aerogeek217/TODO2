@@ -49,15 +49,15 @@ export function ThemeSection() {
       </SettingRow>
       <SettingRow label="Theme colors" help="Override accent, surface and priority colors per theme.">
         <button type="button" className={`${styles.button} ${styles.buttonSecondary}`} onClick={() => setShowThemeColors(true)}>
-          Customize colors…
+          Customize…
         </button>
       </SettingRow>
       <SettingRow label="Show widget names" help="A widget alone in its cell shows its name above it.">
         <SettingSwitch label="Show widget names" on={showWidgetNames} onFlip={() => void useSettingsStore.getState().setShowWidgetNames(!showWidgetNames)} />
       </SettingRow>
       {!isMobile && (
-        <SettingRow label="Tally of today’s tasks" help="A mark in the top bar for each task you finish today, in fives. Wiped at midnight.">
-          <SettingSwitch label="Tally of today’s tasks" on={tallyMarks} onFlip={() => void useSettingsStore.getState().setTallyMarks(!tallyMarks)} />
+        <SettingRow label="Today’s tally" help="A mark in the top bar for each task you finish today, in fives. Wiped at midnight.">
+          <SettingSwitch label="Today’s tally" on={tallyMarks} onFlip={() => void useSettingsStore.getState().setTallyMarks(!tallyMarks)} />
         </SettingRow>
       )}
       {/* On desktop the syntax lives with the keyboard shortcuts. */}

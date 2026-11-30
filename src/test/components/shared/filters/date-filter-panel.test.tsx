@@ -346,13 +346,13 @@ describe('DateFilterPanel', () => {
     expect(log).toEqual([])
   })
 
-  it('Completed is a range only (Calendar · Relative, no Is not), with a line saying it shows completed tasks', () => {
+  it('Completed is a range only (Calendar · Relative, no Is not), with an ⓘ saying it shows completed tasks', () => {
     const log: DateFilters[] = []
     render(<Harness log={log} initialField="completed" />)
     expect(screen.getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'))).toEqual(['Which tasks'])
     expect(within(screen.getByRole('radiogroup')).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Calendar', 'Relative'])
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.getByText('Shows tasks completed in this range, even where completed tasks are hidden.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About Completed' })).toHaveAccessibleDescription('Shows tasks completed in this range, even where completed tasks are hidden.')
     pickRelative('From', 'start of week')
     expect(log.at(-1)).toEqual({ completed: { match: 'range', start: { kind: 'relative', token: 'start-of-week' }, end: null } })
     expectType('Completed', true)

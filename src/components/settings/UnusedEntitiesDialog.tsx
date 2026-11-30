@@ -56,7 +56,7 @@ export function UnusedEntitiesDialog({ onClose }: { onClose: () => void }) {
     <EditorModal title="Unused people & tags" onClose={onClose}>
       <div className={`${sectionStyles.section} ${styles.body}`} data-testid="unused-entities">
         <p className={sectionStyles.help}>
-          People and tags no task has. Tick the ones to remove.
+          Tick the ones to remove.
         </p>
         <div className={styles.checkLine}>
           <input

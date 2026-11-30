@@ -36,7 +36,7 @@ describe('storage pill — backup snapshot self-check warning', () => {
     const popover = screen.getByRole('dialog', { name: 'Backup warning' })
     expect(popover).toHaveTextContent('Backup snapshot (auto) would not restore')
     expect(popover).toHaveTextContent('bad field "title"')
-    expect(popover).toHaveTextContent('It was saved anyway — a partly restorable backup beats none.')
+    expect(popover).toHaveTextContent('It was saved anyway.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(useFileOpsStore.getState().snapshotWarning).toBeNull()

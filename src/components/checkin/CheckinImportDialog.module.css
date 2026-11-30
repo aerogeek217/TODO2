@@ -17,8 +17,8 @@
   composes: footer from './CheckinDialog.module.css';
 }
 
-.hint {
-  composes: hint from './CheckinDialog.module.css';
+.footerEnd {
+  margin-left: auto;
 }
 
 .footerBtn {

@@ -282,7 +282,7 @@ export function SelectionPanelBody({ mode, allSelected, noneSelected, onSelectAl
 interface EntityDropdownItemsProps {
   searchText: string
   /** `icon` / `emoji`: a status's look (its mark is drawn); neither: a dot in its color. */
-  entities: readonly { id?: number; name: string; color?: string; icon?: StatusIconKey; emoji?: string; emojiShow?: 'color' }[]
+  entities: readonly { id?: number; name: string; color?: string; icon?: StatusIconKey; emoji?: string; emojiShow?: 'color'; tooltip?: string }[]
   isChecked: (id: number) => boolean
   onToggle: (id: number) => void
   showDot?: boolean
@@ -309,6 +309,9 @@ interface EntityDropdownItemsProps {
 function keepFocus(e: MouseEvent) {
   e.preventDefault()
 }
+
+/** The Priority picker's rows; Urgent says on hover that it takes in tasks urgent by their due date. */
+const MARKER_ROWS_WITH_TIPS = MARKER_PICKER_ROWS.map((r) => (r.value === 'urgent' ? { ...r, tooltip: 'Includes tasks urgent by their due date' } : r))
 
 /** The picker's rows: a listbox of checkable options (Is / Is not and Select all sit above it). */
 const ROW_SELECTOR = '[role="option"]'
@@ -446,13 +449,14 @@ export function EntityDropdownItems({
     e.preventDefault()
     e.stopPropagation()
   }
-  const row = (id: number, content: ReactNode, menuable: boolean) => (
+  const row = (id: number, content: ReactNode, menuable: boolean, tooltip?: string) => (
     <div
       key={id}
       role="option"
       aria-selected={isChecked(id)}
       tabIndex={id === tabStop ? 0 : -1}
       data-entity-id={id}
+      data-tooltip={tooltip}
       id={rowElementId(id)}
       data-search-pick={id === searchPick ? '' : undefined}
       className={`${picker.dropdownItem} ${id === firstRest ? picker.dropdownItemSeparated : ''} ${id === searchPick ? picker.dropdownItemSearchPick : ''}`}
@@ -483,7 +487,7 @@ export function EntityDropdownItems({
                 ) : null}
                 {entity.name}
               </>
-            ), !!entityMenu)
+            ), !!entityMenu, entity.tooltip)
           })}
         </div>
       )}
@@ -548,7 +552,7 @@ export function MarkerClausePicker({ clause, onChange }: {
       >
         <EntityDropdownItems
           searchText=""
-          entities={MARKER_PICKER_ROWS}
+          entities={MARKER_ROWS_WITH_TIPS}
           label={MARKERS_LABEL}
           noneLabel={NO_PRIORITY_LABEL}
           isChecked={(id) => ids.has(id)}
@@ -556,7 +560,6 @@ export function MarkerClausePicker({ clause, onChange }: {
           keepOrder
         />
       </SelectionPanelBody>
-      <p className={markerStyles.note}>Urgent includes urgent by due date.</p>
     </div>
   )
 }

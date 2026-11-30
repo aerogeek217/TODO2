@@ -251,7 +251,7 @@ test('a click on a card, then on another, only selects; Move arms: then a slot m
   await wsCard(page, 'a').click()
   await moveButton.click()
   await expect(moveButton).toHaveAttribute('aria-pressed', 'true')
-  await expect(hint).toHaveText('Click a slot to move “Notes” there, a card to swap, or its tab bar to join it · Esc cancels')
+  await expect(hint).toHaveText('Click where it goes · Esc cancels')
   await page.keyboard.press('Escape')
   await expect(hint).toHaveCount(0)
   await expect(layoutEditBar(page)).toBeVisible()

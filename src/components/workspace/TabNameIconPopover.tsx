@@ -36,10 +36,10 @@ function defaultName(tab: LayoutTab): string {
 /** The line under the fields for a kind with a name of its own (the board's: the name is that thing's name). */
 function ownNameNote(tab: LayoutTab): string | null {
   switch (tab.kind) {
-    case 'lens': return 'This tab shows a list, so the name is the list’s name.'
-    case 'numbers': return isNumberView(tab) ? 'This tab shows a Number, so the name is the Number’s name.' : null
+    case 'lens': return 'Named after its list'
+    case 'numbers': return isNumberView(tab) ? 'Named after its Number' : null
     case 'breakdown':
-    case 'trend': return 'This tab shows a chart, so the name is the chart’s name.'
+    case 'trend': return 'Named after its chart'
     default: return null
   }
 }

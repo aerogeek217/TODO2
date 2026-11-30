@@ -25,14 +25,14 @@ export const SETTING_KEYS = {
    */
   followupQuickIntervals: 'followupQuickIntervals',
   /**
-   * "Set a next follow-up automatically" (the key predates its wider
+   * "Auto next follow-up" (the key predates its wider
    * meaning): whether new tasks and "Mark followed up" set the next
    * follow-up to today + the default interval (off: new tasks get none, Mark
    * followed up clears it). `false` = off; absent (or `true`) = on.
    */
   newTaskFollowup: 'newTaskFollowup',
   /**
-   * "Remove note lines after converting": a line made into a task goes from
+   * "Remove converted lines": a line made into a task goes from
    * the note, asking nothing, instead of becoming `✓ <title>`. `true` = on;
    * absent (or `false`) = off.
    */
@@ -103,7 +103,7 @@ export const SETTING_KEYS = {
    */
   staleFade: 'staleFade',
   /**
-   * "Tally of today’s tasks" (Settings › Appearance › Theme, flair P3): the top bar
+   * "Today’s tally" (Settings › Appearance › Theme, flair P3): the top bar
    * scratches a mark for each task completed today. `false` = off; absent (or `true`) = on.
    */
   tallyMarks: 'tallyMarks',

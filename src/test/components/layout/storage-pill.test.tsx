@@ -77,7 +77,7 @@ describe('storagePillState & syncWarnings', () => {
     expect(warningTone('folder')).toBeNull()
 
     expect(syncWarningCopy({ kind: 'error', error: 'disk full', folderName: 'Backups' }).why)
-      .toBe('The last backup to “Backups” did not complete.')
+      .toBe('The last backup to “Backups” didn’t finish.')
     const purgeCopy = syncWarningCopy({ kind: 'purge', count: 1, retentionDays: 30 })
     expect(purgeCopy.why).toBe('1 completed task is older than 30 days.')
   })
@@ -101,7 +101,7 @@ describe('StoragePill component', () => {
   })
 
   it('healthy local popover displays storage details, export action, and settings link', () => {
-    useBackupStatusStore.setState({ storagePersisted: true, lastExportedAt: null, lastAutoBackupAt: null })
+    useBackupStatusStore.setState({ storagePersisted: true, lastExportedAt: null })
     useBackupFolderStore.setState({ isSupported: true, isConnected: false })
     render(<StoragePill />)
 
@@ -115,7 +115,7 @@ describe('StoragePill component', () => {
     expect(popover).toHaveTextContent('Persistent storage')
     expect(within(popover).getByRole('button', { name: 'Export JSON backup' })).toBeInTheDocument()
 
-    fireEvent.click(within(popover).getByRole('button', { name: 'Backup & storage settings…' }))
+    fireEvent.click(within(popover).getByRole('button', { name: 'Settings…' }))
     expect(useUIStore.getState().settingsOpen).toBe(true)
     expect(useUIStore.getState().settingsPart).toBe('backup-folder')
   })
@@ -133,13 +133,22 @@ describe('StoragePill component', () => {
     render(<StoragePill />)
     const pill = screen.getByTestId('storage-pill')
     expect(pill).toHaveAttribute('data-state', 'folder')
-    expect(pill).toHaveAttribute('data-tooltip', 'Backing up to Cloud Backups')
+    expect(pill).toHaveAttribute('data-tooltip', 'Folder backup · Automatic · every 1 day')
 
     fireEvent.click(pill)
     const popover = screen.getByTestId('storage-popover')
-    expect(popover).toHaveTextContent('Backing up to Cloud Backups')
+    expect(popover).toHaveTextContent('Folder backup · Automatic · every 1 day')
+    // Only the backup the user runs: the browser's own snapshots aren't listed.
+    expect(popover).not.toHaveTextContent(/in browser/i)
     fireEvent.click(within(popover).getByRole('button', { name: 'Back up now' }))
     expect(backupNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('the folder title lists the mode and Back up every', () => {
+    useBackupFolderStore.setState({ isSupported: true, isConnected: true, folderName: 'Backups', needsPermission: false, lastBackupAt: new Date().toISOString() })
+    useSettingsStore.setState({ backupFolderAuto: false, backupInterval: { count: 6, unit: 'h' } })
+    render(<StoragePill />)
+    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-tooltip', 'Folder backup · Manual · every 6 hours')
   })
 
   it('Backup due follows Back up every; Remind me later snoozes it for one interval', () => {

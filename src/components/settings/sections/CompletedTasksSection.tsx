@@ -150,7 +150,7 @@ export function CompletedTasksSection() {
       >
         <select
           className={styles.select}
-          aria-label="Offer to delete completed tasks after"
+          aria-label="Offer cleanup after"
           value={completedRetentionDays ?? ''}
           onChange={(e) => setCompletedRetentionDays(e.target.value ? Number(e.target.value) : null)}
         >
@@ -184,7 +184,7 @@ export function CompletedTasksSection() {
           disabled={completedCount === 0}
           onClick={() => setShowCleanup(true)}
         >
-          Delete completed tasks…
+          Delete…
         </button>
         {message && <span className={styles.successMsg}>{message}</span>}
       </SettingRow>

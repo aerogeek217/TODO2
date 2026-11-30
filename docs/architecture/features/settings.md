@@ -59,7 +59,7 @@ Each is a store field. Its row has the field's name unless one is given.
 - `seededAssignedStatusId`: read only here. The status seed writes it, and the status store removes it when the seeded status is deleted.
 - `followupDefaultInterval`: a `FollowupInterval`, stored compact (`1m`, `2w`, `10d`), default 1 month.
 - `followupQuickIntervals`: the quick follow-up intervals ([status updates](status-updates-and-subtasks.md)).
-- `autoFollowup`: "Set a next follow-up automatically", for new tasks and Mark followed up. Its row is `newTaskFollowup`, `true` / `false`: stored only as `false`, absent = on.
+- `autoFollowup`: "Auto next follow-up", for new tasks and Mark followed up. Its row is `newTaskFollowup`, `true` / `false`: stored only as `false`, absent = on.
 - `removeConvertedLines`: stored only while on ([notes → tasks](status-updates-and-subtasks.md)).
 
 ### Dates and rules
@@ -74,7 +74,7 @@ What each does to a row or a list is in [lists](lists.md).
 
 - `staleCobwebs`: Cobwebs on stale tasks. Stored `false` only while off; absent = on.
 - `staleFade`: Fade stale tasks, a stale row's `data-faded`. Stored `false` only while off; absent = on.
-- `tallyMarks`: Tally of today’s tasks, the top bar's `TallyMarks`. Stored `false` only while off; absent = on.
+- `tallyMarks`: Today’s tally, the top bar's `TallyMarks`. Stored `false` only while off; absent = on.
 - `showWidgetNames`: Show widget names (Appearance › Theme), read by `WidgetNameLine`. Stored `true` only while on; absent = off.
 - `tabBadges`: its rows are `tabBadgeDue` and `tabBadgeFollowup`, both written in one transaction.
 - `priorityCues`.

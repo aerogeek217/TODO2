@@ -185,7 +185,7 @@ describe('Alt+T: one line through Quick Add', () => {
   })
 })
 
-describe('Remove note lines after converting (the setting)', () => {
+describe('Remove converted lines (the setting)', () => {
   beforeEach(() => { useSettingsStore.setState({ removeConvertedLines: true }) })
 
   it('one line: the task is made and its line, with the lines under it, goes; one undo brings them back', async () => {
@@ -263,7 +263,6 @@ describe('Convert preview', () => {
     fireEvent.doubleClick(within(within(dialog).getByRole('listitem', { name: 'Renew domain' })).getByText('Renew domain'))
     // Draft mode: the badge, Save draft, no Last follow-up.
     expect(await screen.findByText('Draft')).toBeInTheDocument()
-    expect(screen.getByText('Nothing is saved until you create the tasks')).toBeInTheDocument()
     expect(screen.queryByLabelText('Last follow-up')).toBeNull()
     expect(screen.queryByRole('button', { name: /Mark followed up/ })).toBeNull()
     const title = screen.getByDisplayValue('Renew domain')

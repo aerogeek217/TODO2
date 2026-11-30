@@ -276,7 +276,7 @@ test.describe('Task follow-up', () => {
 
   test('no automatic next follow-up (Settings › Tasks › New tasks): Quick Add shows no default chip and adds none; /followup still sets one', async ({ page }) => {
     const settings = await openSettings(page, 'New tasks')
-    const toggle = settings.getByRole('switch', { name: 'Set a next follow-up automatically' })
+    const toggle = settings.getByRole('switch', { name: 'Auto next follow-up' })
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')

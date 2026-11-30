@@ -23,6 +23,7 @@ import { hasFilterClause } from '../../../utils/filter-clauses'
 import { PredicateChips } from '../../shared/filters/PredicateChips'
 import { ExpressionReportProvider } from '../../shared/filters/expression-report'
 import { DialogCloseButton } from '../../shared/DialogCloseButton'
+import { HelpTip } from '../../shared/HelpTip'
 import { PopoverRoot } from '../../shared/PopoverRoot'
 import { TREND_SHOW_HINTS, TREND_SHOW_LABELS, trendRangeLabel } from './glance-copy'
 import { useEditorDraft, widgetEditorElsewhere } from './editor-draft'
@@ -130,7 +131,10 @@ function TrendEditor({ tab, anchorRef, onClose }: {
             />
           </label>
           <div className={styles.fieldset} role="group" aria-labelledby={`${id}-filter`}>
-            <span id={`${id}-filter`} className={styles.label}>Count tasks where</span>
+            <span className={styles.labelRow}>
+              <span id={`${id}-filter`} className={styles.label}>Count tasks where</span>
+              <HelpTip label="Count tasks where" text="Among the tasks the top bar shows. Each day counts the tasks the filter kept that day." />
+            </span>
             <div className={styles.filter} data-testid="trend-editor-filter">
               <PredicateChips
                 predicate={filter}
@@ -141,7 +145,6 @@ function TrendEditor({ tab, anchorRef, onClose }: {
                 before={noFilter ? <span className={styles.noFilter}>No filter — every task</span> : undefined}
               />
             </div>
-            <span className={styles.hint}>Among the tasks the top bar shows. Each day counts the tasks the filter kept that day.</span>
           </div>
           <div className={styles.fieldset} role="group" aria-labelledby={`${id}-show`}>
             <span id={`${id}-show`} className={styles.label}>Show as</span>

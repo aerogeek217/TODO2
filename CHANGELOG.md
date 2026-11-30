@@ -20,6 +20,19 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-30
+
+### Changed
+
+- The storage indicator's folder backup heading reads as its mode and interval (for example "Folder backup ·
+  Automatic · every 1 day") instead of naming the folder.
+- The storage indicator no longer lists the browser's own automatic snapshots, only the backups you make: the
+  folder's or the exported JSON. The snapshots still run and are in Settings → Backups.
+- Shorter labels and less explanatory text across the app. Buttons and settings read more briefly (for example
+  "Choose folder…", "Customize…", "Auto next follow-up", "Today's tally"), notes that repeated what the buttons
+  already say are gone, and a few explanations moved behind an ⓘ or a tooltip. The storage warnings are one line
+  each.
+
 ## 2026-11-29, third deployment
 
 Nothing changes in the app. The project's tests now also run on GitHub for every push to the working branch, so a

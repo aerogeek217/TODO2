@@ -5,9 +5,6 @@ import styles from './ListWidget.module.css'
 import { PopoverRoot } from '../../shared/PopoverRoot'
 
 interface SwitchToManualPopoverProps {
-  listName: string
-  /** The sort the list has now, as a label (e.g. `Due date`). */
-  sortLabel: string
   /** Where the row was dropped (viewport). */
   at: { x: number; y: number }
   onConfirm: () => void
@@ -18,7 +15,7 @@ interface SwitchToManualPopoverProps {
  * Asked after a row is dropped in a sorted list: switching to manual order
  * starts the order from what the list shows, with the move applied.
  */
-export function SwitchToManualPopover({ listName, sortLabel, at, onConfirm, onCancel }: SwitchToManualPopoverProps) {
+export function SwitchToManualPopover({ at, onConfirm, onCancel }: SwitchToManualPopoverProps) {
   const confirmRef = useRef<HTMLButtonElement>(null)
   const { panelRef, style } = usePopoverAnchor({
     anchor: { kind: 'point', x: at.x, y: at.y },
@@ -44,7 +41,7 @@ export function SwitchToManualPopover({ listName, sortLabel, at, onConfirm, onCa
     >
       <div className={styles.switchTitle}>Switch to manual order?</div>
       <p className={styles.switchBody}>
-        “{listName}” is sorted by {sortLabel.toLowerCase()}. Manual order starts from what you see now, within each group. New tasks go to the bottom.
+        Manual order starts from what you see now.
       </p>
       <div className={styles.switchFooter}>
         <button type="button" className={styles.switchCancel} onClick={onCancel}>

@@ -394,11 +394,11 @@ test('the type menu at 336px: the seven types, every one lit with its clause; no
   await expect(panel.getByRole('radio', { name: 'None' })).toHaveAttribute('aria-checked', 'true')
   await expect(dateBody(panel).getByRole('checkbox')).toHaveCount(0)
   await expect(dateBody(panel)).toContainText('Only tasks with no planned date.')
-  // Completed is a range only (Calendar · Relative, no Is not), with its line.
+  // Completed is a range only (Calendar · Relative, no Is not), with its ⓘ.
   await pickDateType(page, panel, 'Completed')
   await expect(panel.getByRole('radiogroup')).toHaveCount(1)
   await expectShowUnclipped(panel, ['Calendar', 'Relative'])
-  await expect(panel.getByText('Shows tasks completed in this range, even where completed tasks are hidden.')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'About Completed' })).toHaveAccessibleDescription('Shows tasks completed in this range, even where completed tasks are hidden.')
 })
 
 test('a list with Completed this week shows the tasks completed this week, without Show completed', async ({ page }) => {
