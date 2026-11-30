@@ -306,7 +306,8 @@ test('the field’s ▾ opens the browse list with the sweeps on top; a sweep pi
   await expect(field).toBeFocused()
   await expect(popup(page)).toBeVisible()
   const options = popup(page).getByRole('option')
-  await expect(options.first()).toHaveText(/Forgotten\s*0$/)
+  // Only the sweeps with tasks: Forgotten has none here.
+  await expect(options.first()).toHaveText(/Needs attention\s*2$/)
   await expect(popup(page)).toContainText(/^Sweeps.*People.*Tags.*Status/)
   await shot(page, 'rf-sweeps')
   // A second press closes it; the field keeps the focus.
