@@ -166,7 +166,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  /* The popover's heading while all is well (Stored in this browser, Backing up to …). */
+  /* The popover's heading while all is well (Stored in this browser, Folder backup · Automatic · every 1 day). */
   background: var(--color-success);
   flex-shrink: 0;
 }

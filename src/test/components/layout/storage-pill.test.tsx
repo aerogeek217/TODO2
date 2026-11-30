@@ -133,13 +133,20 @@ describe('StoragePill component', () => {
     render(<StoragePill />)
     const pill = screen.getByTestId('storage-pill')
     expect(pill).toHaveAttribute('data-state', 'folder')
-    expect(pill).toHaveAttribute('data-tooltip', 'Backing up to Cloud Backups')
+    expect(pill).toHaveAttribute('data-tooltip', 'Folder backup · Automatic · every 1 day')
 
     fireEvent.click(pill)
     const popover = screen.getByTestId('storage-popover')
-    expect(popover).toHaveTextContent('Backing up to Cloud Backups')
+    expect(popover).toHaveTextContent('Folder backup · Automatic · every 1 day')
     fireEvent.click(within(popover).getByRole('button', { name: 'Back up now' }))
     expect(backupNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('the folder title lists the mode and Back up every', () => {
+    useBackupFolderStore.setState({ isSupported: true, isConnected: true, folderName: 'Backups', needsPermission: false, lastBackupAt: new Date().toISOString() })
+    useSettingsStore.setState({ backupFolderAuto: false, backupInterval: { count: 6, unit: 'h' } })
+    render(<StoragePill />)
+    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-tooltip', 'Folder backup · Manual · every 6 hours')
   })
 
   it('Backup due follows Back up every; Remind me later snoozes it for one interval', () => {

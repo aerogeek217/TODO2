@@ -456,7 +456,7 @@ test('one-way backup folder works from the offline file under its CSP without bl
     await settings.getByRole('button', { name: 'Choose backup folder…' }).click()
     const pill = page.getByTestId('storage-pill')
     await expect(pill).toHaveAttribute('data-state', 'folder')
-    await expect(pill).toHaveAttribute('data-tooltip', `Backing up to ${BACKUP_DIR}`)
+    await expect(pill).toHaveAttribute('data-tooltip', 'Folder backup · Automatic · every 1 day')
     await expect.poll(backedUpTitles).toEqual(['Before folder backup'])
 
     await page.keyboard.press('Escape')

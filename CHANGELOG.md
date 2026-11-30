@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Changed
+
+- The storage indicator's folder backup heading reads as its mode and interval (for example "Folder backup ·
+  Automatic · every 1 day") instead of naming the folder.
+
 ## 2026-11-29, third deployment
 
 Nothing changes in the app. The project's tests now also run on GitHub for every push to the working branch, so a

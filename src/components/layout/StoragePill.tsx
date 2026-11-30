@@ -5,6 +5,7 @@ import { useBackupFolderStore } from '../../services/backup-folder-store'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useUIStore, type SettingsTarget } from '../../stores/ui-store'
 import { useSettingsStore } from '../../stores/settings-store'
+import { backupIntervalWords } from '../../utils/backup-folder-settings'
 import { formatRelativeTime } from '../../utils/date'
 import { GearIcon } from '../shared/icons'
 import { PopoverRoot } from '../shared/PopoverRoot'
@@ -22,7 +23,6 @@ import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } 
  */
 export function StoragePill() {
   const isSupported = useBackupFolderStore((s) => s.isSupported)
-  const folderName = useBackupFolderStore((s) => s.folderName)
   const lastFolderBackupAt = useBackupFolderStore((s) => s.lastBackupAt)
   const isBackingUp = useBackupFolderStore((s) => s.isBackingUp)
   const backupNow = useBackupFolderStore((s) => s.backupNow)
@@ -30,7 +30,9 @@ export function StoragePill() {
   const lastAutoBackupAt = useBackupStatusStore((s) => s.lastAutoBackupAt)
   const storagePersisted = useBackupStatusStore((s) => s.storagePersisted)
   const folderAuto = useSettingsStore((s) => s.backupFolderAuto)
-  const folderTitle = folderAuto ? `Backing up to ${folderName ?? 'folder'}` : `Backups to ${folderName ?? 'folder'} when asked`
+  const interval = useSettingsStore((s) => s.backupInterval)
+  // The folder's mode and its "Back up every" (manual, the interval is when Backup due reminds).
+  const folderTitle = `Folder backup · ${folderAuto ? 'Automatic' : 'Manual'} · every ${backupIntervalWords(interval)}`
   const { state, warnings } = useStorageStatus()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
