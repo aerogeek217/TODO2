@@ -1,19 +1,36 @@
 name: Deploy to GitHub Pages
 
+# Every push to either branch runs the gate (the `unit` and `build` jobs);
+# only `main` goes on to deploy.
 on:
   push:
-    branches: [main]
+    branches: [main, feature/canvas-replacement]
   workflow_dispatch:
 
 # Read-only by default; only the deploy job can publish to Pages.
 permissions:
   contents: read
 
+# One run per branch. A newer push to the feature branch replaces its run;
+# a run on `main` is never cancelled.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: gate-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # `unit` and `build` run side by side, so one push reports every failure.
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Full Vitest suite in shuffled order (catches order-dependent flakes).
+      - run: npm run test:shuffle
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -23,8 +40,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Full Vitest suite in shuffled order gates the deploy (catches order-dependent flakes).
-      - run: npm run test:shuffle
       # `tsc -b` doesn't cover Playwright specs: type-check them before building.
       - run: npx tsc --noEmit -p tsconfig.e2e.json
       - run: npm run build
@@ -56,13 +71,21 @@ jobs:
           name: playwright-traces
           path: test-results/
           retention-days: 14
+      # The site's files are kept only where they are deployed.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
-    needs: build
+    # Only `main` publishes, and only when both gate jobs passed.
+    if: github.ref == 'refs/heads/main'
+    needs: [unit, build]
     runs-on: ubuntu-latest
+    # One Pages deployment at a time, never cut short.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
