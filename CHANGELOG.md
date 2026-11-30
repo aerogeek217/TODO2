@@ -20,6 +20,18 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- Every popup task list (a Number's tasks, a chart's row, a week load day, a cluster, a person's or a tag's tasks)
+  has **Review these N tasks** in its footer. It opens the review popup in its place, on exactly the open tasks
+  listed; the Review field shows where they came from (`Tasks from “Often delayed”`).
+
+### Changed
+
+- In the week load popover, the often delayed line opens those tasks in a popup task list; its separate Review
+  button is gone (Review is in the list).
+- A person's popup task list has its Review in the footer, as every popup list does, instead of under the title.
+
 ## 2026-11-30, second deployment
 
 ### Added

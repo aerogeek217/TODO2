@@ -421,10 +421,21 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* The line is a button that opens the tasks: plain words, underlined while hovered. */
 .oftenDelayedWords {
   flex: 1 1 auto;
   min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oftenDelayedWords:hover {
+  text-decoration: underline;
 }
 
 .oftenDelayedWords b {
@@ -434,28 +445,6 @@
 
 .oftenDelayedReach {
   color: var(--color-text-muted);
-}
-
-/* As the Neglect map's list Review (`NeglectMapWidget.module.css` `.listReview`): a tinted button in the accent's text. */
-.reviewButton {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 5px;
-  height: 24px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-tint-8);
-  color: var(--color-accent-text);
-  font-family: inherit;
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.reviewButton:hover {
-  background: var(--color-tint-10);
 }
 
 .note {
