@@ -25,7 +25,9 @@ import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type
  * **What became of it.** Done when, by D's end, the task was completed
  * (a repeating task's advance counts: a `deadline` event to exactly the
  * date its rule advances to that day), or — follow-up and planned — followed
- * up (a `followedUp` event), or — planned only — had a status update dated
+ * up (a `followedUp` event moving the last follow-up forward; one taken
+ * back by an undo counts as neither, `followedUpsOf`), or — planned only —
+ * had a status update dated
  * from the day it was planned for D (or D itself) through D. Otherwise,
  * scanning the changes after the landing: a done signal later → **late**;
  * the Planner day leaving D → **removed** when the date that put it there
@@ -194,12 +196,51 @@ interface TaskTimeline {
   times: readonly number[]
   /** Completions, a repeating task's advances included. */
   completions: readonly number[]
-  followedUps: readonly number[]
+  /**
+   * The follow-ups (`followedUpsOf`): when each was recorded (`time`), and
+   * when it says it happened (`on`: the earlier of that and the date it set,
+   * so a status update dated back is a follow-up on its own day).
+   */
+  followedUps: readonly { time: number; on: number }[]
   /** `planned` events: when, and the day (from `origin`) they planned. */
   plans: readonly { time: number; day: number | null }[]
   /** Status updates' days (from `origin`). */
   statusDays: readonly number[]
 }
+
+/**
+ * The follow-ups a task's `followedUp` events record. One is a follow-up
+ * when it moves the last follow-up forward (from none, or to a later date):
+ * Mark followed up, a status update entered after the last follow-up, a
+ * redo. One that moves it back (to an earlier date, or to none) is not: it
+ * takes back the latest follow-up still standing that set the date it moves
+ * from — an undo, or the date edited back by hand — and the two are left out
+ * together, with the moments they were written (`undone`), so the replay
+ * reads past them as though neither happened.
+ */
+function followedUpsOf(events: readonly DatedEvent[]): { followedUps: { time: number; on: number }[]; undone: Set<number> } {
+  const standing: { time: number; on: number; value: string | number | null }[] = []
+  const undone = new Set<number>()
+  for (const e of events) {
+    if (e.type !== 'followedUp') continue
+    const from = dateOf(e.fromValue)
+    const to = dateOf(e.toValue)
+    if (to && (!from || to.getTime() > from.getTime())) {
+      standing.push({ time: e.time, on: Math.min(e.time, to.getTime()), value: e.toValue })
+      continue
+    }
+    let i = standing.length - 1
+    while (i >= 0 && standing[i]?.value !== e.fromValue) i--
+    const taken = standing[i]
+    if (!taken) continue
+    standing.splice(i, 1)
+    undone.add(taken.time).add(e.time)
+  }
+  return { followedUps: standing.map(({ time, on }) => ({ time, on })), undone }
+}
+
+/** The types a follow-up and its undo write (`todo-store.followUp`): the last and the next follow-up. */
+const FOLLOW_UP_TYPES: ReadonlySet<string> = new Set(['followedUp', 'followup'])
 
 function timelineOf(
   task: PersistedTodoItem,
@@ -209,14 +250,15 @@ function timelineOf(
   origin: Date,
 ): TaskTimeline {
   const completions: number[] = []
-  const followedUps: number[] = []
   const plans: { time: number; day: number | null }[] = []
   for (const e of events) {
     if (e.type === 'completed' || isRepeatAdvance(task, e)) completions.push(e.time)
-    else if (e.type === 'followedUp' && e.toValue != null) followedUps.push(e.time)
     else if (e.type === 'planned') plans.push({ time: e.time, day: daysUntil(dateOf(e.toValue), origin) })
   }
-  const times = new Set(events.map((e) => e.time))
+  const { followedUps, undone } = followedUpsOf(events)
+  // A follow-up taken back, and its taking back, are no moments of change (when nothing else was written then).
+  const otherWrites = new Set(events.filter((e) => !FOLLOW_UP_TYPES.has(e.type)).map((e) => e.time))
+  const times = new Set(events.filter((e) => !undone.has(e.time) || otherWrites.has(e.time)).map((e) => e.time))
   // Completed now with no completion logged after its last state event (an import, a gap): its own time.
   const lastState = events.filter((e) => e.type === 'created' || e.type === 'completed' || e.type === 'reopened').at(-1)
   if (task.isCompleted && lastState?.type !== 'completed') {
@@ -256,7 +298,7 @@ function outcomeOf(
 ): { outcome: Outcome; at: number | null } {
   const late: { outcome: Outcome; at: number | null } = today ? { outcome: 'ahead', at: null } : { outcome: 'late', at: dayEnd }
   const { kind } = landing
-  const signals = kind === 'due' ? t.completions : [...t.completions, ...t.followedUps]
+  const signals = kind === 'due' ? t.completions : [...t.completions, ...t.followedUps.map((f) => f.time)]
   let from = landing.time
   if (kind === 'planned') {
     // From when the task was planned for this day, if the log says.

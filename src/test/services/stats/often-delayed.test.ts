@@ -155,10 +155,67 @@ describe('a success', () => {
     expect(ids.get(3)?.count).toBe(5)
   })
 
-  it('a completion before its due date resets (the task reopened since)', () => {
+  it('a completion before its due date resets (the task reopened on a later day)', () => {
     const t = task({ id: 1, dueDate: nov(30) })
-    const events = [...threeMoves(1), ev(1, 'completed', nov(20, 10)), ev(1, 'reopened', nov(20, 11))]
+    const events = [...threeMoves(1), ev(1, 'completed', nov(20, 10)), ev(1, 'reopened', nov(21, 9))]
     expect(run([t], events).size).toBe(0)
+  })
+
+  it('a completion reopened the same day (a check undone) doesn’t reset — on its due day either', () => {
+    const t = task({ id: 1, dueDate: nov(30) })
+    const events = [...threeMoves(1), ev(1, 'completed', nov(20, 10)), ev(1, 'reopened', nov(20, 10))]
+    expect(run([t], events).get(1)?.count).toBe(3)
+    // Checked and unchecked on its due day: done for the week load, but no success.
+    const onDay = task({ id: 2, dueDate: nov(16) })
+    const moves = threeMoves(2).map((e, i) => (i === 2 ? { ...e, toValue: iso(nov(16)) } : e))
+    const checked = [...moves, ev(2, 'completed', nov(16, 10)), ev(2, 'reopened', nov(16, 11))]
+    expect(delays(onDay, checked)).toEqual({ slips: [2, 3, 4], successes: 0 })
+  })
+
+  it('an undone follow-up is no follow-up: a late one taken back leaves the count as it was', () => {
+    // Moved on its day Nov 2, 3, 4; the follow-up of Nov 18 missed: 4 slips.
+    const t = task({ id: 1, dueDate: nov(30), nextFollowupAt: nov(18), lastFollowupAt: OLD })
+    const base = [...threeMoves(1)]
+    expect(run([t], base).get(1)?.count).toBe(4)
+    // Followed up late on Nov 20, then Undo: last follow-up back to OLD, next back to Nov 18.
+    const followUp = [ev(1, 'followedUp', nov(20, 10), iso(OLD), iso(nov(20, 10))), ev(1, 'followup', nov(20, 10), iso(nov(18)), iso(nov(27)))]
+    const undo = [ev(1, 'followedUp', new Date(2026, 10, 20, 10, 1), iso(nov(20, 10)), iso(OLD)), ev(1, 'followup', new Date(2026, 10, 20, 10, 1), iso(nov(27)), iso(nov(18)))]
+    expect(run([t], [...base, ...followUp, ...undo]).get(1)?.count).toBe(4)
+  })
+
+  it('an on-time follow-up taken back resets nothing; done again (a redo), it resets', () => {
+    const t = task({ id: 1, dueDate: nov(30), nextFollowupAt: nov(18) })
+    const base = [...threeMoves(1)]
+    const at = nov(18, 10)
+    const undoAt = nov(18, 12)
+    const followUp = [ev(1, 'followedUp', at, null, iso(at)), ev(1, 'followup', at, iso(nov(18)), iso(nov(27)))]
+    const undo = [ev(1, 'followedUp', undoAt, iso(at), null), ev(1, 'followup', undoAt, iso(nov(27)), iso(nov(18)))]
+    expect(delays(t, [...base, ...followUp, ...undo])).toEqual({ slips: [2, 3, 4, 18], successes: 0 })
+    const redoAt = nov(18, 13)
+    const redo = [ev(1, 'followedUp', redoAt, null, iso(redoAt)), ev(1, 'followup', redoAt, iso(nov(18)), iso(nov(27)))]
+    const redone = task({ id: 1, dueDate: nov(30), nextFollowupAt: nov(27), lastFollowupAt: redoAt })
+    expect(run([redone], [...base, ...followUp, ...undo, ...redo]).size).toBe(0)
+  })
+
+  it('the last follow-up edited back by hand is no follow-up', () => {
+    const t = task({ id: 1, dueDate: nov(30), lastFollowupAt: nov(1) })
+    const events = [...threeMoves(1), ev(1, 'followedUp', nov(12, 10), iso(nov(10)), iso(nov(1)))]
+    expect(run([t], events).get(1)?.count).toBe(3)
+  })
+
+  it('a follow-up dated back is judged on its own day: on time though entered after the date', () => {
+    // Due for a follow-up Wed Nov 18; on Fri Nov 20 a status update dated Tue Nov 17 records it.
+    const t = task({ id: 1, dueDate: nov(30), nextFollowupAt: nov(27), lastFollowupAt: nov(17) })
+    const events = [
+      ...threeMoves(1),
+      ev(1, 'followup', OLD, null, iso(nov(18))),
+      ev(1, 'followedUp', nov(20, 10), null, iso(nov(17))),
+      ev(1, 'followup', nov(20, 10), iso(nov(18)), iso(nov(27))),
+    ]
+    expect(run([t], events).size).toBe(0)
+    // Dated Thursday instead: a day after the follow-up was due, still late.
+    const late = events.map((e) => (e.type === 'followedUp' ? { ...e, toValue: iso(nov(19)) } : e))
+    expect(run([{ ...t, lastFollowupAt: nov(19) }], late).get(1)?.count).toBe(4)
   })
 
   it('a planned day kept by a status update resets', () => {

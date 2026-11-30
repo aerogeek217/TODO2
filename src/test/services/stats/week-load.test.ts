@@ -198,6 +198,19 @@ describe('what became of it', () => {
     expect(on(load, nov(16), 'followup')).toEqual(counts({ late: 1 }))
   })
 
+  it('a follow-up taken back (Undo) is neither done nor a move: the date stayed on its day, late', () => {
+    // Followed up on its day, then undone that day or two days later: the last follow-up back to none, the next back to Nov 16.
+    const t = task({ id: 1, nextFollowupAt: nov(16) })
+    const at = nov(16, 11)
+    const followUp = [ev(1, 'followedUp', at, null, iso(at)), ev(1, 'followup', at, iso(nov(16)), iso(nov(30)))]
+    for (const undoAt of [new Date(2026, 10, 16, 11, 5), nov(18, 9)]) {
+      const undo = [ev(1, 'followedUp', undoAt, iso(at), null), ev(1, 'followup', undoAt, iso(nov(30)), iso(nov(16)))]
+      const load = run([t], { events: [...followUp, ...undo] })
+      expect(on(load, nov(16), 'followup'), undoAt.toString()).toEqual(counts({ late: 1 }))
+      expect(everything(load)).toBe(1)
+    }
+  })
+
   it('a repeating task’s completion (its due date advanced, its plan cleared) counts as done; a hand move is moved', () => {
     const weekly = { every: { count: 1, unit: 'w' as const } }
     const done = task({ id: 1, dueDate: nov(30), recurrenceRule: weekly })

@@ -19,10 +19,12 @@ import { landingFrame, taskLandings, WEEK_LOAD_EVENT_TYPES, type LandingFrame } 
  * - **A success** resets the count:
  *   - a landing the week load counts as done (completed, followed up, or —
  *     a planned day — a status update by the day's end);
- *   - a follow-up (a `followedUp` event) made on or before the next
- *     follow-up date it answered, or with none set (a late one doesn't);
+ *   - a follow-up (`week-load`'s: a `followedUp` event moving the last
+ *     follow-up forward, not taken back) made on or before the next
+ *     follow-up date it answered — on the day it says it happened, for a
+ *     status update dated back —, or with none set (a late one doesn't);
  *   - a completion, or a repeating task's round, on or before the due date
- *     it had, or with none.
+ *     it had, or with none — not a completion reopened the same day.
  *
  * Both read the one replay, so they respect the logs' limits: before
  * `planLogSince` planned days don't place tasks, before `historyLogSince`
@@ -50,6 +52,17 @@ interface Slip {
   day: Date
 }
 
+/** The `completed` events reopened on the same local day (a check undone): no success. */
+function undoneCompletions(events: TaskEvents | undefined): Set<number> {
+  const out = new Set<number>()
+  const states = events?.states ?? []
+  states.forEach((e, i) => {
+    const next = states[i + 1]
+    if (e.type === 'completed' && next?.type === 'reopened' && daysUntil(new Date(next.time), new Date(e.time)) === 0) out.add(e.time)
+  })
+  return out
+}
+
 /** One task's slips and successes over the frame (epoch ms), oldest first. */
 export function taskDelays(
   task: PersistedTodoItem,
@@ -58,20 +71,26 @@ export function taskDelays(
   frame: LandingFrame,
 ): { slips: Slip[]; successes: number[] } {
   const { landings, timeline } = taskLandings(task, events, statusUpdates, frame)
+  const undone = undoneCompletions(events)
   const slips: Slip[] = []
   const successes: number[] = []
   for (const l of landings) {
     if (l.settledAt == null) continue
-    if (l.outcome === 'done') successes.push(l.settledAt)
-    else if (l.outcome !== 'ahead') slips.push({ at: l.settledAt, day: addDays(frame.origin, l.day) })
+    if (l.outcome === 'done') {
+      if (!undone.has(l.settledAt)) successes.push(l.settledAt)
+    } else if (l.outcome !== 'ahead') slips.push({ at: l.settledAt, day: addDays(frame.origin, l.day) })
   }
-  // A follow-up on or before the date it answered (or with none set).
-  for (const t of timeline.followedUps) {
-    const next = timeline.fieldsAt(t - 1)?.nextFollowupAt ?? null
-    if (next == null || (daysUntil(next, new Date(t)) ?? 0) >= 0) successes.push(t)
+  // A follow-up on or before the date it answered (or with none set), judged
+  // on the day it says it happened (a status update dated back), counted from
+  // when it was recorded.
+  for (const { time, on } of timeline.followedUps) {
+    const next = timeline.fieldsAt(time - 1)?.nextFollowupAt ?? null
+    if (next == null || (daysUntil(next, new Date(on)) ?? 0) >= 0) successes.push(time)
   }
-  // A completion, or a round, on or before the due date it had (or with none).
+  // A completion, or a round, on or before the due date it had (or with none);
+  // not one taken back the same day.
   for (const t of timeline.completions) {
+    if (undone.has(t)) continue
     const due = timeline.fieldsAt(t - 1)?.dueDate ?? null
     if (due == null || (daysUntil(due, new Date(t)) ?? 0) >= 0) successes.push(t)
   }
