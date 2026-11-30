@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_SCHEMA_VERSION, type DevSeed } from '../../../scripts/dev-seed'
+import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_SCHEMA_VERSION, OFTEN_DELAYED_TITLES, type DevSeed } from '../../../scripts/dev-seed'
+import { computeOftenDelayed } from '../../services/stats/often-delayed'
+import { DEFAULT_OFTEN_DELAYED_AFTER } from '../../utils/often-delayed'
+import type { PersistedTodoItem } from '../../models'
 import { db, ALL_DATA_TABLES, CURRENT_DB_VERSION } from '../../data/database'
 import { prepareImport } from '../../data/import-pipeline'
 import { restoreFromImportData } from '../../data/restore'
@@ -225,6 +228,29 @@ describe('dev seed → prepareImport → restore', () => {
     await importSeed(seedFor())
     const report = await auditData()
     expect(report.issues.map((i) => `${i.table}: ${i.description}`)).toEqual([])
+  })
+
+  it('holds often delayed tasks under the real rule, and a control that is not', async () => {
+    const seed = seedFor()
+    await importSeed(seed)
+    const todos = await db.todos.toArray()
+    const updates = new Map<number, { date: Date }[]>()
+    for (const u of await db.statusUpdates.toArray()) updates.set(u.todoId, [...(updates.get(u.todoId) ?? []), { date: u.date }])
+    const delayed = computeOftenDelayed({
+      tasks: todos as PersistedTodoItem[],
+      events: await db.todoEvents.toArray(),
+      statusUpdates: updates,
+      weekStartsOn: 1,
+      planLogSince: new Date(setting(seed, 'planLogSince')!),
+      historyLogSince: new Date(setting(seed, 'historyLogSince')!),
+      now: new Date(seed.exportedAt),
+      after: DEFAULT_OFTEN_DELAYED_AFTER,
+    })
+    const countOf = (title: string) => delayed.get(todos.find((t) => t.title === title)!.id!)?.count
+    expect(countOf(OFTEN_DELAYED_TITLES.dueMoved)).toBe(3)
+    expect(countOf(OFTEN_DELAYED_TITLES.followupMissed)).toBe(3)
+    expect(countOf(OFTEN_DELAYED_TITLES.planMoved)).toBe(4)
+    expect(countOf(OFTEN_DELAYED_TITLES.control)).toBeUndefined()
   })
 
   it('keeps the Focus list in its manual order', async () => {
