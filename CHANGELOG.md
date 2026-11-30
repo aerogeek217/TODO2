@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-30, second deployment
+
 ### Added
 
 - **Often delayed tasks get a folded corner on their checkbox.** A task whose dates keep slipping (its due date,
