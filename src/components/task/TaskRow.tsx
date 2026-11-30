@@ -9,6 +9,8 @@ import { useToday } from '../../hooks/use-today'
 import { rowCue } from '../../utils/priority-cues'
 import { markerSummary } from '../../utils/markers'
 import { isStale, staleTooltipLine } from '../../utils/stale'
+import { oftenDelayedLine } from '../../utils/often-delayed'
+import { useOftenDelayed } from '../../hooks/use-often-delayed'
 import { TagPicker } from '../shared/TagChipSelector'
 import { useTooltip } from '../shared/use-tooltip'
 import { TaskMenu } from './TaskMenu'
@@ -168,13 +170,21 @@ export const TaskRow = memo(function TaskRow({
   const staleCobwebs = useSettingsStore((s) => s.staleCobwebs)
   const staleFade = useSettingsStore((s) => s.staleFade)
 
-  // The full title in the tooltip — only when it's cut off; a stale row's always, with its last-edited line.
-  const { triggerProps: titleTipProps, tooltip: titleTip } = useTooltip(stale ? `${todo.title}\n${staleTooltipLine(todo, today)}` : todo.title)
+  // Often delayed (its dates keep slipping): the checkbox's dog-ear; the title tooltip and the checkbox's description say how often.
+  const delayed = useOftenDelayed(todo.id)
+  const delayedLine = delayed && !todo.isCompleted ? oftenDelayedLine(delayed, today) : null
+  const dogEars = useSettingsStore((s) => s.oftenDelayedDogEars)
+
+  // The full title in the tooltip — only when it's cut off; a stale or often delayed row's always, with its lines.
+  const titleLines = [todo.title, ...(stale ? [staleTooltipLine(todo, today)] : []), ...(delayedLine ? [delayedLine] : [])]
+  const { triggerProps: titleTipProps, tooltip: titleTip } = useTooltip(titleLines.join('\n'))
   const onTitlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
     const el = e.currentTarget
     // Cut off: past its end, or (stacked) past its second line.
-    if (stale || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) titleTipProps.onPointerEnter?.(e)
+    if (titleLines.length > 1 || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) titleTipProps.onPointerEnter?.(e)
   }
+  // The checkbox's marks in words: the dog-ear's, then the surface's (the Planner's corner flag).
+  const checkboxDescription = [delayedLine, extras?.description].filter(Boolean).join('. ')
 
   const closeStatus = useCallback(() => setShowStatusMenu(false), [])
   const pickerOpen = showStatusMenu || peopleOpen || tagPickerOpen || followupOpen || notesOpen || markersOpen || subtasksOpen
@@ -238,10 +248,11 @@ export const TaskRow = memo(function TaskRow({
         summary={markers}
         checked={todo.isCompleted}
         cobweb={stale && staleCobwebs}
+        dogEar={delayedLine !== null && dogEars}
         onChange={handleToggleComplete}
         onClick={(e) => e.stopPropagation()}
         aria-label={todo.isCompleted ? 'Mark incomplete' : 'Mark complete'}
-        aria-description={extras?.description}
+        aria-description={checkboxDescription || undefined}
       />
 
       {isEditing ? (

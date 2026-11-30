@@ -135,6 +135,11 @@
   border-color: transparent;
 }
 
+/* So does an often delayed task's folded outline (`DogEar`). */
+.checkWrap:has([data-dog-ear]) .checkbox:not(:checked)::before {
+  border-color: transparent;
+}
+
 /* ── The title and the details line ── */
 
 .body {

@@ -54,7 +54,6 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'hooks/use-clear-selection-on-outside-click.ts': ['clickKeepsSelection'],
   'hooks/use-followup-input.ts': ['interpretFollowupText'],
   'hooks/use-list-widget-count.ts': ['countListWidgets'],
-  'hooks/use-often-delayed.ts': ['useOftenDelayed'],
   'hooks/use-popover-anchor.ts': ['CARET_GAP_PX', 'computePopoverCaret'],
   'hooks/use-recent-emoji.ts': ['layoutIcons', 'statusIcons'],
   'hooks/use-sky-events.ts': ['SKY_EVENT_DEBUG'],
@@ -141,7 +140,6 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   ],
   'utils/neglect-map.ts': ['NEGLECT_JITTER', 'NeglectFields', 'neglectZone'],
   'utils/notes-preview.ts': ['NOTES_PREVIEW_MAX_CHARS', 'NOTES_PREVIEW_MAX_LINES', 'notesPreviewLines'],
-  'utils/often-delayed.ts': ['OFTEN_DELAYED_AFTER_MAX', 'oftenDelayedLine'],
   'utils/planner.ts': [
     'inPlanner', 'PLANNER_DELAYED_KEY', 'PlannerConflict',
     'PlannerDateKind', 'PlannerNaturalDay', 'plannerNaturalDay', 'plannerOrder', 'plannerPlannedLater',

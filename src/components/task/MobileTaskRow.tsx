@@ -7,9 +7,11 @@ import { newestStatusUpdate, useStatusUpdateStore } from '../../stores/status-up
 import { useSubtaskStore } from '../../stores/subtask-store'
 import { useTaskRowActions } from '../../hooks/use-task-row-actions'
 import { useToday } from '../../hooks/use-today'
+import { useOftenDelayed } from '../../hooks/use-often-delayed'
 import { formatRowDate, toDateInputValue } from '../../utils/date'
 import { rowSummaryText } from '../../utils/list-zoom'
-import { markerSummary } from '../../utils/markers'
+import { markerSummary, priorityRing } from '../../utils/markers'
+import { oftenDelayedLine } from '../../utils/often-delayed'
 import { statusNotesPreview } from '../../utils/notes-preview'
 import { rowCue } from '../../utils/priority-cues'
 import { dueLevel, dueState, followupLevel, followupState } from '../../utils/row-date-state'
@@ -26,6 +28,7 @@ import { keepRowTextUnselected } from './row-events'
 import { useTaskRowExtras } from './task-row-extras'
 import { TaskMenu } from './TaskMenu'
 import { Cobweb } from './Cobweb'
+import { DogEar } from './DogEar'
 import { useTaskRowPickers } from './use-task-row-pickers'
 import styles from './MobileTaskRow.module.css'
 
@@ -101,6 +104,12 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
   const stale = isStale(todo, today, staleAfterDays)
   const staleCobwebs = useSettingsStore((s) => s.staleCobwebs)
   const staleFade = useSettingsStore((s) => s.staleFade)
+  // Often delayed: the checkbox's dog-ear (the ring's own fold, else the box's), and its words in the description.
+  const delayed = useOftenDelayed(todo.id)
+  const delayedLine = delayed && !todo.isCompleted ? oftenDelayedLine(delayed, today) : null
+  const dogEars = useSettingsStore((s) => s.oftenDelayedDogEars)
+  const dogEar = delayedLine !== null && dogEars
+  const ringDraws = priorityRing(markers, todo.isCompleted).kind !== 'none'
   const hasNotes = statusNotesPreview(newestUpdate, todo.notes) !== null
   // What the details line says, in words, for a screen reader (the line itself is drawn for the eye).
   const description = rowSummaryText(todo, today, {
@@ -123,7 +132,7 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
   // What the surface around the row adds (the Planner's): dates drawn late, its flag's words; none everywhere else.
   const extras = useTaskRowExtras(todo)
   const late = extras?.late
-  const described = [description, extras?.description].filter(Boolean).join('. ')
+  const described = [description, delayedLine, extras?.description].filter(Boolean).join('. ')
 
   return (
     <div
@@ -184,7 +193,8 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
           onChange={handleToggleComplete}
           aria-label="Toggle complete"
         />
-        <PriorityRing summary={markers} completed={todo.isCompleted} size={CHECKBOX_BOX} label={markers.label} />
+        <PriorityRing summary={markers} completed={todo.isCompleted} size={CHECKBOX_BOX} label={markers.label} dogEar={dogEar} />
+        {dogEar && !ringDraws && <DogEar size={CHECKBOX_BOX} />}
         {stale && staleCobwebs && !todo.isCompleted && <Cobweb />}
       </span>
 

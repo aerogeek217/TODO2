@@ -6,7 +6,7 @@ import { formatRowDate, toDateInputValue } from '../../utils/date'
 import { dueTooltip } from '../../utils/effective-date'
 import { followupPillLabel, followupTooltip, formatFollowupDate } from '../../utils/followup'
 import { dueLevel, dueState, followupLevel, followupState } from '../../utils/row-date-state'
-import type { MarkerSummary } from '../../utils/markers'
+import { priorityRing, type MarkerSummary } from '../../utils/markers'
 import { statusNotesPreview } from '../../utils/notes-preview'
 import { datesParts, peopleFit, tagsFit, TASK_ROW, type PeopleFit } from '../../utils/task-row-columns'
 import { DateBar } from '../shared/DateBar'
@@ -19,6 +19,7 @@ import { StatusMark } from '../shared/StatusMark'
 import { useTooltip } from '../shared/use-tooltip'
 import { tagTextWidth } from './text-width'
 import { Cobweb } from './Cobweb'
+import { DogEar } from './DogEar'
 import { useTaskRowColumn } from './task-row-grid-context'
 import styles from './TaskRow.module.css'
 
@@ -96,22 +97,29 @@ export function MarkerGutterStatic({ summary }: { summary: MarkerSummary }) {
 /**
  * A row's checkbox with its check and its priority ring (D25 B), drawn over
  * the box: the check draws itself when the task is completed (D19); the ring
- * hides the box's own border while it shows.
+ * hides the box's own border while it shows. An often delayed task's box
+ * folds its bottom-right corner while unchecked: the ring's own fold, else
+ * `DogEar`'s outline in place of the border.
  */
-export function RowCheckbox({ summary, checked, cobweb = false, className, ...input }: {
+export function RowCheckbox({ summary, checked, cobweb = false, dogEar = false, className, ...input }: {
   summary: MarkerSummary
   checked: boolean
   /** A stale task's cobweb in the box (flair P2; the row passes stale && the setting). */
   cobweb?: boolean
+  /** An often delayed task's dog-ear (the row passes often delayed && the setting). */
+  dogEar?: boolean
   className?: string
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'checked' | 'className'>) {
+  const folded = dogEar && !checked
+  const ringDraws = priorityRing(summary, checked).kind !== 'none'
   return (
     <span className={styles.checkWrap}>
       <input type="checkbox" className={`${styles.checkbox} ${className ?? ''}`} checked={checked} data-row-cell="checkbox" {...input} />
       <svg className={styles.checkMark} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
         <path d="M3.5 8.5l3 3 6-7" pathLength={1} />
       </svg>
-      <PriorityRing summary={summary} completed={checked} size={TASK_ROW.checkbox} />
+      <PriorityRing summary={summary} completed={checked} size={TASK_ROW.checkbox} dogEar={folded} />
+      {folded && !ringDraws && <DogEar size={TASK_ROW.checkbox} />}
       {cobweb && !checked && <Cobweb />}
     </span>
   )
