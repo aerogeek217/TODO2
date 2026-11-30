@@ -83,6 +83,9 @@ test.describe('@smoke mobile journeys', () => {
     await editor.getByPlaceholder('Task title').blur()
     await page.keyboard.press('Escape')
     await expect(editor).toBeHidden()
+    // The title's write (started by the blur, not awaited by the close) lands before the reload.
+    await expect.poll(async () => (await readStore<{ title: string }>(page, 'todos')).map((t) => t.title))
+      .toContain('Mobile errand updated')
 
     await page.reload()
     const updatedRow = wsCell(page, 'a1').locator('[data-todo-id]').filter({ hasText: 'Mobile errand updated' })

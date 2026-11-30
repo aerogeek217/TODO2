@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-29, third deployment
+
+Nothing changes in the app. The project's tests now also run on GitHub for every push to the working branch, so a
+problem shows there before a deployment instead of failing one.
+
 ## 2026-11-29, second deployment
 
 ### Added
