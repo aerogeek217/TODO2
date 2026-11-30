@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-11-30
+
 ### Changed
 
 - The storage indicator's folder backup heading reads as its mode and interval (for example "Folder backup ·
