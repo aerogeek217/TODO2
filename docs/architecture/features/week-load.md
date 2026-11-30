@@ -95,6 +95,7 @@ Top down:
   - a past week: `13 of 26 slipped: 4 late, 8 moved, 1 removed.`, or `Nothing slipped.`;
   - this week: `12 still ahead this week; 2 slipped so far (2 moved).`;
   - a week ahead: `Already over your usual week.`, `Already at your usual week.` or `Room for 4 more before your usual week.`
+- **The often delayed line**, under a hairline: `5 tasks often delayed · last 8 weeks` (`1 task` for one; `week-load-words.oftenDelayedWords`) and a **Review** button named `Review the 5 often delayed tasks` (`oftenDelayedReviewName`). The count is every often delayed task (`often-delayed-store`'s `ids`), the screen filter not applied, as the week load counts; it is the same on every week. The button closes the popover and jumps to the review of `often delayed` (`services/review.oftenDelayedReviewFilter`, `review-jump.jumpToReview`), which the screen filter narrows as every review. No line while Often delayed after is `0` or no task is often delayed.
 - **The notes**, one line each, when the week reaches back before a log began.
 
 Esc and a press outside close it; Esc stops there, so a widget popup behind it stays open.
@@ -102,6 +103,35 @@ Esc and a press outside close it; Esc stops there, so a widget popup behind it s
 ### Colors
 
 The kinds' colors are the app's: due `--color-deadline`, follow-up `--color-followup`, planned `--color-week-load-planned` (the plan tick's `--color-text-secondary`), all in `tokens.css`, so both themes come from the tokens.
+
+## Often delayed
+
+An open task is **often delayed** when it has Settings' **Often delayed after** (`oftenDelayedAfter`: default 3, `0` = off, at most 20) slips or more **since its last success**, looking back as far as the week load: this week's start, 8 weeks back. Completed tasks never are.
+
+`services/stats/often-delayed.computeOftenDelayed` is pure. It reads each task's landings from the week load's own pass (`week-load.taskLandings`, over `landingFrame`), so it sees exactly what the chart counts.
+
+- **A slip** is a landing that slipped: late, moved or removed, at the moment it settled (a move or removal at that change, a late landing at its day's end). A date moved before its day never lands, so it is no slip. A task left overdue lands once, so it counts once. Today, a move or removal counts at once; a landing still on today is ahead, not a slip.
+- **A success** resets the count to zero:
+  - a landing done, as the chart counts it (completed, followed up, or for a planned day a status update by the day's end);
+  - a follow-up (a `followedUp` event) made on or before the next follow-up date it answered, or with none set. An early one counts; a late one does not;
+  - a completion, or a repeating task's round, on or before the due date it had, or with none.
+- **A tie** between a slip and a success at the same moment goes to the success.
+- **The count** is the slips after the last success. `since` is the earliest day among them that a counted slip's date was on. A row reads them as `Delayed 4 times since Nov 3`, with the year when it isn't this one (`utils/often-delayed.oftenDelayedLine`).
+- **The logs' limits** hold: before `planLogSince` planned days place no task, and before `historyLogSince` follow-ups place none and there are no `followedUp` events to succeed with.
+
+Where a date lands sets what can slip:
+
+- While a due date sits overdue, it is the task's Planner day, so later follow-up dates never land and cannot slip. An on-time follow-up still resets the count.
+- A planned day outranks the due date: a planned task's due date passing does not land.
+
+**Computed once.** `hooks/use-often-delayed.useOftenDelayedSync` runs in `OftenDelayedHost`, on the workspace page beside `WeekLoadHost`, on desktop and the phone. It reads what `useWeekLoad` reads (the `week-load` events window is the same cache entry, so one read serves both) plus the threshold, and publishes to `stores/often-delayed-store`: `byId` (count and `since`) for the rows, `ids` for the filter word `often delayed`. A task whose count and `since` are unchanged keeps its object and an unchanged set keeps its `ids`, so rows and filters re-render only on a change. A new day recomputes. While the threshold is `0` it reads no events and publishes an empty result.
+
+Where it shows:
+
+- The checkbox's dog-ear and the row's words ([Lists](lists.md#rows)).
+- The filter word `often delayed` ([Filters](filters.md#the-words-that-read-settings)).
+- The Review field's Often delayed sweep ([Review](review.md)).
+- The popover's often delayed line, above.
 
 ## Where it lives
 
@@ -114,5 +144,7 @@ The kinds' colors are the app's: due `--color-deadline`, follow-up `--color-foll
 | The words and numbers | `components/workspace/planner/week-load-words.ts` |
 | The styles | `components/workspace/planner/WeekLoad.module.css` |
 | The ⋯ entry | `components/workspace/planner/planner-reset.tsx` |
+| Often delayed: the rule, its host, its store | `services/stats/often-delayed.ts`, `hooks/use-often-delayed.ts`, `stores/often-delayed-store.ts` |
+| Often delayed: the setting's bounds, the row's words | `utils/often-delayed.ts` |
 
-Tests: `src/test/services/stats/week-load.test.ts` (one per rule), `src/test/hooks/use-week-load.test.tsx`, `src/test/components/workspace/planner-week-load.test.tsx` (the meter, the popover's weeks, stepping, the ⋯ entry), `e2e/planner-week-load.spec.ts` (placement and flip, the narrow widget and its bar, focus on Esc, a part opening its tasks).
+Tests: `src/test/services/stats/week-load.test.ts` (one per rule), `src/test/hooks/use-week-load.test.tsx`, `src/test/components/workspace/planner-week-load.test.tsx` (the meter, the popover's weeks, stepping, the ⋯ entry), `e2e/planner-week-load.spec.ts` (placement and flip, the narrow widget and its bar, focus on Esc, a part opening its tasks). Often delayed: `src/test/services/stats/often-delayed.test.ts` (one per rule), `src/test/hooks/use-often-delayed.test.tsx`, `src/test/utils/often-delayed.test.ts`, `e2e/planner-review.spec.ts` (the line's Review).

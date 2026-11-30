@@ -111,7 +111,14 @@ A row's task menu in a Planner — right-click, Shift+F10, the phone's long-pres
 
 The task menus outside a Planner have their own **Plan for day ›**: see [Plan state](planner.md#plan-state).
 
-The widget's ⋯ menu (the cell's and the widget popup's, `planner-reset.usePlannerMenuEntries`) has **Unplanned filter…**, then, while the Planner is drawn, **Week load…** and **Reset plan ›**.
+The widget's ⋯ menu (the cell's and the widget popup's, `planner-reset.usePlannerMenuEntries`) has **Unplanned filter…**, then, while the Planner is drawn, **Week load…**, **Review ›** and **Reset plan ›**.
+
+**Review ›** has **Today** and **Delayed**, each with the count of tasks its group holds, inert at 0 (`usePlannerReviewEntries`). The counts and the window's offset come from the drawn Planner's report (`planner-store.resets`, [as Reset plan's](planner.md#top-line-and-reset-plan)); Review › itself never goes inert. A pick jumps to a review (`review-jump.jumpToReview`) of an expression that keeps what the group holds for the window as it shows (`services/review.plannerReviewFilter`):
+
+- Delayed: `planned < today`;
+- Today: `planned = today`, or, not planned or planned past the window, `due <= today or followup <= today`.
+
+The review narrows it by the screen filter, as the Planner is narrowed, so it holds the group's tasks.
 
 ## The week load meter
 
