@@ -214,7 +214,7 @@ export function weekLoadDrill(day: WeekLoadDay, kind: WeekLoadKind, part: WeekLo
 }
 
 /** The often delayed line's parts: `5 tasks` (emphasized), `often delayed`, `· last 8 weeks` (muted). */
-export interface OftenDelayedWords {
+interface OftenDelayedWords {
   count: string
   words: string
   reach: string
