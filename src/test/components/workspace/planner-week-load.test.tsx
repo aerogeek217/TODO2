@@ -293,7 +293,7 @@ describe('Week load… in the widget’s ⋯ menu', () => {
     fireEvent.click(bar)
     expect(screen.queryByRole('dialog', { name: 'Week load' })).toBeNull()
     const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
-    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Reset plan'])
+    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Review', 'Reset plan'])
     const entry = result.current.find((e): e is MenuItemEntry => e.kind === 'item' && e.label === 'Week load…')!
     act(() => { entry.onSelect!() })
     expect(usePlannerStore.getState().weekLoadTabId).toBe('plan')

@@ -13,6 +13,9 @@ import { TaskRow } from '../../../components/task/TaskRow'
 import { WidgetFaceContext, type WidgetFaceHost } from '../../../hooks/use-widget-face'
 import type { PersistedTodoItem } from '../../../models'
 import type { PlannerTab } from '../../../models/workspace-layout'
+import { REVIEW_POPUP_TAB_ID } from '../../../models/review'
+import { plannerReviewFilter } from '../../../services/review'
+import { useListWidgetStore } from '../../../stores/list-widget-store'
 import { plannerWindowKey, usePlannerStore } from '../../../stores/planner-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useTodoStore } from '../../../stores/todo-store'
@@ -655,7 +658,8 @@ describe('Reset plan', () => {
     // Fri 27 … Thu Dec 3: the task planned there, not tomorrow's.
     expect(rows(openMenu())).toEqual([['Nov 27 – Dec 3', '1', false], ['Today only', '0', true], ['Delayed', '0', true]])
     const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
-    const submenu = result.current[2]?.kind === 'item' ? result.current[2].children ?? [] : []
+    const resetPlan = result.current.find((e): e is MenuItemEntry => e.kind === 'item' && e.label === 'Reset plan')
+    const submenu = resetPlan?.children ?? []
     expect(submenu.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Nov 27 – Dec 3', 'Today only', 'Delayed'])
     fireEvent.click(document.querySelector<HTMLButtonElement>('[role="menu"][aria-label="Reset plan"] [role="menuitem"][data-menu-label="Nov 27 – Dec 3"]')!)
     await waitFor(() => expect(setPlan).toHaveBeenCalledWith([2], null, 'Reset plan: Nov 27 – Dec 3', true))
@@ -670,7 +674,7 @@ describe('Reset plan', () => {
     const { setPlan } = watch()
     const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
     const item = (entries: readonly MenuEntry[], label: string) => entries.find((e): e is MenuItemEntry => e.kind === 'item' && e.label === label)!
-    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Reset plan'])
+    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Review', 'Reset plan'])
     const choices = item(result.current, 'Reset plan').children ?? []
     expect(choices.map((e) => (e.kind === 'item' ? [e.label, e.note, e.disabled] : e.kind))).toEqual([
       ['This week', '6', false], ['Today only', '1', false], ['Delayed', '1', false],
@@ -716,6 +720,70 @@ describe('Reset plan', () => {
     act(() => { useTodoStore.setState({ todos: useTodoStore.getState().todos.map((t) => (t.id === 8 ? { ...t, title: 'Missed, renamed' } : t)) }) })
     act(() => { report.run('delayed') })
     await waitFor(() => expect(setPlan).toHaveBeenCalledWith([8], null, 'Reset plan: Delayed', true))
+  })
+})
+
+describe('Review › in the widget’s ⋯ menu', () => {
+  const controls: CellControlsValue = {
+    cellId: 'c', tabs: [PLANNER], tabId: 'plan', title: 'Planner', touch: false, setMoreButton: () => undefined, menuOpen: false,
+    onMore: () => {}, collapsed: false, onExpand: () => {}, claim: () => () => {},
+  }
+  const alone = () => render(<DndContext><CellControlsContext.Provider value={controls}><PlannerWidget tab={PLANNER} /></CellControlsContext.Provider></DndContext>)
+  const item = (entries: readonly MenuEntry[], label: string) => entries.find((e): e is MenuItemEntry => e.kind === 'item' && e.label === label)!
+  const reviewChoices = (entries: readonly MenuEntry[]) => item(entries, 'Review').children ?? []
+  const described = (entries: readonly MenuEntry[]) => entries.map((e) => (e.kind === 'item' ? [e.label, e.note, e.disabled ?? false] : e.kind))
+  const popupFilter = () => useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]
+
+  it('sits between Week load… and Reset plan ›, with the Review icon: Today and Delayed, each with its group’s count', () => {
+    show()
+    const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
+    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Review', 'Reset plan'])
+    expect(item(result.current, 'Review').icon).toBeTruthy()
+    // Today: the task due today and the one planned for today; Delayed: the missed plan.
+    expect(described(reviewChoices(result.current))).toEqual([['Today', '2', false], ['Delayed', '1', false]])
+  })
+
+  it('a pick reviews that group: the Planner’s own expression for its window (the popup review, the layout having no Review widget)', async () => {
+    show()
+    const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
+    act(() => { item(reviewChoices(result.current), 'Delayed').onSelect?.() })
+    await waitFor(() => expect(popupFilter()).toEqual(plannerReviewFilter('delayed', 0)))
+    act(() => { item(reviewChoices(result.current), 'Today').onSelect?.() })
+    await waitFor(() => expect(popupFilter()).toEqual(plannerReviewFilter('today', 0)))
+  })
+
+  it('a group with no task is inert', () => {
+    useTodoStore.setState({ todos: TODOS().filter((t) => t.uid !== 'missed') })
+    show()
+    const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
+    expect(described(reviewChoices(result.current))).toEqual([['Today', '2', false], ['Delayed', '0', true]])
+  })
+
+  it('alone in its cell: in the ⋯ menu too, and no Review in the top line; the window shifted, Today is built for the days shown', async () => {
+    alone()
+    expect(root().querySelector('[data-widget-top-line]')?.querySelector('button[aria-label="Review"]')).toBeNull()
+    const { result } = renderHook(() => usePlannerMenuEntries(PLANNER))
+    expect(result.current.map((e) => (e.kind === 'item' ? e.label : e.kind))).toEqual(['Unplanned filter…', 'Week load…', 'Review', 'Reset plan'])
+    fireEvent.click(root().querySelector<HTMLButtonElement>('button[aria-label="Next week"]')!)
+    expect(usePlannerStore.getState().resets[plannerWindowKey(undefined, 'plan')]?.offset).toBe(7)
+    act(() => { item(reviewChoices(result.current), 'Today').onSelect?.() })
+    await waitFor(() => expect(popupFilter()).toEqual(plannerReviewFilter('today', 7)))
+  })
+
+  it('reads the drawn Planner’s report: a new one only when a group’s size changes', () => {
+    const key = plannerWindowKey(undefined, 'plan')
+    show()
+    const report = usePlannerStore.getState().resets[key]
+    expect(report?.groups).toEqual({ today: 2, delayed: 1 })
+    expect(report?.offset).toBe(0)
+    act(() => { useTodoStore.setState({ todos: useTodoStore.getState().todos.map((t) => (t.id === 1 ? { ...t, title: 'Renamed' } : t)) }) })
+    expect(usePlannerStore.getState().resets[key]).toBe(report)
+    // The task due today gets no date: Today holds one; no Reset plan count moves, the report is new all the same.
+    act(() => { useTodoStore.setState({ todos: useTodoStore.getState().todos.map((t) => (t.id === 1 ? { ...t, dueDate: undefined } : t)) }) })
+    const next = usePlannerStore.getState().resets[key]
+    expect(next).not.toBe(report)
+    expect(next?.counts).toEqual(report?.counts)
+    expect(next?.groups).toEqual({ today: 1, delayed: 1 })
   })
 })
 
