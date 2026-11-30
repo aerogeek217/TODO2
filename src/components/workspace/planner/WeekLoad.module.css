@@ -412,6 +412,52 @@
   color: var(--color-text-secondary);
 }
 
+/* The often delayed line, under a hairline: the count and its reach, a Review at the end. */
+.oftenDelayed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.oftenDelayedWords {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.oftenDelayedWords b {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.oftenDelayedReach {
+  color: var(--color-text-muted);
+}
+
+/* As the Neglect map's list Review (`NeglectMapWidget.module.css` `.listReview`): a tinted button in the accent's text. */
+.reviewButton {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-tint-8);
+  color: var(--color-accent-text);
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.reviewButton:hover {
+  background: var(--color-tint-10);
+}
+
 .note {
   margin: -6px 0 0;
   color: var(--color-text-muted);
