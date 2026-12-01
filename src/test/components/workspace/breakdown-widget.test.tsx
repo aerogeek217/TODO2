@@ -11,7 +11,6 @@ import type { MenuEntry, MenuItemEntry } from '../../../components/shared/MenuPo
 import { WidgetFaceContext } from '../../../hooks/use-widget-face'
 import type { BreakdownConfig } from '../../../models/chart-widgets'
 import { createTab, type BreakdownTab, type LayoutTab, type PersistedWorkspaceLayout } from '../../../models/workspace-layout'
-import { REVIEW_POPUP_TAB_ID } from '../../../models/review'
 import { useChartWidgetsStore } from '../../../stores/chart-widgets-store'
 import { usePersonStore } from '../../../stores/person-store'
 import { useListWidgetStore } from '../../../stores/list-widget-store'
@@ -29,8 +28,8 @@ import { layoutSteps } from '../../helpers/layout-steps'
 
 /**
  * The Breakdown (D26 P8) in JSDOM: its headings sort (view state), no
- * filter row, the row's Review button and the count columns' clicks (jumps
- * to a Review widget), the person menu, its faces, its tab menu and its editor's
+ * filter row, the rows' and count columns' clicks (lists handed the row's
+ * filter for their Review), the person menu, its faces, its tab menu and its editor's
  * round trip, its count columns among them (board BC).
  */
 
@@ -149,49 +148,48 @@ describe('no filter row', () => {
   })
 })
 
-describe('clicks: a row drills, its Review button and a count jump', () => {
-  it('a row opens its tasks; Review jumps to the Review widget with the row as its filter', async () => {
+describe('clicks: a row and a count open their tasks as a list, handing it the row’s filter for its Review', () => {
+  /** The last list opened. */
+  const lastDrill = (onDrill: ReturnType<typeof vi.fn>) => onDrill.mock.lastCall?.[0] as GlanceDrill
+
+  it('a row opens its tasks, with the Breakdown’s own filter AND the row as the list’s review', () => {
     const onDrill = vi.fn()
     setup(breakdown({ name: 'Team', filter: { ...current0().config.filter, tags: [1] } }), { onDrill })
-    const priya = rowOf('person-4')
-    fireEvent.click(priya)
-    expect(onDrill.mock.lastCall?.[0]).toMatchObject({ title: 'Team · Priya Nair', personId: 4 })
-    fireEvent.click(within(priya).getByTestId('breakdown-review'))
-    // The Breakdown's own filter AND the row.
-    await vi.waitFor(() => expect(reviewFilter()).toEqual({
-      expression: { kind: 'and', items: [{ kind: 'tag', id: 1 }, { kind: 'person', id: 4 }] },
-      showCompleted: false,
-    }))
+    fireEvent.click(rowOf('person-4'))
+    expect(lastDrill(onDrill)).toMatchObject({
+      title: 'Team · Priya Nair',
+      review: { expression: { kind: 'and', items: [{ kind: 'tag', id: 1 }, { kind: 'person', id: 4 }] }, showCompleted: false },
+    })
+    expect(lastDrill(onDrill).personId).toBeUndefined()
   })
 
-  it('a count column’s count jumps with the row AND the column’s filter', async () => {
+  it('a count column’s count opens just those tasks, with the row AND the column’s filter', () => {
+    const onDrill = vi.fn()
     setup(breakdown({
       columns: [{ id: 'doing', name: 'Doing', color: '#7ec4bc', filter: { ...current0().config.filter, statusIds: [2] }, litWhen: 'never' }],
-    }))
+    }), { onDrill })
     const count = rowOf('person-4').querySelector<HTMLElement>('button[data-column="doing"]')
     if (!count) throw new Error('Priya has no Doing task in the sample')
+    expect(count).toHaveAccessibleName(/^Show /)
     fireEvent.click(count)
-    await vi.waitFor(() => expect(reviewFilter()?.expression).toEqual({ kind: 'and', items: [{ kind: 'person', id: 4 }, { kind: 'status', id: 2 }] }))
+    expect(lastDrill(onDrill).title).toMatch(/ · Doing$/)
+    expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'and', items: [{ kind: 'person', id: 4 }, { kind: 'status', id: 2 }] })
   })
 
-  it('every row has its Review button right after its name, in the name cell (no actions column, no pill)', () => {
-    setup(breakdown())
-    for (const row of rows()) {
-      const review = within(row).getByTestId('breakdown-review')
-      expect(review.tagName).toBe('BUTTON')
-      const nameCell = row.querySelector('[role="cell"]')!
-      expect(nameCell.contains(review)).toBe(true)
-      expect(review.parentElement!.previousElementSibling).toBe(nameCell.querySelector('button'))
-    }
+  it('no row has a Review button, at either face, and no click jumps to a review', async () => {
+    const onDrill = vi.fn()
+    setup(breakdown(), { onDrill })
+    expect(document.querySelector('[data-testid="breakdown-review"]')).toBeNull()
     expect(document.querySelectorAll('[role="columnheader"]')).toHaveLength(document.querySelectorAll('[data-sort-key]').length)
-    expect(document.body.textContent).not.toContain('Review ▸')
-  })
-
-  it('the medium face keeps Review after the name', () => {
+    fireEvent.click(rows().map((r) => r.querySelector<HTMLElement>('button[data-column]')).find((b) => b != null)!)
+    await act(async () => { await Promise.resolve() })
+    expect(onDrill).toHaveBeenCalledTimes(1)
+    expect(reviewFilter()).toBeUndefined()
+    expect(useUIStore.getState().widgetPopup).toBeNull()
+    cleanup()
     setup(breakdown(), { face: 'medium' })
-    const priya = rowOf('person-4')
-    expect(priya.querySelector('[role="cell"]')!.contains(within(priya).getByTestId('breakdown-review'))).toBe(true)
-    expect(within(priya).queryByRole('button', { name: /Check-in/ })).toBeNull()
+    expect(document.querySelector('[data-testid="breakdown-review"]')).toBeNull()
+    expect(within(rowOf('person-4')).queryByRole('button', { name: /Check-in/ })).toBeNull()
   })
 
   it('a count is solid while it meets its column’s Light up when rule, outlined otherwise; 0 is a dim –', () => {
@@ -226,29 +224,18 @@ describe('clicks: a row drills, its Review button and a count jump', () => {
     expect(document.querySelector<HTMLElement>('[data-column="followup"]')!.style.getPropertyValue('--col-color')).toBe('var(--color-followup)')
   })
 
-  it('no Review widget on the layout: the Review buttons still show, and a count opens the popup review', async () => {
+  it('a status row’s list reviews its status; a priority row’s its group', () => {
     const onDrill = vi.fn()
-    inLayout(breakdown({ name: 'Team' }), { reviewWidget: false })
-    render(<DndContext><Live face="large" onDrill={onDrill} /></DndContext>)
-    expect(document.querySelector('[data-testid="breakdown-review"]')).not.toBeNull()
-    const count = rows().map((r) => r.querySelector<HTMLElement>('button[data-column]')).find((b) => b != null)!
-    fireEvent.click(count)
-    await vi.waitFor(() => expect(useUIStore.getState().widgetPopup).toEqual({ kind: 'review' }))
-    expect(useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]).toBeDefined()
-    expect(onDrill).not.toHaveBeenCalled()
-  })
-
-  it('a status row jumps with its status; a priority row with its group', async () => {
-    setup(breakdown({ name: 'Status', splitBy: 'status' }))
-    fireEvent.click(within(rowOf('status-3')).getByTestId('breakdown-review'))
-    await vi.waitFor(() => expect(reviewFilter()?.expression).toEqual({ kind: 'status', id: 3 }))
+    setup(breakdown({ name: 'Status', splitBy: 'status' }), { onDrill })
+    fireEvent.click(rowOf('status-3'))
+    expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'status', id: 3 })
     cleanup()
-    setup(breakdown({ name: 'Priority', splitBy: 'priority' }))
-    fireEvent.click(within(rowOf('priority-focus')).getByTestId('breakdown-review'))
-    await vi.waitFor(() => expect(reviewFilter()?.expression).toEqual({ kind: 'priority', value: 'focus' }))
+    setup(breakdown({ name: 'Priority', splitBy: 'priority' }), { onDrill })
+    fireEvent.click(rowOf('priority-focus'))
+    expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'priority', value: 'focus' })
   })
 
-  it('a Breakdown that counts completed tasks: Review and a count open those tasks in the task dialog, not an empty review (G2)', async () => {
+  it('a Breakdown that counts completed tasks hands no filter: its lists review the open tasks they list (G2)', () => {
     const onDrill = vi.fn()
     const all = { ...current0().config.filter }
     setup(breakdown({
@@ -261,23 +248,16 @@ describe('clicks: a row drills, its Review button and a count jump', () => {
     const personId = [...ASSIGNED_PEOPLE].find(([id]) => done.has(id))?.[1][0]?.id
     if (personId == null) throw new Error('the sample has no completed task with a person')
     const row = rowOf(`person-${personId}`)
-    const review = within(row).getByTestId('breakdown-review')
-    expect(review).toHaveAccessibleName(/^Show .+: \d+ tasks?$/)
-    fireEvent.click(review)
-    const rowDrill = onDrill.mock.lastCall?.[0] as GlanceDrill
-    expect(rowDrill.title).toMatch(/^Done or not · /)
-    expect(rowDrill.source).toMatchObject({ kind: 'todos' })
-    const ids = rowDrill.source.kind === 'todos' ? rowDrill.source.todoIds : []
+    fireEvent.click(row)
+    const drill = lastDrill(onDrill)
+    expect(drill.title).toMatch(/^Done or not · /)
+    expect(drill.review).toBeUndefined()
+    const ids = drill.source.kind === 'todos' ? drill.source.todoIds : []
     expect(ids.some((id) => done.has(id))).toBe(true)
-    // A count column's count likewise: its tasks, in the dialog.
-    const count = row.querySelector<HTMLElement>('button[data-column="all"]')!
-    expect(count).toHaveAccessibleName(/^Show /)
-    fireEvent.click(count)
-    expect((onDrill.mock.lastCall?.[0] as GlanceDrill).title).toMatch(/ · All$/)
-    expect(onDrill).toHaveBeenCalledTimes(2)
-    await act(async () => { await Promise.resolve() })
-    expect(reviewFilter()).toBeUndefined()
-    expect(useUIStore.getState().widgetPopup).toBeNull()
+    // A count column's count likewise.
+    fireEvent.click(row.querySelector<HTMLElement>('button[data-column="all"]')!)
+    expect(lastDrill(onDrill).title).toMatch(/ · All$/)
+    expect(lastDrill(onDrill).review).toBeUndefined()
   })
 
   it('a person row’s right-click opens the person menu', () => {
@@ -420,7 +400,7 @@ describe('the table’s columns', () => {
   it('a priority split keeps its rings on the row names', () => {
     setup(breakdown({ name: 'Priority', splitBy: 'priority' }))
     expect(keys()).toContain('priority-focus')
-    expect(rowOf('priority-focus').querySelector('svg')).not.toBeNull()
+    expect(rowOf('priority-focus').querySelector('[data-focus-glow], [data-priority-ring]')).not.toBeNull()
     expect(document.querySelector('[data-sort-key="priority"]')).toBeNull()
   })
 })
@@ -730,16 +710,17 @@ describe('a count column’s follow-up age (board V1, option B)', () => {
     expect(document.querySelector('[data-testid="breakdown-age"]')).toBeNull()
   })
 
-  it('a click jumps to the Review widget with the row’s tasks, as the row’s Review button does', async () => {
-    setup(withAge(14, { filter: { ...current0().config.filter, tags: [1] } }))
+  it('a click opens the row’s tasks, as the row does, handing the list the row’s filter', () => {
+    const onDrill = vi.fn()
+    setup(withAge(14, { filter: { ...current0().config.filter, tags: [1] } }), { onDrill })
     fireEvent.click(ageOf('person-4'))
-    await vi.waitFor(() => expect(reviewFilter()).toEqual({
-      expression: { kind: 'and', items: [{ kind: 'tag', id: 1 }, { kind: 'person', id: 4 }] },
-      showCompleted: false,
-    }))
+    expect(onDrill.mock.lastCall?.[0]).toMatchObject({
+      title: 'People · Priya Nair',
+      review: { expression: { kind: 'and', items: [{ kind: 'tag', id: 1 }, { kind: 'person', id: 4 }] }, showCompleted: false },
+    })
   })
 
-  it('where a row falls back to the task dialog (a Breakdown that counts completed tasks), the age does too', async () => {
+  it('in a Breakdown that counts completed tasks the age opens the row’s tasks too, with no filter handed', async () => {
     const onDrill = vi.fn()
     setup(withAge(14, { name: 'Done or not', filter: { ...current0().config.filter, showCompleted: true } }), { onDrill })
     const age = ageOf('person-4')

@@ -129,10 +129,10 @@ test('the old places are gone: the task dialog, the group header, its menu, the 
   await groupHeader(page, 'Bob Stone').hover()
   await expect(wsListWidget(page, 't1').getByRole('button', { name: /Check-in/ })).toHaveCount(0)
 
-  // The Breakdown's person rows: Review, no envelope.
+  // The Breakdown's person rows: no envelope.
   const bobRow = page.locator('[data-glance-tab="dash"] [data-breakdown-row]').filter({ hasText: 'Bob Stone' })
   await bobRow.hover()
-  await expect(bobRow.getByTestId('breakdown-review')).toBeVisible()
+  await expect(bobRow).toBeVisible()
   await expect(bobRow.getByRole('button', { name: /Check-in/ })).toHaveCount(0)
 
   // The top-bar People filter: Review alone in its footer.

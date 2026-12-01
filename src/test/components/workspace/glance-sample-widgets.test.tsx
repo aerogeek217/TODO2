@@ -257,19 +257,21 @@ describe('glance widgets — drill hook', () => {
     expect(onDrill.mock.lastCall?.[0].source.todoIds).toHaveLength(17)
   })
 
-  it('a person row opens that person’s tasks, offering their check-in; Unassigned too', () => {
+  it('a person row opens that person’s tasks, its list reviewing `@Name`; Unassigned too, reviewing `no person`', () => {
     const onDrill = vi.fn()
     setup(defaults(), onDrill)
     const priyaId = PEOPLE.find((p) => p.name === 'Priya Nair')!.id
     fireEvent.click(bdRows('people').find((r) => r.dataset.breakdownRow === `person-${priyaId}`)!)
     expect(onDrill.mock.lastCall?.[0]).toMatchObject({
       title: 'People · Priya Nair', glyph: 'people', description: 'People: the tasks assigned to Priya Nair.',
-      personId: priyaId,
+      review: { expression: { kind: 'person', id: priyaId }, showCompleted: false },
     })
     expect(sortedIds(onDrill.mock.lastCall?.[0])).toEqual([3, 11, 14, 15])
     fireEvent.click(bdRows('people').at(-1)!)
-    expect(onDrill.mock.lastCall?.[0]).toMatchObject({ title: 'People · Unassigned', description: 'People: the tasks unassigned.' })
-    expect(onDrill.mock.lastCall?.[0]).not.toHaveProperty('personId')
+    expect(onDrill.mock.lastCall?.[0]).toMatchObject({
+      title: 'People · Unassigned', description: 'People: the tasks unassigned.',
+      review: { expression: { kind: 'person', id: 0 } },
+    })
   })
 
   it('under the top-bar filter a dialog says so and holds what the number counts', () => {

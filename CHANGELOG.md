@@ -31,6 +31,11 @@ History before 2026-11-19 is in the git log.
 - In the week load popover, the often delayed line opens those tasks in a popup task list; its separate Review
   button is gone (Review is in the list).
 - A person's popup task list has its Review in the footer, as every popup list does, instead of under the title.
+- The Neglect map and the Breakdown have no Review buttons of their own any more. A zone's word, a Breakdown row
+  or one of its counts opens its tasks as a popup list, and that list's Review reviews them with the same filter
+  as before (for example `(due soon or followup soon) and stale`, or `@Aisha`).
+- The Neglect map's list ends with **Show all N**, which opens the whole zone as a popup list. It replaces
+  `N more`, which only appeared past nine tasks.
 
 ## 2026-11-30, second deployment
 

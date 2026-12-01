@@ -92,7 +92,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'services/review-jump.ts': ['focusReviewWidget'],
   'services/review-queue.ts': ['joinOrder', 'keepPlace', 'reviewOrder', 'ReviewOrderEnv'],
   'services/review-widget.ts': ['firstReviewTab'],
-  'services/review.ts': ['breakdownRowTerm', 'givenTasksReviewFilter', 'oftenDelayedReviewFilter'],
+  'services/review.ts': ['breakdownReviews', 'breakdownRowTerm', 'givenTasksReviewFilter', 'oftenDelayedReviewFilter'],
   'services/stats/breakdown.ts': [
     'AGE_BUCKET_LABELS', 'ageDays', 'BreakdownEntity', 'BreakdownOptions', 'breakdownRow', 'DUE_PAST_LABEL', 'isLiveSort', 'OldestTask',
     'PRIORITY_GROUP_LABELS',

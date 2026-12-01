@@ -4,7 +4,7 @@ A review steps through a queue of open tasks one card at a time, always in a **R
 
 ## Jumping to a review
 
-Every Review button calls `services/review-jump.jumpToReview` with a filter, but the Neglect map's and the task dialog's, which always open the popup review (`jumpToPopupReview`).
+Every Review button calls `services/review-jump.jumpToReview` with a filter, but the task dialog's, which always opens the popup review (`jumpToPopupReview`).
 
 **A Review widget on the open layout**, its first in reading order (`reviewWidgetTarget` in `services/review-widget`):
 
@@ -37,10 +37,8 @@ Either way:
   - N is the open tasks it shows.
 - **A person or a tag**: the right-click menu's **Review with X** / **Review #tag tasks** and the palette's **Review With ›**. They send `@X` / `#tag`.
 - **The top bar's People filter** sends `@A or @B`.
-- **A Breakdown row's Review icon and a count column's count** send the Breakdown's own filter AND the row, and a count its column's filter too ([Charts](charts.md#rows) has the row terms and when the task dialog opens instead).
 - **The filtered-tasks panel's Review these N tasks** sends the top bar's chips and its text search as one expression.
-- **The task dialog's Review these N tasks** always opens the popup review: the screen filter, `@X` or `#tag` for those dialogs, else exactly the open tasks it lists, a review of given tasks that no expression says ([Glance widgets](glance-widgets.md#the-task-dialog)).
-- **A Neglect map zone's Review** sends the zone in the words that read Settings, and always opens the popup review, even beside a layout's Review widget ([Task maps](task-maps.md#review-these)).
+- **The task dialog's Review these N tasks** always opens the popup review: the filter its opener handed it (a Breakdown row: its filter AND the row, [Charts](charts.md#rows); a Neglect zone: the zone in the words that read Settings, [Task maps](task-maps.md#review-these)), the screen filter, `@X` or `#tag` for those dialogs, else exactly the open tasks it lists, a review of given tasks that no expression says ([Glance widgets](glance-widgets.md#the-task-dialog)).
 - **The Planner's ⋯ menu › Review › Today / Delayed** sends what that group holds for the window as it shows ([Planner widget](planner-widget.md#menus)).
 
 See [Glance widgets](glance-widgets.md), [Lists](lists.md) and [Screen filter](screen-filter.md).

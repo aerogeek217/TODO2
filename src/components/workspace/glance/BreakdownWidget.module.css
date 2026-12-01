@@ -376,29 +376,6 @@ button.age:focus-visible {
   opacity: 0.6;
 }
 
-/* The row's action: Review, a muted icon button right after its name (the name ellipsizes before
-   it). Shown while the row is hovered or holds the focus; opacity only, so nothing shifts. Always
-   shown without hover (touch). */
-.nameActions {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.row:hover .nameActions,
-.row:focus-within .nameActions,
-.nameActions:has([aria-expanded='true']) {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .nameActions {
-    opacity: 1;
-  }
-}
-
 .dash {
   color: var(--color-text-muted);
   opacity: 0.6;
@@ -439,26 +416,6 @@ button.badge {
 button.badge:hover,
 button.badge:focus-visible {
   filter: brightness(1.15);
-}
-
-.rowAction {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.rowAction:hover,
-.rowAction:focus-visible,
-.rowAction[aria-expanded='true'] {
-  background: var(--color-tint-8);
-  color: var(--color-text-primary);
 }
 
 /* Last, over the rules above: a narrow table (a donut beside it, a slim cell) keeps the names and counts: the bar goes. */

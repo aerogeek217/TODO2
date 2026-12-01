@@ -50,18 +50,14 @@ The sort is per split. It is view state, saved at once: `{ sorts?: { [split]: { 
 
 - Its people and tags rows narrow by the `@` / `#` picks, its own filter's and the top bar's, as a list grouped by them does (`build-list.groupRestrictions`, `services/stats/row-restrictions`).
 - A person's or tag's right-click opens the one person / tag menu (`EntityMenu`).
-- The row's action is **Review**: a muted 24px icon button right after the row's name, in the name column. It has no column of its own, and the name ellipsizes before it.
-- It shows while the row is hovered or holds the focus (opacity only, so nothing shifts), and always where there is no hover.
-- It is drawn wherever a Review jump is offered (`useEntityMenuOffers`): everywhere but in a dialog the task dialog can't show above.
-- Its Review button and a count column's count jump to the Review widget with those tasks as its filter: the open layout's Review widget, else the popup review ([Review](review.md)).
-- A row's Review sends the Breakdown's own filter AND the row's term (`services/review.breakdownRowTerm`), and a count its column's filter too:
+- A row has no button of its own. A click on it (its name, its bar or segment) opens its tasks in the task dialog, and a count column's count just those tasks (`BreakdownWidget`'s `rowDrill`).
+- The list is handed the row as a filter (`TaskDialogPayload.review`), which its **Review these N tasks** sends to the popup review ([Glance widgets](glance-widgets.md#the-task-dialog)): the Breakdown's own filter AND the row's term (`services/review.breakdownReviewFilter`, `breakdownRowTerm`), and a count's its column's filter too:
   - a person, tag or status;
   - a people or tags row under picks on both the Breakdown and the top bar also gets `not` the ones every pick names, so the review keeps what the row counts;
   - a priority group as the exclusive priority groups (`/urgent and /important and not /focus`, …);
   - a due or age bucket as a day-offset range of the due or created date;
   - the none row: Unassigned / No tags / No status / No priority / No due date.
-- They open the tasks in the task dialog instead for a row no filter can say (every split's rows are expressible), and for every row of a Breakdown whose filter lets completed tasks through (Show completed, a Completed range; `breakdownReviews`): a review takes open tasks only.
-- Where no Review is offered, a count's click opens its tasks in the task dialog too.
+- No filter is handed for a row no filter can say (every split's rows are expressible), nor for any row of a Breakdown whose filter lets completed tasks through (Show completed, a Completed range; `breakdownReviews`): its list's Review then takes the open tasks it lists.
 
 ### Count columns
 
@@ -73,7 +69,7 @@ The sort is per split. It is view state, saved at once: `{ sorts?: { [split]: { 
 - The count is filled solid in the column's color while it meets the column's Light up when rule, and outlined in it otherwise. The rule is a Number's (`columnIsLit`).
 - Outlined, the color is as the theme draws it as text (`utils/theme-color`).
 - None is a dim `–`.
-- A click jumps to the Review widget with those tasks as its filter, with the fallbacks under Rows.
+- A click opens just those tasks in the task dialog, handed the row AND the column as a filter (see Rows).
 - Each column is 40px, its number's room. Its heading is cut with an ellipsis, its name in the tooltip. The name column takes the rest.
 - They are set in the editor's **Count columns**: name, color, Light up when, filter, ×, **+ Add column**.
 
@@ -85,7 +81,7 @@ A column may carry the row's follow-up age after its count: `age: { yellowAfterD
 - It is muted, and in the follow-up color past its threshold. With no open task it is a dim `–`.
 - The cell is 100px.
 - Its tooltip names that task and the median.
-- A click jumps as the row's Review does.
+- A click opens the row's tasks, as the row does.
 - The heading's small `age` toggle sorts by it (`age:<columnId>`, oldest first, view state).
 - Copy writes `Follow-up 3 · 23d`.
 - The editor has **Days since follow-up after the count** and **Yellow past** [14] **days**.
