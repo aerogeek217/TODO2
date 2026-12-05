@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-05
+
 ### Added
 
 - Every popup task list (a Number's tasks, a chart's row, a week load day, a cluster, a person's or a tag's tasks)
