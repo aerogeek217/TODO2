@@ -2,19 +2,22 @@ import { useCallback, useMemo, useRef, useState, type CSSProperties, type Keyboa
 import {
   getActiveTab,
   isGlanceKind,
+  numberTitle,
   type LayoutCell,
   type WorkspaceLayout,
 } from '../../models/workspace-layout'
+import { numberEntryOf, type NumberItem } from '../../models/glance-widgets'
 import { afterLeavingEditors } from '../../stores/editor-leave'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useBackupStatusStore } from '../../stores/backup-status-store'
 import { useUIStore } from '../../stores/ui-store'
 import { hueAttr, hueColor } from '../../utils/layout-hue'
-import { isFitCell, isNumberStripCell } from '../../utils/workspace-rows'
-import { numberViews } from '../../utils/number-views'
+import { isFitCell } from '../../utils/workspace-rows'
 import { CellTabStrip } from './CellTabStrip'
 import { WidgetBody } from './WidgetBody'
+import { NumberBody } from './numbers/NumberBody'
+import { showNumberDrill } from './numbers/number-drill'
 import { smallFaceClick, useCellFace, useHeldBodyHeight } from './cell-face'
 import { SmallFaceOpener } from './CellFaceParts'
 import { OpenLargerPlaceholder } from './OpenLargerPlaceholder'
@@ -273,9 +276,10 @@ function ListTabSheet({ tabId, listDefinitionId, result, onClose }: {
  * tabs switch; the ⋯ menu has the widget's phone items (a list's Edit list…
  * and Copy tasks) and collapses the row
  * tracks it covers; a list tab's long-press opens its list sheet. No layout
- * editing.
+ * editing. One Number of a Numbers widget is an item of its own (`number`):
+ * the cell draws that Number alone.
  */
-function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
+function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number }: {
   cell: LayoutCell
   /** The ids of the row tracks it covers: what collapses. */
   rowTrackIds: readonly string[]
@@ -283,6 +287,8 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
   fill: boolean
   /** It is a Number among Numbers (two up): the widget shows its small face. */
   fitRow?: boolean
+  /** The Number of the cell's Numbers widget it draws. */
+  number?: NumberItem
 }) {
   const noun = 'cell'
   const rowNoun = 'row'
@@ -291,8 +297,11 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
   // A tab switch and a collapse can take a widget off the screen: an open editor holding changes (the Edit list
   // sheet) is asked first, as on desktop (`editor-leave`); with none they run at once.
   const setRowCollapsed = useCallback((next: boolean) => afterLeavingEditors(() => { void setTrackCollapsed(rowTrackIds, next) }), [setTrackCollapsed, rowTrackIds])
-  const active = getActiveTab(cell)
-  const activeTitle = useTabTitle(active)
+  const activeTab = getActiveTab(cell)
+  // What the cell shows: its active tab, or its one Number.
+  const active = number ? numberEntryOf(number) : activeTab
+  const tabTitle = useTabTitle(number ? undefined : activeTab)
+  const activeTitle = number ? numberTitle(number) : tabTitle
   const [listReport, setListReport] = useState<{ tabId: string; result: ListWidgetResult } | null>(null)
   const [tabSheet, setTabSheet] = useState<{ tabId: string; listDefinitionId: number } | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -325,7 +334,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
   // A cell sized to its content: the placeholder (its widget open larger) keeps the height the widget had, so the page doesn't move.
   const [setHeldBody, heldHeight] = useHeldBodyHeight(active?.id, !fill || fitRow)
   /** A glance cell with tabs (a glance widget, or any at its small face): a slim header. */
-  const compact = stripShown && active != null && (isGlanceKind(active.kind) || cellFace.face === 'small')
+  const compact = stripShown && activeTab != null && (isGlanceKind(activeTab.kind) || cellFace.face === 'small')
   const activeId = active?.id
   // The top lines holding the controls slot (and so its Expand), counted only while collapsed: a
   // widget whose top line can't hold the slot (a Number's is inside its button) gets the cell's
@@ -337,9 +346,10 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
     return () => setSlots((n) => n - 1)
   }, [])
   const claim = collapsed ? claimSlot : claimNothing
+  const icon = active?.icon
   const controls = useMemo<CellControlsValue | null>(() => (stripShown || activeId == null ? null : {
     cellId: cell.id,
-    tabs: cell.tabs,
+    tabs: number ? [{ id: activeId, ...(icon ? { icon } : {}) }] : cell.tabs,
     tabId: activeId,
     title: activeTitle,
     touch: true,
@@ -349,7 +359,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
     collapsed,
     onExpand: () => setRowCollapsed(false),
     claim,
-  }), [stripShown, activeId, cell.id, cell.tabs, activeTitle, menuOpen, collapsed, setRowCollapsed, setMoreButton, claim])
+  }), [stripShown, activeId, number, icon, cell.id, cell.tabs, activeTitle, menuOpen, collapsed, setRowCollapsed, setMoreButton, claim])
 
   if (cell.tabs.length === 0) {
     return (
@@ -445,11 +455,13 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false }: {
               {cellFace.open ? (
                 // The popup shows this tab: its one live widget is there.
                 <OpenLargerPlaceholder tabId={active.id} title={activeTitle} compact={smallFace} minHeight={heldHeight} />
-              ) : (
+              ) : number ? (
+                <NumberBody key={number.id} item={number} onDrill={showNumberDrill} />
+              ) : activeTab && (
                 <WidgetBody
-                  key={active.id}
-                  tab={active}
-                  onResult={(result) => setListReport({ tabId: active.id, result })}
+                  key={activeTab.id}
+                  tab={activeTab}
+                  onResult={(result) => setListReport({ tabId: activeTab.id, result })}
                 />
               )}
             </WidgetFaceContext.Provider>
@@ -496,16 +508,17 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
     if (last && lastCell && isFitCell(lastCell) && isFitCell(cell)) last.push(cell)
     else groups.push([cell])
   }
-  const cellOf = (cell: LayoutCell, fitRow: boolean, key = cell.id) => {
+  const cellOf = (cell: LayoutCell, fitRow: boolean, number?: NumberItem) => {
     const tracks = rows.slice(cell.area.row, cell.area.row + cell.area.rowSpan)
     return (
       <MobileCell
-        key={key}
+        key={number?.id ?? cell.id}
         cell={cell}
         rowTrackIds={tracks.map((t) => t.id)}
         collapsed={tracks.length > 0 && tracks.every((t) => t.collapsed === true)}
         fill={fill}
         fitRow={fitRow}
+        {...(number ? { number } : {})}
       />
     )
   }
@@ -526,10 +539,10 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
           return fit
             ? (
               <div key={first.id} className={styles.fitRow} data-fit="true">
-                {/* A strip of Numbers (flair P10) lays its Numbers out among the others: each its own two-up item. */}
-                {group.flatMap((c) => (isNumberStripCell(c)
-                  ? c.tabs.map((tab) => cellOf({ ...c, tabs: [tab], activeTabId: tab.id }, true, tab.id))
-                  : [cellOf(c, true)]))}
+                {/* A Numbers widget lays its Numbers out among the others: each its own two-up item. */}
+                {group.flatMap((c) => c.tabs.flatMap((tab) => (tab.kind === 'numbers'
+                  ? tab.config.items.map((item) => cellOf({ ...c, tabs: [tab], activeTabId: tab.id }, true, item))
+                  : [cellOf(c, true)])))}
               </div>
             )
             : cellOf(first, false)
@@ -546,9 +559,7 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
  * unsaved changes. `status` sits in the top bar beside search (the storage
  * status button).
  */
-export function MobileWorkspaceView({ layout: stored, status, onImportBackup }: { layout: WorkspaceLayout; status?: ReactNode; onImportBackup?: () => void }) {
-  // TEMPORARY (`utils/number-views`): each Number drawn as a tab of its own.
-  const layout = numberViews(stored)
+export function MobileWorkspaceView({ layout, status, onImportBackup }: { layout: WorkspaceLayout; status?: ReactNode; onImportBackup?: () => void }) {
   const todosEmpty = useTodoStore((s) => s.loaded && s.todos.length === 0)
   const singleLayout = useWorkspaceStore((s) => s.layouts.length <= 1)
   const showEmptyBanner = useBackupStatusStore((s) => !s.dismissedEmptyAt && !s.lastExportedAt)

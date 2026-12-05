@@ -3,6 +3,7 @@ import { createTab, type LayoutBody } from '../../models/workspace-layout'
 import {
   altMove,
   areaRulerName,
+  blueprintKindWords,
   cardName,
   cellRulerName,
   cornerArea,
@@ -16,7 +17,7 @@ import {
   tapOutcome,
   trackReached,
 } from '../../utils/layout-edit-cards'
-import { cell as spec, grid, type CellSpec, freshNumberTab } from '../helpers/layout-builders'
+import { cell as spec, grid, type CellSpec, freshNumberTab, numberItem, numbersTab } from '../helpers/layout-builders'
 
 /** The layout edit mode's card helpers (E3), pure. */
 
@@ -51,12 +52,21 @@ describe('ruler names', () => {
 describe('cardName (a card named in the mode)', () => {
   const tabs = (kind: 'notes' | 'number', n: number) => Array.from({ length: n }, (_, i) => (kind === 'number' ? freshNumberTab(`t${i}`) : createTab(kind, `t${i}`)))
 
-  it('a lone widget its title; a card of tabs its first two and how many more; a Numbers strip its count; a slot nothing', () => {
+  it('a lone widget its title (a Numbers widget too); a card of tabs its first two and how many more; a slot nothing', () => {
     expect(cardName({ tabs: tabs('notes', 1) }, ['Tasks'])).toBe('Tasks')
     expect(cardName({ tabs: tabs('notes', 2) }, ['Tasks', 'Notes'])).toBe('Tasks, Notes')
     expect(cardName({ tabs: tabs('notes', 4) }, ['Tasks', 'Notes', 'Calendar', 'Trend'])).toBe('Tasks, Notes + 2')
-    expect(cardName({ tabs: tabs('number', 3) }, ['Open', 'Late', 'Due'])).toBe('3 Numbers')
+    expect(cardName({ tabs: [numbersTab('w', [numberItem('a'), numberItem('b'), numberItem('c')])] }, ['Numbers'])).toBe('Numbers')
+    expect(cardName({ tabs: tabs('number', 3) }, ['Open', 'Late', 'Due'])).toBe('Open, Late + 1')
     expect(cardName({ tabs: [] }, [])).toBe('')
+  })
+})
+
+describe('blueprintKindWords (a blueprint’s kind line)', () => {
+  it('the kind’s name; a Numbers widget of several its count', () => {
+    expect(blueprintKindWords(createTab('notes', 'n'))).toBe('Notes')
+    expect(blueprintKindWords(numbersTab('w', [numberItem('a')]))).toBe('Number')
+    expect(blueprintKindWords(numbersTab('w', [numberItem('a'), numberItem('b'), numberItem('c'), numberItem('d')]))).toBe('Numbers · 4')
   })
 })
 
@@ -175,8 +185,8 @@ describe('mergeChoices and their words (the merge buttons, Merge ▾)', () => {
   it('lists the neighbours sharing a whole edge, left, above, right, below — with what the merge makes', () => {
     // c: a above (a whole edge), n1 below; b (two rows high, two columns wide) is no rectangle.
     expect(mergeChoices(body, 'c').map((m) => [m.side, m.cell.id, m.kind])).toEqual([['top', 'a', 'tabs'], ['bottom', 'n1', 'tabs']])
-    // n1: c above; n2 on its right — both only Numbers: one strip.
-    expect(mergeChoices(body, 'n1').map((m) => [m.side, m.cell.id, m.kind])).toEqual([['top', 'c', 'tabs'], ['right', 'n2', 'strip']])
+    // n1: c above; n2 on its right — both only Numbers widgets: one widget.
+    expect(mergeChoices(body, 'n1').map((m) => [m.side, m.cell.id, m.kind])).toEqual([['top', 'c', 'tabs'], ['right', 'n2', 'numbers']])
     // n2: the slot on its right.
     expect(mergeChoices(body, 'n2').find((m) => m.cell.id === 'e')?.kind).toBe('slot')
   })
@@ -188,11 +198,11 @@ describe('mergeChoices and their words (the merge buttons, Merge ▾)', () => {
 
   it('words a button from the selection’s side, short in a narrow neighbour; a Merge ▾ entry with its place', () => {
     expect(mergeButtonWords('tabs', 'Tasks')).toBe('Merge as tabs with Tasks')
-    expect(mergeButtonWords('strip', 'Overdue')).toBe('Merge with Overdue')
+    expect(mergeButtonWords('numbers', 'Overdue')).toBe('Merge with Overdue')
     expect(mergeButtonWords('slot', '')).toBe('Stretch over this slot')
-    expect(['tabs', 'strip', 'slot'].map((k) => mergeButtonWords(k as 'tabs', 'X', true))).toEqual(['Merge as tabs', 'Merge', 'Stretch here'])
+    expect(['tabs', 'numbers', 'slot'].map((k) => mergeButtonWords(k as 'tabs', 'X', true))).toEqual(['Merge as tabs', 'Merge', 'Stretch here'])
     expect(mergeMenuWords({ kind: 'tabs', side: 'top' }, 'Tasks')).toBe('As tabs with Tasks (above)')
-    expect(mergeMenuWords({ kind: 'strip', side: 'left' }, 'Open')).toBe('With Open (left)')
+    expect(mergeMenuWords({ kind: 'numbers', side: 'left' }, 'Open')).toBe('With Open (left)')
     expect(mergeMenuWords({ kind: 'slot', side: 'right' }, '')).toBe('Over the empty slot (right)')
   })
 })

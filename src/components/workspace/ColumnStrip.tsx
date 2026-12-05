@@ -3,7 +3,6 @@ import { getActiveTab, type LayoutTab } from '../../models/workspace-layout'
 import { afterLeavingEditors } from '../../stores/editor-leave'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { openNumberList, openWidgetLarger } from '../../services/widget-popup'
-import { numberTabOf } from '../../utils/number-views'
 import type { ColumnStrip as Strip } from '../../utils/workspace-table'
 import { OPEN_LARGER_LABEL } from '../shared/widget-kind-menu-entries'
 import { TabIcon } from './TabIcon'
@@ -11,11 +10,14 @@ import { TrackExpandButton } from './TrackExpandButton'
 import { useTabTitles } from './widget-hooks'
 import styles from './ColumnStrip.module.css'
 
-/** Opens a strip's widget larger: a Number that follows a list opens that list, as its click does. */
+/**
+ * Opens a strip's widget larger — a Numbers widget its first Number, and a
+ * Number that follows a list that list, as its click does.
+ */
 function openLarger(tab: LayoutTab): void {
-  // TEMPORARY (`utils/number-views`): a Number is its view.
-  if (tab.kind === 'numbers' && numberTabOf(tab)?.config.show === 'list') void openNumberList(tab.id)
-  else void openWidgetLarger(tab.id)
+  const number = tab.kind === 'numbers' ? tab.config.items[0] : undefined
+  if (number?.show === 'list') void openNumberList(number.id)
+  else void openWidgetLarger(number?.id ?? tab.id)
 }
 
 /**

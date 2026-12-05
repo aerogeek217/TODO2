@@ -1396,8 +1396,14 @@ describe('random op sequences keep the table valid', () => {
             expect(closeCell(body, c.id)).toBe(body)
           }
         }
-        // Every tab survives every op but a close.
-        if (op !== 8 && op !== 3) {
+        // Every tab survives every op but a close; a merge, Remove row / column or a sliver's merge may gather
+        // Numbers widgets into one, every Number kept.
+        if (op === 2 || op === 14 || op === 15) {
+          const numbers = (b: LayoutBody) => b.cells.flatMap((c) => c.tabs.flatMap((t) => (t.kind === 'numbers' ? t.config.items.map((i) => i.id) : [])))
+          const others = (b: LayoutBody) => b.cells.flatMap((c) => c.tabs.filter((t) => t.kind !== 'numbers').map((t) => t.id))
+          expect(numbers(body).sort()).toEqual(numbers(before).sort())
+          expect(others(body).sort()).toEqual(others(before).sort())
+        } else if (op !== 8 && op !== 3) {
           expect(body.cells.flatMap((c) => c.tabs.map((t) => t.id)).sort()).toEqual(
             [...before.cells.flatMap((c) => c.tabs.map((t) => t.id)), ...(added != null ? [added] : [])].sort(),
           )

@@ -239,11 +239,10 @@ describe('one live widget per tab: the cell shows a placeholder while its tab is
     }
   })
 
-  const kinds = ['lens', 'calendar', 'notes', 'review', 'neglect', 'numbers', 'trend', 'breakdown'] as const
+  const kinds = ['lens', 'calendar', 'notes', 'review', 'neglect', 'trend', 'breakdown'] as const
   it.each(kinds)('a %s tab: only the placeholder in the cell’s body while it is open larger', (kind) => {
-    // A Number opens larger under its own id (the widget holds it).
-    const tab = kind === 'lens' ? listTab : kind === 'numbers' ? numbersTab('nw', [numberItem('w', 'open', { breakdown: 'people' })]) : createTab(kind, 'w')
-    const id = kind === 'numbers' ? 'w' : tab.id
+    const tab = kind === 'lens' ? listTab : createTab(kind, 'w')
+    const id = tab.id
     renderCells(cell('k', [tab]))
     const before = bodyOf('k').innerHTML
     expect(placeholderIn('k')).toBeNull()
@@ -255,6 +254,22 @@ describe('one live widget per tab: the cell shows a placeholder while its tab is
     closePopup()
     expect(placeholderIn('k')).toBeNull()
     expect(bodyOf('k').innerHTML).toBe(before)
+  })
+
+  it('a Number of a Numbers widget opens larger on its own: only its placeholder in its place, its neighbour stays', () => {
+    const widget = numbersTab('nw', [numberItem('w', 'open', { breakdown: 'people' }), numberItem('v', 'overdue')])
+    renderCells(cell('k', [widget]))
+    const slot = (id: string) => bodyOf('k').querySelector<HTMLElement>(`[data-number-item="${id}"]`)!
+    const before = slot('w').innerHTML
+    act(() => { void openWidgetLarger('w') })
+    expect(popup()?.getAttribute('data-widget-popup')).toBe('w')
+    expect(popup()!.querySelector('[data-number="w"]')).not.toBeNull()
+    expect(slot('w').querySelector('[data-open-larger-placeholder]')?.getAttribute('data-open-larger-placeholder')).toBe('w')
+    expect(slot('w').querySelector('[data-number]')).toBeNull()
+    expect(slot('v').querySelector('[data-number="v"]')).not.toBeNull()
+    closePopup()
+    expect(placeholderIn('k')).toBeNull()
+    expect(slot('w').innerHTML).toBe(before)
   })
 
   it('in a cell of several widgets the strip names it: the placeholder has no top line', () => {

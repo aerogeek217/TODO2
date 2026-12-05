@@ -6,7 +6,7 @@ import { AppIcon } from '../shared/AppIcon'
  * the drag ghost, the widget popup (items 11, 14): its picked icon,
  * else its kind's glyph (J1); nothing (no wrapper either) for No icon.
  */
-export function TabIcon({ tab, size = 12, className }: { tab: Pick<LayoutTab, 'kind' | 'icon'>; size?: number; className?: string }) {
+export function TabIcon({ tab, size = 12, className }: { tab: Pick<LayoutTab, 'icon'> | LayoutTab; size?: number; className?: string }) {
   const icon = tabStripIcon(tab)
   if (icon.kind === 'none') return null
   return <span className={className} data-tab-icon="">{<AppIcon icon={icon} size={size} />}</span>

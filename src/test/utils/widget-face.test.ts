@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTab, type NumbersTab } from '../../models/workspace-layout'
-import type { NumberItem } from '../../models/glance-widgets'
+import { numberEntryOf, type NumberEntry, type NumberItem } from '../../models/glance-widgets'
 import {
   MEDIUM_FACE_MAX_HEIGHT_PX,
   plannerFaceFor,
@@ -14,11 +14,8 @@ import {
 import { freshNumberTab } from '../helpers/layout-builders'
 
 describe('tabOpensLarger', () => {
-  /** A Numbers widget of one Number with `config` over a new one's. */
-  const number = (config: Partial<NumberItem>): NumbersTab => {
-    const tab = freshNumberTab('n')
-    return { ...tab, config: { items: [{ ...tab.config.items[0]!, ...config }] } }
-  }
+  /** One Number with `config` over a new one's. */
+  const number = (config: Partial<NumberItem>): NumberEntry => numberEntryOf({ ...freshNumberTab('n').config.items[0]!, ...config })
 
   it('every kind but a Number, at any face (its large one too)', () => {
     for (const face of ['small', 'medium', 'large'] as const) {
@@ -47,10 +44,14 @@ describe('tabOpensLarger', () => {
     expect(tabOpensLarger(number({ show: 'list' }), 'small')).toBe(false)
   })
 
-  it('a Numbers widget of several Numbers: not as a whole (each Number offers its own)', () => {
-    const one = number({ show: 'share' })
-    const two: NumbersTab = { ...one, config: { items: [...one.config.items, { ...one.config.items[0]!, id: 'm' }] } }
-    expect(tabOpensLarger(two, 'small')).toBe(false)
+  it('a Numbers widget never as a whole, of one Number or several (each Number offers its own)', () => {
+    const one = freshNumberTab('n')
+    const shared: NumbersTab = { ...one, config: { items: [{ ...one.config.items[0]!, show: 'share' }] } }
+    const two: NumbersTab = { ...shared, config: { items: [...shared.config.items, { ...shared.config.items[0]!, id: 'm' }] } }
+    for (const face of ['small', 'medium', 'large'] as const) {
+      expect(tabOpensLarger(shared, face)).toBe(false)
+      expect(tabOpensLarger(two, face)).toBe(false)
+    }
   })
 })
 

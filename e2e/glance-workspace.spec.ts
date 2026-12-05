@@ -59,8 +59,8 @@ test('a cold-loaded layout of glance widgets renders their counts and the rowsâ€
   await expect(count(page, 'overdue')).toHaveText('1')
   await expect(count(page, 'followupDue')).toHaveText('1')
   await expect(count(page, 'focus')).toHaveText('1')
-  // A Number's tab reads its metric.
-  await expect(wsTab(page, 'overdue')).toContainText('Overdue')
+  // A Number reads its metric.
+  await expect(page.locator('[data-number-item="overdue"]')).toContainText('Overdue')
 
   // Tags: assignments loaded on a cold load too.
   await expect(rows(page, 'tags')).toHaveCount(3)

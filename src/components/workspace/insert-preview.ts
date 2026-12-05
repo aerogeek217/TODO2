@@ -71,10 +71,11 @@ export function splitPreview(layout: WorkspaceLayout, cell: LayoutCell, side: Si
 export function mergePreview(layout: WorkspaceLayout, cell: LayoutCell, other: LayoutCell, kind: MergeKind, cellName: (cell: LayoutCell) => string): StructurePreview | null {
   const probe = structureProbe(layout, (l) => mergeCells(l, cell.id, other.id))
   if (!probe || layout.id == null) return null
-  const count = cell.tabs.length + other.tabs.length
+  const tabs = [...cell.tabs, ...other.tabs]
+  const numbers = tabs.reduce((n, t) => n + (t.kind === 'numbers' ? t.config.items.length : 0), 0)
   const hint = kind === 'slot'
     ? `Stretch ${cellName(cell)} over the empty slot · click to stretch`
-    : `Merge ${cellName(cell)} with ${cellName(other)} · ${kind === 'strip' ? `one strip, ${count} Numbers` : `one cell, ${count} tabs`} · click to merge`
+    : `Merge ${cellName(cell)} with ${cellName(other)} · ${kind === 'numbers' ? `one widget, ${numbers} Numbers` : `one cell, ${tabs.length} tabs`} · click to merge`
   return { layoutId: layout.id, ...probe, grewCellIds: [cell.id], grewLabel: '', hint }
 }
 

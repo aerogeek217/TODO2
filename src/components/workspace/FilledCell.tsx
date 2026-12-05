@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { getActiveTab, isGlanceKind, type LayoutTab } from '../../models/workspace-layout'
+import { getActiveTab, isGlanceKind } from '../../models/workspace-layout'
+import { numberEntryOf } from '../../models/glance-widgets'
 import { afterLeavingEditors, editorsHoldChanges } from '../../stores/editor-leave'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { OPEN_LARGER_LABEL, widgetKindMenuEntries, type WidgetKindMenuContent } from '../shared/widget-kind-menu-entries'
@@ -26,12 +27,7 @@ import { CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './ce
 import { trackCellHot } from './cell-hot'
 import { CellControls } from './WidgetTopLine'
 import { EditBlueprint, EditCardControls, EditCardMenu, EditCardSurface } from './EditCard'
-import { tapCard } from './edit-card-actions'
 import { TabNameIconPopover } from './TabNameIconPopover'
-import { NumberStrip, NUMBER_SLOT_ATTR } from './NumberStrip'
-import { isNumberStripCell } from '../../utils/workspace-rows'
-import { numberViewCell } from '../../utils/number-views'
-import type { WidgetFace } from '../../utils/widget-face'
 
 function anchorBelow(ref: RefObject<HTMLElement | null>): { x: number; y: number } {
   const r = ref.current?.getBoundingClientRect()
@@ -94,7 +90,7 @@ function useButtonSet() {
 /**
  * Whether `target` is in a widget top line of `cell` — or, with `holding`
  * (the focused element, for the keyboard), holds one: a Number's button
- * holds its label row.
+ * holds its label row (a Numbers widget's Numbers open their own menus first).
  */
 function onTopLine(cell: HTMLElement, target: EventTarget | null, holding = false): boolean {
   if (!(target instanceof Element) || !cell.contains(target)) return false
@@ -115,8 +111,7 @@ function onTopLine(cell: HTMLElement, target: EventTarget | null, holding = fals
  * Expand row and column and Edit layout (`cell-menu`); tabs reorder only in their own
  * strip. In the mode (E3) the cell is a card (`EditCard`): its surface,
  * under the dimmed content, drags it from anywhere and selects it on a
- * click; its tabs (and a strip's Numbers) drag on their own to another card
- * or slot; its ⋯, a right-click on it and Enter open its menu (Cell layout:
+ * click; its tabs drag on their own to another card or slot; its ⋯, a right-click on it and Enter open its menu (Cell layout:
  * Move to, Swap with, Split, Merge with, Stretch, Remove widget, Close
  * cell); its corner stretches it. The
  * active widget's body shows at its face (D25 R) — while the widget popup
@@ -126,9 +121,7 @@ function onTopLine(cell: HTMLElement, target: EventTarget | null, holding = fals
 /** No column tracks given: the ⋯ has no Collapse column. */
 const NO_TRACKS: readonly string[] = []
 
-export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackIds = NO_TRACKS, columnCollapsed = false, fitRow = false, style }: WorkspaceCellProps) {
-  // TEMPORARY (`utils/number-views`): each Number drawn as a tab of its own.
-  const cell = numberViewCell(stored)
+export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_TRACKS, columnCollapsed = false, fitRow = false, style }: WorkspaceCellProps) {
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab)
   const removeWidget = useWorkspaceStore((s) => s.removeWidget)
   const setTrackCollapsed = useWorkspaceStore((s) => s.setTrackCollapsed)
@@ -157,14 +150,21 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   const activeTitle = useTabTitle(active)
   // The card's name in the layout edit mode (Swap with ▸, a swap's ghost, the armed move's hint).
   const cardName = useCardName(cell)
-  /** Only Numbers, two or more (flair P10): one strip of them, side by side, no tab strip. */
-  const numberStrip = isNumberStripCell(cell)
   /** Tabs only when there's a choice (D26 AA1): one widget's top line names it. */
-  const stripShown = cell.tabs.length > 1 && !numberStrip
+  const stripShown = cell.tabs.length > 1
+  /**
+   * A Numbers widget of two or more: each Number shows its own face and opens
+   * larger on its own (`NumbersWidget`). A widget of one is drawn as its
+   * Number (`faced`): the cell shows that Number's face and opens it larger.
+   */
+  const numbers = active?.kind === 'numbers' && active.config.items.length > 1
+  const onlyNumber = active?.kind === 'numbers' && active.config.items.length === 1 ? active.config.items[0] : undefined
+  const faced = onlyNumber ? numberEntryOf(onlyNumber) : active
   // The active widget's face (D25 R): a fit row's is small; a collapsed
-  // one-widget cell shows its top line, which is its large face's first line.
-  const cellFace = useCellFace(active, { forced: fitRow ? 'small' : collapsed && !stripShown ? 'large' : undefined })
-  const smallFace = cellFace.face === 'small' && !collapsed
+  // one-widget cell shows its top line, which is its large face's first line
+  // — a Numbers widget's Numbers, their small faces.
+  const cellFace = useCellFace(faced, { forced: fitRow || (collapsed && numbers) ? 'small' : collapsed && !stripShown ? 'large' : undefined })
+  const smallFace = cellFace.face === 'small' && !collapsed && !numbers
   const cellRef = useRef<HTMLElement | null>(null)
   // The cell's element: kept for the focus hand-back, and marked `data-cell-hot` while hovered or holding
   // the focus — its hover-only controls show by that (`cell-hot`).
@@ -177,7 +177,7 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
     }
   }, [])
   // A fit row's height is its content's: the placeholder keeps the height its widget had.
-  const [setHeldBody, heldHeight] = useHeldBodyHeight(active?.id, fitRow)
+  const [setHeldBody, heldHeight] = useHeldBodyHeight(faced?.id, fitRow)
   const setBody = useCallback((el: HTMLDivElement | null) => {
     setHeldBody(el)
     const stop = collapsed ? undefined : trackScrollEdges(el)
@@ -189,14 +189,7 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   /** What each mounted widget last reported (any kind), by tab: its count label, shown sections or summary. */
   const [widgetResults, setWidgetResults] = useState<Readonly<Record<string, WidgetResult>>>({})
   const setWidgetResult = useCallback((tabId: string, result: WidgetResult) => setWidgetResults((r) => (r[tabId] === result ? r : { ...r, [tabId]: result })), [])
-  /** A strip's Numbers' faces, by tab (the menu's Open larger). */
-  const [slotFaces, setSlotFaces] = useState<Readonly<Record<string, WidgetFace>>>({})
-  const setSlotFace = useCallback((tabId: string, face: WidgetFace) => setSlotFaces((f) => (f[tabId] === face ? f : { ...f, [tabId]: face })), [])
   const [menu, setMenu] = useState<{ tabId: string; at: MenuAt; part: CellMenuPart } | null>(null)
-  /** A strip's Number's ⋯: its menu under the button; pressed again, closed (stable, so the slots' controls stay memoized). */
-  const toggleSlotMenu = useCallback((tabId: string, button: HTMLButtonElement | null) => {
-    setMenu((m) => (m && m.tabId === tabId && m.part === 'widget' ? null : { tabId, at: anchorBelow({ current: button }), part: 'widget' }))
-  }, [])
   const [addFlow, setAddFlow] = useState<{ anchor: { x: number; y: number } } | null>(null)
   /** Name and icon… (items 11, 14): the tab, and what its popover opens under (the tab, or the top line standing for it). */
   const [labelEdit, setLabelEdit] = useState<{ tabId: string; anchor: RefObject<HTMLElement | null> | { x: number; y: number } } | null>(null)
@@ -224,7 +217,7 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   // ghosts — a one-widget cell's in the strip it will have, over its top line.
   const joinTarget = drag?.target?.kind === 'cell' && drag.target.cellId === cell.id
   const joining = drag?.accepts === true && joinTarget && (
-    (hit?.kind === 'cell-body' && hit.zone === 'middle') || (hit?.kind === 'tab-strip' && !stripShown && !numberStrip)
+    (hit?.kind === 'cell-body' && hit.zone === 'middle') || (hit?.kind === 'tab-strip' && !stripShown)
   )
   const ghosts = joining ? drag.tabs : null
   const isDragSource = drag?.source.type === 'panel' && drag.source.panelId === cell.id
@@ -240,14 +233,17 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   const menuTab = menu ? cell.tabs.find((t) => t.id === menu.tabId) : undefined
   const menuTitle = useTabTitle(menuTab)
   const widgetContent = useWidgetMenuContent(menuTab, menuTab ? widgetResults[menuTab.id] : undefined)
-  // Open larger for the menu's tab: by the face it shows (the active tab's, a strip's Number's), a tab out of sight by its large face.
-  const menuFace = menuTab == null ? 'large' : numberStrip ? (slotFaces[menuTab.id] ?? 'large') : menuTab.id === active?.id ? cellFace.face : 'large'
-  const menuOpensLarger = menuTab != null && tabOpensLarger(menuTab, menuFace)
+  // Open larger for the menu's tab: by the face it shows (the active tab's), a tab out of sight by its large face.
+  const menuFace = menuTab == null ? 'large' : menuTab.id === active?.id ? cellFace.face : 'large'
+  // A Numbers widget of one opens its Number larger.
+  const menuOnly = menuTab?.kind === 'numbers' && menuTab.config.items.length === 1 ? menuTab.config.items[0] : undefined
+  const menuOpened = menuOnly ? numberEntryOf(menuOnly) : menuTab
+  const menuOpensLarger = menuOpened != null && tabOpensLarger(menuOpened, menuFace)
   const transferMenu = useTransferMenu('tab', menuTab?.id)
   const menuEntries = menu && menuTab && !editing
     ? cellMenuFor(widgetKindMenuEntries({
         ...(widgetContent ?? NO_WIDGET_MENU),
-        onOpenLarger: menuOpensLarger ? () => { void openWidgetLarger(menuTab.id) } : undefined,
+        onOpenLarger: menuOpensLarger && menuOpened ? () => { void openWidgetLarger(menuOpened.id) } : undefined,
         onNameAndIcon: () => openLabelEdit(menuTab.id, menu.at),
       }), {
         cell,
@@ -274,7 +270,7 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   const activeId = active?.id
   // Not in the layout edit mode: nothing opens over the draft.
   const onOpenLarger = cellFace.opensLarger && !editing ? cellFace.openLarger : undefined
-  const controls = useMemo<CellControlsValue | null>(() => (stripShown || numberStrip || activeId == null ? null : {
+  const controls = useMemo<CellControlsValue | null>(() => (stripShown || activeId == null ? null : {
     cellId: cell.id,
     tabs: cell.tabs,
     tabId: activeId,
@@ -287,18 +283,15 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
     collapsed,
     onExpand: () => setRowCollapsed(false),
     claim,
-  }), [stripShown, numberStrip, activeId, cell.id, cell.tabs, activeTitle, menuOpen, onOpenLarger, collapsed, setRowCollapsed, claim, setMoreButton, toggleMenu])
+  }), [stripShown, activeId, cell.id, cell.tabs, activeTitle, menuOpen, onOpenLarger, collapsed, setRowCollapsed, claim, setMoreButton, toggleMenu])
 
-  /** A strip's Number under an event's target (its slot), else the active tab. */
-  const eventTab = (target: EventTarget | null): LayoutTab | undefined => {
-    if (!numberStrip || !(target instanceof Element)) return active
-    const id = target.closest(`[${NUMBER_SLOT_ATTR}]`)?.getAttribute(NUMBER_SLOT_ATTR)
-    return cell.tabs.find((t) => t.id === id) ?? active
-  }
-
-  /** A right-click on the top line (a glance widget's: anywhere on it) opens the ⋯ menu there — in the mode, anywhere on the card its menu. */
+  /**
+   * A right-click on the top line (a glance widget's: anywhere on it — a
+   * Numbers widget's Number opens its own menu first) opens the ⋯ menu there
+   * — in the mode, anywhere on the card its menu.
+   */
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
-    const tab = eventTab(e.target)
+    const tab = active
     if (editing) {
       if (e.defaultPrevented || !tab || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
       e.preventDefault()
@@ -315,14 +308,13 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
   }
   /** Shift+F10 / the Menu key on the top line opens the ⋯ menu under the ⋯ (a widget's own menu, e.g. a row's, goes first). */
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const tab = eventTab(e.target)
+    const tab = active
     // In the mode the card's surface takes the keys (Enter, Shift+F10: its menu).
     if (stripShown || editing || e.defaultPrevented || !tab) return
     if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
     if (!onTopLine(e.currentTarget, e.target, true)) return
     e.preventDefault()
-    // A strip's Number: under its own ⋯ (the cell's anchor is its first).
-    openMenu(tab.id, numberStrip ? anchorBelow({ current: (e.target as Element).closest(`[${NUMBER_SLOT_ATTR}]`)?.querySelector<HTMLElement>('[aria-label="Cell options"]') ?? null }) : null)
+    openMenu(tab.id, null)
   }
 
   return (
@@ -336,18 +328,13 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
       style={{ ...style, viewTransitionName: transitionName('ws-cell', cell.id) }}
       data-ws-cell={cell.id}
       data-edit-selected={editSelected ? '' : undefined}
-      // A Numbers strip keeps its Numbers (each drags on its own): no blueprint.
-      data-blueprint={editing && !showContent && !numberStrip ? '' : undefined}
+      data-blueprint={editing && !showContent ? '' : undefined}
       data-ws-cell-title={activeTitle}
       data-ws-card-name={editing ? cardName : undefined}
       data-face={!collapsed && active ? cellFace.face : undefined}
       aria-label={`${activeTitle} cell`}
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
-      // In the mode a click on a strip's Number is a tap on the card (its own drag moves the Number).
-      onClick={editing ? (e) => {
-        if (e.target instanceof Element && e.target.closest(`[${NUMBER_SLOT_ATTR}]`)) tapCard(e, cell.id)
-      } : undefined}
     >
       {/* The layout edit mode (E3): the card's surface, under everything else. */}
       {editing && active && <EditCardSurface cell={cell} title={activeTitle} name={cardName} onMenu={(at) => openMenu(active.id, at)} />}
@@ -425,26 +412,8 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
           )}
         </div>
       )}
-      {!stripShown && !numberStrip && active && ghosts && <JoinPreviewStrip tab={active} ghosts={ghosts} />}
-      {numberStrip && (
-        <div className={styles.bodyFrame} data-ws-cell-body={cell.id} data-edit-layer={editing ? '' : undefined}>
-          <NumberStrip
-            cell={cell}
-            smallFaces={fitRow || collapsed}
-            dragging={drag != null}
-            menuTabId={menu ? menu.tabId : null}
-            onMore={toggleSlotMenu}
-            onClose={closeTabAsked}
-            onAdd={() => { void useWorkspaceStore.getState().addWidget('numbers', { kind: 'cell', cellId: cell.id }) }}
-            onResult={setWidgetResult}
-            onFace={setSlotFace}
-          />
-          {stripHit && drag?.insertLeft != null && (
-            <span className={styles.stripInsertLine} style={{ left: drag.insertLeft }} aria-hidden="true" data-testid="ws-tab-insert-line" />
-          )}
-        </div>
-      )}
-      {!numberStrip && (!collapsed || !stripShown) && active && (
+      {!stripShown && active && ghosts && <JoinPreviewStrip tab={active} ghosts={ghosts} />}
+      {(!collapsed || !stripShown) && active && (
         <div className={styles.bodyFrame} data-edit-layer={editing ? '' : undefined}>
           <div
             ref={setBody}
@@ -463,7 +432,7 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
               <WidgetFaceContext.Provider value={cellFace.host}>
                 {cellFace.open ? (
                   // The popup shows this tab: its one live widget is there.
-                  <OpenLargerPlaceholder tabId={active.id} title={activeTitle} compact={smallFace} minHeight={heldHeight} />
+                  <OpenLargerPlaceholder tabId={faced?.id ?? active.id} title={activeTitle} compact={smallFace} minHeight={heldHeight} />
                 ) : (
                   <WidgetBody
                     key={active.id}
@@ -477,15 +446,15 @@ export function FilledCell({ cell: stored, rowTrackIds, collapsed, columnTrackId
         </div>
       )}
       {controls && claims.slots === 0 && <CellControls value={controls} floating standsForTab={claims.lines === 0} />}
-      {editing && !showContent && !numberStrip && active && <EditBlueprint tab={active} title={activeTitle} belowStrip={stripShown} />}
+      {editing && !showContent && active && <EditBlueprint tab={active} title={activeTitle} belowStrip={stripShown} />}
       {editing && active && (
         <EditCardControls
           cell={cell}
           name={cardName}
           selected={editSelected && drag == null}
-          label={stripShown ? null : numberStrip ? `${cell.tabs.length} Numbers` : activeTitle}
+          label={stripShown ? null : activeTitle}
           stripLabel={stripShown ? activeTitle : undefined}
-          labelTab={numberStrip ? undefined : active}
+          labelTab={active}
           menuOpen={menu != null}
           setMoreButton={setMoreButton}
           onMore={() => toggleMenu(active.id)}

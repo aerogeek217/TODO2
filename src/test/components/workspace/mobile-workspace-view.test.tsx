@@ -13,7 +13,7 @@ import { useTodoStore } from '../../../stores/todo-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
 import { makeTodo, resetEntityStores } from '../../helpers'
-import { cell, grid, freshNumberTab } from '../../helpers/layout-builders'
+import { cell, grid, freshNumberTab, numberItem, numbersTab } from '../../helpers/layout-builders'
 
 /**
  * The phone's cells (`MobileWorkspaceView`): a collapsed cell always has a
@@ -92,6 +92,20 @@ describe('a collapsed cell on the phone always has Expand row', () => {
   it('a Number that isn’t collapsed has none', () => {
     show(grid([[cell('n', [freshNumberTab('num')])]]))
     expect(expandButtons('n')).toHaveLength(0)
+  })
+})
+
+describe('a Numbers widget on the phone (C7)', () => {
+  it('its Numbers are items of their own among the cells, two up in one fit run, each its own small face', () => {
+    show(grid([
+      [cell('w', [numbersTab('nw', [numberItem('a', 'open', { name: 'Open' }), numberItem('b', 'overdue', { name: 'Late' }), numberItem('c', 'open', { name: 'Due' })])]), cell('o', [freshNumberTab('d')])],
+      [cell('k', [createTab('notes', 'notes')]), cell('k', [createTab('notes', 'notes')])],
+    ]))
+    const run = document.querySelector<HTMLElement>('[data-fit="true"]')!
+    const items = [...run.querySelectorAll<HTMLElement>('[data-ws-cell]')]
+    expect(items.map((el) => el.querySelector('[data-number]')?.getAttribute('data-number'))).toEqual(['a', 'b', 'c', 'd'])
+    expect(items.map((el) => el.getAttribute('aria-label'))).toEqual(['Open cell', 'Late cell', 'Due cell', 'Open cell'])
+    expect(items.every((el) => el.getAttribute('data-face') === 'small')).toBe(true)
   })
 })
 

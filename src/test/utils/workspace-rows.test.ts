@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createTab, WIDGET_KINDS, type WidgetKind } from '../../models/workspace-layout'
 import {
   cellMinHeightPx,
-  cellNumberCount,
   cellsOnlyInRow,
   FIT_ROW_PX,
   GLANCE_ROW_MIN_PX,
   isFitCell,
   isFitHeightKind,
   isFitTrack,
-  isNumberStripCell,
   isGlanceKind,
   LIST_BOARD_MIN_HEIGHT_PX,
 } from '../../utils/workspace-rows'
@@ -46,19 +44,14 @@ describe('fit tracks', () => {
     expect(isFitTrack(body, 0)).toBe(true)
     expect(isFitTrack(body, 1)).toBe(false)
     expect(isFitCell(n1)).toBe(true)
-    // A strip of Numbers (flair P10) fits too; a Number beside another kind doesn't, nor an empty cell.
+    // Two Numbers widgets fit too; a Numbers widget beside another kind doesn't, nor an empty cell.
     expect(isFitCell({ tabs: [number('a'), number('b')] })).toBe(true)
     expect(isFitCell({ tabs: [number('a'), notes('b')] })).toBe(false)
     expect(isFitCell({ tabs: [] })).toBe(false)
-    expect(isNumberStripCell({ tabs: [number('a'), number('b')] })).toBe(true)
-    expect(isNumberStripCell({ tabs: [number('a')] })).toBe(false)
-    expect(isNumberStripCell({ tabs: [number('a'), notes('b')] })).toBe(false)
     expect(isFitTrack(grid([[cell('s', [number('s1'), number('s2')]), n1]]), 0)).toBe(true)
-    // One Numbers widget of several Numbers (v90) is a strip; of one, not.
+    // One Numbers widget of several Numbers fits at a Number's height.
     const widget = numbersTab('w', [numberItem('a'), numberItem('b'), numberItem('c')])
-    expect(isNumberStripCell({ tabs: [widget] })).toBe(true)
-    expect(cellNumberCount({ tabs: [widget, number('d')] })).toBe(4)
-    expect(isNumberStripCell({ tabs: [numbersTab('w', [numberItem('a')])] })).toBe(false)
+    expect(isFitCell({ tabs: [widget] })).toBe(true)
     expect(cellMinHeightPx({ tabs: [widget] })).toBe(FIT_ROW_PX)
   })
 
@@ -74,7 +67,7 @@ describe('fit tracks', () => {
     expect(FIT_ROW_PX).toBe(58)
     expect(cellMinHeightPx(n1)).toBe(FIT_ROW_PX)
     expect(cellMinHeightPx(cell('g', [createTab('trend', 'g1')]))).toBe(GLANCE_ROW_MIN_PX)
-    // Two Numbers in one cell are a strip (flair P10): a fit cell.
+    // Two Numbers widgets in one cell: a fit cell.
     expect(cellMinHeightPx(cell('nn', [number('x3'), number('x4')]))).toBe(FIT_ROW_PX)
     expect(cellMinHeightPx(L)).toBe(CELL_MIN_PX)
   })

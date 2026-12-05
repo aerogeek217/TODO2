@@ -1,7 +1,6 @@
 import type { GridAxis, LayoutBody, LayoutCell } from '../models/workspace-layout'
 import type { TrackRemoval } from './workspace-layout-ops'
 import { spanOf } from './workspace-grid'
-import { isFitCell, isNumberStripCell } from './workspace-rows'
 import { trackSizing } from './workspace-table'
 
 /**
@@ -131,13 +130,17 @@ function neighbourWords(axis: GridAxis, index: number, neighbour: number): strin
 }
 
 /**
+/** Whether a cell holds only Numbers widgets: Numbers joining it make one widget with it (`removeTrack`). */
+const onlyNumbers = (cell: LayoutCell): boolean => cell.tabs.length > 0 && cell.tabs.every((t) => t.kind === 'numbers')
+
+/**
  * What Remove row / column will do, in words, for its menu: each cell that
  * moves, named by its widgets (`title`, a tab's title), and where — `Status
  * joins Tasks for… as a tab.`, `Status and Trend join Tasks for… as tabs.`,
- * `Notes moves into the row above.` A Numbers strip that joins a cell not of
- * Numbers says its Numbers become tabs (and a strip that takes other
- * widgets, that it becomes tabs). With nothing that moves, that the cells
- * across it lose it.
+ * `Notes moves into the row above.` Numbers widgets joining a cell of
+ * Numbers widgets make one widget (`M1 joins K1 in one Numbers widget.`);
+ * else a Numbers widget joins as a tab like any widget. With nothing that
+ * moves, that the cells across it lose it.
  */
 export function removeTrackMessage(
   body: LayoutBody,
@@ -168,12 +171,7 @@ export function removeTrackMessage(
     const into = byId.get(intoId)
     const from = moves.map((m) => byId.get(m.cellId)).filter((c): c is LayoutCell => c != null)
     if (!into || from.length === 0) return `${namesInWords(names)} ${verb} another cell.`
-    if (from.every((c) => isFitCell(c)) && isFitCell(into)) {
-      return `${namesInWords(names)} ${verb} ${isNumberStripCell(into) ? 'the Numbers strip' : `${cellName(into)} in one Numbers strip`}.`
-    }
-    if (from.length === 1 && from[0] && isNumberStripCell(from[0])) return `The Numbers strip (${namesInWords(names)}) joins ${cellName(into)}: its Numbers become tabs.`
-    if (from.some((c) => isNumberStripCell(c))) return `${namesInWords(names)} join ${cellName(into)} as tabs: the Numbers strip’s Numbers become tabs.`
-    if (isNumberStripCell(into)) return `${namesInWords(names)} ${verb} the Numbers strip, whose Numbers become tabs.`
+    if (onlyNumbers(into) && from.every(onlyNumbers)) return `${namesInWords(names)} ${verb} ${cellName(into)} in one Numbers widget.`
     return `${namesInWords(names)} ${verb} ${cellName(into)} as ${many ? 'tabs' : 'a tab'}.`
   }).join(' ')
 }

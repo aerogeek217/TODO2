@@ -25,7 +25,7 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
   /** No top line in the widget's face: the slot is its top line (`data-ws-tab`, its right-click and Shift+F10 the menu). */
   standsForTab?: boolean
 }) {
-  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger } = value
+  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger, moreLabel = 'Cell options' } = value
   const moreOpen = value.moreOpen ?? menuOpen
   const stop = (e: MouseEvent) => {
     // The body's small-face click (it opens the widget larger) is not this one.
@@ -60,10 +60,10 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
           ref={setMoreButton}
           type="button"
           className={`${styles.button} ${moreOpen ? styles.pressed : ''}`}
-          aria-label="Cell options"
+          aria-label={moreLabel}
           aria-haspopup="menu"
           aria-expanded={moreOpen}
-          data-tooltip="Cell options"
+          data-tooltip={moreLabel}
           onClick={(e) => { stop(e); onMore() }}
         >
           <MoreIcon size={touch ? 16 : 14} />

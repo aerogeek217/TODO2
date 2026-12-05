@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { GlanceTab } from '../../../models/workspace-layout'
-import type { NumberTab } from '../../../utils/number-views'
+import type { NumberEntry } from '../../../models/glance-widgets'
 import type { WidgetFace } from '../../../utils/widget-face'
 import styles from './GlanceWidget.module.css'
 
@@ -9,7 +9,7 @@ import styles from './GlanceWidget.module.css'
  * inside it. `faceRef` measures the face (`useWidgetFace`).
  */
 export function GlanceFrame({ tab, faceRef, face, children }: {
-  tab: Pick<GlanceTab | NumberTab, 'id' | 'kind'>
+  tab: Pick<GlanceTab | NumberEntry, 'id' | 'kind'>
   faceRef?: (el: HTMLElement | null) => void
   face?: WidgetFace
   children: ReactNode

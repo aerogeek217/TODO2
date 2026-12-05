@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { LayoutTab } from '../../models/workspace-layout'
+import type { NumberEntry } from '../../models/glance-widgets'
 import type { WidgetFaceHost } from '../../hooks/use-widget-face'
 import { openWidgetLarger } from '../../services/widget-popup'
 import { useUIStore, type WidgetPopupTarget } from '../../stores/ui-store'
@@ -40,9 +41,11 @@ interface CellFace {
 
 /**
  * The face of a cell's active tab (`tab`, keyed by its id and kind: a kind
- * change starts over), whether it opens larger at that face, and its opening.
+ * change starts over) — or of one Number of a Numbers widget, which shows
+ * its own face and opens larger on its own —, whether it opens larger at
+ * that face, and its opening.
  */
-export function useCellFace(tab: LayoutTab | undefined, opts: CellFaceOptions): CellFace {
+export function useCellFace(tab: LayoutTab | NumberEntry | undefined, opts: CellFaceOptions): CellFace {
   const key = tab ? `${tab.id}|${tab.kind}` : null
   const tabId = tab?.id
   const [report, setReport] = useState<{ key: string; face: WidgetFace } | null>(null)

@@ -33,7 +33,7 @@ While the mode is on, `working` is a **draft** and `saved` the layout as stored.
 
 The session is `editing: LayoutEditSession | null`: its `layoutId`, its `selectedCellId`, the mode's own `undo` / `redo` stacks of layout bodies, `createdLists` (the lists made in the session) and `showContent` ([Blueprints](#blueprints)).
 
-- Every structural edit changes only the draft and is a step of **the mode's own undo**: a card's menu, toolbar, keys, corner and drags (cards, tabs, a strip's Numbers, tray chips — with the ghost), a slot's kinds, the edge tabs, the merge buttons, the headers' menus, the dividers, a tab's ×. The store's `edit()` puts the draft's body from before the edit on the mode's undo stack instead of committing. Steps under one merge key merge there too.
+- Every structural edit changes only the draft and is a step of **the mode's own undo**: a card's menu, toolbar, keys, corner and drags (cards, tabs, tray chips — with the ghost), a slot's kinds, the edge tabs, the merge buttons, the headers' menus, the dividers, a tab's ×. The store's `edit()` puts the draft's body from before the edit on the mode's undo stack instead of committing. Steps under one merge key merge there too.
 - Resizes and view state change only the draft, through `editView`: every resize (`setTrackSizes`, `copyTrackSizes`, `clearTrackFitPx`, `endResize`), an active tab, a collapse, a tab's view state.
 - Ctrl+Z / Ctrl+Y and the palette's Undo / Redo step the mode's stack (`undoEdit` / `redoEdit`, which keep the view state of the moment: `withViewStateOf`). With it empty they do nothing (never a task step behind it).
 - `layoutEditChanged` says whether the draft differs from the layout as stored, view state included (`layoutBodyEqual`).
@@ -63,7 +63,7 @@ The focus goes to **Done** as the mode opens, and back where it was on leaving. 
 **Cancel** (`cancelEdit`) asks nothing: `saved`, the stored layout, comes back. With changes, the snackbar offers `Layout changes discarded · Restore`: the session, the draft and its undo steps back, the mode open again. Restore works while the layout is still open and structurally as it was.
 
 - The lists made in the session (`createListAndTab` records them through `noteEditList`) are deleted only once that offer is gone without Restore: timed out, dismissed or replaced (the `undo-store` notice's `onEnd`).
-- Till then `discardedLists` holds them, and no list chooser offers them (Copy from…, a Number's Follow a list) — nor, in the mode, a list it made and then undid, which the draft doesn't show. Both are `workspace-store.listsHeldByEdit(state)`, read through `hooks/use-held-lists`.
+- Till then `discardedLists` holds them, and no list chooser offers them (Copy from…, a Number's Follow a list) — nor, in the mode, a list it made that the draft no longer shows (a list tab's, or one a Number follows: `layoutListRefs`). Both are `workspace-store.listsHeldByEdit(state)`, read through `hooks/use-held-lists`.
 
 **Leaving the layout.** The mode is a layout-wide editor in `editor-leave`, asked only by `leaveLayout` ([Popovers and editors](popovers-and-editors.md)), so a cell's split, merge or close inside the mode never questions it. `load`, `createLayout`, `duplicateLayout` and `delete` go through `editor-leave.leaveLayout`.
 
@@ -97,7 +97,7 @@ Everything that reads the table's geometry measures it — the dividers, `measur
 - A column: **Insert column left** / **right** · **Collapse column** / **Expand column** (off while no filled cell lies only in it) · **Even all widths**, then **Remove column**.
 - A row: **Insert row above** / **below** · **Collapse row** / **Expand row** (off likewise) · **Even all heights**, then **Remove row**.
 - In the mode a collapsed column's cells are cards like any other, a strip's width; a card that narrow names itself down its length.
-- Under **Remove column** / **Remove row**, a line names what goes where: `Status joins Tasks for… as a tab.`, `Notes moves into the row above.`, `The Numbers strip (Open and Overdue) joins Tasks: its Numbers become tabs.`
+- Under **Remove column** / **Remove row**, a line names what goes where: `Status joins Tasks for… as a tab.`, `Notes moves into the row above.`, `Late joins Open in one Numbers widget.` (Numbers joining a cell of Numbers make one widget; elsewhere a Numbers widget joins as a tab).
 
 ### Slivers
 
@@ -141,7 +141,7 @@ While an edge tab, a toolbar's Split, a merge button or a Merge ▾ entry is hov
 Each neighbor that makes a rectangle with the selected card (`layout-edit-cards.mergeChoices`: it shares a whole edge, `mergeNeighbour`) carries a button, centered under its name. It is worded from the selection's side, with an arrow from the selection towards it (`mergeButtonWords`); the name is the neighbor's active widget's title:
 
 - `↑ Merge as tabs with Tasks for…`;
-- `Merge with Overdue` when both cells hold only Numbers: they stay one strip;
+- `Merge with Overdue` when both cells hold only Numbers widgets: they make one Numbers widget of all their Numbers (its hint: `one widget, 4 Numbers`);
 - `Stretch over this slot` on an empty slot.
 
 A neighbor under 230px shows `Merge as tabs` / `Merge` / `Stretch here`, the whole words its tooltip and description. Hovered it previews; its hint is `Merge Calendar with Tasks for… · one cell, 5 tabs · click to merge`. Clicked it runs `mergeCells(selected, neighbor)`, one mode undo step; the merged cell keeps the selection and the focus. No button where no rectangle can be made.
@@ -167,14 +167,14 @@ The selected card's toolbar **Move** (or Space on the card) **arms a move** (`ed
 
 These are the zones a drop reads: `workspace-store.tapEdit` over `utils/layout-edit-cards.tapOutcome`, WCAG 2.5.7's single-pointer way.
 
-A card's tabs (its strip's `role=tab`s, which still take presses) and a Numbers strip's Numbers (each slot a tab's drag, their insides inert) drag on their own to another card or slot. A Number dropped in a strip's middle joins it.
+A card's tabs (its strip's `role=tab`s, which still take presses) drag on their own to another card or slot.
 
 ### Blueprints
 
 A card is a blueprint: its body stays mounted but hidden, and `EditBlueprint` names it — its active widget's icon, name and kind, centered (on one line in a short card).
 
 - A card of tabs keeps its live tab strip over it: its tabs drag, a drop there joins.
-- A Numbers strip keeps its Numbers, each dragging on its own; it has no blueprint.
+- A Numbers widget is a card like any other, dragged whole: a blueprint, its Numbers taking no presses. Of several Numbers its kind line reads `Numbers · 4` (`layout-edit-cards.blueprintKindWords`).
 - The mode bar's **Content** toggle (an eye; `setEditContent(on)` sets `editing.showContent`, the session's only) shows the dimmed widgets instead.
 
 ### Label, ⋯ and corner
@@ -183,7 +183,6 @@ The card's chrome sits over the content, in the card's own corners.
 
 - Its **label**:
   - a one-widget card: the widget's icon and name, shown on the card's hover, focus or selection — only with **Content** on (a blueprint names the card itself);
-  - a Numbers strip: `N Numbers`, on the same hover, focus or selection;
   - a card of tabs: none over its strip — unless the strip is squeezed to its active tab with the title cut away, in a narrow card: then that tab's name, under the strip (`data-strip-squeezed`).
 - Its **⋯**, named **Cell layout** — the toolbar's while the card is selected.
 - Its **corner** (`data-edit-corner`).
@@ -250,7 +249,7 @@ An empty cell is a slot (`EditSlot`): dashed, named by the headers (`Empty slot 
 
 `LayoutEditTray` sits in the mode bar's `data-layout-edit-tray`.
 
-- It shows the common kinds as chips (List, Calendar, Notes, Number, Breakdown) and **More ›** with the rest.
+- It shows the common kinds as chips (List, Calendar, Notes, Number, Breakdown) and **More ›** with the rest. **Number** makes a Numbers widget of one Number.
 - A chip dragged onto the workspace is a new widget's drag: `workspace-drag.beginNewWidgetDrag` → the page's drag state, source `{ type: 'new', kind }`. Its own pointer-up drops it and Esc cancels it; the drop model decides and the ghost labels it.
 - A click adds the kind to the selected slot or card (`widget-hooks.addWidgetKindAt`, a Breakdown a Custom one).
 - Its chips scroll sideways when the bar is narrow, so the bar never overflows; **More ›** stays outside the scroller, never cut off.
@@ -293,7 +292,6 @@ A fit row of the result is drawn at the height the browser will draw it (`fitRow
 | A row inserted | `Insert row · full width` |
 | A column inserted | `Insert column · full height` |
 | A join | `Add as tab` (`Add N tabs`) |
-| Into a Numbers strip | `Add to strip` |
 | A swap | `Swap with “Tasks, Notes + 1”` (the other card by its name) |
 | Onto a slot | `Move here` (a card) or `Add here` |
 

@@ -1,6 +1,6 @@
 # Widget chrome: tabs, faces and Open larger
 
-Widget chrome is what surrounds a widget inside a cell: the cell's menu, the tab strip or the widget's own top line, the controls slot, the widget's face, and the widget popup (**Open larger**). The cell is `FilledCell` in `components/workspace/`, beside `cell-menu`, `WidgetTopLine`, `CellTabStrip`, `NumberStrip`, `TabNameIconPopover` and `WidgetPopup`. Faces are picked in `utils/widget-face` and `hooks/use-widget-face`; the popup opens through `services/widget-popup`.
+Widget chrome is what surrounds a widget inside a cell: the cell's menu, the tab strip or the widget's own top line, the controls slot, the widget's face, and the widget popup (**Open larger**). The cell is `FilledCell` in `components/workspace/`, beside `cell-menu`, `WidgetTopLine`, `CellTabStrip`, `numbers/NumbersWidget`, `TabNameIconPopover` and `WidgetPopup`. Faces are picked in `utils/widget-face` and `hooks/use-widget-face`; the popup opens through `services/widget-popup`.
 
 See also [Workspace layout](workspace-layout.md) (the table the cells sit in, dividers, autosave) and [Layout edit mode](layout-edit-mode.md) (there a cell is a card with chrome and a menu of its own).
 
@@ -17,7 +17,7 @@ Outside the mode the cell has one menu, named **Cell options**. It opens from th
 5. **Collapse row** / **Expand row**, then **Collapse column** / **Expand column**: every row (column) track the cell covers. Expand column shows while any column it covers is collapsed.
 6. **Edit layout**, last: the mode, this cell selected.
 
-- In a cell showing a tab strip, the two read **Add tab ›** and **Remove tab** (`cell-menu.showsTabStrip`). A Numbers strip keeps the widget words.
+- In a cell showing a tab strip, the two read **Add tab ›** and **Remove tab** (`cell-menu.showsTabStrip`). A Numbers widget's ⋯ has no **Add widget as tab ›** ([A Numbers widget](#a-numbers-widget)).
 - **A lone widget's cell stays, empty**: `workspace-store.removeWidget` / `workspace-layout-ops.removeTabKeepCell`, one undo step `Removed “X”`.
 - Only the mode's **Close cell** gives a cell's space away, by [the absorb rule](layout-ops.md#cells).
 
@@ -85,24 +85,24 @@ In the mode the card's ⋯ stands for these.
 - On a device that hovers, the active tab's × and the add-tab `+` show only on the cell's hover or focus-within. They hide by opacity, so the strip's fit doesn't change. They are never hidden on touch.
 - A drop joining a one-widget cell previews the strip it will have.
 
-## A strip of Numbers
+## A Numbers widget
 
-A cell of Numbers widgets holding two or more Numbers draws no tab strip (`workspace-rows.isNumberStripCell`); each Number is drawn as a tab of its own (`utils/number-views`). `NumberStrip` draws its Numbers side by side, evenly divided.
+A Numbers widget (`numbers/NumbersWidget`) draws its Numbers side by side, evenly divided, with no top line of its own. Beside other kinds it is a tab like any widget.
 
 - The grid is `repeat(auto-fit, minmax(72px, 1fr))`: the Numbers wrap onto another line when each can't keep 72px, and the fit row grows with it.
-- Each Number is a slot of its own (`[data-number-slot]`) with:
-  - its own face;
-  - its own ⋯ and **Open larger**, its controls shown on its own hover (`data-slot-hot`);
-  - its ×;
-  - a tab's drag: it reorders in the strip. Dragged out, and in from another card, only in the mode.
-- The strip's right edge is a gutter for the `+` that adds a Number, clear of every Number.
-- Each Number's ⋯ has **Remove widget** (that Number alone).
-- A drop in the strip's middle lands between its slots (`measure` reads the slots as its tabs; the ghost says `Add to strip`). In the mode the outer quarter of each end slot splits (`hitTestWorkspace`); outside it nothing splits, so the whole strip takes the drop, its ends included (`numberStripHitAt`).
-- On a phone its Numbers are two-up items among the others.
+- **A widget of one** is drawn as its Number, as a lone Number always was: its face is the cell's, the cell opens it larger, and the cell's ⋯ (or a right-click on it) holds the Number's entries — **Edit number…**, **Breakdown ›**, **Copy**, **Open larger** — then **Add number**, **Name and icon…** and the rest of the widget's. Its tab is titled and shows its icon as its Number.
+- **A widget of two or more**: alone in its cell, the cell's controls float over its corner, in a gutter at its right edge clear of every Number. Each Number (`[data-number-item]`) has its own face, its own **Open larger**, its own ⋯ (`Number options`) shown on its own hover, and its ×.
+- The widget's ⋯ (the cell's, **Cell options**) is **Add number**, **Name and icon…**, Move / Copy to layout, **Remove widget** (every Number), Collapse row / column and **Edit layout**. It has no **Add widget as tab ›** and no **Change widget ›**.
+- A Number's ⋯ (`numbers/number-menu`), a right-click on it or Shift+F10 in it: **Edit number…**, **Breakdown ›** (a count), **Copy**, **Open larger** where its face offers it, **Move out** (a widget of two or more), Move / Copy to layout (that Number), **Remove from widget**. No cell entries.
+- **Move out** puts the Number in a new cell right of its widget's cell, as a Numbers widget of one, one undo step (`moveNumberOut`). **Remove from widget** and the × remove that Number; the widget goes with its last one and its cell stays.
+- **Name and icon…** names a widget of several Numbers (blank: `Numbers`); a widget of one's names its Number.
+- **A drag** reorders a Number inside its widget, and only there: its own `DndContext` (as the List board's tiles), closest center, a place only while the pointer is over the widget; dragged out, it goes back. One undo step, `Moved “Open”` (`workspace-store.moveNumber`). Not on touch, nor in the layout edit mode. **Move out** is the way out.
+- In the layout edit mode the widget is a card like any other; its Numbers take no presses. Its blueprint reads `Numbers · 4` under its name.
+- On a phone its Numbers are two-up items among the others (`MobileWorkspaceView`).
 
 ## Fit rows
 
-A row track fits its content when the cells lying only in it each hold only Numbers (one, or a strip).
+A row track fits its content when the cells lying only in it each hold only Numbers widgets.
 
 - Its size is `auto`: 58px for a Number of any shape, as measured.
 - It is derived, never stored (`workspace-rows.isFitTrack`).

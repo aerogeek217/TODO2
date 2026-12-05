@@ -137,7 +137,7 @@ export const numberWidgetId = (numberId: string): string => `${numberId}-w`
 /**
  * A Numbers widget of one Number, `numberItem(id, metric, patch)` — the
  * Number's id is `id`, its widget's `numberWidgetId(id)`. Several in one
- * cell draw as one strip, as one widget of them all would.
+ * cell are its tabs (a widget of several Numbers is `numbersTab`).
  */
 export function numberTab(id: string, metric: V77NumberMetric = 'open', patch: Partial<NumberItem> = {}): NumbersTab {
   return numbersTab(numberWidgetId(id), [numberItem(id, metric, patch)])

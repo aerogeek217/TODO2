@@ -32,7 +32,7 @@ import {
   type EdgeStretch,
   type Side,
 } from './workspace-grid'
-import { findTab, layoutIds, sameArrangement } from './workspace-layout-queries'
+import { findNumberItem, findTab, layoutIds, sameArrangement } from './workspace-layout-queries'
 import { sameIcon, type IconValue } from '../models/icon'
 import type { NumberConfig, NumberItem } from '../models/glance-widgets'
 import { insertAllAt, insertAt, removeAt, replaceAt, setCell, withCells, withTracks } from './workspace-layout-edit'
@@ -503,7 +503,8 @@ function cellsInTrackOver(layout: LayoutBody, axis: GridAxis, neighbour: number,
  *   the empty cells give that place up, what is left of them staying empty;
  * - else its tabs join a filled cell of that place: the one sharing the most
  *   of its edge, the first along it on a tie (a cell sticking out past the
- *   place's ends counts only the part beside it);
+ *   place's ends counts only the part beside it) — Numbers widgets joining
+ *   a cell of only Numbers widgets make one widget of all their Numbers;
  * - an empty cell lying only in the track just goes.
  *
  * No widget is ever deleted.
@@ -630,7 +631,8 @@ function removeTrackToward<L extends LayoutBody>(layout: L, axis: GridAxis, inde
   if (joined.size > 0) {
     cells = cells.map((c) => {
       const extra = joined.get(c.id)
-      return extra ? withStrip(c, stripWith([...c.tabs, ...extra], c.activeTabId)) : c
+      // Numbers widgets joining a cell of Numbers widgets make one widget, as Merge with does (`numbersMerged`).
+      return extra ? withStrip(c, stripWith(numbersMerged([...c.tabs, ...extra]), c.activeTabId)) : c
     })
   }
   // The track's size to its neighbour, where both share space the same way.
@@ -693,8 +695,9 @@ export function evenTracks<L extends LayoutBody>(layout: L, axis: GridAxis): L {
 /**
  * Merges cell `bId` into cell `aId` when the two make a rectangle: `a`
  * grows over `b`, `b`'s tabs join `a`'s strip after its own (`a`'s active
- * tab stays; an empty `a` shows `b`'s), and `b` goes. The same layout when
- * they don't make a rectangle (or either is unknown).
+ * tab stays; an empty `a` shows `b`'s), and `b` goes — two cells of only
+ * Numbers widgets make one widget of all their Numbers (`numbersMerged`).
+ * The same layout when they don't make a rectangle (or either is unknown).
  */
 export function mergeCells<L extends LayoutBody>(layout: L, aId: string, bId: string): L {
   const a = cellById(layout, aId)
@@ -702,9 +705,20 @@ export function mergeCells<L extends LayoutBody>(layout: L, aId: string, bId: st
   if (!a || !b || a === b) return layout
   const area = unionArea(a.area, b.area)
   if (!area) return layout
-  const tabs = [...a.tabs, ...b.tabs]
-  const strip = stripWith(tabs, a.tabs.length > 0 ? (a.activeTabId ?? a.tabs[0]?.id) : b.activeTabId)
+  const tabs = numbersMerged([...a.tabs, ...b.tabs])
+  const strip = stripWith(tabs, tabs.length === 1 ? tabs[0]?.id : a.tabs.length > 0 ? (a.activeTabId ?? a.tabs[0]?.id) : b.activeTabId)
   return normalizeGrid(setCell(setCell(layout, aId, { ...withStrip(a, strip), area }), bId, null))
+}
+
+/**
+ * Tabs that are all Numbers widgets, two or more, as one widget of all their
+ * Numbers in order — the first widget's id, name and icon (Merge with, C5);
+ * any other tabs as they are.
+ */
+function numbersMerged(tabs: readonly LayoutTab[]): LayoutTab[] {
+  const [first] = tabs
+  if (tabs.length < 2 || first?.kind !== 'numbers' || !tabs.every((t) => t.kind === 'numbers')) return [...tabs]
+  return [{ ...first, config: { ...first.config, items: tabs.flatMap((t) => (t.kind === 'numbers' ? t.config.items : [])) } }]
 }
 
 /** `layout` with the empty cell `cellId` filled with `tabs`, showing `activeTabId` (default the first). */
@@ -1487,14 +1501,88 @@ export function withTrackIdsOf<L extends LayoutBody>(body: L, model: LayoutBody)
  * where it is as an empty cell — its space goes to no neighbour (only the
  * mode's Close cell gives a cell away, `closeCell`). A collapsed track the
  * removal leaves with no filled cell lying only in it expands
- * (`expandOrphanTracks`). The same layout for an unknown tab.
+ * (`expandOrphanTracks`). `tabId` may name a Number instead: it leaves its
+ * Numbers widget (Remove from widget), and the widget goes with its last
+ * Number (as Remove widget). The same layout for an unknown id.
  */
 export function removeTabKeepCell<L extends LayoutBody>(layout: L, tabId: string): L {
   const loc = findTab(layout, tabId)
   const cell = loc ? layout.cells[loc.cellIdx] : undefined
-  if (!loc || !cell) return layout
+  if (!loc || !cell) return removeNumberItem(layout, tabId)
   if (cell.tabs.length > 1) return closeTab(layout, tabId)
   return expandOrphanTracks(setCell(layout, cell.id, withStrip(cell, { tabs: [] })))
+}
+
+/**
+ * Remove from widget: the Number `itemId` out of its Numbers widget — the
+ * widget removed with it when it was the last one (`removeTabKeepCell`: its
+ * cell stays). The same layout when no widget holds it.
+ */
+function removeNumberItem<L extends LayoutBody>(layout: L, itemId: string): L {
+  const found = findNumberItem(layout, itemId)
+  if (!found) return layout
+  const { tab } = found
+  const items = tab.config.items.filter((item) => item.id !== itemId)
+  if (items.length === 0) return removeTabKeepCell(layout, tab.id)
+  return updateTab(layout, tab.id, () => ({ ...tab, config: { ...tab.config, items } }))
+}
+
+/**
+ * Add number: `item` (its id unused in the layout) as the last Number of the
+ * Numbers widget `widgetId`. The same layout for any other tab.
+ */
+export function addNumberItem<L extends LayoutBody>(layout: L, widgetId: string, item: NumberItem): L {
+  if (layoutIds(layout).has(item.id)) return layout
+  return updateTab(layout, widgetId, (tab) => (tab.kind === 'numbers' ? { ...tab, config: { ...tab.config, items: [...tab.config.items, item] } } : tab))
+}
+
+/**
+ * A Number dragged inside its Numbers widget (C5): `itemId` moves to where
+ * `overId`, a Number of the same widget, is — the others close up around it.
+ * The same layout for a Number of another widget, an unknown id or no move.
+ */
+export function moveNumberItem<L extends LayoutBody>(layout: L, itemId: string, overId: string): L {
+  const found = findNumberItem(layout, itemId)
+  if (!found || itemId === overId) return layout
+  const { tab } = found
+  const items = tab.config.items
+  const from = items.findIndex((item) => item.id === itemId)
+  const to = items.findIndex((item) => item.id === overId)
+  const moving = items[from]
+  if (from < 0 || to < 0 || !moving) return layout
+  const rest = items.filter((item) => item.id !== itemId)
+  return updateTab(layout, tab.id, () => ({ ...tab, config: { ...tab.config, items: [...rest.slice(0, to), moving, ...rest.slice(to)] } }))
+}
+
+/**
+ * Move out: the Number `itemId` leaves its Numbers widget for a new cell to
+ * the right of the widget's (`splitCell(cell, 'right')`), as a Numbers
+ * widget of one of id `widgetId` (unused in the layout). The same layout for
+ * the only Number of its widget (it would leave an empty cell behind) or an
+ * unknown one.
+ */
+export function moveNumberOut<L extends LayoutBody>(layout: L, itemId: string, widgetId: string, genId: IdGen): L {
+  const found = findNumberItem(layout, itemId)
+  if (!found || found.tab.config.items.length < 2 || layoutIds(layout).has(widgetId)) return layout
+  const widget: LayoutTab = { id: widgetId, kind: 'numbers', config: { items: [found.item] } }
+  return placeTabs(removeNumberItem(layout, itemId), [widget], { kind: 'split', cellId: found.cell.id, side: 'right' }, genId) ?? layout
+}
+
+/**
+ * Layout config: a Number's own icon (`null`: back to never picked). The
+ * same layout when it doesn't change or no widget holds `itemId`.
+ */
+export function setNumberItemIcon<L extends LayoutBody>(layout: L, itemId: string, icon: IconValue | null): L {
+  const found = findNumberItem(layout, itemId)
+  if (!found || sameIcon(icon ?? undefined, found.item.icon)) return layout
+  const { tab } = found
+  const items = tab.config.items.map((item) => {
+    if (item.id !== itemId) return item
+    const { icon: _icon, ...rest } = item
+    void _icon
+    return icon ? { ...rest, icon } : rest
+  })
+  return updateTab(layout, tab.id, () => ({ ...tab, config: { ...tab.config, items } }))
 }
 
 /**

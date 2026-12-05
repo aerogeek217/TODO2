@@ -81,9 +81,16 @@ test.describe('desktop', () => {
       await expect(body(cell, kind)).toBeVisible()
     }
 
-    // Switch: the first tab (Notes) through every other kind and back, from its menu.
+    // A Numbers widget's menu has no Change widget › (it adds Numbers instead).
+    await tab(page, 'numbers').first().click()
+    await tab(page, 'numbers').first().click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Cell options' }).getByRole('menuitem', { name: 'Add number' })).toBeVisible()
+    await expect(page.getByRole('menu', { name: 'Cell options' }).getByRole('menuitem', { name: /^Change widget/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // Switch: the first tab (Notes) through every other kind but Numbers and back, from its menu.
     let current: WidgetKind = 'notes'
-    for (const kind of [...WIDGET_KINDS.filter((k) => k !== 'notes'), 'notes' as const]) {
+    for (const kind of [...WIDGET_KINDS.filter((k) => k !== 'notes' && k !== 'numbers'), 'notes' as const]) {
       await tab(page, current).first().click()
       await tab(page, current).first().click({ button: 'right' })
       const menu = page.getByRole('menu', { name: 'Cell options' })

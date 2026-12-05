@@ -26,7 +26,7 @@ import { useEntityAssignmentsForLoadedTodos } from '../hooks/use-entity-assignme
 import { useClearSelectionOnOutsideClick } from '../hooks/use-clear-selection-on-outside-click'
 import { buildTaskCollision, dispatchTaskDrop, isPlannerDropData, type CalendarDropChoiceRequest, type PlannerDropRequest } from '../utils/task-dnd'
 import { buildRescheduleUpdate } from '../utils/reschedule'
-import { dropChangesLayout, dropGhost, dropTargetForHit, geometryCells, hitTestWorkspace, numberStripHitAt, ownStripHit, sameDropHit } from '../utils/workspace-drop'
+import { dropChangesLayout, dropGhost, dropTargetForHit, geometryCells, hitTestWorkspace, ownStripHit, sameDropHit } from '../utils/workspace-drop'
 import { DRAG_ACTIVATION_DISTANCE_PX } from '../constants'
 import { WorkspaceView } from '../components/workspace/WorkspaceView'
 import { MobileWorkspaceView } from '../components/workspace/MobileWorkspaceView'
@@ -50,7 +50,6 @@ import { addWidgetKindAt } from '../components/workspace/widget-hooks'
 import { focusEditItem } from '../components/workspace/edit-focus'
 import type { WidgetKind } from '../models/workspace-layout'
 import { findTab } from '../utils/workspace-layout-queries'
-import { numberViews } from '../utils/number-views'
 import { NEW_WIDGET_PROBE_ID } from '../utils/workspace-drop'
 import {
   isWorkspaceDragType,
@@ -155,9 +154,9 @@ function useWorkspaceData(): void {
  * pointer to find the drop target, and applies the move on drop. Outside
  * the layout edit mode (E4) a tab only reorders inside its own strip
  * (`ownStripHit`: no other cell, no split, edge or join zone, no ghost) and
- * no whole cell drags; in the mode every drop target stands, on the draft —
- * a card dragged from anywhere on it (E3), a tab, a strip's Number, and a
- * new widget dragged in from the tray (`registerNewWidgetDrag`: not a
+ * no whole cell drags (a Number reorders inside its widget with its own
+ * drag, `NumbersWidget`); in the mode every drop target stands, on the
+ * draft — a card dragged from anywhere on it (E3), a tab, and a new widget dragged in from the tray (`registerNewWidgetDrag`: not a
  * dnd-kit drag — its own pointer-up drops it, Esc cancels it). The card or
  * tab dropped is selected where it landed and keeps the focus.
  */
@@ -175,14 +174,13 @@ function useWorkspaceDragState() {
 
   const update = useCallback((x: number, y: number) => {
     const current = dragRef.current
-    // TEMPORARY (`utils/number-views`): drags see each Number as a tab of its own.
-    const layout = numberViews(useWorkspaceStore.getState().working)
+    const layout = useWorkspaceStore.getState().working
     if (!current || !layout) return
     const geo = current.geometry
     const editing = useWorkspaceStore.getState().editing != null
     const found = hitTestWorkspace(geo, { x, y })
-    // Outside the mode only a drop in its own strip counts: over a strip of Numbers, its ends too (no side splits).
-    const hit = editing ? found : ownStripHit(layout, found?.kind === 'tab-strip' ? found : numberStripHitAt(geo, { x, y }), current.source)
+    // Outside the mode only a drop in its own tab strip counts.
+    const hit = editing ? found : ownStripHit(layout, found, current.source)
     const target = hit ? dropTargetForHit(layout, geo, hit, current.source) : null
     // The drop ghost only in the mode: outside it the strip's insert line says where the tab goes.
     const ghost = editing && target ? dropGhost(layout, geo, current.source, target, current.tabs.map((t) => t.id)) : null
@@ -190,8 +188,7 @@ function useWorkspaceDragState() {
     let insertLeft: number | null = null
     if (hit?.kind === 'tab-strip') {
       const panel = geometryCells(geo).find((c) => c.id === hit.cellId)
-      // A strip of Numbers has no header: its line is placed in its body.
-      const box = panel?.header ?? (panel?.strip ? panel.body : null)
+      const box = panel?.header
       if (box) insertLeft = hit.lineX - box.left
     }
     const sameGhost = JSON.stringify(ghost) === JSON.stringify(current.ghost)
@@ -277,7 +274,7 @@ function useWorkspaceDragState() {
     if (source.type === 'tab') ws.moveTab(source.tabId, current.target)
     else ws.movePanel(source.panelId, current.target)
     // In the mode: what moved is selected where it landed, and holds the focus.
-    const working = numberViews(useWorkspaceStore.getState().working)
+    const working = useWorkspaceStore.getState().working
     const holder = editing && tabId != null && working ? findTab(working, tabId)?.cellId : undefined
     if (holder != null) {
       useWorkspaceStore.getState().selectEditCell(holder)

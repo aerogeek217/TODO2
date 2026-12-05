@@ -36,14 +36,15 @@ import {
 } from '../shared/icons'
 import type { Side } from '../../utils/workspace-grid'
 import type { IconValue } from '../../models/icon'
+import type { TransferWhat } from '../../utils/layout-transfer'
 import { LayoutGlyph } from '../shared/LayoutGlyph'
-import { isNumberStripCell } from '../../utils/workspace-rows'
 import { tabsCount } from './workspace-drag'
 import type { WidgetResult } from './WidgetBody'
 import { useNeglectMenuEntries } from './neglect/neglect-menu'
 import { usePlannerMenuEntries } from './planner/planner-reset'
 import { useShortcutsMenuEntries } from './shortcuts/shortcuts-menu'
-import { glanceMenu } from './glance/glance-menu'
+import { glanceCopyActions, glanceMenu, numberSettingEntries } from './glance/glance-menu'
+import { numberEntryOf } from '../../models/glance-widgets'
 import { useListZoomMenuEntries } from './list/zoom-menu'
 import { useListReviewMenuEntries } from './list/review-menu'
 import { createListAndTab, openEditList, useListOwnerLayoutId } from './widget-hooks'
@@ -55,8 +56,9 @@ import { createListAndTab, openEditList, useListOwnerLayoutId } from './widget-h
  * a widget's top line or a tab, or Shift+F10 / the Menu key there — is this
  * widget and its cell's contents: the widget's own entries under its kind's
  * heading (Edit list…, Zoom, Copy…, Open larger, Name and icon…, Change
- * widget ›), then **Add widget as tab ›** (every kind, under Tasks and
- * Insights), **Remove widget** (a lone widget's cell stays, empty) — in a
+ * widget ›; a Numbers widget's Add number and Name and icon…), then **Add
+ * widget as tab ›** (every kind, under Tasks and Insights; a Numbers widget
+ * has none), **Remove widget** (a lone widget's cell stays, empty) — in a
  * cell showing a tab strip **Add tab ›** and **Remove tab** —,
  * Collapse / Expand row and column, and last **Edit layout**, which opens the layout
  * edit mode with this cell selected. Inside the mode a cell is a card, and
@@ -67,12 +69,11 @@ import { createListAndTab, openEditList, useListOwnerLayoutId } from './widget-h
  */
 
 /**
- * Whether the cell shows its widgets as a tab strip: two or more tabs, not
- * a Numbers strip (whose Numbers stand side by side, not as tabs). There
+ * Whether the cell shows its widgets as a tab strip: two or more tabs. There
  * the menus speak of tabs — Add tab ›, Remove tab —; elsewhere of a widget.
  */
 function showsTabStrip(cell: Pick<LayoutCell, 'tabs'>): boolean {
-  return cell.tabs.length > 1 && !isNumberStripCell(cell)
+  return cell.tabs.length > 1
 }
 
 /** Remove widget, or Remove tab in a cell that shows a tab strip (`showsTabStrip`). */
@@ -144,19 +145,20 @@ interface TransferMenu {
 }
 
 /**
- * Move / Copy to layout ›'s menu for a widget (`kind` `tab`) or a whole cell
- * of the open layout (`id`): every layout, the open one off; a pick carries
+ * Move / Copy to layout ›'s menu for a widget (`kind` `tab`), one Number of
+ * a Numbers widget (`number`) or a whole cell of the open layout (`id`):
+ * every layout, the open one off; a pick carries
  * it there (`workspace-store.transferTo`), New layout… asking the new
  * layout's name first (`ui-store.requestLayout`). None while widgets from
  * another layout are in hand, or without an id.
  */
-export function useTransferMenu(kind: 'tab' | 'cell', id: string | undefined): TransferMenu | undefined {
+export function useTransferMenu(kind: TransferWhat['kind'], id: string | undefined): TransferMenu | undefined {
   const layouts = useWorkspaceStore((s) => s.layouts)
   const activeLayoutId = useWorkspaceStore((s) => s.activeLayoutId)
   const carrying = useWorkspaceStore((s) => s.editing?.incoming != null)
   return useMemo(() => {
     if (id == null || carrying) return undefined
-    const what = kind === 'tab' ? { kind: 'tab' as const, tabId: id } : { kind: 'cell' as const, cellId: id }
+    const what: TransferWhat = kind === 'tab' ? { kind, tabId: id } : kind === 'number' ? { kind, itemId: id } : { kind, cellId: id }
     return {
       layouts: layouts.map((l) => ({
         id: l.id,
@@ -177,11 +179,11 @@ export function useTransferMenu(kind: 'tab' | 'cell', id: string | undefined): T
 const TRANSFER_SUBMENU_WIDTH_PX = 220
 
 /**
- * Move to layout › and Copy to layout › (`label`s: the ⋯'s for a widget,
- * the card menu's for a whole cell): each the layouts — the open one off,
- * `this layout` beside it — then New layout….
+ * Move to layout › and Copy to layout › (`label`s: the ⋯'s for a widget or a
+ * Number, the card menu's for a whole cell): each the layouts — the open one
+ * off, `this layout` beside it — then New layout….
  */
-function transferEntries(t: TransferMenu | undefined, labels: { move: string; copy: string }): MenuEntry[] {
+export function transferEntries(t: TransferMenu | undefined, labels: { move: string; copy: string }): MenuEntry[] {
   if (!t) return []
   const entry = (copy: boolean): MenuEntry => ({
     kind: 'item',
@@ -220,7 +222,7 @@ interface EditCardPlace {
 export interface EditCardMenuActions {
   /** The card's cell. */
   cell: Pick<LayoutCell, 'id' | 'tabs'>
-  /** The tab Remove widget removes (the card's active one, or a strip's Number the menu came from). */
+  /** The tab Remove widget removes (the card's active one). */
   tab: LayoutTab | undefined
   /** Every slot (empty cell), by ruler name: Move to ▸. */
   slots: readonly EditCardPlace[]
@@ -342,6 +344,9 @@ export function editCardMenuEntries(a: EditCardMenuActions): MenuEntry[] {
   return entries
 }
 
+/** A Numbers widget's ⋯ item that adds a Number to it. */
+const ADD_NUMBER_LABEL = 'Add number'
+
 /** The width of Add widget as tab ›'s submenus. */
 const ADD_TAB_SUBMENU_WIDTH_PX = 240
 
@@ -423,12 +428,14 @@ export const CELL_MENU_LABEL: Readonly<Record<CellMenuPart, string>> = {
 
 /**
  * The entries of the cell's ⋯ menu (outside the layout edit mode): the
- * widget's entries, then Add widget as tab ›, Remove widget, Collapse /
- * Expand row and column, then Edit layout.
+ * widget's entries, then Add widget as tab › (a Numbers widget adds
+ * Numbers instead), Remove widget, Collapse / Expand row and column, then
+ * Edit layout.
  */
 export function cellMenuFor(widget: readonly MenuEntry[], a: CellMenuActions): MenuEntry[] {
   const moved = mergedCellMenu(widget, transferEntries(a.transfer, { move: 'Move to layout', copy: 'Copy to layout' }))
-  const own = mergedCellMenu(moved, [addTabEntry(a), ...removeWidgetEntry(a), ...collapseEntries(a)])
+  const addTab = a.tab?.kind === 'numbers' ? [] : [addTabEntry(a)]
+  const own = mergedCellMenu(moved, [...addTab, ...removeWidgetEntry(a), ...collapseEntries(a)])
   return mergedCellMenu(own, editLayoutEntry(a))
 }
 
@@ -518,6 +525,20 @@ export function useWidgetMenuContent(
         },
       ] : []),
     ]
+  }
+
+  // A Numbers widget (C4): Add number, no Change widget ›. Its Numbers' own entries are in each Number's menu —
+  // a widget of one is drawn as its Number, so its menu has them (Edit number…, Breakdown ›, Copy).
+  if (tab.kind === 'numbers') {
+    const only = tab.config.items.length === 1 ? tab.config.items[0] : undefined
+    const addNumber: WidgetMenuAction = { label: ADD_NUMBER_LABEL, icon: <PlusIcon />, onSelect: () => { useWorkspaceStore.getState().addNumber(tab.id) } }
+    return {
+      currentKind: tab.kind,
+      onChangeKind: changeKind,
+      kindSwitch: false,
+      settingEntries: only ? numberSettingEntries(numberEntryOf(only)) : [],
+      widgetActions: [...(only ? glanceCopyActions(result?.summary) : []), addNumber],
+    }
   }
 
   return {

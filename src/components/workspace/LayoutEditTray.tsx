@@ -14,7 +14,7 @@ import styles from './LayoutEditTray.module.css'
 /**
  * The layout edit mode's widget tray (E3), in the mode bar: the common
  * widget kinds as chips (List, Calendar, Notes, Number, Breakdown) and
- * **More ›** with the rest. A chip dragged onto the workspace drops a new
+ * **More ›** with the rest — Number makes a Numbers widget of one Number. A chip dragged onto the workspace drops a new
  * widget where the drop model says (a slot takes it, a card's middle or tab
  * strip adds it as a tab, a card's edge splits it, the layout's edge
  * inserts a row or column; the ghost says which — `beginNewWidgetDrag`); a

@@ -21,8 +21,8 @@ import { box, pointIn } from './fixtures/geometry'
  * drags from anywhere on it and the drop target decides — a slot takes it
  * (its old place a slot), a card's middle swaps the two, a card's tab area
  * (its strip, a one-widget card's top band) joins it as tabs, a card's edge
- * splits it; a tab and a strip's Number drag out on their own (and a Number
- * back into a strip); a card's corner stretches it over a slot; its menu
+ * splits it; a tab drags out on its own, and a Numbers widget drags as one
+ * card; a card's corner stretches it over a slot; its menu
  * moves it to a slot or swaps it with a card; a tray chip drags a new widget
  * in; tap a card, then a slot, moves it (then a card, swaps; then a card's
  * tab area, joins); Alt+arrow moves it, keeping the
@@ -46,7 +46,7 @@ const grid: WsLayoutSeed = {
   },
 }
 
-/** `s s` / `a e`: a strip of three Numbers over Notes and an empty slot. */
+/** `s s` / `a e`: a Numbers widget of three over Notes and an empty slot. */
 const strip: WsLayoutSeed = {
   name: 'Main',
   table: {
@@ -62,7 +62,7 @@ const strip: WsLayoutSeed = {
 /** Where the cell holding tab `tabId` sits: its grid area as drawn (`row / col / span r / span c`, 1-based). */
 async function placeOf(page: Page, tabId: string): Promise<string | null> {
   return page.evaluate((id) => {
-    const el = document.querySelector(`[data-ws-tab="${id}"], [data-number-slot="${id}"]`)
+    const el = document.querySelector(`[data-ws-tab="${id}"], [data-number-item="${id}"]`)
     return el?.closest<HTMLElement>('[data-ws-cell]')?.style.gridArea.replace(/\s+/g, ' ') ?? null
   }, tabId)
 }
@@ -148,21 +148,29 @@ test('a tab dragged out of a card onto a slot; the card keeps its other tab', as
   await expect(wsCell(page, 'b').getByRole('tab')).toHaveCount(0)
 })
 
-test('a Number dragged out of its strip onto a slot, and back into the strip', async ({ page }) => {
+test('a Numbers widget drags as one card: onto a slot it moves there with all its Numbers; the Number chip makes a widget of one', async ({ page }) => {
   await seedWorkspace(page, { layouts: [strip] })
   await enterLayoutEdit(page)
-  const numB = page.locator('[data-number-slot="numB"]')
-  await drag(page, await pointIn(numB), await pointIn(wsCell(page, 'e')))
-  await expect.poll(() => placeOf(page, 'numB')).toBe('2 / 2 / span 1 / span 1')
-  await expect(wsCell(page, 's').locator('[data-number-slot]')).toHaveCount(2)
-
-  // Back between the strip's Numbers.
-  const numA = await box(page.locator('[data-number-slot="numA"]'))
-  await drag(page, await pointIn(wsCell(page, 'e').locator('[data-edit-surface]')), { x: numA.x + numA.width - 4, y: numA.y + numA.height / 2 }, {
-    during: async () => { await expect(ghostLabel(page)).toHaveText('Add to strip') },
+  // Its blueprint: its name over how many Numbers it holds.
+  await expect(wsCell(page, 's').locator('[data-edit-blueprint]')).toContainText('Numbers · 3')
+  // Its Numbers take no presses in the mode: a press on one is the card's.
+  await drag(page, await pointIn(wsCell(page, 's').locator('[data-number-item="numB"]')), await pointIn(wsCell(page, 'e')), {
+    during: async () => { await expect(ghostLabel(page)).toHaveText('Move here') },
   })
-  await expect(wsCell(page, 's').locator('[data-number-slot]')).toHaveCount(3)
-  await expect(page.locator('[data-number-slot="numB"]')).toHaveCount(1)
+  await expect.poll(() => placeOf(page, 'numB')).toBe('2 / 2 / span 1 / span 1')
+  await expect.poll(() => placeOf(page, 'numA')).toBe('2 / 2 / span 1 / span 1')
+  await expect(page.locator('[data-ws-cell] [data-number-item]')).toHaveCount(3)
+
+  // The tray's Number chip onto the slot it left: a Numbers widget of one Number, its blueprint a Number's.
+  await expect(slots(page)).toHaveCount(1)
+  const left = await slots(page).getAttribute('data-ws-cell')
+  await drag(page, await pointIn(layoutEditBar(page).locator('[data-tray-kind="numbers"]')), await pointIn(slots(page)))
+  await expect(slots(page)).toHaveCount(0)
+  const added = wsCell(page, left ?? '')
+  await expect(added.locator('[data-numbers-widget]')).toHaveCount(1)
+  await expect(added.locator('[data-number-item]')).toHaveCount(1)
+  await expect(added.locator('[data-edit-blueprint]')).toContainText('Number')
+  await expect(added.locator('[data-edit-blueprint]')).not.toContainText('·')
 })
 
 test('a card’s corner stretches it over the slot beside it, previewed while it runs; Esc puts it back', async ({ page }) => {

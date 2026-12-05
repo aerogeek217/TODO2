@@ -447,7 +447,7 @@ describe('sizes are view state', () => {
     const kc = cell('kc', [freshNumberTab('n2')])
     await seedAndInit({ ...twoColumns(), ...grid([[kn, kc], [KB, KB]], { colIds: ['A', 'B'], rowIds: ['R', 'S'] }) })
     await ws().moveEdge(wholeLine(ws().working!, 'rows', 1), 40, { sizes: [76, 600] })
-    ws().changeTabKind('n1', 'notes')
+    ws().changeTabKind(numberWidgetId('n1'), 'notes')
     expect(trackSizing(ws().working!, 'rows', 0)).toEqual({ kind: 'weighted', weight: 1000 })
     // A frame copied from the drag's start keeps the weight too.
     const start = ws().working!

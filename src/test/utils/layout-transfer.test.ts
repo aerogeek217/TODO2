@@ -33,10 +33,17 @@ describe('carriedTabs', () => {
     const target = single(cell('t', [createTab('notes', 'n1')]))
     const r = carriedTabs(from, { kind: 'tab', tabId: 'w' }, target, gen())
     expect(r?.tabs).toEqual([numbersTab('w', [numberItem('new-1'), numberItem('n2')])])
-    // A Number viewed as a tab of its own (its id the tab's and the Number's) keeps them one id.
-    const view = numbersTab('n1', [numberItem('n1')])
-    const r2 = carriedTabs(single(cell('c', [view])), { kind: 'tab', tabId: 'n1' }, target, gen())
-    expect(r2?.tabs).toEqual([numbersTab('new-1', [numberItem('new-1')])])
+  })
+
+  it('one Number of a widget lands as a Numbers widget of one, its widget’s id new to the target; the source loses only that Number', () => {
+    const widget = numbersTab('w', [numberItem('n1'), numberItem('n2')], { name: 'Health' })
+    const from = single(cell('c', [widget]))
+    const r = carriedTabs(from, { kind: 'number', itemId: 'n2' }, single(cell('t', [createTab('notes', 'x')])), gen())
+    expect(r).toEqual({ sourceTabIds: ['n2'], tabs: [numbersTab('new-1', [numberItem('n2')])] })
+    // Its id taken in the target: renamed, the widget's id still its own.
+    const taken = carriedTabs(from, { kind: 'number', itemId: 'n2' }, single(cell('t', [createTab('notes', 'n2')])), gen())
+    expect(taken?.tabs).toEqual([numbersTab('new-1', [numberItem('new-2')])])
+    expect(carriedTabs(from, { kind: 'number', itemId: 'gone' }, emptyBody(), gen())).toBeNull()
   })
 
   it('carries one tab', () => {

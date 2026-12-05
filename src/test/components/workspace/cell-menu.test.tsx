@@ -11,7 +11,7 @@ import {
   type EditCardMenuActions,
 } from '../../../components/workspace/cell-menu'
 import { widgetKindMenuEntries } from '../../../components/shared/widget-kind-menu-entries'
-import { freshNumberTab } from '../../helpers/layout-builders'
+import { freshNumberTab, numberItem, numbersTab } from '../../helpers/layout-builders'
 
 /**
  * The cell's menus as composed (D26 AA1, UX cleanup 4A; layout edit mode
@@ -182,11 +182,17 @@ describe('cellMenuFor (outside the mode: what is inside a cell changes in place)
     expect(onCloseTab).toHaveBeenCalledWith('n')
   })
 
-  it('a cell showing a tab strip reads Add tab › and Remove tab; a Numbers strip keeps the widget words', () => {
+  it('a cell showing a tab strip reads Add tab › and Remove tab — two Numbers widgets too', () => {
     const strip = actions({ cell: { id: 'k', tabs: [createTab('notes', 'n'), createTab('calendar', 'c')] } })
     expect(words(cellMenuFor(notes(), strip))).toEqual(['[Notes]', 'Change widget', '—', 'Add tab', 'Remove tab', 'Collapse row'])
     const numbers = actions({ cell: { id: 'k', tabs: [freshNumberTab('n'), freshNumberTab('m')] } })
-    expect(words(cellMenuFor(notes(), numbers))).toEqual(['[Notes]', 'Change widget', '—', 'Add widget as tab', 'Remove widget', 'Collapse row'])
+    expect(words(cellMenuFor(notes(), numbers))).toEqual(['[Notes]', 'Change widget', '—', 'Add tab', 'Remove tab', 'Collapse row'])
+  })
+
+  it('a Numbers widget’s ⋯ has no Add widget as tab › (it adds Numbers) and reads Remove widget for all its Numbers', () => {
+    const widget = numbersTab('w', [numberItem('n'), numberItem('m')])
+    const menu = cellMenuFor([], actions({ cell: { id: 'k', tabs: [widget] }, tab: widget, onEditLayout: vi.fn() }))
+    expect(words(menu)).toEqual(['Remove widget', 'Collapse row', '—', 'Edit layout'])
   })
 
   it('Collapse column beside Collapse row collapses its columns; with one of them collapsed it reads Expand column', () => {

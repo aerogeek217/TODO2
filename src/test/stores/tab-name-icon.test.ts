@@ -8,10 +8,9 @@ import { CHART_NAME_MAX } from '../../models/chart-widgets'
 import { NUMBER_NAME_MAX } from '../../models/glance-widgets'
 import { useListDefinitionStore } from '../../stores/list-definition-store'
 import { useUndoStore } from '../../stores/undo-store'
-import { getTab } from '../../utils/workspace-layout-queries'
-import { numberViews } from '../../utils/number-views'
+import { findNumberItem, getTab } from '../../utils/workspace-layout-queries'
 import { resetDb } from '../helpers'
-import { cell, grid, freshNumberTab } from '../helpers/layout-builders'
+import { cell, grid, freshNumberTab, numberItem, numbersTab, numberWidgetId } from '../helpers/layout-builders'
 
 const T0 = new Date('2026-09-01T09:00:00.000Z')
 
@@ -34,8 +33,10 @@ async function stored(id: number): Promise<PersistedWorkspaceLayout> {
 }
 
 const ws = () => useWorkspaceStore.getState()
-/** Tab `id` as the workspace draws it: a Number its own tab, under its own id (`number-views`). */
-const tab = (id: string) => { const w = ws().working; return w ? getTab(numberViews(w), id) : undefined }
+/** Tab `id` — a Number's id: the Numbers widget holding it. */
+const tab = (id: string) => { const w = ws().working; return w ? getTab(w, id) ?? findNumberItem(w, id)?.tab : undefined }
+/** Number `id` as stored. */
+const number = (id: string) => { const w = ws().working; return w ? findNumberItem(w, id)?.item : undefined }
 const undoNames = () => useUndoStore.getState().undoStack.map((e) => e.description)
 const undo = () => useUndoStore.getState().undo()
 const redo = () => useUndoStore.getState().redo()
@@ -82,6 +83,28 @@ describe('a tab’s name (items 11, 14)', () => {
     expect(undoNames()).toEqual(['Renamed tab to “Late”'])
   })
 
+  it('a Numbers widget of one Number is named as its Number: its name is that Number’s', async () => {
+    await open([freshNumberTab('u1')])
+    await ws().renameTab(numberWidgetId('u1'), 'Late')
+    expect(number('u1')?.name).toBe('Late')
+    expect(tab('u1')).not.toHaveProperty('name')
+    expect(kindTabTitle(tab('u1')!)).toBe('Late')
+    // Its name field's limit is the Number's.
+    await ws().renameTab(numberWidgetId('u1'), 'N'.repeat(NUMBER_NAME_MAX + 5))
+    expect(number('u1')?.name).toHaveLength(NUMBER_NAME_MAX)
+  })
+
+  it('a Numbers widget of several Numbers takes a name of its own; a blank one reads Numbers', async () => {
+    await open([numbersTab('w', [numberItem('a', 'open', { name: 'Open' }), numberItem('b', 'overdue', { name: 'Late' })])])
+    expect(kindTabTitle(tab('w')!)).toBe('Numbers')
+    await ws().renameTab('w', 'Health')
+    expect(tab('w')?.name).toBe('Health')
+    expect(kindTabTitle(tab('w')!)).toBe('Health')
+    expect([number('a')?.name, number('b')?.name]).toEqual(['Open', 'Late'])
+    await ws().renameTab('w', ' ')
+    expect(tab('w')).not.toHaveProperty('name')
+  })
+
   it('Created vs completed’s name is its config.name; a blank one is none', async () => {
     await open([createTab('trend', 't1')])
     await ws().renameTab('t1', 'Throughput')
@@ -105,6 +128,38 @@ describe('a tab’s name (items 11, 14)', () => {
     expect(await ws().renameTab('l1', ' ')).toBe(false)
     await undo()
     expect(useListDefinitionStore.getState().listDefinitions.find((d) => d.id === listId)?.name).toBe('Inbox')
+  })
+})
+
+describe('a Number’s icon', () => {
+  it('a Number’s icon is its own: stored on its item, one undo step; its widget keeps its own', async () => {
+    await open([numbersTab('w', [numberItem('a', 'open', { name: 'Open' }), numberItem('b')], { icon: { kind: 'line', key: 'number' } })])
+    expect(ws().setTabIcon('a', { kind: 'emoji', emoji: '🔥' })).toBe(true)
+    expect(number('a')?.icon).toEqual({ kind: 'emoji', emoji: '🔥' })
+    expect(number('b')).not.toHaveProperty('icon')
+    expect(tab('w')?.icon).toEqual({ kind: 'line', key: 'number' })
+    expect(undoNames()).toEqual(['Changed icon of “Open”'])
+    await undo()
+    expect(number('a')).not.toHaveProperty('icon')
+  })
+
+  it('a Numbers widget of one Number shows its Number’s icon, and its icon pick is that Number’s', async () => {
+    await open([numbersTab('w', [numberItem('a', 'open', { name: 'Open', icon: { kind: 'emoji', emoji: '📈' } })], { icon: { kind: 'line', key: 'number' } })])
+    expect(tabStripIcon(tab('w')!)).toEqual({ kind: 'emoji', emoji: '📈' })
+    ws().setTabIcon('w', { kind: 'emoji', emoji: '🔥' })
+    expect(number('a')?.icon).toEqual({ kind: 'emoji', emoji: '🔥' })
+    expect(tab('w')?.icon).toEqual({ kind: 'line', key: 'number' })
+    // A Number without an icon: the widget's own shows.
+    ws().setTabIcon('w', null)
+    expect(tabStripIcon(tab('w')!)).toEqual({ kind: 'line', key: 'number' })
+  })
+
+  it('a Numbers widget of several shows and takes its own icon', async () => {
+    await open([numbersTab('w', [numberItem('a', 'open', { icon: { kind: 'emoji', emoji: '📈' } }), numberItem('b')])])
+    expect(tabStripIcon(tab('w')!)).toEqual({ kind: 'none' })
+    ws().setTabIcon('w', { kind: 'emoji', emoji: '🔥' })
+    expect(tab('w')?.icon).toEqual({ kind: 'emoji', emoji: '🔥' })
+    expect(number('a')?.icon).toEqual({ kind: 'emoji', emoji: '📈' })
   })
 })
 

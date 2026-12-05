@@ -29,7 +29,7 @@ function empty(id: string): CellSpec {
   return spec(id, [])
 }
 
-/** A cell of Number tabs: one is a fit row's cell, two or more a Numbers strip. */
+/** A cell of Numbers widgets of one Number each: a fit row's cell. */
 function numbers(id: string, tabIds: string[]): CellSpec {
   const tabs = tabIds.map((t) => freshNumberTab(t))
   return spec(id, tabs, tabs[0] ? { activeTabId: tabs[0].id } : {})
@@ -264,7 +264,7 @@ describe('removeTrack', () => {
     expect(trackRemoval(base, 'rows', 1)?.moves).toEqual([])
   })
 
-  it('a Numbers strip’s Numbers become tabs of the cell beside it', () => {
+  it('a cell of Numbers widgets: they join the cell beside it as tabs', () => {
     const s = numbers('s', ['n1', 'n2'])
     const base = layout(grid([[s, s], [cell('a'), cell('b')]]))
     const out = removeTrack(base, 'rows', 0, ids())
@@ -272,7 +272,17 @@ describe('removeTrack', () => {
     expectValid(out)
   })
 
-  it('a Numbers strip moving into an empty place stays a strip', () => {
+  it('Numbers widgets joining a cell of Numbers widgets make one widget of all their Numbers', () => {
+    const base = layout(grid([[numbers('k', ['k1'])], [numbers('m', ['m1', 'm2'])]]))
+    const out = removeTrack(base, 'rows', 1, ids())
+    expect(tabsOf(out, 'k')).toEqual(['k1-w'])
+    const widget = out.cells.find((c) => c.id === 'k')!.tabs[0]!
+    expect(widget.kind === 'numbers' && widget.config.items.map((i) => i.id)).toEqual(['k1', 'm1', 'm2'])
+    expect(isFitTrack(out, 0)).toBe(true)
+    expectValid(out)
+  })
+
+  it('a cell of Numbers widgets moving into an empty place stays a fit row', () => {
     const s = numbers('s', ['n1', 'n2'])
     const e = empty('e')
     const base = layout(grid([[e, e], [s, s]]))

@@ -15,7 +15,7 @@ import { emptyPredicate } from '../../../models'
 import { useListDefinitionStore } from '../../../stores/list-definition-store'
 import { useTodoStore } from '../../../stores/todo-store'
 import { useFilterStore } from '../../../stores/filter-store'
-import { cell, grid, picture, single, type CellSpec, freshNumberTab } from '../../helpers/layout-builders'
+import { cell, grid, picture, single, type CellSpec, freshNumberTab, numberWidgetId } from '../../helpers/layout-builders'
 
 /**
  * The cell's menus (D26 P2 + AA1, UX cleanup 4A; layout edit mode E4 —
@@ -606,7 +606,8 @@ describe('tabs on demand (D26 AA1)', () => {
     const k = cell('k', [freshNumberTab('num')])
     open(single(k))
     renderCell(k)
-    expect(topLine('k')).toHaveAttribute('data-ws-tab', 'num')
+    // A widget of one Number: its top line stands for the widget's tab.
+    expect(topLine('k')).toHaveAttribute('data-ws-tab', numberWidgetId('num'))
     expect(topLine('k').querySelector('[data-cell-controls]')).toBeNull()
     expect(document.querySelector('[data-ws-cell="k"] > [data-cell-controls]')).not.toBeNull()
     fireEvent.contextMenu(document.querySelector('[data-ws-cell-body="k"]')!)

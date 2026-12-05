@@ -3,7 +3,9 @@ import { act, render, cleanup, fireEvent, screen, within } from '@testing-librar
 import { DndContext } from '@dnd-kit/core'
 import { GlanceWidget } from '../../../components/workspace/glance/GlanceWidget'
 import type { GlanceResult } from '../../../components/workspace/glance/glance-hooks'
-import { glanceMenu } from '../../../components/workspace/glance/glance-menu'
+import { glanceMenu, numberSettingEntries } from '../../../components/workspace/glance/glance-menu'
+import { numberMenuEntries } from '../../../components/workspace/numbers/number-menu'
+import { numberEntryOf } from '../../../models/glance-widgets'
 import type { GlanceDrill } from '../../../components/workspace/glance/glance-types'
 import type { MenuEntry, MenuItemEntry } from '../../../components/shared/MenuPopover'
 import { createTab, isGlanceKind, WIDGET_KINDS, type GlanceTab, type GlanceWidgetKind } from '../../../models/workspace-layout'
@@ -312,6 +314,9 @@ describe('glance tab menus', () => {
     item(children, choice).onSelect!()
   }
 
+  /** The settings a fresh Number's own menu lists first. */
+  const numberSettings = () => numberSettingEntries(numberEntryOf(freshNumberTab('n').config.items[0]!))
+
   it.each([
     ['By tag', 'tags'],
     ['By status', 'status'],
@@ -319,10 +324,15 @@ describe('glance tab menus', () => {
   ] as const)('a Number: Breakdown › %s patches its Number', (choice, breakdown) => {
     const patchNumberItem = vi.fn()
     useWorkspaceStore.setState({ patchNumberItem })
-    const menu = glanceMenu(freshNumberTab('n'), undefined)!
-    expect(item(menu.settingEntries, 'Breakdown').note).toBeTruthy()
-    choose(menu.settingEntries, 'Breakdown', choice)
+    const settings = numberSettings()
+    expect(item(settings, 'Breakdown').note).toBeTruthy()
+    choose(settings, 'Breakdown', choice)
     expect(patchNumberItem).toHaveBeenCalledWith('n', { breakdown })
+  })
+
+  it('a Numbers widget’s own menu holds none of its Numbers’ settings or Copy (each Number’s menu does)', () => {
+    const tab = freshNumberTab('n')
+    expect(glanceMenu(tab, { plain: 'Overdue 2', html: '<p>x</p>' })).toEqual({ settingEntries: [], actions: [] })
   })
 
   it.each([
@@ -342,20 +352,22 @@ describe('glance tab menus', () => {
   })
 
   it('a Number’s menu opens its editor: Edit number…', () => {
-    const entry = item(glanceMenu(freshNumberTab('n'), undefined)!.settingEntries, 'Edit number…')
+    const entry = item(numberSettings(), 'Edit number…')
     entry.onSelect!()
     expect(useUIStore.getState().numberEditorTabId).toBe('n')
   })
 
-  it('picking the current value changes nothing; Copy is offered once the widget has reported its lines', () => {
+  it('picking the current value changes nothing; Copy is offered once the Number has reported its lines', () => {
     const patchNumberItem = vi.fn()
     useWorkspaceStore.setState({ patchNumberItem })
-    const tab = freshNumberTab('n')
-    choose(glanceMenu(tab, undefined)!.settingEntries, 'Breakdown', 'None')
+    choose(numberSettings(), 'Breakdown', 'None')
     expect(patchNumberItem).not.toHaveBeenCalled()
 
-    expect(glanceMenu(tab, undefined)!.actions).toEqual([])
-    expect(glanceMenu(tab, { plain: 'Overdue 2', html: '<p>x</p>' })!.actions.map((a) => a.label)).toEqual(['Copy'])
+    const number = freshNumberTab('n').config.items[0]!
+    const labels = (summary: { plain: string; html: string } | undefined) => numberMenuEntries({ item: number, hasOthers: false, face: 'large', summary, transfer: undefined })
+      .flatMap((e) => (e.kind === 'item' ? [e.label] : []))
+    expect(labels(undefined)).not.toContain('Copy')
+    expect(labels({ plain: 'Overdue 2', html: '<p>x</p>' })).toContain('Copy')
     expect(glanceMenu(undefined, undefined)).toBeUndefined()
   })
 })

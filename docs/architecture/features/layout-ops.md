@@ -29,7 +29,7 @@ The operations that change a layout's table: splitting and inserting tracks, rem
   - Along the axis, a cell spanning the track (through it, or starting or ending in it) shrinks.
   - A cell lying only in it moves into its *place*: the neighboring track over its own extent. The neighbor is the track before, else the one after.
     - A place of only empty cells: the cell moves into it. Those cells give it up, and what is left of them is cut into rectangles.
-    - Else its tabs join the filled cell of that place sharing the most of its edge, the first along it on a tie. A cell sticking out past the place counts only its part beside it.
+    - Else its tabs join the filled cell of that place sharing the most of its edge, the first along it on a tie. A cell sticking out past the place counts only its part beside it. Numbers widgets joining a cell of only Numbers widgets make one widget of all their Numbers.
     - An empty cell lying only in the track just goes.
   - The track's size goes to that neighbor when both are weighted or both fixed.
   - `trackRemoval` is the plan, which the menu's message reads.
@@ -39,7 +39,7 @@ The operations that change a layout's table: splitting and inserting tracks, rem
 
 ## Cells
 
-- `mergeCells`: two cells whose union is a rectangle. The first grows over the second, whose tabs join its strip after its own.
+- `mergeCells`: two cells whose union is a rectangle. The first grows over the second, whose tabs join its strip after its own; two cells of only Numbers widgets make one widget of all their Numbers.
 - `closeCell`, **the absorb rule**:
   1. The neighbor sharing its whole edge grows over it: left, above, right, below, the first there is.
   2. Else the neighbors along one side that together cover that whole edge all grow across it.

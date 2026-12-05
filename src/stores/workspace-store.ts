@@ -21,8 +21,8 @@ import { useListOrderStore } from './list-order-store'
 import { useTagStore } from './tag-store'
 import { useSettingsStore } from './settings-store'
 import { defaultBreakdownColumns } from '../models/chart-widgets'
-import { NUMBER_NAME_MAX, trendName, type NumberConfig } from '../models/glance-widgets'
-import { isNumberView, numberViews, throughNumberViews } from '../utils/number-views'
+import { NUMBER_NAME_MAX, newNumberItem, trendName, type NumberConfig } from '../models/glance-widgets'
+import { emptyPredicate } from '../models/filter-predicate'
 import type { IconValue } from '../models/icon'
 import { projectTagIds } from '../utils/neglect-map'
 import { registerModuleReset, registerModuleSettle } from '../utils/module-reset'
@@ -45,11 +45,12 @@ import {
   type WidgetKind,
   type WorkspaceLayout,
 } from '../models/workspace-layout'
-import { findTab, getTab, layoutBodyEqual, layoutIds, layoutStructureEqual } from '../utils/workspace-layout-queries'
+import { findNumberItem, findTab, getTab, layoutBodyEqual, layoutIds, layoutStructureEqual, namedNumber } from '../utils/workspace-layout-queries'
 import { layoutListRefs, repointLayoutLists } from '../utils/workspace-layout-lists'
 import { copySizes, setTrackSizes, trackAxes, withoutTrackFitPx } from '../utils/workspace-layout-sizes'
 import { withViewStateOf } from '../utils/workspace-layout-view'
 import {
+  addNumberItem,
   addTab,
   closeCell,
   closeTab,
@@ -60,6 +61,8 @@ import {
   mergeCells,
   mergeTrackInto,
   moveEdge,
+  moveNumberItem,
+  moveNumberOut,
   movePanel,
   moveTab,
   patchNumberItem,
@@ -74,6 +77,7 @@ import {
   setCellArea,
   setTrackCollapsed,
   setLayoutHue,
+  setNumberItemIcon,
   setTabLabel,
   splitCell,
   swapCells,
@@ -215,7 +219,8 @@ export function layoutEditChanged(s: Pick<WorkspaceState, 'editing' | 'working' 
 /**
  * The lists the layout edit mode made that nothing shows and that are
  * waiting to be deleted: in the mode, those its draft no longer shows (made,
- * then undone); after Cancel, every list it made while the Restore offer
+ * then undone or removed — a list one of its Numbers follows is shown,
+ * `layoutListRefs`); after Cancel, every list it made while the Restore offer
  * holds them (`discardedLists`). No list chooser offers them (Copy from…,
  * a Number's Follow a list).
  */
@@ -490,12 +495,28 @@ export interface WorkspaceState {
   movePanel: (cellId: string, target: LayoutDropTarget) => void
   closeTab: (tabId: string) => void
   /**
-   * Remove widget (the ⋯, a tab's ×, a strip Number's ×; layout edit mode
-   * E4): removes tab `tabId`, and a cell it leaves with no tabs stays as an
-   * empty cell (`removeTabKeepCell`) — one undo step, `Removed “X”`. Only the
-   * mode's Close cell gives a cell's space away (`closeCell`).
+   * Remove widget (the ⋯, a tab's ×; layout edit mode E4): removes tab
+   * `tabId`, and a cell it leaves with no tabs stays as an empty cell
+   * (`removeTabKeepCell`) — one undo step, `Removed “X”`. Only the mode's
+   * Close cell gives a cell's space away (`closeCell`). A Number's id
+   * removes that Number from its widget (Remove from widget, a Number's ×),
+   * the widget with its last one.
    */
   removeWidget: (tabId: string) => void
+  /** Add number: a new Number (its empty filter counts every open task) last in Numbers widget `widgetId`, one undo step. Returns its id. */
+  addNumber: (widgetId: string) => string | null
+  /**
+   * Move out: the Number `itemId` to a new cell right of its widget's, a
+   * Numbers widget of one (`moveNumberOut`), one undo step. Nothing for a
+   * widget's only Number.
+   */
+  moveNumberOut: (itemId: string) => boolean
+  /**
+   * A Number dragged inside its Numbers widget (C5): `itemId` to the place of
+   * `overId`, of the same widget (`moveNumberItem`), one undo step
+   * `Moved “Open”`. Nothing for a Number of another widget.
+   */
+  moveNumber: (itemId: string, overId: string) => boolean
   /** Closes a cell (by id) with all its tabs: a neighbour takes its space, or it stays empty (`closeCell`). */
   closeCell: (cellId: string) => void
   /** Splits a cell: a new empty cell on `side` of it. Returns the new cell's id. */
@@ -568,17 +589,18 @@ export interface WorkspaceState {
   changeTabKind: (tabId: string, kind: WidgetKind, seed?: TabSeed) => void
   /**
    * Name and icon… (items 11, 14): renames tab `tabId` — a list tab's list
-   * (as Edit list does; a blank name keeps it), a Number's or a chart's
-   * `config.name`, any other kind's tab name (blank: back to the kind's
-   * label) —, one undo step (`Renamed tab to “Inbox”`). A name longer than
+   * (as Edit list does; a blank name keeps it), a chart's `config.name`, a
+   * Number's own name (`tabId` a Number's, or a Numbers widget of one's,
+   * which is named as its Number), any other kind's tab name (blank: back
+   * to the kind's label) —, one undo step (`Renamed tab to “Inbox”`). A name longer than
    * the kind's stored name may be is cut to it (`tabNameMax`). Resolves
    * whether it wrote.
    */
   renameTab: (tabId: string, name: string) => Promise<boolean>
-  /** Sets tab `tabId`'s picked icon (`null`: never picked, the kind's icon), one undo step (`Changed icon of “Inbox”`). */
+  /** Sets tab `tabId`'s picked icon (`null`: never picked, the kind's icon) — a Number's own (as `renameTab` names one) —, one undo step (`Changed icon of “Inbox”`). */
   setTabIcon: (tabId: string, icon: IconValue | null) => boolean
 
-  /** View state: switch a cell's tab. */
+  /** View state: switch a cell's tab (a Number's id: its widget). */
   setActiveTab: (tabId: string) => Promise<void>
   /** View state: collapse / expand row tracks (by id; one, or several in one write — a cell's). */
   setTrackCollapsed: (trackIds: string | readonly string[], collapsed: boolean) => Promise<void>
@@ -987,8 +1009,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     if (!working || !saved) return false
     if (refusedByReplaceHold()) return false
     const genId = idGenFor(working)
-    // TEMPORARY (`utils/number-views`): the edit runs on the layout's view, each Number a tab of its own.
-    let next = throughNumberViews(working, (view) => fn(view, genId), genId)
+    let next = fn(working, genId)
     if (next === working) return false
     // The widgets in hand (Move / Copy to layout) may show the source's lists: Done gives them to this layout.
     const carried = incomingListIds(get().editing?.incoming)
@@ -1009,7 +1030,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       set({ working: next, editing: withEditStep(session, working, opts.mergeKey), resizePreview: null, structurePreview: null })
       return true
     }
-    const description = typeof describe === 'function' ? describe(numberViews(working), numberViews(next)) : describe
+    const description = typeof describe === 'function' ? describe(working, next) : describe
     const committed: Layout = { ...next, modifiedAt: new Date() }
     commitEdit(saved, committed, description, opts)
     return true
@@ -1347,9 +1368,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         useUndoStore.getState().notify(`Layout “${incoming.sourceName}” is gone: “${incoming.name}” can’t move from it.`)
         return false
       }
-      // TEMPORARY (`utils/number-views`): the tabs carried are the source's view's.
-      const from = sourceBefore
-      sourceAfter = { ...throughNumberViews(from, (view) => removeTabsKeepCell(view, incoming.sourceTabIds), idGenFor(from)), modifiedAt: now }
+      sourceAfter = { ...removeTabsKeepCell(sourceBefore, incoming.sourceTabIds), modifiedAt: now }
     }
     // The lists the session made that the draft doesn't show go first (as Done's).
     await pruneListsAmong(session.layoutId, session.createdLists, draft)
@@ -1502,11 +1521,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     moveEditCard(cellId, target) {
-      // TEMPORARY (`utils/number-views`): found by its first tab in the views (a Number by its own id).
-      const first = numberViews(get().working)?.cells.find((c) => c.id === cellId)?.tabs[0]
+      const first = get().working?.cells.find((c) => c.id === cellId)?.tabs[0]
       if (!first) return false
       const changed = edit((layout, genId) => movePanel(layout, cellId, target, genId), 'Moved cell')
-      const after = numberViews(get().working)
+      const after = get().working
       const holder = changed && after ? findTab(after, first.id)?.cellId : undefined
       if (holder != null) get().selectEditCell(holder)
       return changed
@@ -1676,14 +1694,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       if (!(await readyToLeave())) return false
       const source = get().saved
       if (!source || refusedByReplaceHold()) return false
-      // TEMPORARY (`utils/number-views`): a Number is carried as its view, a tab of its own.
-      const sourceView = numberViews(source)
-      const carried = carriedTabs(sourceView, what, sourceView, idGenFor(source))
+      const carried = carriedTabs(source, what, source, idGenFor(source))
       if (!carried) {
         useUndoStore.getState().notify(`That widget isn’t in layout “${source.name}” any more.`)
         return false
       }
-      const titles = carried.sourceTabIds.map((id) => tabName(sourceView, id))
+      const titles = carried.sourceTabIds.map((id) => tabName(source, id))
       const name = cardName({ tabs: carried.tabs }, titles)
       let targetId: number
       if (typeof to === 'number') {
@@ -1697,7 +1713,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
       const target = get().working
       if (!target || target.id !== targetId || get().editing || refusedByReplaceHold()) return false
-      const landing = carriedTabs(sourceView, what, target, idGenFor(target))
+      const landing = carriedTabs(source, what, target, idGenFor(target))
       if (!landing) return false
       clearForEdit()
       const incoming: IncomingTransfer = {
@@ -1917,8 +1933,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       let tabId: string | null = null
       const changed = edit((layout, genId) => {
         const tab = createTab(kind, genId(), seedFor(kind, seed, genId))
-        // TEMPORARY (`utils/number-views`): a new Number is drawn under its own id.
-        tabId = tab.kind === 'numbers' ? tab.config.items[0]?.id ?? tab.id : tab.id
+        tabId = tab.id
         return addTab(layout, tab, target, genId)
       }, (_before, next) => `Added “${tabId != null ? tabName(next, tabId) : widgetKindLabel(kind)}”`)
       return changed ? tabId : null
@@ -1938,6 +1953,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     removeWidget(tabId) {
       edit((layout) => removeTabKeepCell(layout, tabId), (before) => `Removed “${tabName(before, tabId)}”`)
+    },
+
+    addNumber(widgetId) {
+      let itemId: string | null = null
+      const changed = edit((layout, genId) => {
+        const id = genId()
+        itemId = id
+        return addNumberItem(layout, widgetId, newNumberItem(id, emptyPredicate()))
+      }, 'Added “Number”')
+      return changed ? itemId : null
+    },
+
+    moveNumber(itemId, overId) {
+      return edit((layout) => moveNumberItem(layout, itemId, overId), (before) => `Moved “${tabName(before, itemId)}”`)
+    },
+
+    moveNumberOut(itemId) {
+      return edit((layout, genId) => moveNumberOut(layout, itemId, genId(), genId), (before) => `Moved “${tabName(before, itemId)}” out`)
     },
 
     closeCell(cellId) {
@@ -2059,8 +2092,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     renameTab(tabId, name) {
       const working = get().working
-      // TEMPORARY (`utils/number-views`): a Number is named under its own id.
-      const tab = working ? getTab(numberViews(working), tabId) : undefined
+      // A Number (or a widget of one, named as its Number): its own name.
+      const number = working ? namedNumber(working, tabId) : undefined
+      if (number) {
+        const trimmed = name.trim().slice(0, NUMBER_NAME_MAX).trimEnd()
+        const itemId = number.item.id
+        return Promise.resolve(edit((layout) => patchNumberItem(layout, itemId, { name: trimmed }), `Renamed tab to “${trimmed || numberTitle({ name: '' })}”`))
+      }
+      const tab = working ? getTab(working, tabId) : undefined
       if (!tab) return Promise.resolve(false)
       if (tab.kind === 'lens') {
         // A list tab's name is its list's (the same write as Edit list's; a blank one keeps it).
@@ -2069,12 +2108,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         if (listId == null || !listName) return Promise.resolve(false)
         return useListDefinitionStore.getState().editList(listId, (d) => ({ ...d, name: listName }), `Renamed tab to “${listName}”`)
       }
-      // Never longer than the kind's stored name may be (`tabNameMax`; a Number's, its item's).
-      const number = isNumberView(tab)
-      const trimmed = name.trim().slice(0, number ? NUMBER_NAME_MAX : tabNameMax(tab.kind)).trimEnd()
-      const shown = trimmed || (tab.kind === 'trend' ? trendName({}) : number ? numberTitle({ name: '' }) : widgetKindLabel(tab.kind))
+      // Never longer than the kind's stored name may be (`tabNameMax`).
+      const trimmed = name.trim().slice(0, tabNameMax(tab.kind)).trimEnd()
+      const shown = trimmed || (tab.kind === 'trend' ? trendName({}) : widgetKindLabel(tab.kind))
       const description = `Renamed tab to “${shown}”`
-      if (number) return Promise.resolve(edit((layout) => patchNumberItem(layout, tabId, { name: trimmed }), description))
       if (tab.kind === 'breakdown') {
         return Promise.resolve(edit((layout) => patchTabConfig(layout, tabId, tab.kind, { name: trimmed }), description))
       }
@@ -2085,6 +2122,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     setTabIcon(tabId, icon) {
+      // A Number (or a widget of one, which shows its Number's): its own icon.
+      const working = get().working
+      const itemId = working ? namedNumber(working, tabId)?.item.id : undefined
+      if (itemId != null) return edit((layout) => setNumberItemIcon(layout, itemId, icon), (before) => `Changed icon of “${tabName(before, itemId)}”`)
       return edit((layout) => setTabLabel(layout, tabId, { icon }), (before) => `Changed icon of “${tabName(before, tabId)}”`)
     },
 
@@ -2096,8 +2137,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     setActiveTab(tabId) {
-      // TEMPORARY (`utils/number-views`): a Number is shown under its own id.
-      return editView((layout) => throughNumberViews(layout, (view) => setActiveTab(view, tabId), idGenFor(layout)))
+      // A Number: its widget.
+      return editView((layout) => setActiveTab(layout, findNumberItem(layout, tabId)?.tab.id ?? tabId))
     },
 
     setTrackCollapsed(trackIds, collapsed) {

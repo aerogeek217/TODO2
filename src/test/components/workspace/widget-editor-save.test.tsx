@@ -17,7 +17,8 @@ import { useWidgetPreviewStore } from '../../../stores/widget-preview-store'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
 import { clearFilterStore, resetEntityStores } from '../../helpers'
 import { numberTab, single } from '../../helpers/layout-builders'
-import { numberTabOf, numberViews } from '../../../utils/number-views'
+import { findNumberItem } from '../../../utils/workspace-layout-queries'
+import { numberEntryOf } from '../../../models/glance-widgets'
 import { layoutSteps } from '../../helpers/layout-steps'
 
 /**
@@ -62,12 +63,12 @@ function setup(...tabs: LayoutTab[]) {
   )
 }
 
-/** The cell's tabs as the workspace draws them: each Number a tab of its own, under its own id (`number-views`). */
-const tabs = () => numberViews(useWorkspaceStore.getState().working!).cells[0]!.tabs
-/** Tab `id` as stored — a Number as the Number components read it (`numberTabOf`). */
+/** The cell's tabs as the layout holds them. */
+const tabs = () => useWorkspaceStore.getState().working!.cells[0]!.tabs
+/** Tab `id` as stored — a Number (by its own id) as the Number components read it (`numberEntryOf`). */
 const stored = (id: string) => {
-  const tab = tabs().find((t) => t.id === id)!
-  return tab.kind === 'numbers' ? numberTabOf(tab)! : tab
+  const item = findNumberItem(useWorkspaceStore.getState().working!, id)?.item
+  return item ? numberEntryOf(item) : tabs().find((t) => t.id === id)!
 }
 const numberEditor = () => document.querySelector<HTMLElement>('[data-number-editor]')
 const openNumber = (id = 'n') => {

@@ -5,10 +5,10 @@ import { GlanceWidget } from '../../../components/workspace/glance/GlanceWidget'
 import type { GlanceResult } from '../../../components/workspace/glance/glance-hooks'
 import type { GlanceDrill } from '../../../components/workspace/glance/glance-types'
 import { NumberEditorHost } from '../../../components/workspace/glance/NumberEditor'
-import { glanceMenu } from '../../../components/workspace/glance/glance-menu'
+import { numberSettingEntries } from '../../../components/workspace/glance/glance-menu'
 import type { MenuEntry } from '../../../components/shared/MenuPopover'
 import { emptyPredicate } from '../../../models/filter-predicate'
-import type { NumberConfig } from '../../../models/glance-widgets'
+import { numberEntryOf, type NumberConfig } from '../../../models/glance-widgets'
 import type { NumbersTab, PersistedWorkspaceLayout } from '../../../models/workspace-layout'
 import { WidgetFaceContext } from '../../../hooks/use-widget-face'
 import { useListDefinitionStore } from '../../../stores/list-definition-store'
@@ -309,9 +309,11 @@ describe('Follow a list', () => {
 describe('the Number’s menu', () => {
   const labels = (entries: MenuEntry[]) => entries.flatMap((e) => ('label' in e ? [e.label] : []))
 
+  const settings = (tab: NumbersTab) => numberSettingEntries(numberEntryOf(tab.config.items[0]!))
+
   it('offers the breakdown on a count only', () => {
-    expect(labels(glanceMenu(numberTab('n', 'open'), undefined)!.settingEntries)).toContain('Breakdown')
-    expect(labels(glanceMenu(shape({ show: 'share' }), undefined)!.settingEntries)).not.toContain('Breakdown')
+    expect(labels(settings(numberTab('n', 'open')))).toContain('Breakdown')
+    expect(labels(settings(shape({ show: 'share' })))).not.toContain('Breakdown')
   })
 })
 
