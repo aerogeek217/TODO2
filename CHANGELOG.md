@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Fixed
+
+- A note's link whose text ends in a backslash exports to Markdown as a working link; the backslash no longer
+  escapes the bracket that closes the link's text.
+
 ## 2026-12-05 (second deployment)
 
 ### Added
