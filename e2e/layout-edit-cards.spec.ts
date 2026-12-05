@@ -148,9 +148,11 @@ test('a tab dragged out of a card onto a slot; the card keeps its other tab', as
   await expect(wsCell(page, 'b').getByRole('tab')).toHaveCount(0)
 })
 
-test('a Numbers widget drags as one card: onto a slot it moves there with all its Numbers', async ({ page }) => {
+test('a Numbers widget drags as one card: onto a slot it moves there with all its Numbers; the Number chip makes a widget of one', async ({ page }) => {
   await seedWorkspace(page, { layouts: [strip] })
   await enterLayoutEdit(page)
+  // Its blueprint: its name over how many Numbers it holds.
+  await expect(wsCell(page, 's').locator('[data-edit-blueprint]')).toContainText('Numbers · 3')
   // Its Numbers take no presses in the mode: a press on one is the card's.
   await drag(page, await pointIn(wsCell(page, 's').locator('[data-number-item="numB"]')), await pointIn(wsCell(page, 'e')), {
     during: async () => { await expect(ghostLabel(page)).toHaveText('Move here') },
@@ -158,6 +160,17 @@ test('a Numbers widget drags as one card: onto a slot it moves there with all it
   await expect.poll(() => placeOf(page, 'numB')).toBe('2 / 2 / span 1 / span 1')
   await expect.poll(() => placeOf(page, 'numA')).toBe('2 / 2 / span 1 / span 1')
   await expect(page.locator('[data-ws-cell] [data-number-item]')).toHaveCount(3)
+
+  // The tray's Number chip onto the slot it left: a Numbers widget of one Number, its blueprint a Number's.
+  await expect(slots(page)).toHaveCount(1)
+  const left = await slots(page).getAttribute('data-ws-cell')
+  await drag(page, await pointIn(layoutEditBar(page).locator('[data-tray-kind="numbers"]')), await pointIn(slots(page)))
+  await expect(slots(page)).toHaveCount(0)
+  const added = wsCell(page, left ?? '')
+  await expect(added.locator('[data-numbers-widget]')).toHaveCount(1)
+  await expect(added.locator('[data-number-item]')).toHaveCount(1)
+  await expect(added.locator('[data-edit-blueprint]')).toContainText('Number')
+  await expect(added.locator('[data-edit-blueprint]')).not.toContainText('·')
 })
 
 test('a card’s corner stretches it over the slot beside it, previewed while it runs; Esc puts it back', async ({ page }) => {

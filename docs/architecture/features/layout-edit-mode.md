@@ -174,7 +174,7 @@ A card's tabs (its strip's `role=tab`s, which still take presses) drag on their 
 A card is a blueprint: its body stays mounted but hidden, and `EditBlueprint` names it — its active widget's icon, name and kind, centered (on one line in a short card).
 
 - A card of tabs keeps its live tab strip over it: its tabs drag, a drop there joins.
-- A Numbers widget is a card like any other: a blueprint, its Numbers taking no presses.
+- A Numbers widget is a card like any other, dragged whole: a blueprint, its Numbers taking no presses. Of several Numbers its kind line reads `Numbers · 4` (`layout-edit-cards.blueprintKindWords`).
 - The mode bar's **Content** toggle (an eye; `setEditContent(on)` sets `editing.showContent`, the session's only) shows the dimmed widgets instead.
 
 ### Label, ⋯ and corner
@@ -249,7 +249,7 @@ An empty cell is a slot (`EditSlot`): dashed, named by the headers (`Empty slot 
 
 `LayoutEditTray` sits in the mode bar's `data-layout-edit-tray`.
 
-- It shows the common kinds as chips (List, Calendar, Notes, Number, Breakdown) and **More ›** with the rest.
+- It shows the common kinds as chips (List, Calendar, Notes, Number, Breakdown) and **More ›** with the rest. **Number** makes a Numbers widget of one Number.
 - A chip dragged onto the workspace is a new widget's drag: `workspace-drag.beginNewWidgetDrag` → the page's drag state, source `{ type: 'new', kind }`. Its own pointer-up drops it and Esc cancels it; the drop model decides and the ghost labels it.
 - A click adds the kind to the selected slot or card (`widget-hooks.addWidgetKindAt`, a Breakdown a Custom one).
 - Its chips scroll sideways when the bar is narrow, so the bar never overflows; **More ›** stays outside the scroller, never cut off.

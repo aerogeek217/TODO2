@@ -5,7 +5,7 @@ import { WorkspaceView } from '../../../components/workspace/WorkspaceView'
 import { createTab, type LayoutBody, type PersistedWorkspaceLayout } from '../../../models/workspace-layout'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
 import { resetEntityStores } from '../../helpers'
-import { cell, grid } from '../../helpers/layout-builders'
+import { cell, grid, numberItem, numbersTab } from '../../helpers/layout-builders'
 
 /**
  * The layout edit mode's cards: each a blueprint (its widget's icon, name
@@ -64,6 +64,14 @@ describe('the layout edit mode’s blueprint cards', () => {
     rerenderWith(r)
     expect(document.querySelector('[data-ws-cell="a"]')).not.toHaveAttribute('data-blueprint')
     expect(document.querySelector('[data-edit-blueprint]')).toBeNull()
+  })
+
+  it('a Numbers widget of several: its name over `Numbers · N`', () => {
+    open(grid([[cell('k', [numbersTab('w', [numberItem('a'), numberItem('b'), numberItem('c')])])]]))
+    view()
+    const blueprint = document.querySelector('[data-ws-cell="k"] [data-edit-blueprint]')
+    expect(blueprint).toHaveTextContent('Numbers')
+    expect(blueprint).toHaveTextContent('Numbers · 3')
   })
 })
 

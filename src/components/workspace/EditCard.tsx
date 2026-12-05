@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { useDraggable } from '@dnd-kit/core'
-import { widgetKindAddLabel, type LayoutCell, type LayoutTab } from '../../models/workspace-layout'
+import type { LayoutCell, LayoutTab } from '../../models/workspace-layout'
 import { useWorkspaceStore } from '../../stores/workspace-store'
-import { cardName, cellRulerName, cornerArea, emptySlots, otherCards, stretchedArea, trackReached } from '../../utils/layout-edit-cards'
+import { blueprintKindWords, cardName, cellRulerName, cornerArea, emptySlots, otherCards, stretchedArea, trackReached } from '../../utils/layout-edit-cards'
 import { mergeNeighbour, sameArea } from '../../utils/workspace-grid'
 import { MenuPopover } from '../shared/MenuPopover'
 import { MoreIcon, PlusIcon } from '../shared/icons'
@@ -210,8 +210,8 @@ export function EditCardControls({ cell, name, selected, label, stripLabel, labe
 
 /**
  * A card as a blueprint (layout editor round two, concept A): over its
- * hidden body (still mounted), its active widget's icon, name and kind —
- * under the tab strip on a card of tabs, whose strip stays (its tabs drag,
+ * hidden body (still mounted), its active widget's icon, name and kind
+ * (`blueprintKindWords`: a Numbers widget of several, `Numbers · 4`) — under the tab strip on a card of tabs, whose strip stays (its tabs drag,
  * and a drop there joins as a tab). Takes no presses: the surface under it
  * does. The mode bar's Content shows the dimmed widgets instead.
  */
@@ -223,7 +223,7 @@ export function EditBlueprint({ tab, title, belowStrip }: { tab: LayoutTab; titl
           <TabIcon tab={tab} size={14} className={styles.blueprintIcon} />
           <span className={styles.blueprintText}>{title}</span>
         </span>
-        <span className={styles.blueprintKind}>{widgetKindAddLabel(tab.kind)}</span>
+        <span className={styles.blueprintKind}>{blueprintKindWords(tab)}</span>
       </span>
     </span>
   )
