@@ -643,10 +643,11 @@ describe('listSortComparator — descending', () => {
   })
 
   it('every sort ties by the list’s manual order, or by tieBreak when given', () => {
+    const createdAt = new Date(2026, 0, 12, 9)
     const todos = [
-      makeTodo({ id: 1, title: 'Same', sortOrder: 1 }),
-      makeTodo({ id: 2, title: 'Same', sortOrder: 2 }),
-      makeTodo({ id: 3, title: 'Same', sortOrder: 3 }),
+      makeTodo({ id: 1, title: 'Same', sortOrder: 1, createdAt }),
+      makeTodo({ id: 2, title: 'Same', sortOrder: 2, createdAt }),
+      makeTodo({ id: 3, title: 'Same', sortOrder: 3, createdAt }),
     ]
     const manualRanks = new Map([[3, 1], [1, 2], [2, 3]])
     for (const sortBy of ['name', 'deadline', 'created', 'priority'] as const) {
