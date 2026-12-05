@@ -202,6 +202,8 @@ test('on screen a row draws and takes presses as it does without the containment
   await page.keyboard.press('Shift')
   await rowOf(linesList, 'Task 3').locator('[data-todo-id]').focus()
   await expect(rowOf(linesList, 'Task 3').locator('[data-todo-id]')).toBeFocused()
+  // A focused line shows its tooltip after a delay: wait for it, so both shots hold it.
+  await expect(page.getByRole('tooltip')).toBeVisible()
   await expectSameWithoutContainment(page, linesList, 'lines: a focused line')
 })
 
