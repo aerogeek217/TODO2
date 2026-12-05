@@ -230,7 +230,21 @@ export function oftenDelayedWords(n: number): OftenDelayedWords {
   return { count: n === 1 ? '1 task' : `${n} tasks`, words: 'often delayed', reach: `· last ${WEEK_LOAD_PAST_WEEKS} weeks` }
 }
 
-/** The line's Review button's name: `Review the 5 often delayed tasks`, `Review the often delayed task`. */
-export function oftenDelayedReviewName(n: number): string {
-  return n === 1 ? 'Review the often delayed task' : `Review the ${n} often delayed tasks`
+/** The line's name as a button: `Show the 5 often delayed tasks`, `Show the often delayed task`. */
+export function oftenDelayedShowName(n: number): string {
+  return n === 1 ? 'Show the often delayed task' : `Show the ${n} often delayed tasks`
+}
+
+/**
+ * The task dialog the often delayed line opens: every often delayed task
+ * (`ids`, the screen filter not applied, as the line counts), each delayed
+ * `after` times or more since it was last done on time.
+ */
+export function oftenDelayedDrill(ids: Iterable<number>, after: number): TaskDialogPayload {
+  return {
+    title: 'Often delayed',
+    glyph: 'overdue',
+    description: `Open tasks delayed ${after} times or more since last done on time, in the last ${WEEK_LOAD_PAST_WEEKS} weeks.`,
+    source: { kind: 'todos', todoIds: [...ids] },
+  }
 }

@@ -114,13 +114,13 @@ test('the old places are gone: the task dialog, the group header, its menu, the 
   await setup(page, context)
   const taskDialog = page.locator('[data-task-dialog]')
 
-  // The person task dialog: Review only (a Review widget is on the layout), no check-in buttons.
+  // The person task dialog: Review in its footer, no check-in buttons.
   const row = wsListWidget(page, 't1').locator('[data-list-group="person-1"] [data-todo-id]').filter({ hasText: 'Review plan' })
   await row.locator('[data-person-avatar="Bob Stone"]').click({ button: 'right' })
   await expect(page.getByRole('menu', { name: '@Bob Stone' }).getByRole('menuitem')).toHaveText(['Review with Bob Stone', 'Show tasks', 'Edit…', 'Delete…'])
   await page.getByRole('menuitem', { name: 'Show tasks' }).click()
   await expect(taskDialog.getByRole('heading')).toHaveText('Bob Stone')
-  await expect(taskDialog.getByRole('group', { name: 'Actions for Bob Stone' }).getByRole('button')).toHaveText(['Review'])
+  await expect(taskDialog.getByRole('button', { name: /^Review (these \d+ tasks|this task)$/ })).toBeVisible()
   await expect(taskDialog.getByRole('button', { name: /Check-in|Paste reply/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(taskDialog).toHaveCount(0)
@@ -129,10 +129,10 @@ test('the old places are gone: the task dialog, the group header, its menu, the 
   await groupHeader(page, 'Bob Stone').hover()
   await expect(wsListWidget(page, 't1').getByRole('button', { name: /Check-in/ })).toHaveCount(0)
 
-  // The Breakdown's person rows: Review, no envelope.
+  // The Breakdown's person rows: no envelope.
   const bobRow = page.locator('[data-glance-tab="dash"] [data-breakdown-row]').filter({ hasText: 'Bob Stone' })
   await bobRow.hover()
-  await expect(bobRow.getByTestId('breakdown-review')).toBeVisible()
+  await expect(bobRow).toBeVisible()
   await expect(bobRow.getByRole('button', { name: /Check-in/ })).toHaveCount(0)
 
   // The top-bar People filter: Review alone in its footer.

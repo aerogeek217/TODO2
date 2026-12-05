@@ -12,9 +12,9 @@ import { sharedNextFollowup } from '../../utils/followup'
  * Shows the follow-up popover a task row asks for (`ui-store.followupPopover`,
  * `useTaskRowPickers`). Hosted here, not in the row: the popover stays open
  * across a follow-up write, and that write can take the row out of its list
- * or group — it stays where it opened until Esc, an outside click or ⏎ on an
- * unchanged field. A layout switch closes it, its task being off the screen;
- * so does the task being deleted.
+ * or group — it stays where it opened until Esc, an outside click, ⏎ on an
+ * unchanged field or a date set in it (`closeOnPick`). A layout switch
+ * closes it, its task being off the screen; so does the task being deleted.
  */
 export function FollowupPopoverHost() {
   const request = useUIStore((s) => s.followupPopover)
@@ -59,6 +59,7 @@ function OpenFollowupPopover({ request }: { request: FollowupPopoverRequest }) {
         newestUpdate={newestUpdate}
         current={current}
         initialFocus={request.initialFocus}
+        closeOnPick
       />
     </PopoverLevelContext.Provider>
   )

@@ -26,6 +26,12 @@ export interface UndoEntry {
    * the arrow keys). See `push`.
    */
   mergeKey?: string
+  /**
+   * The tasks the step completed (a recurring task moved to its next date
+   * is not one): the snackbar offers their status beside Undo, and a pick
+   * joins the step (`extendStep`).
+   */
+  completed?: readonly number[]
   undo: () => void | Promise<void>
   redo: () => void | Promise<void>
 }
@@ -123,19 +129,57 @@ function endNotice(): void {
   if (ending && !ending.taken) ending.onEnd()
 }
 
-/** One entry made of `grouped`: undo runs theirs newest first, redo oldest first. */
-function compoundOf(description: string, grouped: readonly UndoEntry[]): UndoEntry {
+/**
+ * One entry made of `grouped`: undo runs theirs newest first, redo oldest
+ * first. With `completes` (a completion and what goes with it), it completed
+ * what they completed; else it offers no status, as a step that does more
+ * than complete tasks.
+ */
+function compoundOf(description: string, grouped: readonly UndoEntry[], completes = false): UndoEntry {
+  const completed = completes ? [...new Set(grouped.flatMap((entry) => entry.completed ?? []))] : []
   return {
     description,
+    ...(completed.length > 0 ? { completed } : {}),
     undo: () => eachPart([...grouped].reverse(), (entry) => entry.undo()),
     redo: () => eachPart(grouped, (entry) => entry.redo()),
   }
 }
 
+/**
+ * The snackbar a step's push shows: its name, its second line, its offer,
+ * and the tasks it completed (`completion`, with the step a status pick
+ * joins).
+ */
+function snackbarOf(entry: UndoEntry): Snackbar {
+  return {
+    description: entry.description,
+    ...(entry.detail ? { detail: entry.detail } : {}),
+    ...(entry.action ? { action: entry.action } : {}),
+    ...(entry.completed?.length ? { completion: { ids: entry.completed, entry } } : {}),
+  }
+}
+
+/** True while `extendStep` runs: the pushes it joins to the step leave the snackbar showing. */
+let extending = false
+registerModuleReset(() => { extending = false })
+
 /** `stack` with `entry` at `index` (or last, when the stack got shorter). */
 function insertAt(stack: UndoEntry[], index: number, entry: UndoEntry): UndoEntry[] {
   const at = Math.min(index, stack.length)
   return [...stack.slice(0, at), entry, ...stack.slice(at)]
+}
+
+/**
+ * What the snackbar shows. `notice`: a message with no Undo (`notify`);
+ * `detail`: a second line; `action`: an offer beside Undo; `completion`: the
+ * tasks the step completed, whose status it offers, and that step.
+ */
+export interface Snackbar {
+  description: string
+  notice?: true
+  detail?: string
+  action?: UndoSnackbarAction
+  completion?: { ids: readonly number[]; entry: UndoEntry }
 }
 
 interface UndoState {
@@ -145,8 +189,7 @@ interface UndoState {
   groupStartIndex: number | null
   /** The open group's handle (`beginGroup`), or null. */
   groupToken: UndoGroupToken | null
-  /** What the snackbar shows. `notice`: a message with no Undo (`notify`); `detail`: a second line; `action`: an offer beside Undo. */
-  snackbar: { description: string; notice?: true; detail?: string; action?: UndoSnackbarAction } | null
+  snackbar: Snackbar | null
   snackbarTimerId: ReturnType<typeof setTimeout> | null
 
   /**
@@ -184,7 +227,7 @@ interface UndoState {
    * Merge all entries pushed since `beginGroup()` into a single undo entry.
    * A token that isn't the open group's does nothing (and warns).
    */
-  endGroup: (token: UndoGroupToken, description: string, showSnackbar?: boolean) => void
+  endGroup: (token: UndoGroupToken, description: string, showSnackbar?: boolean, completes?: boolean) => void
   /**
    * Ends the open group by taking back what it holds, newest first — a
    * compound operation that failed part-way leaves nothing behind and no
@@ -207,8 +250,22 @@ interface UndoState {
    * lands while a group is open (a user edit in the milliseconds a drop
    * takes) is still merged into it — accepted: groups are short, and
    * nothing but these writes runs between their awaits in practice.
+   *
+   * `completes`: the group is a completion and what goes with it (a
+   * checklist starting over): the entry keeps the tasks completed, and its
+   * snackbar offers their status (`compoundOf`).
    */
-  runGroup: <T>(description: string | (() => string), fn: (token: UndoGroupToken) => Promise<T>) => Promise<T>
+  runGroup: <T>(description: string | (() => string), fn: (token: UndoGroupToken) => Promise<T>, completes?: boolean) => Promise<T>
+  /**
+   * Runs `fn` as part of `entry`, after every group run before it: what it
+   * pushes joins `entry` as one step, named as `entry`, and the snackbar
+   * goes on showing it (a status picked in a completion's snackbar).
+   * Resolves `false`, `fn` not run, when `entry` is no longer the newest
+   * step.
+   */
+  extendStep: (entry: UndoEntry, fn: () => Promise<void>) => Promise<boolean>
+  /** Stops the snackbar's timer while `held` (a menu open in it); let go, it runs again from the start. */
+  holdSnackbar: (held: boolean) => void
   /**
    * Shows `description` in the snackbar without an Undo button — the result
    * of an operation that can't be undone (e.g. one run without a backup).
@@ -268,13 +325,11 @@ export const useUndoStore = create<UndoState>((set, get) => {
         set({
           undoStack: [...trimmed, top],
           redoStack: [],
-          snackbar: {
-            description: top.description,
-            ...(top.detail ? { detail: top.detail } : {}),
-            ...(top.action ? { action: top.action } : {}),
-          },
+          snackbar: snackbarOf(top),
           snackbarTimerId: timerId,
         })
+      } else if (inGroup && extending) {
+        set({ undoStack: [...trimmed, top], redoStack: [] })
       } else {
         set({
           undoStack: [...trimmed, top],
@@ -372,7 +427,7 @@ export const useUndoStore = create<UndoState>((set, get) => {
       return token
     },
 
-    endGroup(token: UndoGroupToken, description: string, showSnackbar = false) {
+    endGroup(token: UndoGroupToken, description: string, showSnackbar = false, completes = false) {
       const { undoStack, groupStartIndex, groupToken, snackbarTimerId } = get()
       if (groupStartIndex == null || groupToken !== token) {
         console.warn(`[undo] endGroup for a group that isn't open: ${description}`)
@@ -385,7 +440,7 @@ export const useUndoStore = create<UndoState>((set, get) => {
         return
       }
 
-      const compound = compoundOf(description, grouped)
+      const compound = compoundOf(description, grouped, completes)
 
       const base = undoStack.slice(0, groupStartIndex)
       const trimmed = base.length >= MAX_STACK_SIZE
@@ -402,7 +457,7 @@ export const useUndoStore = create<UndoState>((set, get) => {
           redoStack: [],
           groupStartIndex: null,
           groupToken: null,
-          snackbar: { description },
+          snackbar: snackbarOf(compound),
           snackbarTimerId: timerId,
         })
       } else {
@@ -446,20 +501,51 @@ export const useUndoStore = create<UndoState>((set, get) => {
       }
     },
 
-    runGroup<T>(description: string | (() => string), fn: (token: UndoGroupToken) => Promise<T>): Promise<T> {
+    runGroup<T>(description: string | (() => string), fn: (token: UndoGroupToken) => Promise<T>, completes = false): Promise<T> {
       const run = groupQueue.then(async () => {
         const token = get().beginGroup()
         try {
           return await fn(token)
         } finally {
           if (get().groupToken === token) {
-            get().endGroup(token, typeof description === 'function' ? description() : description, true)
+            get().endGroup(token, typeof description === 'function' ? description() : description, true, completes)
           }
         }
       })
       // A group that failed doesn't stop the ones after it.
       groupQueue = run.catch(() => {})
       return run
+    },
+
+    extendStep(entry: UndoEntry, fn: () => Promise<void>): Promise<boolean> {
+      const run = groupQueue.then(async () => {
+        const { undoStack, groupToken, isPerformingUndoRedo } = get()
+        if (undoStack.at(-1) !== entry || groupToken != null || isPerformingUndoRedo) return false
+        const token: UndoGroupToken = { __undoGroup: true }
+        // A group that starts at `entry`: what `fn` pushes joins it.
+        set({ groupStartIndex: undoStack.length - 1, groupToken: token })
+        extending = true
+        try {
+          await fn()
+        } finally {
+          extending = false
+          if (get().groupToken === token) get().endGroup(token, entry.description, true, true)
+        }
+        return true
+      })
+      groupQueue = run.catch(() => {})
+      return run
+    },
+
+    holdSnackbar(held: boolean) {
+      const { snackbar, snackbarTimerId } = get()
+      if (!snackbar) return
+      if (held) {
+        if (snackbarTimerId != null) clearTimeout(snackbarTimerId)
+        set({ snackbarTimerId: null })
+      } else if (snackbarTimerId == null) {
+        set({ snackbarTimerId: endSnackbarAfter(snackbar.notice || snackbar.detail ? NOTICE_SNACKBAR_MS : UNDO_SNACKBAR_MS) })
+      }
     },
 
     notify(description: string, options?: NoticeOptions) {

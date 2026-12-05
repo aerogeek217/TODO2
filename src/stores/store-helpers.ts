@@ -209,6 +209,8 @@ export function optimistic(
     redo: () => void | Promise<void>
     undo: () => void | Promise<void>
     showSnackbar?: boolean
+    /** The tasks the step completed (`UndoEntry.completed`). */
+    completed?: readonly number[]
   },
 ): Promise<void> {
   return trackWrite(async () => {
@@ -216,7 +218,7 @@ export function optimistic(
     try {
       await persist()
       if (undo) {
-        undoable(undo.description, undo.redo, undo.undo, undo.showSnackbar)
+        undoable(undo.description, undo.redo, undo.undo, undo.showSnackbar, undefined, undefined, undefined, undo.completed)
       }
     } catch (e) {
       console.error(`${label}:`, e)

@@ -4,8 +4,6 @@ import { useLatestRef } from '../../../hooks/use-latest-ref'
 import { usePopoverAnchor, type PopoverPlacement } from '../../../hooks/use-popover-anchor'
 import { useToday } from '../../../hooks/use-today'
 import { useWeekLoad } from '../../../hooks/use-week-load'
-import { oftenDelayedReviewFilter } from '../../../services/review'
-import { jumpToReview } from '../../../services/review-jump'
 import { WEEK_LOAD_KINDS, type WeekLoad, type WeekLoadDay, type WeekLoadKind } from '../../../services/stats/week-load'
 import { useOftenDelayedStore } from '../../../stores/often-delayed-store'
 import { usePlannerStore } from '../../../stores/planner-store'
@@ -13,9 +11,8 @@ import { useSettingsStore } from '../../../stores/settings-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { formatDateWith } from '../../../utils/date'
 import { widgetElement } from '../../../utils/dom-contract'
-import { ChevronLeftIcon, ChevronRightIcon, ReviewIcon } from '../../shared/icons'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../shared/icons'
 import { PopoverRoot } from '../../shared/PopoverRoot'
-import { useTooltip } from '../../shared/use-tooltip'
 import {
   chartScale,
   countsTotal,
@@ -25,7 +22,8 @@ import {
   loadPill,
   WEEK_LOAD_COLOR,
   noteWords,
-  oftenDelayedReviewName,
+  oftenDelayedDrill,
+  oftenDelayedShowName,
   oftenDelayedWords,
   partCount,
   partWords,
@@ -181,44 +179,30 @@ export function WeekLoadPopover({ load, anchorRef, placement, anchorIsInside = t
 /**
  * The often delayed line, under the line of words: `5 tasks often delayed ·
  * last 8 weeks` — every often delayed task (`often-delayed-store`), the screen
- * filter not applied, as the week load counts — and a **Review** button that
- * closes the popover and jumps to their review (`oftenDelayedReviewFilter`,
- * which the screen filter narrows as every review). The same on every week;
+ * filter not applied, as the week load counts. The line is a button: it
+ * closes the popover and opens those tasks in the task dialog
+ * (`oftenDelayedDrill`), whose Review reviews them. The same on every week;
  * none while "Often delayed after" is 0 or no task is often delayed.
  */
 function OftenDelayedLine({ onClose }: { onClose: () => void }) {
-  const on = useSettingsStore((s) => s.oftenDelayedAfter > 0)
+  const after = useSettingsStore((s) => s.oftenDelayedAfter)
   const n = useOftenDelayedStore((s) => s.ids.size)
-  if (!on || n === 0) return null
+  if (after <= 0 || n === 0) return null
   const { count, words, reach } = oftenDelayedWords(n)
   return (
     <div className={styles.oftenDelayed} data-testid="week-load-often-delayed">
-      <span className={styles.oftenDelayedWords}>
+      <button
+        type="button"
+        className={styles.oftenDelayedWords}
+        aria-label={oftenDelayedShowName(n)}
+        onClick={() => {
+          onClose()
+          useUIStore.getState().showTaskDialog(oftenDelayedDrill(useOftenDelayedStore.getState().ids, after))
+        }}
+      >
         <b>{count}</b> {words} <span className={styles.oftenDelayedReach}>{reach}</span>
-      </span>
-      <OftenDelayedReview name={oftenDelayedReviewName(n)} onClose={onClose} />
+      </button>
     </div>
-  )
-}
-
-function OftenDelayedReview({ name, onClose }: { name: string; onClose: () => void }) {
-  const { triggerProps, tooltip } = useTooltip(name)
-  return (
-    <button
-      type="button"
-      className={styles.reviewButton}
-      aria-label={name}
-      data-week-load-review=""
-      {...triggerProps}
-      onClick={() => {
-        onClose()
-        void jumpToReview(oftenDelayedReviewFilter())
-      }}
-    >
-      <ReviewIcon size={14} />
-      <span aria-hidden="true">Review</span>
-      {tooltip}
-    </button>
   )
 }
 

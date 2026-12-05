@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
- * The follow-up popover stays open across a date and a Mark followed up — the
- * two are often done together — even when the write takes the row out of its
- * list, and whatever scroll the list makes because of it. The keyboard goes
- * date ⏎, Mark followed up ⏎, close ⏎ in either order. The clock is pinned to
+ * A row's follow-up popover stays open across a Mark followed up, even when
+ * the write takes the row out of its list, and whatever scroll the list makes
+ * because of it; a date closes it. The bulk bar's stays open across a date
+ * too — the two are often done together. The clock is pinned to
  * Sat 10 Oct 2026 15:30; Settings' automatic next follow-up is on (1 month).
  */
 
@@ -36,7 +36,7 @@ test.describe('the follow-up popover stays open', () => {
   test.use({ viewport: { width: 1400, height: 700 } })
   test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(NOW) })
 
-  test('the keyboard: ⏎ records, then a date ⏎, then ⏎ closes and focus goes back to the pill', async ({ page }) => {
+  test('the keyboard: ⏎ records, then a date ⏎ sets it and closes; focus goes back to the pill', async ({ page }) => {
     await seedWorkspace(page, {
       listDefinitions: [{ name: 'All' }],
       tasks: [{ title: 'Quote', followupInDays: 3 }],
@@ -54,22 +54,49 @@ test.describe('the follow-up popover stays open', () => {
     await page.keyboard.type('2w')
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await stored(page, 'Quote')).next).toBe(new Date(2026, 9, 24).getTime())
-    await expect(popover(page)).toBeVisible()
-    await expect(field(page)).toHaveValue('Sat 24 Oct')
-
-    await expect(field(page)).toBeFocused()
-    await page.keyboard.press('Enter')
     await expect(popover(page)).toBeHidden()
     await expect(pill).toBeFocused()
   })
 
-  test('the keyboard: a date ⏎ goes on to Mark followed up, ⏎ records', async ({ page }) => {
+  test('from the row’s date, a date ⏎ sets it only and closes', async ({ page }) => {
     await seedWorkspace(page, {
       listDefinitions: [{ name: 'All' }],
       tasks: [{ title: 'Quote', followupInDays: -2 }],
       layouts,
     })
     await rowOf(page, 'Quote').getByRole('button', { name: /^Follow-up:/ }).click()
+    await field(page).click()
+    await page.keyboard.type('2w')
+    await page.keyboard.press('Enter')
+    await expect(popover(page)).toBeHidden()
+    await expect.poll(() => stored(page, 'Quote')).toEqual({ next: new Date(2026, 9, 24).getTime(), last: undefined })
+  })
+
+  test('from the menu, a date ⏎ sets it only and closes', async ({ page }) => {
+    await seedWorkspace(page, {
+      listDefinitions: [{ name: 'All' }],
+      tasks: [{ title: 'Quote', followupInDays: -2 }],
+      layouts,
+    })
+    await rowOf(page, 'Quote').locator('span[data-task-title="Quote"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: /^Follow-up/ }).click()
+    await page.getByRole('menuitem', { name: 'Pick a date or interval…' }).click()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('2w')
+    await page.keyboard.press('Enter')
+    await expect(popover(page)).toBeHidden()
+    await expect.poll(() => stored(page, 'Quote')).toEqual({ next: new Date(2026, 9, 24).getTime(), last: undefined })
+  })
+
+  test('the bulk bar’s, the keyboard: a date ⏎ goes on to Mark followed up, ⏎ records', async ({ page }) => {
+    await seedWorkspace(page, {
+      listDefinitions: [{ name: 'All' }],
+      tasks: [{ title: 'Quote', followupInDays: -2 }, { title: 'Invoice', followupInDays: -2 }],
+      layouts,
+    })
+    await rowOf(page, 'Quote').locator('span[data-task-title="Quote"]').click()
+    await rowOf(page, 'Invoice').locator('span[data-task-title="Invoice"]').click({ modifiers: ['Control'] })
+    await page.getByTestId('list-bulk-bar').getByRole('button', { name: 'Set follow-up', exact: true }).click()
     await field(page).click()
     await page.keyboard.type('2w')
     await page.keyboard.press('Enter')
@@ -98,12 +125,9 @@ test.describe('the follow-up popover stays open', () => {
     expect((await popover(page).boundingBox())?.x).toBe(opened?.x)
     await expect(field(page)).toHaveValue('Tue 10 Nov')
 
-    // The date still goes to the task.
+    // The date still goes to the task, and closes it.
     await popover(page).getByRole('button', { name: 'Follow up in 1 week' }).click()
     await expect.poll(async () => (await stored(page, 'Chase invoice')).next).toBe(new Date(2026, 9, 17).getTime())
-    await expect(field(page)).toHaveValue('Sat 17 Oct')
-
-    await page.keyboard.press('Escape')
     await expect(popover(page)).toBeHidden()
   })
 

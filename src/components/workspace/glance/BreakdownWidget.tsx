@@ -5,17 +5,13 @@ import type { BreakdownTab } from '../../../models/workspace-layout'
 import { useBreakdownData } from '../../../hooks/use-chart-data'
 import { useStatsBase } from '../../../hooks/use-glance-data'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
-import { breakdownReviewFilter, breakdownReviews } from '../../../services/review'
-import { jumpToReview } from '../../../services/review-jump'
+import { breakdownReviewFilter } from '../../../services/review'
 import { columnCount, nextBreakdownSort, PRIORITY_GROUP_RINGS, sortBreakdownRows, type BreakdownRow, type FollowupAge } from '../../../services/stats/breakdown'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
 import { trackScrollEdges } from '../../../utils/scroll-edges'
 import { EntityMenu, type MenuEntity } from '../../shared/EntityMenu'
-import { ReviewIcon } from '../../shared/icons'
-import { useEntityMenuOffers } from '../../shared/person-menu-entries'
 import { PriorityRing } from '../../shared/PriorityRing'
 import { StatusMark } from '../../shared/StatusMark'
-import { useTooltip } from '../../shared/use-tooltip'
 import {
   breakdownLines, columnHeading, countWordOf, followupAgeLabel, followupAgeTooltip, oldestWords, rowFigure, sortHeading, SPLIT_GLYPHS,
 } from './breakdown-copy'
@@ -201,30 +197,15 @@ function CountAgeHeading({ column, sortBy, reversed, onSort }: {
 }
 
 /**
- * A row's Review button (board BC): a muted icon right after the row's name, shown on the row's hover or focus; jumps
- * to a Review widget with the row as its filter — or (`reviews` false: a Breakdown that counts completed tasks) shows
- * the row's tasks in the task dialog, and says so.
+ * A row's tasks as a list (its name, its bar or segment), or with `column` a
+ * count's: handed the row as a filter for the list's Review where one says
+ * it (`breakdownReviewFilter`: the Breakdown's filter AND the row, AND the
+ * column's) — else the list reviews the open tasks it lists.
  */
-function RowReview({ heading, n, reviews, onReview }: { heading: string; n: number; reviews: boolean; onReview: () => void }) {
-  const { triggerProps, tooltip } = useTooltip(reviews ? 'Review' : 'Show tasks')
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.rowAction}
-        data-testid="breakdown-review"
-        aria-label={`${reviews ? 'Review' : 'Show'} ${heading}: ${n} ${n === 1 ? 'task' : 'tasks'}`}
-        onClick={(e) => {
-          e.stopPropagation()
-          onReview()
-        }}
-        {...triggerProps}
-      >
-        <ReviewIcon size={15} />
-      </button>
-      {tooltip}
-    </>
-  )
+function rowDrill(title: string, config: Pick<BreakdownConfig, 'filter' | 'splitBy'>, row: BreakdownRow, column?: BreakdownColumn): GlanceDrill {
+  const drill = column ? breakdownColumnDrill(title, row, column.id, columnHeading(column)) : breakdownRowDrill(title, row)
+  const review = breakdownReviewFilter(config, row, column)
+  return review ? { ...drill, review } : drill
 }
 
 /** The entity a row's right-click opens the person / tag menu for. */
@@ -255,48 +236,27 @@ interface TableProps {
   config: BreakdownConfig
   columns: readonly BreakdownColumn[]
   rows: readonly BreakdownRow[]
-  /** Medium: name (· Review after it) · the count columns, no bar or Open. */
+  /** Medium: name · the count columns, no bar or Open. */
   compact: boolean
   sortBy: BreakdownSortKey | null
   reversed: boolean
   onSort: (by: BreakdownSortKey) => void
   onDrill?: OnGlanceDrill
-  /** Reviews jump from here to a Review widget (outside dialogs: `useEntityMenuOffers`). */
-  review: boolean
   /** The bar column (bars at the large face). */
   bars: boolean
 }
 
 /**
  * The rows as a table: name · (bar) · Open (or Oldest) · each count
- * column, each heading a sort button; the row's action (Review)
- * right after its name, shown while the row is hovered
- * or holds the focus. A row's click opens its tasks; its Review button and
- * a count column's count jump to a Review widget with them as its filter
- * (inside a dialog, where no review is offered, a count opens its tasks); a person's or tag's
- * right-click (or Shift+F10) opens its menu.
+ * column, each heading a sort button. A row's click opens its tasks as a
+ * list, a count column's count just those (`rowDrill`), each list's Review
+ * reviewing them; a person's or tag's right-click (or Shift+F10) opens its
+ * menu.
  */
-function BreakdownTable({ title, config, columns, rows, compact, sortBy, reversed, onSort, onDrill, review, bars }: TableProps) {
+function BreakdownTable({ title, config, columns, rows, compact, sortBy, reversed, onSort, onDrill, bars }: TableProps) {
   const { splitBy, show } = config
   const oldestBy = config.oldestBy ?? DEFAULT_BREAKDOWN_OLDEST_BY
   const [menu, setMenu] = useState<{ entity: MenuEntity; at: { x: number; y: number } } | null>(null)
-  // A Breakdown that counts completed tasks: a review (open tasks only) would not show them.
-  const reviews = breakdownReviews(config)
-  /**
-   * A row's Review (or, with `column`, a count's click): a jump to a Review
-   * widget with the Breakdown's filter AND the row (AND the column's filter).
-   * A row no filter says, and every row of a Breakdown that counts completed
-   * tasks, opens its tasks in the task dialog instead.
-   */
-  const reviewRow = (row: BreakdownRow, column?: BreakdownColumn) => {
-    const filter = breakdownReviewFilter(config, row, column)
-    if (filter) {
-      void jumpToReview(filter)
-      return
-    }
-    if (!onDrill) return
-    onDrill(column ? breakdownColumnDrill(title, row, column.id, columnHeading(column)) : breakdownRowDrill(title, row))
-  }
   const figure = !compact
   const max = Math.max(1, ...rows.map((r) => (show === 'oldest' ? Math.max(0, r.oldest?.days ?? 0) : r.ids.length)))
   // A narrow table (`@container`, under 400px) drops the bar, and its count columns take a two-digit badge's room.
@@ -335,7 +295,7 @@ function BreakdownTable({ title, config, columns, rows, compact, sortBy, reverse
         {rows.map((row, i) => {
           const heading = rowHeading(row)
           const color = rowColor(row, i)
-          const open = onDrill ? () => onDrill(breakdownRowDrill(title, row)) : undefined
+          const open = onDrill ? () => onDrill(rowDrill(title, config, row)) : undefined
           const entity = rowEntity(row)
           const value = show === 'oldest' ? Math.max(0, row.oldest?.days ?? 0) : row.ids.length
           const late = row.overdue
@@ -383,11 +343,6 @@ function BreakdownTable({ title, config, columns, rows, compact, sortBy, reverse
                     )}
                   </span>
                 </button>
-                {review && (
-                  <span className={styles.nameActions} data-testid="breakdown-row-actions">
-                    <RowReview heading={heading} n={n} reviews={reviews} onReview={() => reviewRow(row)} />
-                  </span>
-                )}
               </span>
               {bars && !compact && (
                 <span role="cell" className={styles.bar} data-col="bar" aria-hidden="true">
@@ -403,15 +358,12 @@ function BreakdownTable({ title, config, columns, rows, compact, sortBy, reverse
               {columns.map((column) => {
                 const count = columnCount(row, column.id)
                 const name = columnHeading(column)
-                const verb = review && reviews ? 'Review' : 'Show'
                 const countEl = (
                   <ColumnCount
                     n={count}
                     column={column}
-                    label={`${verb} ${heading}'s ${count} in ${name}`}
-                    onOpen={review
-                      ? () => reviewRow(row, column)
-                      : onDrill ? () => onDrill(breakdownColumnDrill(title, row, column.id, name)) : undefined}
+                    label={`Show ${heading}'s ${count} in ${name}`}
+                    onOpen={onDrill ? () => onDrill(rowDrill(title, config, row, column)) : undefined}
                   />
                 )
                 if (!column.age) return <span key={column.id} role="cell" className={styles.countCell}>{countEl}</span>
@@ -421,8 +373,8 @@ function BreakdownTable({ title, config, columns, rows, compact, sortBy, reverse
                     <FollowupAgeCell
                       age={row.followup}
                       columnAge={column.age}
-                      label={`${verb} ${heading}'s tasks`}
-                      onOpen={review ? () => reviewRow(row) : open}
+                      label={`Show ${heading}'s tasks`}
+                      onOpen={open}
                     />
                   </span>
                 )
@@ -439,7 +391,7 @@ function BreakdownTable({ title, config, columns, rows, compact, sortBy, reverse
 }
 
 /** A stacked bar of the rows (style `stacked`): a segment each, its share of the tasks; a click opens its tasks. */
-function StackedBar({ title, rows, onDrill }: { title: string; rows: readonly BreakdownRow[]; onDrill?: OnGlanceDrill }) {
+function StackedBar({ title, config, rows, onDrill }: { title: string; config: BreakdownConfig; rows: readonly BreakdownRow[]; onDrill?: OnGlanceDrill }) {
   const total = rows.reduce((n, r) => n + r.ids.length, 0)
   if (total === 0) return null
   return (
@@ -454,7 +406,7 @@ function StackedBar({ title, rows, onDrill }: { title: string; rows: readonly Br
           aria-label={`${rowHeading(r)}: ${r.ids.length}. Show tasks`}
           data-tooltip={`${rowHeading(r)}: ${r.ids.length}`}
           disabled={!onDrill}
-          onClick={() => onDrill?.(breakdownRowDrill(title, r))}
+          onClick={() => onDrill?.(rowDrill(title, config, r))}
         />
       )))}
     </div>
@@ -464,7 +416,7 @@ function StackedBar({ title, rows, onDrill }: { title: string; rows: readonly Br
 const DONUT_R = 15.9155 // a circumference of 100
 
 /** A donut of the rows (style `donut`): a segment each; a click opens its tasks. */
-function Donut({ title, rows, onDrill }: { title: string; rows: readonly BreakdownRow[]; onDrill?: OnGlanceDrill }) {
+function Donut({ title, config, rows, onDrill }: { title: string; config: BreakdownConfig; rows: readonly BreakdownRow[]; onDrill?: OnGlanceDrill }) {
   const total = rows.reduce((n, r) => n + r.ids.length, 0)
   if (total === 0) return null
   // Each segment's start, as a share of the ring (from 12 o'clock).
@@ -492,11 +444,11 @@ function Donut({ title, rows, onDrill }: { title: string; rows: readonly Breakdo
             role={onDrill ? 'button' : undefined}
             tabIndex={onDrill ? 0 : undefined}
             aria-label={`${rowHeading(r)}: ${r.ids.length}. Show tasks`}
-            onClick={onDrill ? () => onDrill(breakdownRowDrill(title, r)) : undefined}
+            onClick={onDrill ? () => onDrill(rowDrill(title, config, r)) : undefined}
             onKeyDown={onDrill ? (e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return
               e.preventDefault()
-              onDrill(breakdownRowDrill(title, r))
+              onDrill(rowDrill(title, config, r))
             } : undefined}
           >
             <title>{`${rowHeading(r)}: ${r.ids.length}`}</title>
@@ -522,7 +474,6 @@ export function BreakdownWidget({ tab, onResult, onDrill }: GlanceWidgetProps<Br
   const base = useStatsBase()
   const data = useBreakdownData(base, config)
   const [faceRef, face] = useWidgetFace()
-  const offers = useEntityMenuOffers()
   const storedSort = tab.viewState?.sorts?.[config.splitBy]
   // Every column's id and, for one with the follow-up age, `age:<id>`.
   const columnIds = useMemo(() => breakdownSortKeys(data.columns), [data.columns])
@@ -580,7 +531,6 @@ export function BreakdownWidget({ tab, onResult, onDrill }: GlanceWidgetProps<Br
         reversed={sort?.reversed === true}
         onSort={onSort}
         onDrill={drill}
-        review={offers.review}
         bars={config.style === 'bars'}
       />
     )
@@ -596,10 +546,10 @@ export function BreakdownWidget({ tab, onResult, onDrill }: GlanceWidgetProps<Br
           <Empty title="No tasks" hint="The tasks this breakdown's filter keeps show here." />
         ) : (
           <>
-            {config.style === 'stacked' && <StackedBar title={title} rows={all} onDrill={drill} />}
+            {config.style === 'stacked' && <StackedBar title={title} config={config} rows={all} onDrill={drill} />}
             {config.style === 'donut' && large ? (
               <div className={styles.donutLayout}>
-                <Donut title={title} rows={all} onDrill={drill} />
+                <Donut title={title} config={config} rows={all} onDrill={drill} />
                 {table}
               </div>
             ) : table}

@@ -28,9 +28,7 @@ import { GlanceGlyph } from '../shared/GlanceGlyph'
 import { GroupSortControl } from '../shared/GroupSortControl'
 import { DialogCloseButton } from '../shared/DialogCloseButton'
 import { ReviewIcon } from '../shared/icons'
-import { personReviewLabel, useEntityMenuOffers } from '../shared/person-menu-entries'
-import { personReviewFilter, reviewTasksLabel } from '../../services/review'
-import { jumpToReview } from '../../services/review-jump'
+import { reviewTasksLabel } from '../../services/review'
 import styles from './TaskDialog.module.css'
 
 interface Resolved {
@@ -58,11 +56,10 @@ interface TaskDialogContentProps {
   /** Under the header (the phone's screen-filter bar). */
   filterBar?: ReactNode
   /**
-   * Offers **Review these N tasks** beside Copy tasks (the filtered-tasks
-   * panel's jump to a Review widget), N the open tasks listed. None with no
-   * open task.
+   * Offers **Review these N tasks** beside Copy tasks, N the open tasks
+   * listed (handed in, each once). None with no open task.
    */
-  onReview?: () => void
+  onReview?: (listed: number[]) => void
 }
 
 /**
@@ -77,9 +74,8 @@ interface TaskDialogContentProps {
  * lists' view (`popupListView`: Settings' new-list defaults until the user
  * picks); a pick is every popup list's until a reload
  * (`ui-store.popupListPick`) and resolves the rows again.
- * A person's tasks have Review (where a Review widget is) as a button
- * under the title (`PersonActions`, D26 BD). Footer: Copy tasks, Close (a
- * secondary button, with its Esc hint).
+ * Footer: Copy tasks, Review these N tasks (where the host offers it), Close
+ * (a secondary button, with its Esc hint).
  */
 export function TaskDialogContent({ payload, titleId, panelRef, onClose, filterBar, onReview }: TaskDialogContentProps) {
   const [resolved, setResolved] = useState<Resolved>(() => resolve(payload))
@@ -114,10 +110,9 @@ export function TaskDialogContent({ payload, titleId, panelRef, onClose, filterB
   const todoById = useMemo(() => new Map(todos.map((t) => [t.id, t])), [todos])
   const count = taskDialogCount(groups)
   // What a review would take: the open tasks listed, each once.
-  const reviewCount = onReview
-    ? [...new Set(groups.flatMap((g) => g.todoIds))].filter((id) => todoById.get(id)?.isCompleted === false).length
-    : 0
-  const { personId } = payload
+  const reviewIds = onReview
+    ? [...new Set(groups.flatMap((g) => g.todoIds))].filter((id) => todoById.get(id)?.isCompleted === false)
+    : []
 
   // The editor closed: focus comes back here, so the next Esc closes this.
   const editorWasOpen = useRef(false)
@@ -167,7 +162,6 @@ export function TaskDialogContent({ payload, titleId, panelRef, onClose, filterB
         <GroupSortControl value={view} onChange={pickView} className={styles.groupSort} />
         <DialogCloseButton size={24} className={styles.closeBtn} onClick={onClose} />
       </div>
-      {personId != null && <PersonActions personId={personId} fallbackName={payload.title} onClose={onClose} />}
       {filterBar}
       {chips
         ? <p className={styles.description}>{screenTaskDialogDescription(chips)}</p>
@@ -196,10 +190,10 @@ export function TaskDialogContent({ payload, titleId, panelRef, onClose, filterB
           <CopyIcon />
           {copied ? 'Copied' : 'Copy tasks'}
         </button>
-        {onReview && reviewCount > 0 && (
-          <button type="button" className={styles.ghostBtn} onClick={onReview}>
+        {onReview && reviewIds.length > 0 && (
+          <button type="button" className={styles.ghostBtn} onClick={() => onReview(reviewIds)}>
             <ReviewIcon size={12} />
-            {reviewTasksLabel(reviewCount)}
+            {reviewTasksLabel(reviewIds.length)}
           </button>
         )}
         <span className={styles.spacer} />
@@ -208,36 +202,6 @@ export function TaskDialogContent({ payload, titleId, panelRef, onClose, filterB
         </button>
       </div>
     </>
-  )
-}
-
-/**
- * A person's action as a button under the dialog's title (D26 BD):
- * **Review** — a jump to a Review widget with `@<name>`
- * (`services/review-jump`), this dialog closed first. It names the person in full
- * (`Review with Aisha`), as the person menu does (`person-menu-entries`).
- * The check-ins live on the Review widget's field (decision 7).
- */
-function PersonActions({ personId, fallbackName, onClose }: { personId: number; fallbackName: string; onClose: () => void }) {
-  const name = usePersonStore((s) => s.people.find((p) => p.id === personId)?.name) ?? fallbackName
-  const { review } = useEntityMenuOffers()
-  if (!review) return null
-  const startReview = () => {
-    onClose()
-    void jumpToReview(personReviewFilter({ id: personId }))
-  }
-  return (
-    <div className={styles.personActions} role="group" aria-label={`Actions for ${name}`}>
-      <button
-        type="button"
-        className={styles.secondaryBtn}
-        aria-label={personReviewLabel(name)}
-        onClick={startReview}
-      >
-        <span className={styles.actionIcon}><ReviewIcon size={15} /></span>
-        Review
-      </button>
-    </div>
   )
 }
 

@@ -102,7 +102,7 @@ Top down:
   - a past week: `13 of 26 slipped: 4 late, 8 moved, 1 removed.`, or `Nothing slipped.`;
   - this week: `12 still ahead this week; 2 slipped so far (2 moved).`;
   - a week ahead: `Already over your usual week.`, `Already at your usual week.` or `Room for 4 more before your usual week.`
-- **The often delayed line**, under a hairline: `5 tasks often delayed · last 8 weeks` (`1 task` for one; `week-load-words.oftenDelayedWords`) and a **Review** button named `Review the 5 often delayed tasks` (`oftenDelayedReviewName`). The count is every often delayed task (`often-delayed-store`'s `ids`), the screen filter not applied, as the week load counts; it is the same on every week. The button closes the popover and jumps to the review of `often delayed` (`services/review.oftenDelayedReviewFilter`, `review-jump.jumpToReview`), which the screen filter narrows as every review. No line while Often delayed after is `0` or no task is often delayed.
+- **The often delayed line**, under a hairline: `5 tasks often delayed · last 8 weeks` (`1 task` for one; `week-load-words.oftenDelayedWords`). The count is every often delayed task (`often-delayed-store`'s `ids`), the screen filter not applied, as the week load counts; it is the same on every week. The line is one button, named `Show the 5 often delayed tasks` (`oftenDelayedShowName`): it closes the popover and opens those tasks in the task dialog, titled `Often delayed` (`oftenDelayedDrill`), whose Review reviews them. No line while Often delayed after is `0` or no task is often delayed.
 - **The notes**, one line each, when the week reaches back before a log began.
 
 Esc and a press outside close it; Esc stops there, so a widget popup behind it stays open.

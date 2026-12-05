@@ -6,8 +6,7 @@ import { useTagStore } from '../../../stores/tag-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useFilterStore } from '../../../stores/filter-store'
 import { useUIStore } from '../../../stores/ui-store'
-import { useListWidgetStore } from '../../../stores/list-widget-store'
-import { REVIEW_POPUP_TAB_ID } from '../../../models/review'
+import { neglectZoneReviewFilter } from '../../../services/review'
 import type { NeglectTab } from '../../../models/workspace-layout'
 import type { PersistedTodoItem } from '../../../models'
 import { clearFilterStore, makeTodo, resetEntityStores } from '../../helpers'
@@ -147,22 +146,18 @@ describe('NeglectMapWidget', () => {
     expect(dotOf('Late and old')?.textContent).toBe('1')
   })
 
-  it('Review beside Slipping, Drifting and Forgotten, and over the list: the popup review on the zone', async () => {
-    render(<NeglectMapWidget tab={neglectTab()} />)
-    const review = (zone: string) => [...document.querySelectorAll<HTMLElement>(`[data-neglect-review="${zone}"]`)]
-    // The plot's three words and the list's header (it shows Slipping).
-    expect(review('slipping')).toHaveLength(2)
-    expect(review('drifting')).toHaveLength(1)
-    expect(review('forgotten')).toHaveLength(1)
-    expect(review('slipping')[0]).toHaveAccessibleName('Review the 2 slipping tasks')
-    expect(review('forgotten')[0]).toHaveAccessibleName('Review the forgotten task')
-    // In hand and Later have none; a zone with no task has none.
-    expect(document.querySelectorAll('[data-neglect-review="inHand"], [data-neglect-review="later"]')).toHaveLength(0)
-    await act(async () => { fireEvent.click(review('drifting')[0]!) })
-    expect(useUIStore.getState().widgetPopup).toEqual({ kind: 'review' })
-    expect(useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]?.expression).toMatchObject({ kind: 'and' })
-    act(() => useTodoStore.setState({ todos: useTodoStore.getState().todos.filter((t) => t.id !== 5) }))
-    expect(review('drifting')).toHaveLength(0)
+  it('no Review buttons: Slipping, Drifting and Forgotten hand their list the zone as an expression for its Review', () => {
+    render(<NeglectMapWidget tab={neglectTab({ hiddenStatusIds: [] })} />)
+    expect(document.querySelector('[data-neglect-review]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Drifting: show 1 task' }))
+    expect(useUIStore.getState().taskDialog?.review).toEqual(neglectZoneReviewFilter('drifting'))
+    fireEvent.click(screen.getByRole('button', { name: 'Slipping: show 2 tasks' }))
+    expect(useUIStore.getState().taskDialog?.review).toEqual(neglectZoneReviewFilter('slipping'))
+    // In hand, Later and No dates hand none: their lists review the open tasks they list.
+    fireEvent.click(screen.getByRole('button', { name: 'In hand: show 1 task' }))
+    expect(useUIStore.getState().taskDialog?.review).toBeUndefined()
+    expect(useUIStore.getState().widgetPopup).toBeNull()
   })
 
   it('shows Forgotten when nothing is slipping', () => {
@@ -251,14 +246,25 @@ describe('NeglectMapWidget', () => {
     expect(screen.getByTestId('neglect-forgotten').textContent).toBe('Forgotten · 1')
   })
 
-  it(`numbers the first ${SLIPPING_LISTED} Slipping tasks; the rest open in the task dialog`, () => {
+  it(`numbers the first ${SLIPPING_LISTED} Slipping tasks; Show all opens every one in the task dialog`, () => {
     useTodoStore.setState({ todos: Array.from({ length: 12 }, (_, i) => task(i + 1, `Slip ${i + 1}`, 20, -(i + 1))) })
     render(<NeglectMapWidget tab={neglectTab()} />)
     const list = screen.getByRole('region', { name: 'Slipping' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(SLIPPING_LISTED)
-    fireEvent.click(within(list).getByRole('button', { name: '3 more' }))
+    fireEvent.click(within(list).getByRole('button', { name: 'Show all 12' }))
     const dialog = useUIStore.getState().taskDialog
     expect(dialog).toMatchObject({ title: 'Slipping', source: { kind: 'todos', todoIds: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] } })
+    expect(dialog?.review).toEqual(neglectZoneReviewFilter('slipping'))
+  })
+
+  it('Show all is there however few the zone holds, and not with none', () => {
+    render(<NeglectMapWidget tab={neglectTab()} />)
+    const list = screen.getByRole('region', { name: 'Slipping' })
+    fireEvent.click(within(list).getByRole('button', { name: 'Show all 2' }))
+    expect(useUIStore.getState().taskDialog).toMatchObject({ title: 'Slipping', source: { kind: 'todos', todoIds: [1, 2] } })
+    act(() => useTodoStore.setState({ todos: useTodoStore.getState().todos.filter((t) => t.id !== 1 && t.id !== 2) }))
+    fireEvent.click(screen.getByRole('button', { name: /^Slipping/, pressed: false }))
+    expect(within(screen.getByRole('region', { name: 'Slipping' })).queryByRole('button', { name: /^Show all/ })).toBeNull()
   })
 
   it('colours by person, or not at all', () => {

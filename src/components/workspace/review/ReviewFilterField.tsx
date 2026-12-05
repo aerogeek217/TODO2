@@ -9,7 +9,7 @@ import { ESCAPE_OWN_ATTR } from '../../../hooks/use-popover-anchor'
 import { reviewFilterPredicate, reviewSweepCounts } from '../../../hooks/use-review-widget-queue'
 import { expressionResolver } from '../../../services/filter-expression-field'
 import type { AutocompleteRow, computeAutocomplete } from '../../../services/nlp-autocomplete'
-import { REVIEW_SWEEPS } from '../../../services/review'
+import { givenTasksWords, REVIEW_SWEEPS } from '../../../services/review'
 import { peopleOnly, reviewFieldAutocomplete, reviewFieldPick, type ReviewFieldCounts } from '../../../services/review-field'
 import { useListWidgetStore, type ReviewFilter } from '../../../stores/list-widget-store'
 import { usePersonStore } from '../../../stores/person-store'
@@ -87,7 +87,8 @@ function useReviewFieldCounts(): ReviewFieldCounts {
  * put back, leaves the field). The funnel at its left (`ClearFunnel`, red
  * while there is something) clears it — also a filter that prints as
  * nothing (a jump from a list that narrows by nothing), which the field
- * shows at rest as `Every open task`.
+ * shows at rest as `Every open task`, and a review of given tasks (the task
+ * dialog's Review), shown at rest as `Tasks from “<the dialog's title>”`.
  *
  * **At rest** — the field not focused, its text the filter's — each term is
  * a pill with its own × (`printPieces`: the same words, the terms as pills):
@@ -136,8 +137,10 @@ export function ReviewFilterField({ tabId, filter, inputRef, trailing }: {
   const { text, parse, tints, ac } = field
   // At rest: not focused, and the text is the filter's (nothing typed and unread) — its terms are pills.
   const [focused, setFocused] = useState(false)
-  // A filter that prints as nothing (a jump from a list that narrows by nothing): every open task.
+  // A filter that prints as nothing (a jump from a list that narrows by nothing): every open task — or, a review of
+  // given tasks, those tasks, named for where they were listed.
   const everyTask = filter != null && field.stored === ''
+  const restWords = filter?.tasks ? givenTasksWords(filter.tasks.name) : EVERY_OPEN_TASK
   const resting = !focused && filter != null && text === field.stored
   const pieces = useMemo<ExpressionPiece[]>(
     () => (resting && filter ? printPieces(filter.expression, filter.showCompleted, field.names) : []),
@@ -293,7 +296,7 @@ export function ReviewFilterField({ tabId, filter, inputRef, trailing }: {
             {resting ? (
               // The pills size the field; the text field lies under them, unseen, taking every press but an ×'s.
               <div className={styles.pills} data-testid="review-field-pills">
-                {everyTask && <span id={everyTaskId} data-review-every-task="">{EVERY_OPEN_TASK}</span>}
+                {everyTask && <span id={everyTaskId} data-review-every-task="">{restWords}</span>}
                 <ExpressionPills pieces={pieces} onRemove={removePiece} pillAttr="data-review-pill" />
               </div>
             ) : (

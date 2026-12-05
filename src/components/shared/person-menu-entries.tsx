@@ -63,7 +63,7 @@ function reviewItem(label: string, filter: () => ReviewFilter | null, opts: Pers
 }
 
 /** `Review with X`: a jump to a Review widget, its filter `@X`. */
-export function personReviewLabel(name: string): string {
+function personReviewLabel(name: string): string {
   return `Review with ${name}`
 }
 

@@ -55,6 +55,12 @@ export type ListFilterField = 'people' | 'tags' | 'status' | 'markers' | 'dates'
 export interface ReviewFilter {
   expression: FilterExpr
   showCompleted: boolean
+  /**
+   * A review of given tasks (the task dialog's Review: what it lists, which
+   * no filter may say): these tasks while open, the expression (every task)
+   * and the screen filter not applied. `name` is the dialog's title.
+   */
+  tasks?: { ids: readonly number[]; name: string }
 }
 
 /** Names by id: a filter's text that doesn't change when a person, tag or status is renamed. */
@@ -69,6 +75,7 @@ const ID_NAMES = { person: (id: number) => `p${id}`, tag: (id: number) => `t${id
  */
 export function reviewFilterKey(filter: ReviewFilter | null | undefined): string | null {
   if (!filter) return null
+  if (filter.tasks) return `tasks:${filter.tasks.ids.join(',')}:${filter.tasks.name}`
   return printExpression(normalizeExpression(filter.expression), filter.showCompleted, ID_NAMES)
 }
 

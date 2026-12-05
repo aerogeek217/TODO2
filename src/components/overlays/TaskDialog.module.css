@@ -196,14 +196,7 @@
   color: var(--color-text-muted);
 }
 
-/* A person's actions (Review), under the title (D26 BD). */
-.personActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* The secondary button: the person's actions and the footer's Close. */
+/* The secondary button: the footer's Close. */
 .secondaryBtn {
   display: inline-flex;
   align-items: center;
@@ -233,10 +226,4 @@
 
 .secondaryBtn:disabled:hover {
   background: var(--color-surface-bright);
-}
-
-/* An action's icon, in the accent. */
-.actionIcon {
-  display: inline-flex;
-  color: var(--color-accent-text);
 }

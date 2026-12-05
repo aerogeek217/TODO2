@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { reviewField, seedWorkspace, wsCell, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
- * The Neglect map's Review buttons in a real browser: beside a zone's word
- * (shown while the pointer is on the map) and over the list, each opens the
+ * Reviewing a Neglect map zone in a real browser: a zone's word and the
+ * list's Show all open its tasks in the task dialog, whose Review opens the
  * popup review on the zone written as an expression — even with a Review
  * widget on the layout, which keeps reviewing what it was. The review's
  * queue is the zone's count. Stale after is 14 days here.
@@ -32,6 +32,7 @@ const SEED: WorkspaceSeed = {
 
 const map = (page: Page) => wsCell(page, 'k1').locator('[data-neglect-map]')
 const popupRows = (page: Page) => page.locator('[data-review-widget="review-popup"] [data-review-row]')
+const dialog = (page: Page) => page.locator('[data-task-dialog]')
 
 test.use({ viewport: { width: 1440, height: 1100 } })
 
@@ -40,14 +41,15 @@ test.beforeEach(async ({ page }) => {
   await expect(map(page)).toBeVisible()
 })
 
-test('a zone’s Review opens the popup review on the zone as an expression, even with a Review widget on the layout', async ({ page }) => {
-  // Beside the plot's Slipping word: shown while the pointer is on the map. Four slip; the planned-only task is off the map.
+test('a zone’s list reviews the zone as an expression in the popup review, even with a Review widget on the layout', async ({ page }) => {
+  // No Review beside the plot's words. Four slip; the planned-only task is off the map.
   const plot = map(page).getByRole('group', { name: /^Neglect map/ })
-  const plotReview = plot.getByRole('button', { name: 'Review the 4 slipping tasks' })
-  await expect(plotReview).toHaveCSS('opacity', '0')
   await map(page).locator('[data-neglect-chart]').hover({ position: { x: 60, y: 60 } })
-  await expect(plotReview).toHaveCSS('opacity', '1')
-  await plotReview.click()
+  await expect(map(page).getByRole('button', { name: /^Review/ })).toHaveCount(0)
+  await plot.getByRole('button', { name: 'Slipping: show 4 tasks' }).click()
+  await expect(dialog(page).getByRole('heading')).toHaveText('Slipping')
+  await dialog(page).getByRole('button', { name: 'Review these 4 tasks' }).click()
+  await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByTestId('widget-popup')).toBeVisible()
   await expect(reviewField(page, 'review-popup')).toHaveValue('(due soon or followup soon) and stale')
   await expect(popupRows(page)).toHaveCount(4)
@@ -56,9 +58,10 @@ test('a zone’s Review opens the popup review on the zone as an expression, eve
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('widget-popup')).toHaveCount(0)
 
-  // The list's switch to Forgotten, then its header's Review.
+  // The list's switch to Forgotten, then its Show all.
   await map(page).getByRole('group', { name: 'List' }).getByRole('button', { name: /^Forgotten/ }).click()
-  await map(page).getByRole('region', { name: 'Forgotten' }).getByRole('button', { name: 'Review the forgotten task' }).click()
+  await map(page).getByRole('region', { name: 'Forgotten' }).getByRole('button', { name: 'Show all 1' }).click()
+  await dialog(page).getByRole('button', { name: 'Review this task' }).click()
   await expect(reviewField(page, 'review-popup')).toHaveValue('no due and no followup and planned none and stale')
   await expect(popupRows(page)).toHaveCount(1)
   await expect(reviewField(page, 'rv')).toHaveValue('')
@@ -73,7 +76,8 @@ test('a hidden status leaves the map and its review: `not !Parked`', async ({ pa
   await page.keyboard.press('Escape')
   const slipping = map(page).getByRole('region', { name: 'Slipping' })
   await expect(slipping.getByRole('listitem')).toHaveCount(3)
-  await slipping.getByRole('button', { name: 'Review the 3 slipping tasks' }).click()
+  await slipping.getByRole('button', { name: 'Show all 3' }).click()
+  await dialog(page).getByRole('button', { name: 'Review these 3 tasks' }).click()
   await expect(reviewField(page, 'review-popup')).toHaveValue('(due soon or followup soon) and stale and not !Parked')
   await expect(popupRows(page)).toHaveCount(3)
 })

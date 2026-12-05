@@ -5,9 +5,9 @@ import { layoutTab, openCellMenu, seedWorkspace, wsRow, type WorkspaceSeed, expe
  * The Breakdown (D26 P8, boards Z1 / Z3 and review mode's board F): a row,
  * a bar or a segment drills into the task dialog; the headings sort (view
  * state, kept across a reload, the layout still saved); the top bar's @
- * pick narrows the rows (no filter row of its own); the row's Review button and a count column's count
- * open the popup review (the Review widget is on another layout here) with just those tasks as its filter; the editor's count columns
- * (board BC).
+ * pick narrows the rows (no filter row of its own); a row and a count column's count open their
+ * tasks in the task dialog, whose Review opens the popup review with just those tasks as its filter;
+ * the editor's count columns (board BC).
  */
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -116,38 +116,17 @@ test('the headings sort (saved at once, per split); the top bar’s @ pick narro
   await expect.poll(() => rowNames(page)).toEqual(['Ben Ortiz'])
 })
 
-/** The opacity of a row's action (Review), which shows on the row's hover or focus. */
-const actionsOpacity = (l: Locator) => l.evaluate((el) => Number(getComputedStyle(el.parentElement!).opacity))
-
-test('Review sits right after the name, shown on the row’s hover or focus; it and a count column’s count jump with just their tasks', async ({ page }) => {
+test('no Review button on a row: a row and a count column’s count open their tasks, whose Review reviews just them', async ({ page }) => {
   await seedWorkspace(page, SEED)
-  await page.mouse.move(0, 0)
   const aisha = row(page, 'Aisha Rahman')
-  const review = aisha.getByTestId('breakdown-review')
-  await expect(review).toHaveAccessibleName('Review Aisha Rahman: 3 tasks')
-  // Hidden at rest (opacity only: it keeps its place), shown on the row's hover, hidden again off it.
-  await expect.poll(() => actionsOpacity(review)).toBe(0)
-  const before = (await review.boundingBox())!
   await aisha.hover()
-  await expect.poll(() => actionsOpacity(review)).toBe(1)
-  const rb = (await review.boundingBox())!
-  expect(rb).toEqual(before)
-  expect(Math.round(rb.width)).toBe(24)
-  expect(Math.round(rb.height)).toBe(24)
-  // Right after the name, in the name column (no actions column at the row's end).
-  const name = (await aisha.getByText('Aisha Rahman', { exact: true }).boundingBox())!
-  expect(rb.x).toBeGreaterThan(name.x + name.width)
-  expect(rb.x - (name.x + name.width)).toBeLessThan(12)
-  const head = (await chart(page).getByRole('columnheader', { name: 'Open' }).boundingBox())!
-  expect(rb.x + rb.width).toBeLessThan(head.x)
-  await page.mouse.move(0, 0)
-  await expect.poll(() => actionsOpacity(review)).toBe(0)
-  // Keyboard focus in the row shows it too.
-  await aisha.getByRole('button', { name: /^Aisha Rahman:/ }).focus()
-  await expect.poll(() => actionsOpacity(review)).toBe(1)
+  await expect(aisha.getByTestId('breakdown-review')).toHaveCount(0)
   await expect(chart(page)).not.toContainText('Review ▸')
-  await review.click()
-  // The jump: the popup review, its filter the row, its queue Aisha's three open tasks.
+  await aisha.getByRole('button', { name: /^Aisha Rahman:/ }).click()
+  await expect(dialog(page).getByRole('heading')).toHaveText('People · Aisha Rahman')
+  await dialog(page).getByRole('button', { name: 'Review these 3 tasks' }).click()
+  // The popup review in the dialog's place, its filter the row, its queue Aisha's three open tasks.
+  await expect(dialog(page)).toHaveCount(0)
   await expect(page.locator('[data-review-widget="review-popup"]').getByRole('textbox', { name: 'Review filter' })).toHaveValue('@"Aisha Rahman"')
   await expect(queueRows(page)).toHaveCount(3)
   await backToCharts(page)
@@ -159,6 +138,8 @@ test('Review sits right after the name, shown on the row’s hover or focus; it 
   await expect(due).toHaveAttribute('data-solid', '')
   await expect(due).toHaveCSS('background-color', 'rgb(232, 107, 240)')
   await due.click()
+  await expect(dialog(page).locator('[data-todo-id]')).toHaveCount(2)
+  await dialog(page).getByRole('button', { name: 'Review these 2 tasks' }).click()
   await expect(queueRows(page)).toHaveCount(2)
   await expect(queueRows(page).filter({ hasText: 'Aisha late' })).toHaveCount(1)
   await expect(queueRows(page).filter({ hasText: 'Aisha soon' })).toHaveCount(1)
@@ -186,7 +167,6 @@ test('no check-in envelope on a person row, and no check-in option in the editor
   await seedWorkspace(page, SEED)
   const ben = row(page, 'Ben Ortiz')
   await ben.hover()
-  await expect(ben.getByTestId('breakdown-review')).toBeVisible()
   await expect(ben.getByRole('button', { name: /Check-in/ })).toHaveCount(0)
   await chart(page).locator('[data-chart-head]').click({ button: 'right' })
   await page.getByRole('menu', { name: 'Cell options' }).getByRole('menuitem', { name: 'Edit breakdown…' }).click()
@@ -225,11 +205,12 @@ test('the editor’s count columns: a column with its own filter, name and rule;
   await expect(editor).toHaveCount(0)
   await expectLayoutStep(page)
   await expect(chart(page).locator('[data-sort-key]')).toHaveText(['Person', 'Open', 'Due', 'Follow-up', 'Waiting'])
-  // Ben has two Waiting tasks: lit above 0, solid in its colour; a click reviews those two.
+  // Ben has two Waiting tasks: lit above 0, solid in its colour; a click lists those two, whose Review reviews them.
   const waiting = row(page, 'Ben Ortiz').locator('[data-column]').last()
   await expect(waiting).toHaveText('2')
   await expect(waiting).toHaveAttribute('data-solid', '')
   await waiting.click()
+  await dialog(page).getByRole('button', { name: 'Review these 2 tasks' }).click()
   await expect(queueRows(page)).toHaveCount(2)
   await backToCharts(page)
   // Its heading sorts by it.

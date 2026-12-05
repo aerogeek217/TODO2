@@ -8,7 +8,7 @@ import { useUndoStore, type UndoSnackbarAction } from './undo-store'
  * `action` an offer the snackbar makes beside Undo (`UndoEntry.action`);
  * `mergeKey` merges it into the newest step when that step has the same key
  * (`UndoEntry.mergeKey`: the step's undo stays, this one's redo replaces
- * its redo).
+ * its redo); `completed` the tasks it completed (`UndoEntry.completed`).
  */
 export function undoable(
   description: string,
@@ -18,6 +18,7 @@ export function undoable(
   detail?: string,
   action?: UndoSnackbarAction,
   mergeKey?: string,
+  completed?: readonly number[],
 ): void {
   if (useUndoStore.getState().isPerformingUndoRedo) return
 
@@ -29,6 +30,7 @@ export function undoable(
       ...(detail ? { detail } : {}),
       ...(action ? { action } : {}),
       ...(mergeKey !== undefined ? { mergeKey } : {}),
+      ...(completed?.length ? { completed } : {}),
     },
     showSnackbar,
   )

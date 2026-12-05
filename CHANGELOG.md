@@ -20,6 +20,33 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-05
+
+### Added
+
+- Every popup task list (a Number's tasks, a chart's row, a week load day, a cluster, a person's or a tag's tasks)
+  has **Review these N tasks** in its footer. It opens the review popup in its place, on exactly the open tasks
+  listed; the Review field shows where they came from (`Tasks from “Often delayed”`).
+- **Set a status as you complete a task.** The snackbar after a completion shows the task's status (or
+  **Status**) beside Undo. Click it to pick a status from the menu; the snackbar waits while the menu is open, and
+  Undo takes back the completion and the status together. Tasks completed together all get the status picked.
+
+### Changed
+
+- In the week load popover, the often delayed line opens those tasks in a popup task list; its separate Review
+  button is gone (Review is in the list).
+- A person's popup task list has its Review in the footer, as every popup list does, instead of under the title.
+- The Neglect map and the Breakdown have no Review buttons of their own any more. A zone's word, a Breakdown row
+  or one of its counts opens its tasks as a popup list, and that list's Review reviews them with the same filter
+  as before (for example `(due soon or followup soon) and stale`, or `@Aisha`).
+- The Neglect map's list ends with **Show all N**, which opens the whole zone as a popup list. It replaces
+  `N more`, which only appeared past nine tasks.
+- A task row's follow-up popup (opened from its follow-up date, its empty flag or the task menu's **Pick a date or
+  interval…**) closes as soon as a new date is set: a picked day, a quick interval or a typed date and Enter. It
+  stays open if a status update is typed in it. The bulk bar's still stays open for Mark followed up.
+- On a phone the undo snackbar puts its buttons on a second line, at touch size, so a long message no longer pushes
+  it off the screen.
+
 ## 2026-11-30, second deployment
 
 ### Added

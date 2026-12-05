@@ -5,9 +5,8 @@ import type { GlanceDrill } from './glance-types'
 /**
  * What a chart widget's click opens (D26 P8): a row, bar, segment, cell or
  * tile drills into the task dialog (`GlanceDrill`), built here from the ids
- * the pure statistics return. A Breakdown row's Review button and a count
- * column's count jump to a Review widget instead (`services/review`
- * `breakdownReviewFilter`), where there is one.
+ * the pure statistics return. The Breakdown hands a row's filter to its list
+ * for the list's Review (`BreakdownWidget`'s `rowDrill`).
  */
 
 /** A row's name as a heading: a tag's with its `#`. */
@@ -42,19 +41,17 @@ function rowWords(row: Pick<BreakdownRow, 'label' | 'entity'>): string {
   }
 }
 
-/** A Breakdown row (its name, its bar, its segment): its tasks; a person's dialog offers their Review. */
+/** A Breakdown row (its name, its bar, its segment): its tasks. */
 export function breakdownRowDrill(chart: string, row: BreakdownRow): GlanceDrill {
-  const personId = row.entity.kind === 'person' ? row.entity.person.id : undefined
   return {
     title: `${chart} · ${rowHeading(row)}`,
     glyph: rowGlyph(row),
     description: `${chart}: the tasks ${rowWords(row)}.`,
     source: { kind: 'todos', todoIds: [...row.ids] },
-    ...(personId != null ? { personId } : {}),
   }
 }
 
-/** A count column's count opened in the task dialog (where there is no review): just those tasks. */
+/** A count column's count opened in the task dialog: just those tasks. */
 export function breakdownColumnDrill(chart: string, row: BreakdownRow, columnId: string, heading: string): GlanceDrill {
   return {
     ...breakdownRowDrill(chart, row),

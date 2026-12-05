@@ -96,12 +96,13 @@ interface TakenTasks {
  * Runs `fn` as one undo step named `description` — a group, unless one is
  * already open (a check-in reply: its group takes the
  * writes; a second group would wait on it and never start) or an undo /
- * redo is running (nothing is pushed then).
+ * redo is running (nothing is pushed then). `completes`: the step is a
+ * completion, whose snackbar offers the tasks' status (`runGroup`).
  */
-function asOneStep<T>(description: string, fn: () => Promise<T>): Promise<T> {
+function asOneStep<T>(description: string, fn: () => Promise<T>, completes = false): Promise<T> {
   const undo = useUndoStore.getState()
   if (undo.groupToken != null || undo.isPerformingUndoRedo) return fn()
-  return undo.runGroup(description, fn)
+  return undo.runGroup(description, fn, completes)
 }
 
 /** The stored form of a flag: only `true` is kept. */
@@ -513,6 +514,8 @@ export const useTodoStore = create<TodoState>((set, get) => {
           })
         }),
         showSnackbar: true,
+        // The tasks this completed (not those moved to their next date): the snackbar offers their status.
+        ...(completed ? { completed: prevStates.filter((s) => !s.wasCompleted).map((s) => s.id) } : {}),
       },
     ))
     // The recurring tasks' checklists with done lines start over, in the same undo step.
@@ -522,7 +525,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
     return asOneStep(description, async () => {
       await write()
       for (const id of resets) await useSubtaskStore.getState().resetDone(id)
-    })
+    }, completed)
   }
 
   /**
@@ -803,8 +806,9 @@ export const useTodoStore = create<TodoState>((set, get) => {
         redo: guardTasks([id], () => writeCompletion(id, completed, completedAt, step)),
         undo: guardTasks([id], () => writeCompletion(id, todo.isCompleted, todo.completedAt, undoStamps(step))),
         // Every completion offers its undo (D19: the row may fold out of
-        // its list); reopening a task stays quiet.
+        // its list) and the task's status; reopening a task stays quiet.
         showSnackbar: completed,
+        ...(completed ? { completed: [id] } : {}),
       },
     )
   },

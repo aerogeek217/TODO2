@@ -7,7 +7,8 @@ import { openCellMenu, reviewField, seedWorkspace, type WorkspaceSeed } from './
  * Delayed load a review of exactly that group's tasks — the layout's Review
  * widget when it has one, else the popup review —, and the week load
  * popover's often delayed line counts a task whose due date slipped three
- * times, its Review jumping to a review of that task.
+ * times and opens it in the task dialog, whose Review opens the popup
+ * review of exactly that task.
  */
 
 test.use({ viewport: { width: 1440, height: 1000 } })
@@ -112,7 +113,7 @@ test('with no Review widget on the layout, Review › opens the popup review', a
   await expectReviewOf(review, TODAY)
 })
 
-test('the week load popover counts the often delayed task; its Review closes the popover and reviews that task', async ({ page }) => {
+test('the week load popover counts the often delayed task; the line opens it in the task dialog, whose Review reviews it in the popup', async ({ page }) => {
   await seedWithSlips(page, WITH_REVIEW)
   const meter = planner(page).locator('[data-week-load-meter]')
   await meter.click()
@@ -123,13 +124,21 @@ test('the week load popover counts the often delayed task; its Review closes the
   const words = await popover(page).getByTestId('week-load-words').boundingBox()
   const lineBox = await line.boundingBox()
   expect(lineBox!.y).toBeGreaterThan(words!.y + words!.height)
-  await line.getByRole('button', { name: 'Review the often delayed task' }).click()
+  await line.getByRole('button', { name: 'Show the often delayed task' }).click()
   await expect(popover(page)).toHaveCount(0)
-  await expect(reviewField(page, 'rv')).toHaveValue('often delayed')
-  await expectReviewOf(page.locator('[data-review-widget="rv"]'), [SLIPPING])
+  const dialog = page.locator('[data-task-dialog]')
+  await expect(dialog.getByRole('heading')).toHaveText('Often delayed')
+  await expect(dialog.locator('[data-todo-id]')).toHaveText([new RegExp(SLIPPING)])
+  await dialog.getByRole('button', { name: 'Review this task' }).click()
+  await expect(dialog).toHaveCount(0)
+  // The popup review takes the dialog's place, though the layout has a Review widget.
+  const review = page.locator('[data-review-widget="review-popup"]')
+  await expect(review.getByTestId('review-field-pills')).toHaveText('Tasks from “Often delayed”')
+  await expectReviewOf(review, [SLIPPING])
+  await expect(reviewField(page, 'rv')).toHaveValue('')
 })
 
-test('with the line, near the viewport’s foot the popover still flips above the meter, whole on screen; Esc from its Review hands the focus back', async ({ page }) => {
+test('with the line, near the viewport’s foot the popover still flips above the meter, whole on screen; Esc from its line hands the focus back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 })
   // The Planner in the bottom quarter, under a notes cell.
   await seedWithSlips(page, {
@@ -142,7 +151,7 @@ test('with the line, near the viewport’s foot the popover still flips above th
   const meter = planner(page).locator('[data-week-load-meter]')
   await expect(meter).toBeVisible()
   await meter.click()
-  const review = popover(page).getByRole('button', { name: 'Review the often delayed task' })
+  const review = popover(page).getByRole('button', { name: 'Show the often delayed task' })
   await expect(review).toBeVisible()
   const m = (await meter.boundingBox())!
   const p = (await popover(page).boundingBox())!

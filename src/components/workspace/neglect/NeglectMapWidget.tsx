@@ -11,7 +11,6 @@ import { useWidgetSelection } from '../../../hooks/use-widget-selection'
 import type { WidgetFace } from '../../../utils/widget-face'
 import type { StatsContext } from '../../../services/stats/stats-context'
 import { neglectZoneReviewFilter, type NeglectReviewZone } from '../../../services/review'
-import { jumpToPopupReview } from '../../../services/review-jump'
 import { neglectZoneDrill } from '../glance/glance-drills'
 import { useFilterStore } from '../../../stores/filter-store'
 import { usePersonStore } from '../../../stores/person-store'
@@ -40,7 +39,6 @@ import { rowKey, type ScopedRow } from '../../../utils/scoped-selection'
 import { sharedMemo } from '../../../utils/shared-memo'
 import type { UrgentDueWithinDays } from '../../../utils/urgency'
 import { screenFilterCount, screenUnhideAction } from '../../shared/filters/screen-hides'
-import { ReviewIcon } from '../../shared/icons'
 import { useTooltip } from '../../shared/use-tooltip'
 import { appTextWidth } from '../../task/text-width'
 import { ListBulkBar } from '../list/ListBulkBar'
@@ -87,15 +85,12 @@ const dotRadius = (marked: boolean, followupLate: boolean) => (marked ? 6.5 : 4.
 /** A Slipping badge's box (one digit: `SLIPPING_LISTED` is 9). */
 const BADGE_PX = 14
 
-/** A zone word's Review button and the gap before it, px (`.zoneReview`). */
-const ZONE_REVIEW_PX = 22 + 6
-
 /**
  * The box of one of the plot's own words (11px bold caps, 0.08em apart), `at`
- * its corner of a field `w` × `h`; `extra` px wider for a Review button beside it.
+ * its corner of a field `w` × `h`.
  */
-function wordRect(word: string, at: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right', w: number, h: number, top = 0, extra = 0): LabelRect {
-  const width = appTextWidth(word.toUpperCase(), LABEL_FONT_PX, 700) + word.length * LABEL_FONT_PX * 0.08 + 4 + extra
+function wordRect(word: string, at: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right', w: number, h: number, top = 0): LabelRect {
+  const width = appTextWidth(word.toUpperCase(), LABEL_FONT_PX, 700) + word.length * LABEL_FONT_PX * 0.08 + 4
   const height = LABEL_FONT_PX + 3
   const left = at.endsWith('left') ? 0 : w - width
   const y = at.startsWith('top') ? top : h - height
@@ -105,7 +100,8 @@ function wordRect(word: string, at: 'top-left' | 'top-right' | 'bottom-left' | '
 /**
  * A zone's word in its corner of the plot (or along the strip's top), with
  * how many tasks it holds: a button that opens them as a list (the task
- * dialog) while it holds any, plain words while it holds none.
+ * dialog, whose Review reviews them) while it holds any, plain words while
+ * it holds none.
  */
 function ZoneWord({ zone, text, count, className, onOpen, testId }: {
   zone: NeglectZone
@@ -128,63 +124,6 @@ function ZoneWord({ zone, text, count, className, onOpen, testId }: {
     >
       {text}
     </button>
-  )
-}
-
-/** `the 3 slipping tasks` / `the forgotten task`. */
-function zoneTasks(zone: NeglectReviewZone, count: number): string {
-  return count === 1 ? `the ${zone} task` : `the ${count} ${zone} tasks`
-}
-
-/**
- * A zone's Review: opens the popup review on the zone written as an
- * expression (`neglectZoneReviewFilter`), whatever the layout holds. Beside
- * a zone word it is a 22px icon, shown while the pointer is on the map (and
- * always on a phone); over the list it reads `Review`.
- */
-function ZoneReviewButton({ zone, count, onReview, labeled = false }: {
-  zone: NeglectReviewZone
-  count: number
-  onReview: (zone: NeglectReviewZone) => void
-  labeled?: boolean
-}) {
-  const name = `Review ${zoneTasks(zone, count)}`
-  const { triggerProps, tooltip } = useTooltip(name)
-  return (
-    <button
-      type="button"
-      className={labeled ? styles.listReview : styles.zoneReview}
-      aria-label={name}
-      data-neglect-review={zone}
-      {...triggerProps}
-      onClick={() => onReview(zone)}
-    >
-      <ReviewIcon size={labeled ? 14 : 13} />
-      {labeled && <span aria-hidden="true">Review</span>}
-      {tooltip}
-    </button>
-  )
-}
-
-/**
- * A reviewable zone's word (Slipping, Drifting, Forgotten) with its Review
- * button beside it while it holds any task, placed in its corner by
- * `className`.
- */
-function ZoneWithReview({ zone, text, count, className, onOpen, onReview, testId }: {
-  zone: NeglectReviewZone
-  text: string
-  count: number
-  className: string
-  onOpen: (zone: NeglectZone) => void
-  onReview: (zone: NeglectReviewZone) => void
-  testId?: string
-}) {
-  return (
-    <span className={`${className} ${styles.zoneGroup}`}>
-      <ZoneWord zone={zone} text={text} count={count} className={styles.groupWord ?? ''} onOpen={onOpen} testId={testId} />
-      {count > 0 && <ZoneReviewButton zone={zone} count={count} onReview={onReview} />}
-    </span>
   )
 }
 
@@ -454,16 +393,21 @@ function useNeglectMap(tab: NeglectTab): NeglectMap<PersistedTodoItem> {
 }
 
 /**
- * A zone's Review: always the popup review (never a layout's Review
- * widget), on the zone as an expression with the tab's hidden statuses left
- * out (`neglectZoneReviewFilter`).
+ * A zone's tasks as a list (the task dialog). Slipping, Drifting and
+ * Forgotten hand it the zone as an expression, with the tab's hidden
+ * statuses left out (`neglectZoneReviewFilter`), for its Review.
  */
-function useZoneReview(tab: NeglectTab): (zone: NeglectReviewZone) => void {
+function useOpenZone(tab: NeglectTab, staleAfterDays: number): (zone: NeglectZone, ids: readonly number[]) => void {
   const { hiddenStatusIds } = tab.config
-  return useCallback((zone: NeglectReviewZone) => {
-    void jumpToPopupReview(neglectZoneReviewFilter(zone, hiddenStatusIds))
-  }, [hiddenStatusIds])
+  return useCallback((zone: NeglectZone, ids: readonly number[]) => {
+    const drill = neglectZoneDrill(zone, ids, staleAfterDays)
+    const review = isReviewZone(zone) ? neglectZoneReviewFilter(zone, hiddenStatusIds) : undefined
+    useUIStore.getState().showTaskDialog(review ? { ...drill, review } : drill)
+  }, [hiddenStatusIds, staleAfterDays])
 }
+
+/** A zone a filter can say. */
+const isReviewZone = (zone: NeglectZone): zone is NeglectReviewZone => zone === 'slipping' || zone === 'drifting' || zone === 'forgotten'
 
 /**
  * The map's small and medium faces (D25 R). Small: the Slipping count, of
@@ -476,12 +420,12 @@ function NeglectFace({ tab, face }: { tab: NeglectTab; face: Exclude<WidgetFace,
   const map = useNeglectMap(tab)
   const staleAfterDays = useSettingsStore((s) => s.staleAfterDays)
   const [listZone, setListZone] = useListZone(map)
-  const reviewZone = useZoneReview(tab)
+  const openZone = useOpenZone(tab, staleAfterDays)
   const slipping = map.slipping.length
   if (face === 'medium') {
     return (
       <div className={`${styles.widget} ${styles.stacked} ${styles.face}`} data-neglect-face="medium" data-neglect-face-tab={tab.id}>
-        <ZoneList map={map} zone={listZone} onZone={setListZone} onReview={reviewZone} staleAfterDays={staleAfterDays} />
+        <ZoneList map={map} zone={listZone} onZone={setListZone} onOpen={openZone} />
       </div>
     )
   }
@@ -587,16 +531,16 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
   const plotted = useMemo(() => map.points.filter((p) => p.dateIn != null), [map])
   const strip = useMemo(() => map.points.filter((p) => p.dateIn == null), [map])
   const noDueCount = map.counts.noDates + map.counts.forgotten
+  const openZoneTasks = useOpenZone(tab, staleAfterDays)
   /** A zone's word pressed: its tasks as a list (the task dialog) — the strip's `No dates` every task in it. */
   const openZone = useCallback((zone: NeglectZone) => {
     const inZone = zone === 'slipping' ? map.slipping
       : map.points.filter((p) => (zone === 'noDates' ? p.dateIn == null : p.zone === zone))
         // Soonest due first (the latest of the late ones on top), then the longest untouched.
         .sort((a, b) => (a.dateIn ?? 0) - (b.dateIn ?? 0) || b.untouched - a.untouched)
-    useUIStore.getState().showTaskDialog(neglectZoneDrill(zone, inZone.map((p) => p.todo.id), staleAfterDays))
-  }, [map, staleAfterDays])
+    openZoneTasks(zone, inZone.map((p) => p.todo.id))
+  }, [map, openZoneTasks])
   const zoneText = (zone: NeglectZone) => `${ZONE_NAMES[zone]} ${map.counts[zone]}`
-  const reviewZone = useZoneReview(tab)
 
   // The names that fit beside their dots (`placeNeglectLabels`): the Slipping tasks first, in their list's
   // order, then the flagged ones, then the rest — on the plot and on the strip, each in its own field.
@@ -618,15 +562,13 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
     const { width: sw, height: sh } = stripSize
     const noDueCount = map.counts.noDates + map.counts.forgotten
     const word = (zone: NeglectZone) => `${ZONE_NAMES[zone]} ${map.counts[zone]}`
-    // A reviewable zone's word has its Review button beside it while it holds any task.
-    const review = (zone: NeglectReviewZone) => (map.counts[zone] > 0 ? ZONE_REVIEW_PX : 0)
     return {
       plotLabels: placeNeglectLabels(dotsOf(plotted, fw, fh, false), fieldSize, [
-        wordRect(word('inHand'), 'top-left', fw, fh), wordRect(word('slipping'), 'top-right', fw, fh, 0, review('slipping')),
-        wordRect(word('later'), 'bottom-left', fw, fh), wordRect(word('drifting'), 'bottom-right', fw, fh, 0, review('drifting')),
+        wordRect(word('inHand'), 'top-left', fw, fh), wordRect(word('slipping'), 'top-right', fw, fh),
+        wordRect(word('later'), 'bottom-left', fw, fh), wordRect(word('drifting'), 'bottom-right', fw, fh),
       ]),
       stripLabels: placeNeglectLabels(dotsOf(strip, sw, sh, true), stripSize, [
-        wordRect(`No dates · ${noDueCount}`, 'top-left', sw, sh, 3), wordRect(`Forgotten · ${map.counts.forgotten}`, 'top-right', sw, sh, 3, review('forgotten')),
+        wordRect(`No dates · ${noDueCount}`, 'top-left', sw, sh, 3), wordRect(`Forgotten · ${map.counts.forgotten}`, 'top-right', sw, sh, 3),
       ]),
     }
   }, [map, plotted, strip, badges, today, fieldSize, stripSize])
@@ -675,10 +617,10 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
               <div className={styles.soonLine} style={{ top: `${nearEdge}%` }} aria-hidden="true" data-testid="neglect-soon-line" />
             )}
             {staleLine && <div className={styles.untouchedLine} style={{ left: `${threshold}%` }} aria-hidden="true" />}
-            <ZoneWithReview zone="slipping" text={zoneText('slipping')} count={map.counts.slipping} className={`${styles.corner} ${styles.cornerSlipping}`} onOpen={openZone} onReview={reviewZone} />
+            <ZoneWord zone="slipping" text={zoneText('slipping')} count={map.counts.slipping} className={`${styles.corner} ${styles.cornerSlipping}`} onOpen={openZone} />
             <ZoneWord zone="inHand" text={zoneText('inHand')} count={map.counts.inHand} className={`${styles.corner} ${styles.cornerInHand}`} onOpen={openZone} />
             <ZoneWord zone="later" text={zoneText('later')} count={map.counts.later} className={`${styles.corner} ${styles.cornerLater}`} onOpen={openZone} />
-            <ZoneWithReview zone="drifting" text={zoneText('drifting')} count={map.counts.drifting} className={`${styles.corner} ${styles.cornerDrifting}`} onOpen={openZone} onReview={reviewZone} />
+            <ZoneWord zone="drifting" text={zoneText('drifting')} count={map.counts.drifting} className={`${styles.corner} ${styles.cornerDrifting}`} onOpen={openZone} />
             {plotted.map(dotFor)}
             {plotted.map((p) => {
               const label = plotLabels.get(p.todo.id)
@@ -695,7 +637,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
           <div ref={stripRef} className={styles.stripField}>
             {staleLine && <div className={styles.forgottenPart} style={{ left: `${forgottenStart}%` }} aria-hidden="true" />}
             <ZoneWord zone="noDates" text={`No dates · ${noDueCount}`} count={noDueCount} className={styles.stripLabel ?? ''} onOpen={openZone} />
-            <ZoneWithReview zone="forgotten" text={`Forgotten · ${map.counts.forgotten}`} count={map.counts.forgotten} className={styles.forgottenLabel ?? ''} onOpen={openZone} onReview={reviewZone} testId="neglect-forgotten" />
+            <ZoneWord zone="forgotten" text={`Forgotten · ${map.counts.forgotten}`} count={map.counts.forgotten} className={styles.forgottenLabel ?? ''} onOpen={openZone} testId="neglect-forgotten" />
             {strip.map(dotFor)}
             {strip.map((p) => {
               const label = stripLabels.get(p.todo.id)
@@ -720,8 +662,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
           map={map}
           zone={listZone}
           onZone={setListZone}
-          onReview={reviewZone}
-          staleAfterDays={staleAfterDays}
+          onOpen={openZoneTasks}
           selectedIds={inScope ? selectedIds : undefined}
         />
       )}
@@ -747,27 +688,25 @@ function useListZone(map: NeglectMap<PersistedTodoItem>): [ListZone, (zone: List
 }
 
 /**
- * The map's list: a `Slipping N | Forgotten N` switch over it with the
- * shown zone's Review at its end (while it holds any task), then the
+ * The map's list: a `Slipping N | Forgotten N` switch over it, then the
  * shown zone's first `SLIPPING_LISTED` tasks (each opens its task) — the
  * Slipping ones numbered as their dots are badged, the Forgotten ones with
- * a yellow dot —, the rest in the task dialog. The full map's own list, and
- * its medium face (D25 R) alone.
+ * a yellow dot —, and `Show all N`: the zone's tasks in the task dialog,
+ * whose Review reviews them. The full map's own list, and its medium face
+ * (D25 R) alone.
  */
-function ZoneList({ map, zone, onZone, onReview, staleAfterDays, selectedIds }: {
+function ZoneList({ map, zone, onZone, onOpen, selectedIds }: {
   map: NeglectMap<PersistedTodoItem>
   zone: ListZone
   onZone: (zone: ListZone) => void
-  onReview: (zone: NeglectReviewZone) => void
-  /** Settings' Stale after (the task dialog's description). */
-  staleAfterDays: number
+  /** The zone's tasks as a list (the task dialog). */
+  onOpen: (zone: ListZone, ids: readonly number[]) => void
   /** The widget's selection, while it owns it (the full map's). */
   selectedIds?: ReadonlySet<number>
 }) {
   const openEditPopup = useUIStore((s) => s.openEditPopup)
   const points = map[zone]
   const listed = points.slice(0, SLIPPING_LISTED)
-  const showMore = points.length > listed.length
   const segment = (z: ListZone) => (
     <button
       type="button"
@@ -787,7 +726,6 @@ function ZoneList({ map, zone, onZone, onReview, staleAfterDays, selectedIds }: 
           {segment('slipping')}
           {segment('forgotten')}
         </span>
-        {points.length > 0 && <ZoneReviewButton zone={zone} count={points.length} onReview={onReview} labeled />}
       </header>
       {points.length === 0 ? (
         <p className={styles.slipEmpty}>
@@ -816,15 +754,13 @@ function ZoneList({ map, zone, onZone, onReview, staleAfterDays, selectedIds }: 
           ))}
         </ol>
       )}
-      {showMore && (
+      {points.length > 0 && (
         <button
           type="button"
           className={styles.slipMore}
-          onClick={() => useUIStore.getState().showTaskDialog(
-            neglectZoneDrill(zone, points.map((p) => p.todo.id), staleAfterDays),
-          )}
+          onClick={() => onOpen(zone, points.map((p) => p.todo.id))}
         >
-          {points.length - listed.length} more
+          Show all {points.length}
         </button>
       )}
     </section>

@@ -1,5 +1,6 @@
 import type { TodoPredicate } from '../models'
 import type { GlanceGlyphName } from '../utils/glance-glyphs'
+import type { ReviewFilter } from './list-widget-store'
 
 /**
  * What the task dialog shows (`ui-store.taskDialog`): a payload says what
@@ -42,6 +43,12 @@ export interface TaskDialogPayload {
   /** What is counted, in words. */
   description: string
   source: TaskDialogSource
-  /** A person's tasks: the person whose tasks they are (their actions under the title). */
+  /** A person's tasks: the person whose tasks they are (their Review sends `@Name`). */
   personId?: number
+  /**
+   * The filter that says what is listed, where the opener has one (a
+   * Breakdown row, a Neglect zone): the dialog's Review sends it rather than
+   * the tasks as given.
+   */
+  review?: ReviewFilter
 }

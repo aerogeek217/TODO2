@@ -25,16 +25,15 @@ Stale after's line, its mark, the shaded Slipping corner and the strip's Forgott
 
 ### Review these
 
-Slipping, Drifting and Forgotten each have a **Review** button while they hold a task: a 22px icon beside the zone's word, shown while the pointer is on the map (always on a phone), and a `Review` button at the end of the list's header for the zone it shows. Named `Review the 4 slipping tasks`.
+A zone is reviewed from its list: its word, or the list's `Show all N`, opens its tasks in the task dialog, whose **Review these N tasks** opens the popup review, even when the layout has a Review widget, which keeps what it was reviewing. There is no Review button on the map.
 
-- **It always opens the popup review** (`services/review-jump.jumpToPopupReview` → `widget-popup.openReviewPopup`), even when the layout has a Review widget, which keeps what it was reviewing.
-- **The filter is the zone as an expression** in the words that read Settings (`services/review.neglectZoneReviewFilter`), so the Review field shows it:
+- **Slipping, Drifting and Forgotten hand their list the zone as an expression** (`TaskDialogPayload.review`, `NeglectMapWidget`'s `useOpenZone`) in the words that read Settings (`services/review.neglectZoneReviewFilter`), so the Review field shows it:
   - Slipping: `(due soon or followup soon) and stale`;
   - Drifting: `(due any or followup any) and not due soon and not followup soon and stale`;
   - Forgotten: `no due and no followup and planned none and stale`.
 - Each hidden status that still exists adds `and not !Status`.
 - **The counts match the review.** The map and the review's live queue both start from the screen-filtered tasks (`useStatsBase().shown`), so the screen filter is in both alike. The review keeps its own sort.
-- The zone's word still opens its tasks in the task dialog.
+- In hand, Later and No dates hand none: their list's Review takes the open tasks it lists.
 
 ### The list
 
@@ -43,7 +42,7 @@ Slipping, Drifting and Forgotten each have a **Review** button while they hold a
 - **A switch over it, `Slipping N | Forgotten N`, picks the zone it lists.** The picked side has a tint and its word its zone's color. Until one is picked, it shows Slipping, or Forgotten while nothing is slipping and something is forgotten. The pick is never saved.
 - Slipping lists latest first, then the longest untouched, numbered as its dots are badged. Forgotten lists the longest untouched first, each row with a yellow dot, and the plot's dots carry no numbers.
 - A row reads the date that placed it and the days untouched (`no dates · 63d untouched`). It opens the editor.
-- Past nine rows, `N more` opens the zone's tasks in the task dialog. The small face keeps the Slipping count.
+- Under the rows, `Show all N` opens every task of the zone in the task dialog, whatever its count. The small face keeps the Slipping count.
 
 ### Dots
 

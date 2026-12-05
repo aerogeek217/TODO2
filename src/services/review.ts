@@ -4,6 +4,7 @@ import { currentScreenFilter } from '../stores/screen-filter'
 import { listAsShownNow } from '../stores/list-draft-store'
 import { useListWidgetStore, type ReviewFilter, type ShownListSection } from '../stores/list-widget-store'
 import { useStatusStore } from '../stores/status-store'
+import type { TaskDialogPayload } from '../stores/task-dialog-payload'
 import { useTodoStore } from '../stores/todo-store'
 import { admitsCompleted, criteriaToPredicate, predicateToCriteria } from '../utils/filter-criteria'
 import { normalizeExpression, wholeExpression } from '../utils/filter-expression'
@@ -122,9 +123,38 @@ export function screenReviewFilter(): ReviewFilter {
   return reviewFilterOf(wholeExpression(criteriaToPredicate(currentScreenFilter())))
 }
 
+// ── The task dialog ─────────────────────────────────────────────────────────
+
+/** A review of exactly `ids` (open ones), named `name` (the task dialog's title): no filter says what it lists. */
+export function givenTasksReviewFilter(ids: readonly number[], name: string): ReviewFilter {
+  return { ...reviewFilterOf(null), tasks: { ids: [...ids], name } }
+}
+
+/** What the Review field and the small face say for a review of given tasks: `Tasks from “Late · Tue”`. */
+export function givenTasksWords(name: string): string {
+  return `Tasks from “${name}”`
+}
+
+/**
+ * The task dialog's Review these N tasks: the opener's own filter where it
+ * handed one (`payload.review`: a Breakdown row, a Neglect zone), the screen
+ * filter's tasks as the screen filter, a person's as `@Name`, a tag's (any
+ * other predicate) as that filter, and given tasks — a Number, a week load
+ * day, a cluster, the often delayed tasks — as exactly the open tasks it
+ * lists (`listed`).
+ */
+export function taskDialogReviewFilter(payload: TaskDialogPayload, listed: readonly number[]): ReviewFilter {
+  const { source } = payload
+  if (payload.review) return payload.review
+  if (source.kind === 'screen') return screenReviewFilter()
+  if (payload.personId != null) return personReviewFilter({ id: payload.personId })
+  if (source.kind === 'predicate') return reviewFilterOf(wholeExpression(source.predicate))
+  return givenTasksReviewFilter(listed, payload.title)
+}
+
 // ── A Neglect map zone ──────────────────────────────────────────────────────
 
-/** The Neglect map zones with a Review button. */
+/** The Neglect map zones a filter says (handed to their lists for the lists' Review). */
 export type NeglectReviewZone = 'slipping' | 'drifting' | 'forgotten'
 
 const STALE: FilterExpr = { kind: 'stale' }
@@ -185,8 +215,8 @@ export function oftenDelayedReviewFilter(): ReviewFilter {
 /**
  * The sweeps the Review field's browse list starts with, in order, each a
  * whole filter the field shows as its expression; the field lists only
- * those with tasks. Forgotten is the Neglect map's zone as its Review
- * button sends it; it and Often delayed follow Settings (Stale after, the
+ * those with tasks. Forgotten is the Neglect map's zone as its list's
+ * Review sends it; it and Often delayed follow Settings (Stale after, the
  * due-soon range, Often delayed after) as they change:
  * - Forgotten: `no due and no followup and planned none and stale`;
  * - Needs attention: `due soon or followup <= today`;
@@ -335,19 +365,19 @@ export function breakdownRowTerm(row: Pick<BreakdownRow, 'entity' | 'excludes'>,
  * Whether a Breakdown's rows can be reviewed: not while its filter lets
  * completed tasks through (Show completed, a Completed range — "completed
  * this week by person"). Its rows then count tasks a review, which takes
- * open tasks only, would not show; its Review buttons open those tasks in
- * the task dialog instead.
+ * open tasks only, would not show, so no filter is handed: their lists
+ * review the open tasks they list.
  */
 export function breakdownReviews(config: Pick<BreakdownConfig, 'filter'>): boolean {
   return !admitsCompleted(predicateToCriteria(config.filter))
 }
 
 /**
- * A Breakdown row's review (its Review button): the Breakdown's own filter
- * AND the row; with `column` (a count column's count), AND that column's
- * filter too. Null when the row can't be said as a filter, or the Breakdown counts completed
- * tasks (`breakdownReviews`) — the caller then opens the task dialog
- * instead.
+ * A Breakdown row's review, handed to its list for the list's Review: the
+ * Breakdown's own filter AND the row; with `column` (a count column's
+ * count), AND that column's filter too. Null when the row can't be said as
+ * a filter, or the Breakdown counts completed tasks (`breakdownReviews`) —
+ * the list then reviews the open tasks it lists.
  */
 export function breakdownReviewFilter(
   config: Pick<BreakdownConfig, 'filter' | 'splitBy'>,

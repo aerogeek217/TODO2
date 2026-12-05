@@ -83,18 +83,25 @@ test.describe('clearing the next follow-up in the popover', () => {
     await expect.poll(() => has(page, 'Later')).toEqual({ next: false, last: false })
   })
 
-  test('the text deleted by hand: the help line says ⏎ clears; ⏎ then ⏎ on Mark followed up leaves no date', async ({ page }) => {
+  test('the text deleted by hand: the help line says ⏎ clears; ⏎ clears and closes — from the row’s date or the menu', async ({ page }) => {
     await row(page, 'Later').getByRole('button', { name: /^Follow-up:/ }).click()
     await field(page).click()
     await page.keyboard.press('Delete')
     await expect(popover(page).getByText('No next follow-up · ⏎ to clear')).toBeVisible()
     await page.keyboard.press('Enter')
+    await expect(popover(page)).toBeHidden()
     await expect.poll(() => has(page, 'Later')).toEqual({ next: false, last: false })
-    await expect(field(page)).toHaveValue('')
-    await expect(followedUp(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => has(page, 'Later')).toEqual({ next: true, last: false })
+
+    await row(page, 'Later').locator('span[data-task-title="Later"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: /^Follow-up/ }).click()
+    await page.getByRole('menuitem', { name: 'Pick a date or interval…' }).click()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press('Delete')
     await page.keyboard.press('Enter')
-    await expect.poll(() => has(page, 'Later')).toEqual({ next: false, last: true })
-    await expect(field(page)).toHaveValue('')
+    await expect(popover(page)).toBeHidden()
+    await expect.poll(() => has(page, 'Later')).toEqual({ next: false, last: false })
   })
 
   test('Undo after × brings the date back', async ({ page }) => {

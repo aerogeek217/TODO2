@@ -353,7 +353,7 @@ test.describe('the review card', () => {
 test.describe('the person task dialog', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('Review alone under the title (no check-ins); Review closes the dialog and opens the popup review with @<name>', async ({ page }) => {
+  test('Review in the footer (no check-ins); Review closes the dialog and opens the popup review with @<name>', async ({ page }) => {
     await seedWorkspace(page, SEED)
     await wsListWidget(page, TAB).waitFor({ state: 'visible' })
     const avatar = taskRowByTitle(page, 'Vendor contract renewal').locator('[data-person-avatar="Aisha"]')
@@ -361,12 +361,12 @@ test.describe('the person task dialog', () => {
     await page.getByRole('menuitem', { name: 'Show tasks' }).click()
     const dialog = page.locator('[data-task-dialog]')
     await expect(dialog).toBeVisible()
-    const actions = dialog.getByRole('group', { name: 'Actions for Aisha' })
-    await expect(actions.getByRole('button')).toHaveText(['Review'])
+    const review = dialog.getByRole('button', { name: /^Review (these \d+ tasks|this task)$/ })
+    await expect(review).toBeVisible()
     await expect(dialog.getByRole('button', { name: /Check-in|Paste reply/ })).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: 'Close Esc' })).toBeVisible()
 
-    await actions.getByRole('button', { name: 'Review with Aisha' }).click()
+    await review.click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('widget-popup')).toBeVisible()
     await expect(reviewField(page, 'review-popup')).toHaveValue('@Aisha')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { DndContext } from '@dnd-kit/core'
 import { CellControlsContext, type CellControlsValue } from '../../../components/workspace/cell-controls'
 import type { MenuItemEntry } from '../../../components/shared/MenuPopover'
@@ -7,14 +7,11 @@ import { usePlannerMenuEntries } from '../../../components/workspace/planner/pla
 import { PlannerWidget } from '../../../components/workspace/planner/PlannerWidget'
 import { WeekLoadMeter } from '../../../components/workspace/planner/WeekLoadMeter'
 import { WeekLoadHost } from '../../../components/workspace/planner/WeekLoadPopover'
-import { oftenDelayedReviewName, oftenDelayedWords } from '../../../components/workspace/planner/week-load-words'
+import { oftenDelayedShowName, oftenDelayedWords } from '../../../components/workspace/planner/week-load-words'
 import { useWeekLoad } from '../../../hooks/use-week-load'
 import { WidgetFaceContext } from '../../../hooks/use-widget-face'
 import type { PersistedTodoItem, TodoEvent, TodoEventType } from '../../../models'
-import { REVIEW_POPUP_TAB_ID } from '../../../models/review'
 import type { PlannerTab } from '../../../models/workspace-layout'
-import { oftenDelayedReviewFilter } from '../../../services/review'
-import { useListWidgetStore } from '../../../stores/list-widget-store'
 import { useOftenDelayedStore } from '../../../stores/often-delayed-store'
 import { usePlannerStore } from '../../../stores/planner-store'
 import type { TaskDialogPayload } from '../../../stores/task-dialog-payload'
@@ -278,11 +275,11 @@ describe('the popover', () => {
 })
 
 describe('the often delayed words', () => {
-  it('count the tasks, then the reach of the week load; the Review’s name says how many', () => {
+  it('count the tasks, then the reach of the week load; the line’s name says how many', () => {
     expect(oftenDelayedWords(5)).toEqual({ count: '5 tasks', words: 'often delayed', reach: '· last 8 weeks' })
     expect(oftenDelayedWords(1)).toEqual({ count: '1 task', words: 'often delayed', reach: '· last 8 weeks' })
-    expect(oftenDelayedReviewName(5)).toBe('Review the 5 often delayed tasks')
-    expect(oftenDelayedReviewName(1)).toBe('Review the often delayed task')
+    expect(oftenDelayedShowName(5)).toBe('Show the 5 often delayed tasks')
+    expect(oftenDelayedShowName(1)).toBe('Show the often delayed task')
   })
 })
 
@@ -297,7 +294,7 @@ describe('the often delayed line', () => {
     act(() => { useOftenDelayedStore.getState().publish(new Map(ids.map((id) => [id, { count: 3, since }]))) })
   }
 
-  it('under the line of words and before the notes: every often delayed task, `· last 8 weeks`, and a Review', () => {
+  it('under the line of words and before the notes: every often delayed task, `· last 8 weeks`, as one button', () => {
     delayed([3, 5, 6, 7, 8])
     open()
     expect(line()).toHaveTextContent('5 tasks often delayed · last 8 weeks')
@@ -306,18 +303,19 @@ describe('the often delayed line', () => {
     const note = within(popover()).getByTestId('week-load-note')
     expect(words.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(line()!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const review = within(line()!).getByRole('button', { name: 'Review the 5 often delayed tasks' })
-    expect(review).toHaveTextContent('Review')
-    // The last control: Tab from the last part of the chart reaches it.
+    const show = within(line()!).getByRole('button', { name: 'Show the 5 often delayed tasks' })
+    expect(show).toHaveTextContent('5 tasks often delayed · last 8 weeks')
+    // No Review beside it: the line is its only control, and the popover's last (Tab from the chart reaches it).
+    expect(within(line()!).getAllByRole('button')).toEqual([show])
     const controls = [...popover().querySelectorAll('button')]
-    expect(controls.at(-1)).toBe(review)
+    expect(controls.at(-1)).toBe(show)
   })
 
   it('reads `1 task` for one, and is the same on every week stepped to', () => {
     delayed([3])
     open()
     expect(line()).toHaveTextContent('1 task often delayed · last 8 weeks')
-    expect(within(line()!).getByRole('button', { name: 'Review the often delayed task' })).toBeInTheDocument()
+    expect(within(line()!).getByRole('button', { name: 'Show the often delayed task' })).toBeInTheDocument()
     step('Previous week', 3)
     expect(line()).toHaveTextContent('1 task often delayed · last 8 weeks')
     step('Next week', 6)
@@ -336,12 +334,17 @@ describe('the often delayed line', () => {
     expect(line()).toHaveTextContent('2 tasks often delayed')
   })
 
-  it('its Review closes the popover and opens the review of the often delayed tasks (the popup review, the layout having no Review widget)', async () => {
+  it('a click closes the popover and opens every often delayed task in the task dialog', () => {
     delayed([3, 5])
     open()
-    fireEvent.click(within(line()!).getByRole('button', { name: 'Review the 2 often delayed tasks' }))
+    fireEvent.click(within(line()!).getByRole('button', { name: 'Show the 2 often delayed tasks' }))
     expect(screen.queryByRole('dialog', { name: 'Week load' })).toBeNull()
-    await waitFor(() => expect(useListWidgetStore.getState().reviewFilters[REVIEW_POPUP_TAB_ID]).toEqual(oftenDelayedReviewFilter()))
+    expect(useUIStore.getState().taskDialog).toEqual({
+      title: 'Often delayed',
+      glyph: 'overdue',
+      description: 'Open tasks delayed 3 times or more since last done on time, in the last 8 weeks.',
+      source: { kind: 'todos', todoIds: [3, 5] },
+    })
   })
 })
 
