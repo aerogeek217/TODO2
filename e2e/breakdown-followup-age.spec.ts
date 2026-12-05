@@ -7,7 +7,8 @@ import { expectLayoutStep, seedWorkspace, wsRow, type WorkspaceSeed } from './fi
  * right after the column's count, muted, in the follow-up color past its
  * threshold; the heading's `age` toggle sorts by it (saved at once, kept
  * across a reload); its tooltip names the oldest open task and the median;
- * a click reviews the row's tasks; Edit breakdown turns it off.
+ * a click lists the row's tasks, the list's Review reviewing them; Edit
+ * breakdown turns it off.
  */
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -92,12 +93,13 @@ test('the age toggle sorts oldest first, then reversed, then back; saved at once
   await expect.poll(() => rowNames(page)).toEqual(before)
 })
 
-test('its tooltip names the oldest open task and the median; a click reviews the row’s tasks', async ({ page }) => {
+test('its tooltip names the oldest open task and the median; a click lists the row’s tasks, and Review reviews them', async ({ page }) => {
   await seedWorkspace(page, SEED)
   await age(page, 'Marcus Chen').hover()
   await expect(page.getByRole('tooltip')).toHaveText('Oldest: “Vendor contract renewal” · 23 days since followed up · median 9 days')
   await age(page, 'Marcus Chen').click()
-  // No Review widget on this layout: the popup review, with Marcus's three open tasks.
+  // The task dialog lists Marcus's three open tasks; its Review opens the popup review.
+  await page.getByRole('dialog').getByRole('button', { name: 'Review these 3 tasks' }).click()
   const queue = page.locator('[data-review-widget="review-popup"] [data-review-row]')
   await expect(page.locator('[data-review-widget="review-popup"]').getByRole('textbox', { name: 'Review filter' })).toHaveValue('@"Marcus Chen"')
   await expect(queue).toHaveCount(3)
