@@ -63,7 +63,7 @@ The focus goes to **Done** as the mode opens, and back where it was on leaving. 
 **Cancel** (`cancelEdit`) asks nothing: `saved`, the stored layout, comes back. With changes, the snackbar offers `Layout changes discarded · Restore`: the session, the draft and its undo steps back, the mode open again. Restore works while the layout is still open and structurally as it was.
 
 - The lists made in the session (`createListAndTab` records them through `noteEditList`) are deleted only once that offer is gone without Restore: timed out, dismissed or replaced (the `undo-store` notice's `onEnd`).
-- Till then `discardedLists` holds them, and no list chooser offers them (Copy from…, a Number's Follow a list) — nor, in the mode, a list it made and then undid, which the draft doesn't show. Both are `workspace-store.listsHeldByEdit(state)`, read through `hooks/use-held-lists`.
+- Till then `discardedLists` holds them, and no list chooser offers them (Copy from…, a Number's Follow a list) — nor, in the mode, a list it made that the draft no longer shows (a list tab's, or one a Number follows: `layoutListRefs`). Both are `workspace-store.listsHeldByEdit(state)`, read through `hooks/use-held-lists`.
 
 **Leaving the layout.** The mode is a layout-wide editor in `editor-leave`, asked only by `leaveLayout` ([Popovers and editors](popovers-and-editors.md)), so a cell's split, merge or close inside the mode never questions it. `load`, `createLayout`, `duplicateLayout` and `delete` go through `editor-leave.leaveLayout`.
 

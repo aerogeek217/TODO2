@@ -219,7 +219,8 @@ export function layoutEditChanged(s: Pick<WorkspaceState, 'editing' | 'working' 
 /**
  * The lists the layout edit mode made that nothing shows and that are
  * waiting to be deleted: in the mode, those its draft no longer shows (made,
- * then undone); after Cancel, every list it made while the Restore offer
+ * then undone or removed — a list one of its Numbers follows is shown,
+ * `layoutListRefs`); after Cancel, every list it made while the Restore offer
  * holds them (`discardedLists`). No list chooser offers them (Copy from…,
  * a Number's Follow a list).
  */

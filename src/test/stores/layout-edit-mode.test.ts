@@ -318,6 +318,21 @@ describe('Cancel', () => {
     expect(await storedListIds()).not.toContain(list)
   })
 
+  it('a list the session made that only a Number of a Numbers widget follows is shown, so offered; held once that Number goes', async () => {
+    const [id] = await seed(twoColumns())
+    await ws().enterEdit()
+    const list = await addListInMode(id!, 'ka')
+    ws().patchNumberItem('b1', { show: 'list', list: { listDefinitionId: list } })
+    // The list widget removed: the Number still follows the list.
+    const listTab = ws().working!.cells.find((c) => c.id === 'ka')!.tabs.find((t) => t.kind === 'lens')!
+    ws().removeWidget(listTab.id)
+    expect(layoutListRefs(ws().working!).has(list)).toBe(true)
+    expect(listsHeldByEdit(ws())).toEqual([])
+    // The Number removed from its widget too: nothing shows the list.
+    ws().removeWidget('b1')
+    expect(listsHeldByEdit(ws())).toEqual([list])
+  })
+
   it('Restore keeps the lists the session made', async () => {
     const [id] = await seed(twoColumns())
     await ws().enterEdit()

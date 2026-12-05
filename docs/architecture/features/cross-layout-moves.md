@@ -89,4 +89,5 @@ It is one undo step, `Moved “Errands” to “Second”` / `Copied …`, that 
 
 - Notes carry nothing (one global note).
 - A Review widget's temporary filter stays behind.
-- Every other config and view state goes with the tab; a tab id the target already uses is renewed.
+- Every other config and view state goes with the tab; a tab id the target already uses is renewed, and so is a Number's.
+- A Numbers widget's Numbers that follow a list carry that list, as a list tab carries its own (`layoutListRefs`); one Number moved or copied alone carries only its own.
