@@ -1,13 +1,15 @@
-import { useEffect, useId, useMemo, useState, type RefObject } from 'react'
+import { useEffect, useId, useState, type RefObject } from 'react'
 import { WidgetEditorHost } from './WidgetEditorHost'
 import { createPortal } from 'react-dom'
 import {
   NUMBER_NAME_MAX,
+  numberEntryOf,
   type NumberCompare,
   type NumberConfig,
+  type NumberEntry,
 } from '../../../models/glance-widgets'
-import type { NumbersTab } from '../../../models/workspace-layout'
-import { isNumberViewTab, numberTabOf, type NumberTab } from '../../../utils/number-views'
+import type { LayoutBody } from '../../../models/workspace-layout'
+import { findNumberItem } from '../../../utils/workspace-layout-queries'
 import { usePopoverAnchor } from '../../../hooks/use-popover-anchor'
 import { useLatestRef } from '../../../hooks/use-latest-ref'
 import { useUIStore } from '../../../stores/ui-store'
@@ -79,7 +81,7 @@ function NumberColorField({ name, legend, value, onChange, autoLabel, hint }: {
 }
 
 interface NumberEditorProps {
-  tab: NumberTab
+  tab: NumberEntry
   /** The Number it sits beside. */
   anchorRef: RefObject<HTMLElement | null>
   onClose: () => void
@@ -92,13 +94,13 @@ interface NumberEditorProps {
 export function NumberEditorHost() {
   const tabId = useUIStore((s) => s.numberEditorTabId)
   const close = useUIStore((s) => s.closeNumberEditor)
-  return <WidgetEditorHost tabId={tabId} isKind={isNumberViewTab} anchor="data-number-body" close={close} Editor={NumberViewEditor} />
+  return <WidgetEditorHost tabId={tabId} find={findNumber} anchor="data-number-body" close={close} Editor={NumberEditor} />
 }
 
-/** TEMPORARY (`utils/number-views`): the editor of the Number a view stands for. */
-function NumberViewEditor({ tab, ...props }: Omit<NumberEditorProps, 'tab'> & { tab: NumbersTab }) {
-  const number = useMemo(() => numberTabOf(tab), [tab])
-  return number ? <NumberEditor tab={number} {...props} /> : null
+/** The Number `id` of the open layout, as its editor reads it (the same object while its item is unchanged). */
+function findNumber(layout: LayoutBody, id: string): NumberEntry | undefined {
+  const item = findNumberItem(layout, id)?.item
+  return item ? numberEntryOf(item) : undefined
 }
 
 /**

@@ -5,7 +5,7 @@ import { CLEARED_ON_REPLACE, reviewFilterKey, useListWidgetStore, type ReviewFil
 import { reviewWidgetSession } from '../../stores/review-session'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { createTab, type PersistedWorkspaceLayout } from '../../models/workspace-layout'
-import { single } from '../helpers/layout-builders'
+import { numberItem, numbersTab, single } from '../helpers/layout-builders'
 
 const AT = new Date('2026-10-01T09:00:00.000Z')
 
@@ -31,6 +31,22 @@ describe('list widget state of closed tabs', () => {
 
     useListWidgetStore.getState().toggleGroup('open-tab', 'today')
     expect(useListWidgetStore.getState().collapsed).toEqual({ 'other-layout-tab': ['b'], 'open-tab': ['today'] })
+  })
+
+  it('a Number that follows a list keeps its picks (under its own id) while it is in a Numbers widget, and loses them once it is gone', () => {
+    const numbers = numbersTab('w', [numberItem('a'), numberItem('follow', 'open', { show: 'list', list: { listDefinitionId: 1 } })])
+    const open: PersistedWorkspaceLayout = { id: 1, sortOrder: 0, name: 'L1', createdAt: AT, modifiedAt: AT, ...single({ id: 'k', tabs: [numbers] }) }
+    useWorkspaceStore.setState({ layouts: [open], working: open, saved: open })
+    useListWidgetStore.getState().setPicks('follow', [7])
+    useListWidgetStore.getState().setPicks('gone-tab', [8])
+    expect(useListWidgetStore.getState().picks).toEqual({ follow: [7], 'gone-tab': [8] })
+    // Another write prunes: the followed list's pick stays, the gone tab's goes.
+    useListWidgetStore.getState().setPicks('a', [9])
+    expect(useListWidgetStore.getState().picks).toEqual({ follow: [7], a: [9] })
+    // Moved out to a widget of its own, still in the layout: kept.
+    useWorkspaceStore.getState().moveNumberOut('follow')
+    useListWidgetStore.getState().setPicks('a', [10])
+    expect(useListWidgetStore.getState().picks).toEqual({ follow: [7], a: [10] })
   })
 
   it('setCollapsed collapses exactly the given groups of a tab; an empty list expands them all (the row goes)', () => {

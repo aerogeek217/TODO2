@@ -1,4 +1,5 @@
-import type { LayoutBody, LayoutCell, LayoutTab } from '../models/workspace-layout'
+import type { NumberItem } from '../models/glance-widgets'
+import type { LayoutBody, LayoutCell, LayoutTab, NumbersTab } from '../models/workspace-layout'
 
 /**
  * Where things are in a layout's body (its table: tracks and cells): a
@@ -34,6 +35,46 @@ export function panelOfTab(layout: LayoutBody, tabId: string): LayoutCell | unde
 export function getTab(layout: LayoutBody, tabId: string): LayoutTab | undefined {
   const loc = findTab(layout, tabId)
   return loc ? layout.cells[loc.cellIdx]?.tabs[loc.tabIdx] : undefined
+}
+
+/** Where a Number is: its Numbers widget's cell, the widget and the item. */
+interface NumberLocation {
+  cell: LayoutCell
+  tab: NumbersTab
+  item: NumberItem
+}
+
+/** The Number `itemId` of whichever Numbers widget holds it, if any. */
+export function findNumberItem(layout: LayoutBody, itemId: string): NumberLocation | undefined {
+  for (const cell of layout.cells) {
+    for (const tab of cell.tabs) {
+      if (tab.kind !== 'numbers') continue
+      const item = tab.config.items.find((i) => i.id === itemId)
+      if (item) return { cell, tab, item }
+    }
+  }
+  return undefined
+}
+
+/**
+ * The Number a Name and icon… on `id` names: the Number `id` itself, or the
+ * one Number of a Numbers widget `id` (its title and icon are that Number's);
+ * none for any other tab.
+ */
+export function namedNumber(layout: LayoutBody, id: string): NumberLocation | undefined {
+  const tab = getTab(layout, id)
+  if (!tab) return findNumberItem(layout, id)
+  const only = tab.kind === 'numbers' && tab.config.items.length === 1 ? tab.config.items[0] : undefined
+  const cell = only ? panelOfTab(layout, id) : undefined
+  return only && cell && tab.kind === 'numbers' ? { cell, tab, item: only } : undefined
+}
+
+/** A finder of the tab of id `id` that `isKind` accepts (a widget editor's host's `find`). */
+export function tabFinder<T extends LayoutTab>(isKind: (tab: LayoutTab) => tab is T): (layout: LayoutBody, id: string) => T | undefined {
+  return (layout, id) => {
+    const tab = getTab(layout, id)
+    return tab && isKind(tab) ? tab : undefined
+  }
 }
 
 /** Every tab, cell by cell. */

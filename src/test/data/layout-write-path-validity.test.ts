@@ -100,12 +100,15 @@ function save<K extends WidgetKind>(tabId: string, kind: K, edit: (config: TabCo
   ws().patchTabConfig(tabId, kind, configPatch<TabConfigOf<K>>(stored, edit(stored)))
 }
 
-/** A Number editor's Save: the keys of `edited` that differ from the stored Number, as one patch of it. */
-function saveNumber(numberId: string, edit: (config: NumberConfig) => NumberConfig): void {
-  const item = layoutTabs(working()).flatMap((t) => (t.kind === 'numbers' ? t.config.items : [])).find((n) => n.id === numberId)
-  if (!item) throw new Error(`no Number ${numberId}`)
+/** A Number editor's Save (`id`: a Numbers widget's, for its first Number): the keys of `edited` that differ from the stored Number, as one patch of it. */
+function saveNumber(id: string, edit: (config: NumberConfig) => NumberConfig): void {
+  const widget = layoutTabs(working()).find((t) => t.id === id)
+  const item = widget?.kind === 'numbers'
+    ? widget.config.items[0]
+    : layoutTabs(working()).flatMap((t) => (t.kind === 'numbers' ? t.config.items : [])).find((n) => n.id === id)
+  if (!item) throw new Error(`no Number ${id}`)
   const stored = numberConfigOfItem(item)
-  ws().patchNumberItem(numberId, configPatch<NumberConfig>(stored, edit(stored)))
+  ws().patchNumberItem(item.id, configPatch<NumberConfig>(stored, edit(stored)))
 }
 
 /** `config` without `keys` (an editor dropping a setting: the patch then holds the key as `undefined`). */

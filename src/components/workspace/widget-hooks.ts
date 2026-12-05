@@ -15,7 +15,7 @@ import { useWorkspaceStore } from '../../stores/workspace-store'
 import { uniqueListName } from '../../utils/list-copy'
 import { registerModuleReset } from '../../utils/module-reset'
 import { panelOfTab } from '../../utils/workspace-layout-queries'
-import { numberTabOf, numberViews } from '../../utils/number-views'
+import { numberEntryOf } from '../../models/glance-widgets'
 import { type LayoutDropTarget } from '../../utils/workspace-layout-ops'
 import { afterLeavingEditors } from '../../stores/editor-leave'
 
@@ -105,12 +105,13 @@ export function openBeside(tabId: string, open: () => void): void {
 }
 
 /**
- * Opens a Number's editor (Edit number…, D26 P5): the tab shown as Edit list
- * shows its list's (`showTab`), then the popover beside the Number.
+ * Opens a Number's editor (Edit number…, D26 P5; `itemId` the Number's own
+ * id): its widget shown as Edit list shows its list's (`showTab`), then the
+ * popover beside the Number.
  */
-export function openNumberEditor(tabId: string): void {
-  if (useUIStore.getState().numberEditorTabId === tabId) return
-  openBeside(tabId, () => useUIStore.getState().openNumberEditor(tabId))
+export function openNumberEditor(itemId: string): void {
+  if (useUIStore.getState().numberEditorTabId === itemId) return
+  openBeside(itemId, () => useUIStore.getState().openNumberEditor(itemId))
 }
 
 /** `base` as a list name layout `layoutId` doesn't use yet: `base`, `base 2`, … */
@@ -253,24 +254,27 @@ export function addWidgetAt(kind: WidgetKind, target: LayoutDropTarget, listDefi
 /**
  * The palette's Open Widget Larger: the active widget of the cell last used
  * (as Add Widget › picks it, `paletteTargetCell`) in the widget popup, where
- * it offers that at the face its cell shows (`tabOpensLarger`); a Number that
+ * it offers that at the face its cell shows (`tabOpensLarger`) — a Numbers
+ * widget its first Number, at the face that Number shows; a Number that
  * follows a list opens that list, as its click does. Nothing in an empty
  * layout, or for a Number with nothing more to show.
  */
 export function openWidgetLargerFromPalette(): void {
-  // TEMPORARY (`utils/number-views`): a Number is its view.
-  const working = numberViews(useWorkspaceStore.getState().working)
+  const working = useWorkspaceStore.getState().working
   if (!working) return
   const cellId = paletteTargetCell(working, document.activeElement)
   const cell = cellId != null ? working.cells.find((c) => c.id === cellId) : undefined
   const tab = cell ? getActiveTab(cell) : undefined
   if (!tab || cellId == null) return
-  const number = tab.kind === 'numbers' ? numberTabOf(tab) : undefined
-  if (number?.config.show === 'list') {
-    if (number.config.list != null) void openNumberList(tab.id)
+  const item = tab.kind === 'numbers' ? tab.config.items[0] : undefined
+  if (item?.show === 'list') {
+    if (item.list != null) void openNumberList(item.id)
     return
   }
-  const shown = document.querySelector(`[data-ws-cell="${CSS.escape(cellId)}"]`)?.getAttribute('data-face')
+  const cellEl = document.querySelector(`[data-ws-cell="${CSS.escape(cellId)}"]`)
+  const faceEl = item ? cellEl?.querySelector(`[data-number-item="${CSS.escape(item.id)}"] [data-face]`) : cellEl
+  const shown = faceEl?.getAttribute('data-face')
   const face: WidgetFace = shown === 'small' || shown === 'medium' ? shown : 'large'
-  if (tabOpensLarger(tab, face)) void openWidgetLarger(tab.id)
+  const opened = item ? numberEntryOf(item) : tab
+  if (tabOpensLarger(opened, face)) void openWidgetLarger(opened.id)
 }

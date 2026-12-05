@@ -271,15 +271,9 @@
 }
 
 /* Nothing in a body takes a press, whatever a widget sets on its own parts
-   (an empty calendar's note, the Neglect map's zone words, a strip's + and ×)… */
+   (an empty calendar's note, the Neglect map's zone words, a Number's ×). */
 .area[data-layout-editing] [data-ws-cell-body] * {
   pointer-events: none !important;
-}
-
-/* … but a strip's Number: the slot itself drags it (a tab's drag). */
-.area[data-layout-editing] [data-ws-cell-body] [data-number-slot] {
-  pointer-events: auto !important;
-  cursor: grab;
 }
 
 /* The selected card or slot: an accent ring; a card's surface holding the focus rings it too. */

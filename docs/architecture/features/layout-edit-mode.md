@@ -33,7 +33,7 @@ While the mode is on, `working` is a **draft** and `saved` the layout as stored.
 
 The session is `editing: LayoutEditSession | null`: its `layoutId`, its `selectedCellId`, the mode's own `undo` / `redo` stacks of layout bodies, `createdLists` (the lists made in the session) and `showContent` ([Blueprints](#blueprints)).
 
-- Every structural edit changes only the draft and is a step of **the mode's own undo**: a card's menu, toolbar, keys, corner and drags (cards, tabs, a strip's Numbers, tray chips — with the ghost), a slot's kinds, the edge tabs, the merge buttons, the headers' menus, the dividers, a tab's ×. The store's `edit()` puts the draft's body from before the edit on the mode's undo stack instead of committing. Steps under one merge key merge there too.
+- Every structural edit changes only the draft and is a step of **the mode's own undo**: a card's menu, toolbar, keys, corner and drags (cards, tabs, tray chips — with the ghost), a slot's kinds, the edge tabs, the merge buttons, the headers' menus, the dividers, a tab's ×. The store's `edit()` puts the draft's body from before the edit on the mode's undo stack instead of committing. Steps under one merge key merge there too.
 - Resizes and view state change only the draft, through `editView`: every resize (`setTrackSizes`, `copyTrackSizes`, `clearTrackFitPx`, `endResize`), an active tab, a collapse, a tab's view state.
 - Ctrl+Z / Ctrl+Y and the palette's Undo / Redo step the mode's stack (`undoEdit` / `redoEdit`, which keep the view state of the moment: `withViewStateOf`). With it empty they do nothing (never a task step behind it).
 - `layoutEditChanged` says whether the draft differs from the layout as stored, view state included (`layoutBodyEqual`).
@@ -141,7 +141,7 @@ While an edge tab, a toolbar's Split, a merge button or a Merge ▾ entry is hov
 Each neighbor that makes a rectangle with the selected card (`layout-edit-cards.mergeChoices`: it shares a whole edge, `mergeNeighbour`) carries a button, centered under its name. It is worded from the selection's side, with an arrow from the selection towards it (`mergeButtonWords`); the name is the neighbor's active widget's title:
 
 - `↑ Merge as tabs with Tasks for…`;
-- `Merge with Overdue` when both cells hold only Numbers: they stay one strip;
+- `Merge with Overdue` when both cells hold only Numbers: they make one Numbers widget of all their Numbers;
 - `Stretch over this slot` on an empty slot.
 
 A neighbor under 230px shows `Merge as tabs` / `Merge` / `Stretch here`, the whole words its tooltip and description. Hovered it previews; its hint is `Merge Calendar with Tasks for… · one cell, 5 tabs · click to merge`. Clicked it runs `mergeCells(selected, neighbor)`, one mode undo step; the merged cell keeps the selection and the focus. No button where no rectangle can be made.
@@ -167,14 +167,14 @@ The selected card's toolbar **Move** (or Space on the card) **arms a move** (`ed
 
 These are the zones a drop reads: `workspace-store.tapEdit` over `utils/layout-edit-cards.tapOutcome`, WCAG 2.5.7's single-pointer way.
 
-A card's tabs (its strip's `role=tab`s, which still take presses) and a Numbers strip's Numbers (each slot a tab's drag, their insides inert) drag on their own to another card or slot. A Number dropped in a strip's middle joins it.
+A card's tabs (its strip's `role=tab`s, which still take presses) drag on their own to another card or slot.
 
 ### Blueprints
 
 A card is a blueprint: its body stays mounted but hidden, and `EditBlueprint` names it — its active widget's icon, name and kind, centered (on one line in a short card).
 
 - A card of tabs keeps its live tab strip over it: its tabs drag, a drop there joins.
-- A Numbers strip keeps its Numbers, each dragging on its own; it has no blueprint.
+- A Numbers widget is a card like any other: a blueprint, its Numbers taking no presses.
 - The mode bar's **Content** toggle (an eye; `setEditContent(on)` sets `editing.showContent`, the session's only) shows the dimmed widgets instead.
 
 ### Label, ⋯ and corner
@@ -183,7 +183,6 @@ The card's chrome sits over the content, in the card's own corners.
 
 - Its **label**:
   - a one-widget card: the widget's icon and name, shown on the card's hover, focus or selection — only with **Content** on (a blueprint names the card itself);
-  - a Numbers strip: `N Numbers`, on the same hover, focus or selection;
   - a card of tabs: none over its strip — unless the strip is squeezed to its active tab with the title cut away, in a narrow card: then that tab's name, under the strip (`data-strip-squeezed`).
 - Its **⋯**, named **Cell layout** — the toolbar's while the card is selected.
 - Its **corner** (`data-edit-corner`).
@@ -293,7 +292,6 @@ A fit row of the result is drawn at the height the browser will draw it (`fitRow
 | A row inserted | `Insert row · full width` |
 | A column inserted | `Insert column · full height` |
 | A join | `Add as tab` (`Add N tabs`) |
-| Into a Numbers strip | `Add to strip` |
 | A swap | `Swap with “Tasks, Notes + 1”` (the other card by its name) |
 | Onto a slot | `Move here` (a card) or `Add here` |
 

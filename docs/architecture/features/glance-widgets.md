@@ -10,11 +10,11 @@ This file covers what they share, the Number and its shapes, the widget editors,
 - No glance widget shows task rows.
 - Every glance widget's ⋯ ends with **Copy** (its lines).
 - Adding one opens no editor. Its editor is in its ⋯.
-- Faces, fit rows and the strip of Numbers are in [Widget chrome](widget-chrome.md).
+- Faces, fit rows and the Numbers widget's chrome and menus are in [Widget chrome](widget-chrome.md).
 
 ### The kinds and their flags
 
-`GlanceWidgetKind` (`models/workspace-layout`) is `numbers`, `breakdown` and `trend`, which is Created vs completed. `isGlanceKind` and `isGlanceTab` tell them. A Numbers widget (`numbers`, its name **Numbers**, added as **Number**) holds one Number or more in `config.items`, each a Number's config with its own id and icon (`NumberItem`); the workspace draws each of its Numbers as a tab of its own (`utils/number-views`).
+`GlanceWidgetKind` (`models/workspace-layout`) is `numbers`, `breakdown` and `trend`, which is Created vs completed. `isGlanceKind` and `isGlanceTab` tell them. A Numbers widget (`numbers`, its name **Numbers**, added as **Number**) holds one Number or more in `config.items`, each a Number's config with its own id and icon (`NumberItem`). A Number's face, editor and menu read it as a `NumberEntry` (`numberEntryOf`: its id, its config apart, its icon), drawn through `numbers/NumberBody`; its editor writes it with `patchNumberItem`.
 
 Each kind's `WidgetKindSpec` in `WIDGET_KIND_SPECS` carries three flags:
 

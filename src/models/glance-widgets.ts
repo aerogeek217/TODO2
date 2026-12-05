@@ -114,6 +114,33 @@ export function numberConfigOfItem(item: NumberItem): NumberConfig {
   return config
 }
 
+/**
+ * One Number as its face, its editor and its menu read it: its item's id,
+ * its config apart (`numberConfigOfItem`) and its icon. `kind` marks it a
+ * Number wherever a tab could stand (`data-glance="number"`, a face's rule).
+ */
+export interface NumberEntry {
+  id: string
+  kind: 'number'
+  config: NumberConfig
+  icon?: IconValue
+}
+
+const entries = new WeakMap<NumberItem, NumberEntry>()
+
+/**
+ * `item` as a `NumberEntry` — `preview` (its editor's draft) for its config
+ * when given. Without one, the same item gives the same object (the Number's
+ * hooks' shared memos key on it).
+ */
+export function numberEntryOf(item: NumberItem, preview?: NumberConfig): NumberEntry {
+  const known = preview ? undefined : entries.get(item)
+  if (known) return known
+  const entry: NumberEntry = { id: item.id, kind: 'number', config: preview ?? numberConfigOfItem(item), ...(item.icon ? { icon: item.icon } : {}) }
+  if (!preview) entries.set(item, entry)
+  return entry
+}
+
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
 /** A Number's stored colour: a hex. */

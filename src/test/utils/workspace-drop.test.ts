@@ -16,8 +16,7 @@ import {
   type Rect,
   type WorkspaceGeometry,
 } from '../../utils/workspace-drop'
-import { cell as spec, grid, type CellSpec, freshNumberTab, numberItem, numbersTab } from '../helpers/layout-builders'
-import { numberViews } from '../../utils/number-views'
+import { cell as spec, grid, type CellSpec, freshNumberTab, numberItem, numbersTab, numberWidgetId } from '../helpers/layout-builders'
 import { pairPercent } from '../../utils/workspace-resize'
 import { FIT_TRACK_NOMINAL_PX } from '../../utils/workspace-table'
 
@@ -221,17 +220,18 @@ describe('the drop ghost', () => {
     expect(r.bottom).toBeCloseTo(700)
   })
 
-  /** `[n1 n2] / [big big]`: a Numbers row (drawn 58px) over a cell — as the drags see it, each Number a tab (`number-views`). */
+  /** `[n1 n2] / [big big]`: a Numbers row (drawn 58px) over a cell, each a Numbers widget of one. */
   function numbersOverBig(): WorkspaceLayout {
     const n1 = spec('n1', [freshNumberTab('num1')])
     const n2 = spec('n2', [freshNumberTab('num2')])
-    return numberViews({ sortOrder: 0, name: 'L', ...grid([[n1, n2], [cell('big', ['t9']), cell('big', ['t9'])]]), createdAt: new Date(0), modifiedAt: new Date(0) })
+    return { sortOrder: 0, name: 'L', ...grid([[n1, n2], [cell('big', ['t9']), cell('big', ['t9'])]]), createdAt: new Date(0), modifiedAt: new Date(0) }
   }
 
   it('a split below a fit row’s Number: the new fit row as tall as the row the Number came from, not a nominal height (widget feedback 2D)', () => {
     const l = numbersOverBig()
     const g: WorkspaceGeometry = { ...geo, table: { ...table, rowPx: { r1: 58, r2: 630 } } }
-    const ghost = dropGhost(l, g, { type: 'tab', tabId: 'num1' }, { kind: 'split', cellId: 'n2', side: 'bottom' }, ['num1'])!
+    const n1 = numberWidgetId('num1')
+    const ghost = dropGhost(l, g, { type: 'tab', tabId: n1 }, { kind: 'split', cellId: 'n2', side: 'bottom' }, [n1])!
     expect(ghost.label).toMatch(/below/)
     expect(ghost.rect.top).toBeCloseTo(6 + 58 + 6)
     expect(ghost.rect.bottom - ghost.rect.top).toBeCloseTo(58)
@@ -343,12 +343,12 @@ describe('a strip of Numbers (flair P10)', () => {
     tabs: [{ id: 'a', rect: r(0, 0, 300, 60) }, { id: 'b', rect: r(300, 0, 600, 60) }, { id: 'c', rect: r(600, 0, 900, 60) }],
   }
   const geo: WorkspaceGeometry = { area: r(-6, -6, 906, 66), cells: [strip] }
-  // As the drags see it: each Number a tab of its own (`number-views`).
-  const layout = numberViews({
+  // Three Numbers widgets of one Number each, as tabs of one cell.
+  const layout = {
     name: 'L', sortOrder: 0, createdAt: new Date(0), modifiedAt: new Date(0),
     grid: { columns: [{ id: 'c1', weight: 1000 }], rows: [{ id: 'r1', weight: 1000 }] },
-    cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: [numbersTab('s', [numberItem('a'), numberItem('b'), numberItem('c')])] }],
-  } as WorkspaceLayout)
+    cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: ['a', 'b', 'c'].map((id) => numbersTab(id, [numberItem(`${id}-n`)])) }],
+  } as WorkspaceLayout
 
   it('its middle takes a drop between its slots, its sides still split', () => {
     expect(hitTestWorkspace(geo, { x: 470, y: 30 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 2, lineX: 599 })

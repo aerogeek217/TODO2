@@ -31,7 +31,8 @@ describe('the layout modules (A10)', () => {
 
   it('each seam holds its own kind: queries read, lists name lists, sizes size, ops reduce', () => {
     expect(Object.keys(queries).sort()).toEqual([
-      'findTab', 'getTab', 'layoutBodyEqual', 'layoutIds', 'layoutStructureEqual', 'layoutStructureKey', 'layoutTabs', 'panelOfTab', 'sameArrangement',
+      'findNumberItem', 'findTab', 'getTab', 'layoutBodyEqual', 'layoutIds', 'layoutStructureEqual', 'layoutStructureKey', 'layoutTabs', 'namedNumber', 'panelOfTab',
+      'sameArrangement', 'tabFinder',
     ])
     expect(Object.keys(lists).sort()).toEqual(['countListTabs', 'layoutListRefs', 'repointLayoutLists'])
     expect(Object.keys(sizes).sort()).toEqual(['GRID_AXES', 'copySizes', 'sameTrackIn', 'setTrackSizes', 'trackAxes', 'withoutTrackFitPx'])

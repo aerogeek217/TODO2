@@ -14,6 +14,7 @@ import { PopoverRoot } from '../../shared/PopoverRoot'
 import { useEditorDraft, widgetEditorElsewhere } from '../glance/editor-draft'
 import { EditorFooter } from '../glance/EditorFooter'
 import { WidgetEditorHost } from '../glance/WidgetEditorHost'
+import { tabFinder } from '../../../utils/workspace-layout-queries'
 import styles from '../glance/ChartEditor.module.css'
 
 /** What the Planner settings open beside: the filter line under Unplanned, else the folded trays' bar, else the widget. */
@@ -23,10 +24,11 @@ const ANCHORS = ['data-planner-filter-line', 'data-planner-dock-bar-anchor', 'da
 export function PlannerSettingsHost() {
   const tabId = usePlannerStore((s) => s.settingsTabId)
   const close = usePlannerStore((s) => s.closeSettings)
-  return <WidgetEditorHost tabId={tabId} isKind={isPlannerTab} anchor={ANCHORS} close={close} Editor={PlannerSettings} />
+  return <WidgetEditorHost tabId={tabId} find={findPlanner} anchor={ANCHORS} close={close} Editor={PlannerSettings} />
 }
 
 const isPlannerTab = (tab: LayoutTab): tab is PlannerTab => tab.kind === 'planner'
+const findPlanner = tabFinder(isPlannerTab)
 
 /**
  * The **Planner settings** (board E): **Unplanned holds** — the filter an

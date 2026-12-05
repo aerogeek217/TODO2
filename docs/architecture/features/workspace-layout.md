@@ -102,7 +102,7 @@ These derive from it: `WIDGET_KINDS`, `isWidgetKind`, `createTab(kind, id, seed?
 **Edit mode changes the grid; what's inside a cell changes in place.**
 
 - Cells, rows and columns change only in the [layout edit mode](layout-edit-mode.md): split, merge, insert, close, a cell or a tab moved to another cell.
-- These change in place: a cell's tabs, a Numbers strip's Numbers, a widget's kind and settings, a row's or column's collapse, the dividers.
+- These change in place: a cell's tabs, a Numbers widget's Numbers, a widget's kind and settings, a row's or column's collapse, the dividers.
 - One grid change is made outside the mode: a divider's Alt-drag, which breaks part of a line off into a new one. It is an undo step like any other.
 - In the UI, an empty cell's **Edit layout** link has the tooltip `Change the grid: rows, columns and cells`.
 
@@ -186,7 +186,7 @@ A Numbers-only (fit) row's line has a divider too ([Fit rows](widget-chrome.md#f
 
 ## The normal workspace
 
-Outside the mode there are no grips and no crossing handles, and nothing drags a whole cell. A tab only reorders inside its own strip (a cell's tab strip, or a Numbers strip's middle: `workspace-drop.ownStripHit`), with the strip's insert line and no ghost.
+Outside the mode there are no grips and no crossing handles, and nothing drags a whole cell. A tab only reorders inside its own tab strip (`workspace-drop.ownStripHit`), with the strip's insert line and no ghost.
 
 ## Adding a widget
 

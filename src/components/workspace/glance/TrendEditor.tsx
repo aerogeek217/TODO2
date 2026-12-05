@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type RefObject } from 'react'
 import { WidgetEditorHost } from './WidgetEditorHost'
+import { tabFinder } from '../../../utils/workspace-layout-queries'
 import { createPortal } from 'react-dom'
 import {
   CHART_NAME_MAX,
@@ -38,10 +39,11 @@ import styles from './ChartEditor.module.css'
 export function TrendEditorHost() {
   const tabId = useChartWidgetsStore((s) => s.trendEditorTabId)
   const close = useChartWidgetsStore((s) => s.closeTrendEditor)
-  return <WidgetEditorHost tabId={tabId} isKind={isTrendTab} anchor="data-trend-head" close={close} Editor={TrendEditor} />
+  return <WidgetEditorHost tabId={tabId} find={findTrend} anchor="data-trend-head" close={close} Editor={TrendEditor} />
 }
 
 const isTrendTab = (tab: LayoutTab): tab is TrendTab => tab.kind === 'trend'
+const findTrend = tabFinder(isTrendTab)
 
 /**
  * Created vs completed's editor (the chart editor's pattern): its name, the

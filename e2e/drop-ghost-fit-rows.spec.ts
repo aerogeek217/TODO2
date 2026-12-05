@@ -37,7 +37,7 @@ async function card(page: Page, cellId: string): Promise<Point> {
   return pointIn(wsCell(page, cellId).locator('[data-edit-surface]'))
 }
 
-/** Drags from `from` to `to`, then checks the ghost seen there against the cell holding tab `tabId` after the drop. */
+/** Drags from `from` to `to`, then checks the ghost seen there against the cell holding tab (or Number) `tabId` after the drop. */
 async function expectGhostIsLanding(page: Page, from: Point, to: Point, tabId: string): Promise<void> {
   let ghost = { left: 0, top: 0, right: 0, bottom: 0 }
   await drag(page, from, to, {
@@ -46,7 +46,8 @@ async function expectGhostIsLanding(page: Page, from: Point, to: Point, tabId: s
       ghost = await edges(wsGhost(page))
     },
   })
-  const landed = page.locator(`[data-ws-cell]:has([data-ws-tab="${tabId}"])`).first()
+  // A Number by its own id (its widget's tab has another).
+  const landed = page.locator(`[data-ws-cell]:has([data-ws-tab="${tabId}"], [data-number-item="${tabId}"])`).first()
   await landed.waitFor()
   expectSameEdges(ghost, await edges(landed))
 }

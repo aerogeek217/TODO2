@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
-import type { LayoutTab } from '../../../models/workspace-layout'
+import type { LayoutBody } from '../../../models/workspace-layout'
 import { useWidgetPreviewStore } from '../../../stores/widget-preview-store'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
 import { widgetElement } from '../../../utils/dom-contract'
-import { getTab } from '../../../utils/workspace-layout-queries'
-import { numberViews } from '../../../utils/number-views'
+
+/** What a widget editor edits: a tab, or a Number of a Numbers widget (`NumberEntry`), by its id. */
+interface EditorSubject {
+  id: string
+}
 
 /** What a widget editor takes from its host. */
-interface WidgetEditorProps<T extends LayoutTab> {
+interface WidgetEditorProps<T extends EditorSubject> {
   tab: T
   /** The element it opens beside (found on screen). */
   anchorRef: RefObject<HTMLElement | null>
@@ -16,8 +19,9 @@ interface WidgetEditorProps<T extends LayoutTab> {
 
 /**
  * The host of an open widget editor — the Number's, a chart's, Created vs
- * completed's: `tabId` (the store's open editor) names a
- * tab of the open layout that `isKind` accepts, and the editor opens beside
+ * completed's: `tabId` (the store's open editor) names what `find` finds in
+ * the open layout (a tab of its kind, `workspace-layout-queries.tabFinder`; a Number), the same
+ * object while it is unchanged, and the editor opens beside
  * the widget's `anchor` element (`[data-number-body="<tab id>"]`, …), looked
  * for now and over the next 30 frames while the widget mounts (a new one, a
  * tab just shown), and again when the layout or the editor's live preview
@@ -26,19 +30,15 @@ interface WidgetEditorProps<T extends LayoutTab> {
  * (React events bubble through portals). It closes (`close`) when the tab
  * leaves the layout, and when the host goes (a route change).
  */
-export function WidgetEditorHost<T extends LayoutTab>({ tabId, isKind, anchor, close, Editor }: {
+export function WidgetEditorHost<T extends EditorSubject>({ tabId, find, anchor, close, Editor }: {
   tabId: string | null
-  isKind: (tab: LayoutTab) => tab is T
+  find: (layout: LayoutBody, id: string) => T | undefined
   /** The data attribute the widget marks its anchor with — or several, the first found on screen taken. */
   anchor: `data-${string}` | ReadonlyArray<`data-${string}`>
   close: () => void
   Editor: ComponentType<WidgetEditorProps<T>>
 }) {
-  const tab = useWorkspaceStore((s) => {
-    // TEMPORARY (`utils/number-views`): a Number's editor finds its view, under the Number's id.
-    const found = tabId != null && s.working ? getTab(numberViews(s.working), tabId) : undefined
-    return found && isKind(found) ? found : undefined
-  })
+  const tab = useWorkspaceStore((s) => (tabId != null && s.working ? find(s.working, tabId) : undefined))
   const working = useWorkspaceStore((s) => s.working)
   const preview = useWidgetPreviewStore((s) => (tabId != null ? s.configs[tabId] : undefined))
   const anchorRef = useRef<HTMLElement | null>(null)

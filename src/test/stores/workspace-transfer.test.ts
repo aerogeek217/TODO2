@@ -10,7 +10,7 @@ import { useListOrderStore } from '../../stores/list-order-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { useUIStore } from '../../stores/ui-store'
 import { layoutListRefs } from '../../utils/workspace-layout-lists'
-import { cell, grid, single, freshNumberTab } from '../helpers/layout-builders'
+import { cell, grid, single, freshNumberTab, numberItem, numbersTab } from '../helpers/layout-builders'
 
 /**
  * Move / Copy to layout: a widget or a cell of the open layout is carried to
@@ -191,6 +191,24 @@ describe('Move to layout', () => {
     const [copyId] = [...layoutListRefs(b)]
     expect(copyId).not.toBe(w.list)
     expect(await ownerOf(copyId!)).toEqual({ layoutId: w.b })
+  })
+
+  it('one Number of a Numbers widget moves as a widget of one; the source widget keeps its other Numbers, and its last Number takes the widget', async () => {
+    const w = await world()
+    await db.layouts.update(w.a, row('A', grid([[cell('ka', [numbersTab('nw', [numberItem('n1'), numberItem('n2', 'overdue', { name: 'Late' })])]), cell('kn', [createTab('notes', 'nt')])]], { prefix: 'A-' })))
+    await ws().load(w.b)
+    await ws().load(w.a)
+    await carryAndPlace(w.b, { kind: 'number', itemId: 'n2' }, false)
+    expect(ws().editing?.incoming).toMatchObject({ sourceTabIds: ['n2'], name: 'Late' })
+    await ws().finishEdit()
+    const a = await stored(w.a)
+    const ka = a.cells.find((c) => c.id === 'ka')!
+    expect(ka.tabs.map((t) => (t.kind === 'numbers' ? t.config.items.map((i) => i.id) : t.kind))).toEqual([['n1']])
+    const b = await stored(w.b)
+    const landed = b.cells.flatMap((c) => c.tabs).find((t) => t.kind === 'numbers')
+    expect(landed?.kind === 'numbers' && landed.config.items.map((i) => i.id)).toEqual(['n2'])
+    expect(landed?.id).not.toBe('nw')
+    expect(undoNames()).toEqual(['Moved “Late” to “B”'])
   })
 
   it('a whole cell moves with all its tabs and its active tab', async () => {

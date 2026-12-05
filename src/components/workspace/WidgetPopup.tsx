@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { REVIEW_POPUP_TAB_ID } from '../../models/review'
-import { kindIcon, shortcutListTabId, type LayoutTab, type ListTab, type ListTabViewState, type ReviewTab } from '../../models/workspace-layout'
+import { kindIcon, numberTitle, shortcutListTabId, type LayoutTab, type ListTab, type ListTabViewState, type ReviewTab } from '../../models/workspace-layout'
+import { numberEntryOf, type NumberItem } from '../../models/glance-widgets'
 import { useIsMobile } from '../../hooks/use-is-mobile'
 import { WidgetFaceContext, type WidgetFaceHost } from '../../hooks/use-widget-face'
 import { onDataReplaced } from '../../services/replace-data'
@@ -10,14 +11,17 @@ import { useListDefinitionStore } from '../../stores/list-definition-store'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { shortcutListIcon } from '../../utils/shortcuts'
-import { layoutTabs } from '../../utils/workspace-layout-queries'
-import { numberTabOf, numberViews } from '../../utils/number-views'
+import { findNumberItem, layoutTabs } from '../../utils/workspace-layout-queries'
 import { DialogFrame } from '../shared/Dialog'
 import { DialogCloseButton } from '../shared/DialogCloseButton'
 import { MoreIcon } from '../shared/icons'
-import { MenuPopover } from '../shared/MenuPopover'
+import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { widgetKindMenuEntries } from '../shared/widget-kind-menu-entries'
-import { useWidgetMenuContent } from './cell-menu'
+import { mergedCellMenu, useWidgetMenuContent } from './cell-menu'
+import { glanceCopyActions, numberSettingEntries } from './glance/glance-menu'
+import type { GlanceSummary } from './glance/glance-summary'
+import { NumberBody } from './numbers/NumberBody'
+import { showNumberDrill } from './numbers/number-drill'
 import { ListTabViewContext, type ListTabViewHost } from './list/list-tab-view'
 import { TabIcon } from './TabIcon'
 import { WidgetBody, type WidgetResult } from './WidgetBody'
@@ -49,9 +53,10 @@ const CELL_FOCUS_TARGETS = [
   '[data-cell-controls] button[aria-label="Cell options"]',
 ]
 
-/** The cell showing tab `tabId` as its active widget (its top line or its tab stands for it). */
+/** The cell showing tab `tabId` as its active widget (its top line or its tab stands for it) — or the Number `tabId`. */
 function tabCell(tabId: string): Element | null {
-  return document.querySelector(`[data-ws-cell] [data-ws-tab="${CSS.escape(tabId)}"]`)?.closest('[data-ws-cell]') ?? null
+  const id = CSS.escape(tabId)
+  return document.querySelector(`[data-ws-cell] [data-ws-tab="${id}"], [data-ws-cell] [data-number-item="${id}"]`)?.closest('[data-ws-cell]') ?? null
 }
 
 /**
@@ -86,7 +91,8 @@ function focusTabCell(tabId: string, openerName: string | null): void {
  * the open layout it names — closed when that tab goes (a layout switch, the
  * tab closed) —, the list a Number that follows a list shows, a Shortcuts
  * tile's list of any layout (under `shortcutListTabId`; closed when the list
- * goes), or the popup review (`REVIEW_POPUP_TAB_ID`, its view state
+ * goes), one Number of a Numbers widget (by its own id: a widget offers
+ * Open larger on each Number), or the popup review (`REVIEW_POPUP_TAB_ID`, its view state
  * `ui-store.popupReviewView`). A data replace closes it, as does the
  * workspace leaving.
  *
@@ -101,12 +107,14 @@ export function WidgetPopupHost() {
   const target = useUIStore((s) => s.widgetPopup)
   const reviewView = useUIStore((s) => s.popupReviewView)
   const layoutTab = useWorkspaceStore((s) => (
-    // TEMPORARY (`utils/number-views`): a Number is its view, under its own id.
-    target != null && (target.kind === 'tab' || target.kind === 'list') && s.working ? layoutTabs(numberViews(s.working)).find((t) => t.id === target.tabId) : undefined
+    target?.kind === 'tab' && s.working ? layoutTabs(s.working).find((t) => t.id === target.tabId) : undefined
+  ))
+  // A Number (by its own id): one Number open larger, or the list one that follows a list shows.
+  const number = useWorkspaceStore((s) => (
+    target != null && (target.kind === 'tab' || target.kind === 'list') && s.working ? findNumberItem(s.working, target.tabId)?.item : undefined
   ))
   // A Number that follows a list: the list as a list tab of the Number's id (its prompt picks are the Number's).
-  const followed = layoutTab?.kind === 'numbers' ? numberTabOf(layoutTab)?.config : undefined
-  const followedListId = followed?.show === 'list' ? followed.list?.listDefinitionId : undefined
+  const followedListId = target?.kind === 'list' && number?.show === 'list' ? number.list?.listDefinitionId : undefined
   // A Shortcuts tile's list, of any layout: a list tab of its own id (`shortcutListTabId`), with its list tab's icon.
   const shortcutDef = useListDefinitionStore((s) => (
     target?.kind === 'shortcut' ? s.listDefinitions.find((d) => d.id === target.listDefinitionId) : undefined
@@ -117,7 +125,7 @@ export function WidgetPopupHost() {
   // That list's zoom and details width: no layout tab holds them (the tab of that id is a Number, or
   // none), so the host does — for the list last opened, while the workspace page is open; never saved.
   const [heldView, setHeldView] = useState<{ tabId: string; view: ListTabViewState } | null>(null)
-  const listTabId = followedListId != null ? layoutTab?.id : shortcutDef ? shortcutListTabId(shortcutDef.id) : undefined
+  const listTabId = followedListId != null ? number?.id : shortcutDef ? shortcutListTabId(shortcutDef.id) : undefined
   const listId = followedListId ?? shortcutDef?.id
   const listView = listTabId != null && heldView?.tabId === listTabId ? heldView.view : undefined
   const listTab = useMemo<ListTab | undefined>(
@@ -145,7 +153,8 @@ export function WidgetPopupHost() {
     [reviewView],
   )
   const tab: LayoutTab | undefined = target?.kind === 'review' ? reviewTab : holdsView ? listTab : layoutTab
-  const gone = target != null && target.kind !== 'review' && tab == null
+  const shownNumber = target?.kind === 'tab' && !tab ? number : undefined
+  const gone = target != null && target.kind !== 'review' && tab == null && shownNumber == null
   useEffect(() => {
     if (gone) closeWidgetPopup()
   }, [gone])
@@ -155,6 +164,7 @@ export function WidgetPopupHost() {
     setHeldView(null)
   }), [])
   useEffect(() => () => { closeWidgetPopup() }, [])
+  if (shownNumber) return <NumberPopup item={shownNumber} />
   if (!tab) return null
   // The list's view state is held here: the widget and its menu (its Zoom stepper, `list/zoom-menu`) write it.
   return (
@@ -180,16 +190,54 @@ function WidgetPopup({ tab }: { tab: LayoutTab }) {
   const title = useTabTitle(tab)
   const isMobile = useIsMobile()
   const [result, setResult] = useState<WidgetResult | undefined>(undefined)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const moreRef = useRef<HTMLButtonElement | null>(null)
   const content = useWidgetMenuContent(tab, result)
   const entries = content ? widgetKindMenuEntries({ ...content, kindSwitch: false }) : []
-  const hasItems = entries.some((e) => e.kind === 'item')
   const face = useMemo<WidgetFaceHost>(
     () => ({ forced: isMobile && tab.kind === 'review' ? 'medium' : 'large' }),
     [isMobile, tab.kind],
   )
-  const tabId = tab.id
+  return (
+    <PopupFrame id={tab.id} title={title} icon={tab} entries={entries}>
+      <WidgetFaceContext.Provider value={face}>
+        <WidgetBody tab={tab} onResult={setResult} />
+      </WidgetFaceContext.Provider>
+    </PopupFrame>
+  )
+}
+
+/** The popup's face for one Number: its large face. */
+const LARGE_FACE: WidgetFaceHost = { forced: 'large' }
+
+/**
+ * One Number open larger: its large face; its menu its own entries (Edit
+ * number…, Breakdown ›, Copy), under its name and icon.
+ */
+function NumberPopup({ item }: { item: NumberItem }) {
+  const [summary, setSummary] = useState<GlanceSummary | undefined>(undefined)
+  const number = numberEntryOf(item)
+  const entries = mergedCellMenu(numberSettingEntries(number), glanceCopyActions(summary).map((a) => ({ kind: 'item' as const, label: a.label, icon: a.icon, onSelect: a.onSelect })))
+  return (
+    <PopupFrame id={item.id} title={numberTitle(item)} icon={{ icon: item.icon }} entries={entries}>
+      <WidgetFaceContext.Provider value={LARGE_FACE}>
+        <NumberBody item={item} onResult={(r) => setSummary(r.summary)} onDrill={showNumberDrill} />
+      </WidgetFaceContext.Provider>
+    </PopupFrame>
+  )
+}
+
+/** The popup's frame (`WidgetPopup`'s): its header — icon, title, the ⋯ with `entries`, × — over `children`. */
+function PopupFrame({ id: tabId, title, icon, entries, children }: {
+  /** The tab (or Number) it shows. */
+  id: string
+  title: string
+  icon: Pick<LayoutTab, 'icon'> | LayoutTab
+  entries: readonly MenuEntry[]
+  children: ReactNode
+}) {
+  const isMobile = useIsMobile()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const moreRef = useRef<HTMLButtonElement | null>(null)
+  const hasItems = entries.some((e) => e.kind === 'item')
   // What opened it, read before the cell swaps its widget for the placeholder.
   const [openerName] = useState(() => cellOpenerName(tabId))
   // The focus back to the tab's cell when what opened the popup is gone (a menu item, a button of the
@@ -210,10 +258,10 @@ function WidgetPopup({ tab }: { tab: LayoutTab }) {
       escapeBelongsElsewhere={() => menuOpen || editorIsOpen()}
       aria-label={title}
       className={`${styles.popup} ${isMobile ? styles.sheet : ''}`}
-      data={{ 'widget-popup': tab.id, testid: 'widget-popup' }}
+      data={{ 'widget-popup': tabId, testid: 'widget-popup' }}
     >
       <div className={styles.header}>
-        <TabIcon tab={tab} className={styles.kindIcon} />
+        <TabIcon tab={icon} className={styles.kindIcon} />
         <span className={styles.title} data-testid="widget-popup-title">{title}</span>
         {hasItems && (
           <button
@@ -233,9 +281,7 @@ function WidgetPopup({ tab }: { tab: LayoutTab }) {
         <DialogCloseButton className={styles.action} tooltip onClick={leavePopup} />
       </div>
       <div className={styles.body}>
-        <WidgetFaceContext.Provider value={face}>
-          <WidgetBody tab={tab} onResult={setResult} />
-        </WidgetFaceContext.Provider>
+        {children}
       </div>
       {menuOpen && hasItems && (
         <MenuPopover

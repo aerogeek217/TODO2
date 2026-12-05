@@ -1,4 +1,4 @@
-import { DEFAULT_NUMBER_BREAKDOWN, type NumberConfig } from '../models/glance-widgets'
+import { DEFAULT_NUMBER_BREAKDOWN, type NumberConfig, type NumberEntry } from '../models/glance-widgets'
 import type { LayoutTab } from '../models/workspace-layout'
 import { LIST_BOARD_MIN_HEIGHT_PX } from './workspace-rows'
 
@@ -79,13 +79,12 @@ export function reviewFaceFor(size: { width: number; height: number }): WidgetFa
  * and `N of M`, Oldest's caption, title and foot, Against a goal's state
  * and bar, and a group's item names (all missing from the small face only).
  * A Number that follows a list never does — its click opens that list. A
- * Numbers widget of one Number reads that Number (`numberOpensLarger`); one
- * of several Numbers offers it on each Number, not as a whole.
+ * Numbers widget offers it on each of its Numbers (`NumberEntry`), never as
+ * a whole.
  */
-export function tabOpensLarger(tab: LayoutTab, face: WidgetFace): boolean {
-  if (tab.kind !== 'numbers') return true
-  const only = tab.config.items.length === 1 ? tab.config.items[0] : undefined
-  return only != null && numberOpensLarger(only, face)
+export function tabOpensLarger(tab: LayoutTab | NumberEntry, face: WidgetFace): boolean {
+  if (tab.kind === 'number') return numberOpensLarger(tab.config, face)
+  return tab.kind !== 'numbers'
 }
 
 /** Whether a Number offers Open larger at `face` (`tabOpensLarger`'s rule for a Number). */

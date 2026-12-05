@@ -1,8 +1,7 @@
 import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { emptyPredicate } from '../../../models/filter-predicate'
-import { numberIsLit } from '../../../models/glance-widgets'
+import { numberIsLit, type NumberEntry } from '../../../models/glance-widgets'
 import { DEFAULT_NUMBER_OLDEST_BY, type NumberGroupItem } from '../../../models/number-shapes'
-import type { NumberTab } from '../../../utils/number-views'
 import { useNumberCount, useStatsBase } from '../../../hooks/use-glance-data'
 import { useNumberGroup, useNumberList, useNumberOldest, useNumberShare, useShareHistory } from '../../../hooks/use-number-shapes'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
@@ -47,7 +46,7 @@ import styles from './NumberShapes.module.css'
  * its number.
  */
 
-type ShapeProps = GlanceWidgetProps<NumberTab>
+type ShapeProps = GlanceWidgetProps<NumberEntry>
 
 /** The label every shape keeps: the Number's top line (the cell's controls float over it). */
 function Label({ name, color }: { name: string; color: string }) {
@@ -64,7 +63,7 @@ function Label({ name, color }: { name: string; color: string }) {
  * group without one).
  */
 function NumberShell({ tab, face, faceRef, colors, name, ariaLabel, onOpen, children }: {
-  tab: NumberTab
+  tab: NumberEntry
   face: WidgetFace
   faceRef: (el: HTMLElement | null) => void
   colors: NumberColors
@@ -105,7 +104,7 @@ function NumberShell({ tab, face, faceRef, colors, name, ariaLabel, onOpen, chil
 }
 
 /** The Number's name, or `Number` while it is blank. */
-function nameOf(tab: NumberTab, fallback = 'Number'): string {
+function nameOf(tab: NumberEntry, fallback = 'Number'): string {
   return tab.config.name.trim() || fallback
 }
 

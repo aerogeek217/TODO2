@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type RefObject } from 'react'
 import { WidgetEditorHost } from './WidgetEditorHost'
+import { tabFinder } from '../../../utils/workspace-layout-queries'
 import { createPortal } from 'react-dom'
 import {
   BREAKDOWN_COLUMNS_MAX,
@@ -44,6 +45,8 @@ import { useEscapeCloses, usePressElsewhereCloses } from '../../../hooks/use-clo
 import { EditorFooter } from './EditorFooter'
 import styles from './ChartEditor.module.css'
 
+const findChart = tabFinder(isBreakdownTab)
+
 /**
  * The open Breakdown editor (`chart-widgets-store.editorTabId`), under its
  * chart's title (`[data-chart-head]`).
@@ -51,7 +54,7 @@ import styles from './ChartEditor.module.css'
 export function ChartEditorHost() {
   const tabId = useChartWidgetsStore((s) => s.editorTabId)
   const close = useChartWidgetsStore((s) => s.closeEditor)
-  return <WidgetEditorHost tabId={tabId} isKind={isBreakdownTab} anchor="data-chart-head" close={close} Editor={ChartEditor} />
+  return <WidgetEditorHost tabId={tabId} find={findChart} anchor="data-chart-head" close={close} Editor={ChartEditor} />
 }
 
 function Select<V extends string>({ label, value, options, labels, onChange }: {

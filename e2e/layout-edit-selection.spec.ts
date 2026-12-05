@@ -124,7 +124,9 @@ test('two Numbers merge into a strip; a card stretches over a slot; Merge ▾ li
   await expect(page.locator('[data-structure-preview]')).toHaveCount(0)
 
   await mergeButton(page, 'n1').click()
-  await expect(wsCell(page, 'n2').locator('[data-number-slot]')).toHaveCount(2)
+  // One Numbers widget of both.
+  await expect(wsCell(page, 'n2').locator('[data-number-item]')).toHaveCount(2)
+  await expect(wsCell(page, 'n2').getByRole('tablist')).toHaveCount(0)
   await expect(wsCell(page, 'n1')).toHaveCount(0)
 })
 

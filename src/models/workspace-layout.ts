@@ -750,19 +750,24 @@ export function kindIcon(kind: WidgetKind): IconValue {
  * The icon a tab shows, wherever it shows one: the one stored on it, else
  * none. There is no default drawn in its place — a new tab is given its
  * kind's glyph (`createTab`), and a tab without one shows none everywhere.
+ * A Numbers widget of one Number shows that Number's, when it has one (its
+ * title is that Number's too, `kindTabTitle`).
  */
-export function tabStripIcon(tab: Pick<LayoutTab, 'icon'>): IconValue {
-  return tab.icon ?? NO_ICON
+export function tabStripIcon(tab: Pick<LayoutTab, 'icon'> | LayoutTab): IconValue {
+  const only = 'kind' in tab && tab.kind === 'numbers' && 'config' in tab && tab.config.items.length === 1 ? tab.config.items[0] : undefined
+  return only?.icon ?? tab.icon ?? NO_ICON
 }
 
 const NO_ICON: IconValue = { kind: 'none' }
 
 /**
  * The icon a tab's top line leads with alone in its cell (J2): a picked one,
- * none for a tab never given one (as before icons) or given No icon.
+ * none for a tab never given one (as before icons) or given No icon; a
+ * Numbers widget of one, its Number's (`tabStripIcon`).
  */
-export function tabTopLineIcon(tab: Pick<LayoutTab, 'icon'>): IconValue | undefined {
-  return tab.icon && tab.icon.kind !== 'none' ? tab.icon : undefined
+export function tabTopLineIcon(tab: Pick<LayoutTab, 'icon'> | LayoutTab): IconValue | undefined {
+  const icon = tabStripIcon(tab)
+  return icon.kind !== 'none' ? icon : undefined
 }
 
 /** A new tab of `kind` with that kind's default config, given its kind's glyph as its icon. */

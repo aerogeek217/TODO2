@@ -6,7 +6,7 @@ The store's part is `workspace-store.transferTo` and the session's `incoming`. T
 
 ## The menu entries
 
-- A widget's ⋯ / right-click has **Move to layout ›** and **Copy to layout ›** (that widget: a tab, a strip's Number). The rest of that menu is in [Widget chrome](widget-chrome.md).
+- A widget's ⋯ / right-click has **Move to layout ›** and **Copy to layout ›** (that widget: a tab). A Number's own ⋯ has them for that Number, which lands as a Numbers widget of one. The rest of that menu is in [Widget chrome](widget-chrome.md).
 - A card's menu in the mode has **Move cell to layout ›** / **Copy cell to layout ›** (the whole cell, its active tab kept). The rest of that menu is in [The card menu](layout-edit-mode.md#the-card-menu).
 - Each lists the layouts (the open one off, `this layout`) and **New layout…**, which asks its name (`ui-store.requestLayout({ kind: 'new', transfer })`); the mode's **Cancel** deletes that layout again.
 

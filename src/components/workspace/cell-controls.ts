@@ -13,8 +13,8 @@ import type { LayoutTab } from '../../models/workspace-layout'
 export interface CellControlsValue {
   /** The cell. */
   cellId: string
-  /** Its tabs (one). */
-  tabs: readonly LayoutTab[]
+  /** Its tabs (one) — or, for one Number of a Numbers widget, that Number (its id and icon). */
+  tabs: ReadonlyArray<Pick<LayoutTab, 'id' | 'icon'>>
   /** The tab its widget's top line stands for (`data-ws-tab`). */
   tabId: string
   /** Its widget's title. */
@@ -29,6 +29,8 @@ export interface CellControlsValue {
   moreOpen?: boolean
   /** The ⋯ was pressed. */
   onMore: () => void
+  /** The ⋯'s name (default `Cell options`; a Number's own, `Number options`). */
+  moreLabel?: string
   /** Opens the widget larger (the widget popup), where it offers that; no Open larger button without it. */
   onOpenLarger?: () => void
   /** Every row track the cell covers is collapsed: the slot adds an Expand button, always shown. */

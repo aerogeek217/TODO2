@@ -1,7 +1,6 @@
 import type { LayoutBody, LayoutTab } from '../models/workspace-layout'
 import { layoutListRefs } from './workspace-layout-lists'
-import { findTab, layoutIds } from './workspace-layout-queries'
-import { numberViews } from './number-views'
+import { findNumberItem, findTab, layoutIds } from './workspace-layout-queries'
 import type { IdGen } from './workspace-layout-ops'
 
 /**
@@ -12,8 +11,12 @@ import type { IdGen } from './workspace-layout-ops'
  * is carried, whether it is placed, and which of its lists go with it.
  */
 
-/** What Move / Copy to layout carries from the open layout: one widget (a tab, a strip's Number) or a whole cell with its tabs. */
-export type TransferWhat = { kind: 'tab'; tabId: string } | { kind: 'cell'; cellId: string }
+/**
+ * What Move / Copy to layout carries from the open layout: one widget (a
+ * tab), one Number of a Numbers widget (it lands as a Numbers widget of one)
+ * or a whole cell with its tabs.
+ */
+export type TransferWhat = { kind: 'tab'; tabId: string } | { kind: 'number'; itemId: string } | { kind: 'cell'; cellId: string }
 
 /** The widgets in hand in the target layout's edit mode (`LayoutEditSession.incoming`). */
 export interface IncomingTransfer {
@@ -21,7 +24,7 @@ export interface IncomingTransfer {
   copy: boolean
   sourceLayoutId: number
   sourceName: string
-  /** The source's tab ids it carries: removed from the source on Done (a move). */
+  /** The source's tab ids it carries (a Number's own id, for one Number): removed from the source on Done (a move). */
   sourceTabIds: readonly string[]
   /** The tabs as they land: the source's, each given an id new to the target where its own is taken there. */
   tabs: readonly LayoutTab[]
@@ -34,11 +37,11 @@ export interface IncomingTransfer {
 }
 
 /**
- * The tabs `what` names in `source` (a tab; a cell's, in order, with its
- * active tab), with ids `target` doesn't use (`genId`, the target's
- * generator, for each one taken) — a Numbers widget's items' ids too; one
- * id is renamed the same wherever it stands — `null` when it isn't there or
- * has no tabs.
+ * The tabs `what` names in `source` (a tab; a Number, as a new Numbers
+ * widget of one; a cell's, in order, with its active tab), with ids
+ * `target` doesn't use (`genId`, the target's generator, for each one taken)
+ * — a Numbers widget's items' ids too; one id is renamed the same wherever
+ * it stands — `null` when it isn't there or has no tabs.
  */
 export function carriedTabs(
   source: LayoutBody,
@@ -48,6 +51,16 @@ export function carriedTabs(
 ): { sourceTabIds: string[]; tabs: LayoutTab[]; activeTabId?: string } | null {
   let picked: LayoutTab[]
   let active: string | undefined
+  const taken = layoutIds(target)
+  if (what.kind === 'number') {
+    const found = findNumberItem(source, what.itemId)
+    if (!found) return null
+    // Its widget: an id new to the target, and not its Number's.
+    let widgetId = genId()
+    while (widgetId === found.item.id || taken.has(widgetId)) widgetId = genId()
+    const widget: LayoutTab = { id: widgetId, kind: 'numbers', config: { items: [found.item] } }
+    return { sourceTabIds: [found.item.id], tabs: renamedTabs([widget], taken, genId).tabs }
+  }
   if (what.kind === 'tab') {
     const loc = findTab(source, what.tabId)
     const tab = loc ? source.cells[loc.cellIdx]?.tabs[loc.tabIdx] : undefined
@@ -59,18 +72,29 @@ export function carriedTabs(
     picked = cell.tabs
     active = cell.tabs.some((t) => t.id === cell.activeTabId) ? cell.activeTabId : undefined
   }
-  const taken = layoutIds(target)
+  const { tabs, given } = renamedTabs(picked, taken, genId)
+  const activeTabId = active != null ? given.get(active) ?? active : undefined
+  return { sourceTabIds: picked.map((t) => t.id), tabs, ...(activeTabId != null ? { activeTabId } : {}) }
+}
+
+/**
+ * `tabs` with each id `taken` holds renamed (`genId`), a Numbers widget's
+ * items' too — one id renamed the same wherever it stands —, and the
+ * renames made; every id they land with joins `taken`.
+ */
+function renamedTabs(tabs: readonly LayoutTab[], taken: Set<string>, genId: IdGen): { tabs: LayoutTab[]; given: Map<string, string> } {
   const given = new Map<string, string>()
   /** The id `old` lands as: its own while the target doesn't use it, else a new one — the same for every use of `old`. */
   const idFor = (old: string): string => {
     const known = given.get(old)
     if (known != null) return known
-    const id = taken.has(old) ? genId() : old
+    let id = old
+    while (taken.has(id)) id = genId()
     taken.add(id)
     given.set(old, id)
     return id
   }
-  const tabs = picked.map((tab): LayoutTab => {
+  const out = tabs.map((tab): LayoutTab => {
     const id = idFor(tab.id)
     if (tab.kind !== 'numbers') return id === tab.id ? tab : { ...tab, id }
     const items = tab.config.items.map((item) => {
@@ -80,16 +104,13 @@ export function carriedTabs(
     const same = id === tab.id && items.every((item, i) => item === tab.config.items[i])
     return same ? tab : { ...tab, id, config: { ...tab.config, items } }
   })
-  const activeTabId = active != null ? given.get(active) ?? active : undefined
-  return { sourceTabIds: picked.map((t) => t.id), tabs, ...(activeTabId != null ? { activeTabId } : {}) }
+  return { tabs: out, given }
 }
 
 /** Whether every widget in hand is in `draft` (placed: Done may write the move). */
 export function incomingPlaced(draft: LayoutBody | null, incoming: IncomingTransfer | null | undefined): boolean {
   if (!draft || !incoming) return false
-  // TEMPORARY (`number-views`): a Number in hand is its view, found in the draft's view.
-  const view = numberViews(draft)
-  return incoming.tabs.every((t) => findTab(view, t.id) != null)
+  return incoming.tabs.every((t) => findTab(draft, t.id) != null)
 }
 
 /** The lists the widgets in hand name (their list tabs', their Numbers' that follow one): the target's edits may show them. */

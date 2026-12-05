@@ -11,6 +11,7 @@ import { WorkClustersWidget } from './clusters/WorkClustersWidget'
 import { PlannerWidget } from './planner/PlannerWidget'
 import { ShortcutsWidget } from './shortcuts/ShortcutsWidget'
 import { GlanceWidget } from './glance/GlanceWidget'
+import { NumbersWidget } from './numbers/NumbersWidget'
 import styles from './WidgetBody.module.css'
 
 /** What a widget reports to its cell (tab count, and what its menu's copy items copy). */
@@ -53,6 +54,8 @@ export function WidgetBody({ tab, onResult }: WidgetBodyProps): ReactElement {
     case 'clusters':
       return <WorkClustersWidget tab={tab} />
     case 'numbers':
+      // A widget of one reports its Number's lines (its cell's menu copies them); of several, each to its own menu.
+      return <NumbersWidget tab={tab} onResult={onResult ? (r) => onResult({ sections: NO_SECTIONS, summary: r.summary }) : undefined} />
     case 'trend':
     case 'breakdown':
       return (

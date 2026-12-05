@@ -1,6 +1,5 @@
 import { useMemo, type MouseEvent } from 'react'
-import { DEFAULT_NUMBER_BREAKDOWN } from '../../../models/glance-widgets'
-import type { NumberTab } from '../../../utils/number-views'
+import { DEFAULT_NUMBER_BREAKDOWN, type NumberEntry } from '../../../models/glance-widgets'
 import { useNumberCount, useNumberHistory, useStatsBase } from '../../../hooks/use-glance-data'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
 import { PRIORITY_GROUP_RINGS } from '../../../services/stats/breakdown'
@@ -100,7 +99,7 @@ function Breakdown({ entries, by, total, title, onDrill }: {
  * The Number widget: its shape's widget (D26 P6, `show`) — the count, or one
  * of the other shapes (`NumberShapes`).
  */
-export function NumberWidget(props: GlanceWidgetProps<NumberTab>) {
+export function NumberWidget(props: GlanceWidgetProps<NumberEntry>) {
   switch (props.tab.config.show) {
     case 'count': return <CountNumber {...props} />
     case 'share': return <ShareNumber {...props} />
@@ -126,7 +125,7 @@ export function NumberWidget(props: GlanceWidgetProps<NumberTab>) {
  * tasks, at every face. Its editor (Edit number…, `NumberEditorHost`)
  * opens beside its body (`data-number-body`).
  */
-function CountNumber({ tab, onResult, onDrill }: GlanceWidgetProps<NumberTab>) {
+function CountNumber({ tab, onResult, onDrill }: GlanceWidgetProps<NumberEntry>) {
   const config = tab.config
   const breakdownBy = config.breakdown ?? DEFAULT_NUMBER_BREAKDOWN
   const base = useStatsBase()

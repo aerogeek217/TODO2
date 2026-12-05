@@ -9,9 +9,8 @@ import { TAB_NAME_MAX, createTab, kindTabTitle, type LayoutTab, type WidgetKind 
 import { CHART_NAME_MAX } from '../../../models/chart-widgets'
 import { NUMBER_NAME_MAX } from '../../../models/glance-widgets'
 import { getTab } from '../../../utils/workspace-layout-queries'
-import { numberViews } from '../../../utils/number-views'
 import { resetDb } from '../../helpers'
-import { single, freshNumberTab } from '../../helpers/layout-builders'
+import { single, freshNumberTab, numberWidgetId } from '../../helpers/layout-builders'
 
 /**
  * Name and icon…'s Name field takes the limit of the tab's kind (cr34 H2 /
@@ -65,7 +64,8 @@ describe('Name and icon…: the Name field’s limit', () => {
     cleanup()
     await settleLayoutWrites()
     const row = await db.layouts.get(id)
-    expect(kindTabTitle(getTab(numberViews(useWorkspaceStore.getState().working!), 'u1')!)).toBe(longest)
+    // A widget of one Number is titled as its Number.
+    expect(kindTabTitle(getTab(useWorkspaceStore.getState().working!, numberWidgetId('u1'))!)).toBe(longest)
 
     expect(validateRow('layouts', row)).toBe(true)
     expect(rowFixes('layouts', row)).toEqual([])
