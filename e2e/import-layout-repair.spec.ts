@@ -12,7 +12,10 @@ import { readStores } from './fixtures/db'
  *   warning that says what changed — it used to refuse the whole file —,
  *   and the workspace then draws it;
  * - a file whose layout holds far more parts than the app keeps is refused
- *   with a message, and nothing changes.
+ *   with a message, and nothing changes;
+ * - a v89 file's Number tabs come in as Numbers widgets (v90): a cell of
+ *   only Numbers one widget of them all, a Number beside another kind a
+ *   widget of one in its place.
  */
 
 const IMPORT_FILE = 'layouts.json'
@@ -37,6 +40,27 @@ const REPAIRABLE = {
       { id: 'k2', area: area(1, 0), tabs: [
         { id: 'constructor', kind: 'breakdown', config: { name: 'By person', filter: FILTER, splitBy: 'people', style: 'bars', show: 'count', showNone: true } },
         { id: 't2', kind: 'notes', config: {} },
+      ] },
+    ],
+  }],
+}
+
+const NUMBER = (name: string) => ({ name, filter: FILTER, show: 'count', litWhen: 'never', compare: 'none' })
+
+const V89 = {
+  ...base,
+  __schemaVersion: 89,
+  layouts: [{
+    id: 1, name: 'Numbers', sortOrder: 0, createdAt: AT, modifiedAt: AT,
+    grid: { columns: [{ id: 'c1', weight: 500 }, { id: 'c2', weight: 500 }], rows: [{ id: 'r1', weight: 1000 }] },
+    cells: [
+      { id: 'k1', area: area(0, 0), activeTabId: 'n2', tabs: [
+        { id: 'n1', kind: 'number', config: NUMBER('Open') },
+        { id: 'n2', kind: 'number', icon: { kind: 'emoji', emoji: '🔥' }, config: NUMBER('Hot') },
+      ] },
+      { id: 'k2', area: area(1, 0), activeTabId: 'n3', tabs: [
+        { id: 't2', kind: 'notes', config: {} },
+        { id: 'n3', kind: 'number', config: NUMBER('Waiting') },
       ] },
     ],
   }],
@@ -107,4 +131,31 @@ test('a file whose layout holds far more parts than the app keeps is refused wit
   const { todos, layouts } = await readStores(page, ['todos', 'layouts'])
   expect(todos.map((t) => t.title)).toEqual(['Before'])
   expect(layouts.map((l) => l.name)).not.toContain('Huge')
+})
+
+test('a v89 file’s Number tabs come in as Numbers widgets: a cell of Numbers one widget, a Number beside a Notes tab a widget of one', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const settings = await importFile(page, V89)
+  await page.getByRole('dialog', { name: 'Import backup?' }).getByRole('button', { name: 'Replace & Import' }).click()
+  await expect(settings.getByText(/^Imported 1 task, 1 layout, 0 lists\./)).toBeVisible()
+
+  const { layouts } = await readStores(page, ['layouts'])
+  type Tab = { id: string; kind: string; config: { items?: Array<{ id: string; name: string; icon?: unknown }> } }
+  const cells = layouts[0]!.cells as Array<{ id: string; activeTabId?: string; tabs: Tab[] }>
+  // The cell of two Numbers: one widget holding both, in order, the icon on its Number; the widget active.
+  expect(cells[0]!.tabs.map((t) => [t.id, t.kind])).toEqual([['n-n1', 'numbers']])
+  expect(cells[0]!.tabs[0]!.config.items?.map((n) => [n.id, n.name, n.icon ?? null])).toEqual([['n1', 'Open', null], ['n2', 'Hot', { kind: 'emoji', emoji: '🔥' }]])
+  expect(cells[0]!.activeTabId).toBe('n-n1')
+  // Beside Notes: a widget of one in the Number's place, still the active tab.
+  expect(cells[1]!.tabs.map((t) => [t.id, t.kind])).toEqual([['t2', 'notes'], ['n-n3', 'numbers']])
+  expect(cells[1]!.activeTabId).toBe('n-n3')
+
+  // The workspace draws them: one widget of two Numbers side by side, and the Number tab beside Notes.
+  await page.keyboard.press('Escape')
+  await expect(settings).toBeHidden()
+  const widget = page.locator('[data-numbers-widget="n-n1"]')
+  await expect(widget.locator('[data-number-item]')).toHaveCount(2)
+  await expect(page.locator('[data-ws-tab="n-n3"]')).toContainText('Waiting')
+  expect(errors).toEqual([])
 })
