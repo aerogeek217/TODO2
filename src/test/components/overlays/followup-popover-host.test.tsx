@@ -19,7 +19,7 @@ describe('FollowupPopoverHost on a row in a multi-selection (cr31 T11)', () => {
     const trigger = createRef<HTMLButtonElement>()
     render(<><button ref={trigger}>flag</button><FollowupPopoverHost /></>)
     act(() => {
-      useUIStore.getState().openFollowupPopover({ todoId: 1, anchor: { left: 0, top: 0, right: 10, bottom: 10 }, triggerRef: trigger, initialFocus: 'next', closeOnPick: false, level: 1 })
+      useUIStore.getState().openFollowupPopover({ todoId: 1, anchor: { left: 0, top: 0, right: 10, bottom: 10 }, triggerRef: trigger, initialFocus: 'next', level: 1 })
     })
     const field = screen.getByRole('dialog', { name: 'Follow-up' }).querySelector<HTMLInputElement>('input')!
     // Mixed: the field starts empty (each task's own), not on task 1's date.

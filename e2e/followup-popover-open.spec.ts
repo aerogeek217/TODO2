@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
- * The follow-up popover stays open across a Mark followed up, and, opened
- * from the menu, across a date — the two are often done together — even when
+ * A row's follow-up popover stays open across a Mark followed up, even when
  * the write takes the row out of its list, and whatever scroll the list makes
- * because of it. Opened from the row's date, a date closes it. The clock is pinned to
+ * because of it; a date closes it. The bulk bar's stays open across a date
+ * too — the two are often done together. The clock is pinned to
  * Sat 10 Oct 2026 15:30; Settings' automatic next follow-up is on (1 month).
  */
 
@@ -72,7 +72,7 @@ test.describe('the follow-up popover stays open', () => {
     await expect.poll(() => stored(page, 'Quote')).toEqual({ next: new Date(2026, 9, 24).getTime(), last: undefined })
   })
 
-  test('from the menu, the keyboard: a date ⏎ goes on to Mark followed up, ⏎ records', async ({ page }) => {
+  test('from the menu, a date ⏎ sets it only and closes', async ({ page }) => {
     await seedWorkspace(page, {
       listDefinitions: [{ name: 'All' }],
       tasks: [{ title: 'Quote', followupInDays: -2 }],
@@ -82,6 +82,22 @@ test.describe('the follow-up popover stays open', () => {
     await page.getByRole('menuitem', { name: /^Follow-up/ }).click()
     await page.getByRole('menuitem', { name: 'Pick a date or interval…' }).click()
     await expect(field(page)).toBeFocused()
+    await page.keyboard.type('2w')
+    await page.keyboard.press('Enter')
+    await expect(popover(page)).toBeHidden()
+    await expect.poll(() => stored(page, 'Quote')).toEqual({ next: new Date(2026, 9, 24).getTime(), last: undefined })
+  })
+
+  test('the bulk bar’s, the keyboard: a date ⏎ goes on to Mark followed up, ⏎ records', async ({ page }) => {
+    await seedWorkspace(page, {
+      listDefinitions: [{ name: 'All' }],
+      tasks: [{ title: 'Quote', followupInDays: -2 }, { title: 'Invoice', followupInDays: -2 }],
+      layouts,
+    })
+    await rowOf(page, 'Quote').locator('span[data-task-title="Quote"]').click()
+    await rowOf(page, 'Invoice').locator('span[data-task-title="Invoice"]').click({ modifiers: ['Control'] })
+    await page.getByTestId('list-bulk-bar').getByRole('button', { name: 'Set follow-up', exact: true }).click()
+    await field(page).click()
     await page.keyboard.type('2w')
     await page.keyboard.press('Enter')
     await expect(followedUp(page)).toBeFocused()

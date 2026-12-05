@@ -67,8 +67,8 @@ interface FollowupPopoverProps {
   initialFocus?: 'followedUp' | 'next'
   /**
    * A date set in it (a picked day, a quick button, ⏎ in the field) closes
-   * it — opened from the row's date, to change it — unless the Status update
-   * line holds text. Else it stays open for Mark followed up.
+   * it — a row's popover — unless the Status update line holds text. Else
+   * (the bulk bar's) it stays open for Mark followed up.
    */
   closeOnPick?: boolean
 }
@@ -98,8 +98,8 @@ const EACH_TASKS_OWN = 'Each task’s own'
  * clears it at once and the field stays empty — it doesn't fill back up with
  * the automatic date, so Mark followed up leaves none — (over a mixed
  * selection's typed text, it only erases that: each task keeps its own).
- * Opened from a row's date (`closeOnPick`), a date closes it, unless the
- * Status update line holds text. Else **neither a date nor Mark followed up
+ * A row's (`closeOnPick`) closes on a date, unless the Status update line
+ * holds text. Else (the bulk bar's) **neither a date nor Mark followed up
  * closes the popover** — the two are often done together: after a date, focus goes to Mark followed up
  * (to the field when that is already done today); after Mark followed up, to
  * the field with its text selected, and the Status update line empties. So

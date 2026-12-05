@@ -139,7 +139,7 @@ test.describe('the automatic next follow-up', () => {
     await expect(input).toHaveValue('3d')
   })
 
-  test('the menu’s Pick a date or interval… opens on the field with its text selected: typing replaces it', async ({ page }) => {
+  test('the menu’s Pick a date or interval… opens on the field with its text selected: typing replaces it; ⏎ sets it and closes', async ({ page }) => {
     const title = taskRowByTitle(page, 'alpha').locator('span[data-task-title="alpha"]')
     await title.click({ button: 'right' })
     await page.getByRole('menuitem', { name: /^Follow-up/ }).click()
@@ -150,7 +150,7 @@ test.describe('the automatic next follow-up', () => {
     await page.keyboard.type('3w')
     await expect(input).toHaveValue('3w')
     await page.keyboard.press('Enter')
-    await expect(popover(page)).toBeVisible()
+    await expect(popover(page)).toBeHidden()
     await expect.poll(() => followupOf(page, 'alpha')).toEqual({ next: '2026-10-31 00:00', last: null })
   })
 

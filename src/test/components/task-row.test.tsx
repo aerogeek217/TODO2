@@ -674,7 +674,7 @@ describe('TaskRow', () => {
       await vi.waitFor(() => expect(spies.markFollowedUp).toHaveBeenCalledWith([1], { next: null }))
     })
 
-    describe('a date set in the popover the follow-up cell opened', () => {
+    describe('a date set in a row’s follow-up popover closes it', () => {
       const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')
       function openFromCell() {
         const todo = makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 20) })
@@ -722,15 +722,19 @@ describe('TaskRow', () => {
         expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 3, 23) })
       })
 
-      it('opened from the menu’s Pick a date or interval…, a date leaves it open', () => {
+      it('opened from the menu’s Pick a date or interval… too: a typed date and ⏎ sets it once and closes', () => {
         const todo = makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 20) })
         useTodoStore.setState({ todos: [todo] })
         render(<><TaskRow todo={todo} /><FollowupPopoverHost /></>)
         fireEvent.contextMenu(getRow())
         fireEvent.click(screen.getByRole('menuitem', { name: /^Follow-up/ }))
         fireEvent.click(screen.getByRole('menuitem', { name: 'Pick a date or interval…' }))
-        fireEvent.click(within(dialog()!).getByRole('button', { name: 'Follow up in 1 week' }))
-        expect(dialog()).not.toBeNull()
+        const field = within(dialog()!).getByRole('textbox', { name: 'Next follow-up' })
+        fireEvent.change(field, { target: { value: '2w' } })
+        fireEvent.keyDown(field, { key: 'Enter' })
+        expect(dialog()).toBeNull()
+        expect(spies.update).toHaveBeenCalledTimes(1)
+        expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 3, 30) })
       })
     })
 
