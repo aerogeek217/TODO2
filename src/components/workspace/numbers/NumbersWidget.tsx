@@ -1,6 +1,11 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import { DRAG_ACTIVATION_DISTANCE_PX } from '../../../constants'
 import { numberEntryOf, type NumberItem } from '../../../models/glance-widgets'
 import { numberTitle, type NumbersTab } from '../../../models/workspace-layout'
+import { useIsMobile } from '../../../hooks/use-is-mobile'
+import { useSortableRow } from '../../../hooks/use-sortable-row'
 import { WidgetFaceContext } from '../../../hooks/use-widget-face'
 import { afterLeavingEditors } from '../../../stores/editor-leave'
 import { useWorkspaceStore } from '../../../stores/workspace-store'
@@ -46,7 +51,11 @@ const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F
  *   own ⋯ and Open larger (shown on its own hover) and its ×; its ⋯ — and
  *   a right-click or Shift+F10 on it — opens its own menu (C4,
  *   `number-menu`). A fit row (or a collapsed one, `WidgetFaceContext`'s
- *   forced small face) draws every Number at its small face.
+ *   forced small face) draws every Number at its small face. A Number
+ *   drags to reorder inside its widget only (C5: its own `DndContext`, as
+ *   the List board's tiles; not on touch, nor in the layout edit mode,
+ *   where the card drags whole), one undo step `Moved “Open”`; Move out is
+ *   its way out.
  * - Of one: drawn as its Number, as a lone Number always was — its face
  *   is the cell's (`FilledCell` opens it larger, its placeholder in the
  *   cell's body), and the cell's ⋯ holds its entries with the widget's;
@@ -93,24 +102,59 @@ function SeveralNumbers({ tab }: { tab: NumbersTab }) {
     else moreButtons.current.delete(itemId)
   }, [])
   const menuItem = menu ? items.find((i) => i.id === menu.itemId) : undefined
+  const touch = useIsMobile()
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE_PX } }))
+  // A press that ended a drag is no click: the Number it ends on doesn't open.
+  const sorted = useRef(false)
+  const stripRef = useRef<HTMLDivElement | null>(null)
+  // Only over the widget is a drop a place: dragged out of it, a Number goes back (Move out is its way out).
+  const collision = useCallback<CollisionDetection>((args) => {
+    const p = args.pointerCoordinates
+    const r = stripRef.current?.getBoundingClientRect()
+    if (!p || !r || p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) return []
+    return closestCenter(args)
+  }, [])
+  const endSort = () => { window.setTimeout(() => { sorted.current = false }, 0) }
+  const onDragEnd = (e: DragEndEvent) => {
+    endSort()
+    if (!e.over || e.active.id === e.over.id) return
+    const [itemId, overId] = [String(e.active.id), String(e.over.id)]
+    afterLeavingEditors(() => useWorkspaceStore.getState().moveNumber(itemId, overId))
+  }
 
   return (
-    <div className={styles.strip} data-numbers-widget={tab.id}>
-      {items.map((item) => (
-        <NumberSlot
-          key={item.id}
-          cellId={cellId}
-          item={item}
-          smallFaces={smallFaces}
-          dragging={dragging}
-          editing={editing}
-          menuOpen={menu?.itemId === item.id}
-          onMenu={openMenu}
-          setMoreButton={setMoreButton}
-          onResult={onResult}
-          onFace={onFace}
-        />
-      ))}
+    <div ref={stripRef} className={styles.strip} data-numbers-widget={tab.id}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        autoScroll={false}
+        onDragStart={() => {
+          sorted.current = true
+          setMenu(null)
+        }}
+        onDragEnd={onDragEnd}
+        onDragCancel={endSort}
+      >
+        <SortableContext items={items.map((i) => i.id)} strategy={rectSortingStrategy}>
+          {items.map((item) => (
+            <NumberSlot
+              key={item.id}
+              cellId={cellId}
+              item={item}
+              smallFaces={smallFaces}
+              dragging={dragging}
+              editing={editing}
+              sortable={!touch && !editing && !dragging}
+              sorted={sorted}
+              menuOpen={menu?.itemId === item.id}
+              onMenu={openMenu}
+              setMoreButton={setMoreButton}
+              onResult={onResult}
+              onFace={onFace}
+            />
+          ))}
+        </SortableContext>
+      </DndContext>
       {menu && menuItem && !editing && (
         <NumberMenu
           item={menuItem}
@@ -126,13 +170,17 @@ function SeveralNumbers({ tab }: { tab: NumbersTab }) {
   )
 }
 
-function NumberSlot({ cellId, item, smallFaces, dragging, editing, menuOpen, onMenu, setMoreButton, onResult, onFace }: {
+function NumberSlot({ cellId, item, smallFaces, dragging, editing, sortable, sorted, menuOpen, onMenu, setMoreButton, onResult, onFace }: {
   cellId: string
   item: NumberItem
   smallFaces: boolean
   dragging: boolean
   /** The layout edit mode: the Number takes no presses (its card does). */
   editing: boolean
+  /** Whether a press drags the Number to reorder it in its widget. */
+  sortable: boolean
+  /** Set while a reorder drag is on (and its release's click): no click opens anything then. */
+  sorted: RefObject<boolean>
   menuOpen: boolean
   onMenu: (itemId: string, at: { x: number; y: number } | null) => void
   setMoreButton: (itemId: string, el: HTMLButtonElement | null) => void
@@ -145,7 +193,16 @@ function NumberSlot({ cellId, item, smallFaces, dragging, editing, menuOpen, onM
   const face = useCellFace(number, { forced: smallFaces ? 'small' : undefined })
   useEffect(() => { onFace(itemId, face.face) }, [onFace, itemId, face.face])
   const [setHeldBody, heldHeight] = useHeldBodyHeight(itemId, smallFaces)
-  const setSlot = useCallback((el: HTMLDivElement | null) => trackHot(el, NUMBER_HOT_ATTR, { hover: true, focus: true }), [])
+  const sort = useSortableRow(item.id)
+  const setSortNode = sort.setNodeRef
+  const setSlot = useCallback((el: HTMLDivElement | null) => {
+    setSortNode(el)
+    const stopHot = trackHot(el, NUMBER_HOT_ATTR, { hover: true, focus: true })
+    return () => {
+      stopHot?.()
+      setSortNode(null)
+    }
+  }, [setSortNode])
 
   /** The Number's top lines mounted: with none (a compact placeholder), its controls stand for it. */
   const [lines, setLines] = useState(0)
@@ -196,6 +253,14 @@ function NumberSlot({ cellId, item, smallFaces, dragging, editing, menuOpen, onM
       ref={setSlot}
       className={styles.slot}
       {...{ [NUMBER_ITEM_ATTR]: itemId }}
+      data-dragging={sort.isDragging ? 'true' : undefined}
+      style={sortable ? sort.style : undefined}
+      {...(sortable ? sort.listeners : undefined)}
+      onClickCapture={(e) => {
+        if (!sorted.current) return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
     >

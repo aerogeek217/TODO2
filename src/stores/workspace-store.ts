@@ -61,6 +61,7 @@ import {
   mergeCells,
   mergeTrackInto,
   moveEdge,
+  moveNumberItem,
   moveNumberOut,
   movePanel,
   moveTab,
@@ -509,6 +510,12 @@ export interface WorkspaceState {
    * widget's only Number.
    */
   moveNumberOut: (itemId: string) => boolean
+  /**
+   * A Number dragged inside its Numbers widget (C5): `itemId` to the place of
+   * `overId`, of the same widget (`moveNumberItem`), one undo step
+   * `Moved “Open”`. Nothing for a Number of another widget.
+   */
+  moveNumber: (itemId: string, overId: string) => boolean
   /** Closes a cell (by id) with all its tabs: a neighbour takes its space, or it stays empty (`closeCell`). */
   closeCell: (cellId: string) => void
   /** Splits a cell: a new empty cell on `side` of it. Returns the new cell's id. */
@@ -1955,6 +1962,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         return addNumberItem(layout, widgetId, newNumberItem(id, emptyPredicate()))
       }, 'Added “Number”')
       return changed ? itemId : null
+    },
+
+    moveNumber(itemId, overId) {
+      return edit((layout) => moveNumberItem(layout, itemId, overId), (before) => `Moved “${tabName(before, itemId)}”`)
     },
 
     moveNumberOut(itemId) {

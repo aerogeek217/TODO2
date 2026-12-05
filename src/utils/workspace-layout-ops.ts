@@ -1535,6 +1535,24 @@ export function addNumberItem<L extends LayoutBody>(layout: L, widgetId: string,
 }
 
 /**
+ * A Number dragged inside its Numbers widget (C5): `itemId` moves to where
+ * `overId`, a Number of the same widget, is — the others close up around it.
+ * The same layout for a Number of another widget, an unknown id or no move.
+ */
+export function moveNumberItem<L extends LayoutBody>(layout: L, itemId: string, overId: string): L {
+  const found = findNumberItem(layout, itemId)
+  if (!found || itemId === overId) return layout
+  const { tab } = found
+  const items = tab.config.items
+  const from = items.findIndex((item) => item.id === itemId)
+  const to = items.findIndex((item) => item.id === overId)
+  const moving = items[from]
+  if (from < 0 || to < 0 || !moving) return layout
+  const rest = items.filter((item) => item.id !== itemId)
+  return updateTab(layout, tab.id, () => ({ ...tab, config: { ...tab.config, items: [...rest.slice(0, to), moving, ...rest.slice(to)] } }))
+}
+
+/**
  * Move out: the Number `itemId` leaves its Numbers widget for a new cell to
  * the right of the widget's (`splitCell(cell, 'right')`), as a Numbers
  * widget of one of id `widgetId` (unused in the layout). The same layout for

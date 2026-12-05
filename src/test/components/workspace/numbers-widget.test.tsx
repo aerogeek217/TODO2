@@ -215,6 +215,19 @@ describe('a Number’s own ⋯', () => {
     expect(widgets('k')).toEqual([['a', 'b']])
     await settleLayoutWrites()
   })
+
+  it('a drag inside the widget (moveNumber) reorders its Numbers, one undo step; never into another widget', async () => {
+    const refresh = show(TWO()).refresh
+    expect(ws().moveNumber('a', 'b')).toBe(true)
+    refresh()
+    expect(widgets('k')).toEqual([['b', 'a']])
+    expect(numbers().map((n) => n.dataset.numberItem)).toEqual(['b', 'a'])
+    expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual(['Moved “Open”'])
+    expect(ws().moveNumber('a', 'zz')).toBe(false)
+    await act(async () => { await useUndoStore.getState().undo() })
+    expect(widgets('k')).toEqual([['a', 'b']])
+    await settleLayoutWrites()
+  })
 })
 
 describe('in the layout edit mode', () => {

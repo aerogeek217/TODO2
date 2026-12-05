@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { drag, seedWorkspace, wsCell, type WsLayoutSeed } from './fixtures/workspace'
+import { drag, expectLayoutStep, seedWorkspace, wsCell, type WsLayoutSeed } from './fixtures/workspace'
 import { box, pointIn } from './fixtures/geometry'
 
 /**
  * A Numbers widget draws its Numbers side by side (Numbers widget C3),
  * evenly divided, at a fit row's 58px; its ⋯ (the cell's) adds one, a
- * Number's own ⋯ moves it out or removes it, its × removes it; too narrow
- * for 72px each, the widget wraps and its row grows. Real-browser: layout,
- * hover and the menus.
+ * Number's own ⋯ moves it out or removes it, its × removes it; a Number
+ * drags to reorder inside its widget, never out of it; too narrow for 72px
+ * each, the widget wraps and its row grows. Real-browser: layout, hover,
+ * the menus and the drag.
  */
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -91,6 +92,16 @@ test('Move out puts the Number in a new cell to the right of its widget’s, sti
   expect(right.x).toBeGreaterThan(left.x + left.width - 1)
   expect(Math.round(right.y)).toBe(Math.round(left.y))
   expect(Math.round(right.height)).toBe(58)
+})
+
+test('a Number dragged onto another’s place reorders the widget: one undo step, no popup, kept on reload', async ({ page }) => {
+  await seedWorkspace(page, seed([number('num1', 'open'), number('num2', 'overdue'), number('num4', 'focus')]))
+  await drag(page, await pointIn(numbers(page).nth(2), 0.5, 0.5), await pointIn(numbers(page).first(), 0.3, 0.5))
+  await expect.poll(() => order(page)).toEqual(['num4', 'num1', 'num2'])
+  await expectLayoutStep(page, /Moved “[^”]+”(?! out)/)
+  await expect(page.getByTestId('widget-popup')).toHaveCount(0)
+  await page.reload()
+  await expect.poll(() => order(page)).toEqual(['num4', 'num1', 'num2'])
 })
 
 test('outside the layout edit mode a Number dragged out of its widget goes nowhere', async ({ page }) => {

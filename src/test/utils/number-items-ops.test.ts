@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { createTab } from '../../models/workspace-layout'
-import { addNumberItem, mergeCells, moveNumberOut, removeTabKeepCell, setNumberItemIcon } from '../../utils/workspace-layout-ops'
+import { addNumberItem, mergeCells, moveNumberItem, moveNumberOut, removeTabKeepCell, setNumberItemIcon } from '../../utils/workspace-layout-ops'
 import { findNumberItem, namedNumber } from '../../utils/workspace-layout-queries'
 import { cell, grid, numberItem, numbersTab, picture, single } from '../helpers/layout-builders'
 
 /**
- * A Numbers widget's Numbers as layout ops (C1, C6): Add number, Remove from
- * widget (the widget going with its last Number), Move out (a new cell to
- * the right, a widget of one), a Number's own icon.
+ * A Numbers widget's Numbers as layout ops (C1, C5, C6): Add number, Remove
+ * from widget (the widget going with its last Number), a drag's reorder
+ * inside the widget, Move out (a new cell to the right, a widget of one), a
+ * Number's own icon.
  */
 
 const gen = () => {
@@ -37,6 +38,16 @@ describe('a Numbers widget’s Numbers', () => {
     // Beside another tab, the widget's last Number takes the widget only.
     const mixed = single(cell('m', [numbersTab('w', [numberItem('a')]), createTab('notes', 'n')], { activeTabId: 'w' }))
     expect(items(removeTabKeepCell(mixed, 'a'), 'm')).toEqual(['notes'])
+  })
+
+  it('a drag inside the widget: the Number to the other’s place, the rest closing up; another widget’s Number, an unknown id or no move changes nothing', () => {
+    expect(items(moveNumberItem(body(), 'a', 'c'), 'k')).toEqual([['b', 'c', 'a']])
+    expect(items(moveNumberItem(body(), 'c', 'a'), 'k')).toEqual([['c', 'a', 'b']])
+    expect(items(moveNumberItem(body(), 'b', 'c'), 'k')).toEqual([['a', 'c', 'b']])
+    const two = grid([[cell('k', [numbersTab('w', [numberItem('a'), numberItem('b')])]), cell('m', [numbersTab('v', [numberItem('x')])])]])
+    expect(moveNumberItem(two, 'a', 'x')).toBe(two)
+    expect(moveNumberItem(two, 'zz', 'a')).toBe(two)
+    expect(moveNumberItem(two, 'a', 'a')).toBe(two)
   })
 
   it('Move out: a new cell right of its widget’s, a Numbers widget of one under the id given', () => {

@@ -186,7 +186,7 @@ A Numbers-only (fit) row's line has a divider too ([Fit rows](widget-chrome.md#f
 
 ## The normal workspace
 
-Outside the mode there are no grips and no crossing handles, and nothing drags a whole cell. A tab only reorders inside its own tab strip (`workspace-drop.ownStripHit`), with the strip's insert line and no ghost.
+Outside the mode there are no grips and no crossing handles, and nothing drags a whole cell. A tab only reorders inside its own tab strip (`workspace-drop.ownStripHit`), with the strip's insert line and no ghost; a Number only inside its Numbers widget, with that widget's own drag ([A Numbers widget](widget-chrome.md#a-numbers-widget)).
 
 ## Adding a widget
 

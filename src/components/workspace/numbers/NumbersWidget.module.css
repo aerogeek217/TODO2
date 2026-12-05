@@ -29,6 +29,13 @@
   flex-direction: column;
 }
 
+/* A Number dragged to its new place in the widget: over the others. */
+.slot[data-dragging='true'] {
+  z-index: var(--z-above-3);
+  opacity: 0.85;
+  background: var(--color-surface-high);
+}
+
 /* A hairline between Numbers. */
 .slot + .slot {
   box-shadow: inset 1px 0 0 var(--color-border-muted);

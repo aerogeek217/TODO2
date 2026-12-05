@@ -96,7 +96,8 @@ A Numbers widget (`numbers/NumbersWidget`) draws its Numbers side by side, evenl
 - A Number's ⋯ (`numbers/number-menu`), a right-click on it or Shift+F10 in it: **Edit number…**, **Breakdown ›** (a count), **Copy**, **Open larger** where its face offers it, **Move out** (a widget of two or more), Move / Copy to layout (that Number), **Remove from widget**. No cell entries.
 - **Move out** puts the Number in a new cell right of its widget's cell, as a Numbers widget of one, one undo step (`moveNumberOut`). **Remove from widget** and the × remove that Number; the widget goes with its last one and its cell stays.
 - **Name and icon…** names a widget of several Numbers (blank: `Numbers`); a widget of one's names its Number.
-- In the layout edit mode the widget is a card like any other; its Numbers take no presses.
+- **A drag** reorders a Number inside its widget, and only there: its own `DndContext` (as the List board's tiles), closest center, a place only while the pointer is over the widget; dragged out, it goes back. One undo step, `Moved “Open”` (`workspace-store.moveNumber`). Not on touch, nor in the layout edit mode. **Move out** is the way out.
+- In the layout edit mode the widget is a card like any other; its Numbers take no presses. Its blueprint reads `Numbers · 4` under its name.
 - On a phone its Numbers are two-up items among the others (`MobileWorkspaceView`).
 
 ## Fit rows
