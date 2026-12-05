@@ -65,6 +65,12 @@ interface FollowupPopoverProps {
    * to pick a date).
    */
   initialFocus?: 'followedUp' | 'next'
+  /**
+   * A date set in it (a picked day, a quick button, ⏎ in the field) closes
+   * it — opened from the row's date, to change it — unless the Status update
+   * line holds text. Else it stays open for Mark followed up.
+   */
+  closeOnPick?: boolean
 }
 
 /** The field's placeholder while a mixed selection's field is untouched. */
@@ -92,8 +98,9 @@ const EACH_TASKS_OWN = 'Each task’s own'
  * clears it at once and the field stays empty — it doesn't fill back up with
  * the automatic date, so Mark followed up leaves none — (over a mixed
  * selection's typed text, it only erases that: each task keeps its own).
- * **Neither a date nor Mark followed up closes the popover** — the
- * two are often done together: after a date, focus goes to Mark followed up
+ * Opened from a row's date (`closeOnPick`), a date closes it, unless the
+ * Status update line holds text. Else **neither a date nor Mark followed up
+ * closes the popover** — the two are often done together: after a date, focus goes to Mark followed up
  * (to the field when that is already done today); after Mark followed up, to
  * the field with its text selected, and the Status update line empties. So
  * ⏎ ⏎ records and closes, `2w` ⏎ ⏎ ⏎ sets, records and closes: ⏎ in a field
@@ -108,7 +115,7 @@ const EACH_TASKS_OWN = 'Each task’s own'
  */
 export function FollowupPopover({
   todo, anchor, triggerRef, onClose, onSetNext, onFollowedUp, followedUpToday, current: currentProp, initialFocus = 'followedUp',
-  newestUpdate,
+  newestUpdate, closeOnPick = false,
 }: FollowupPopoverProps) {
   const today = useToday()
   const current = currentProp !== undefined ? currentProp : (todo.nextFollowupAt ?? null)
@@ -190,8 +197,15 @@ export function FollowupPopover({
     }
   }, [focusAfter])
 
+  // Closed by a date it just set: nothing is left to write as it goes.
+  const closedByPickRef = useRef(false)
   const apply = (date: Date | null) => {
     onSetNext(date)
+    if (closeOnPick && !hasUpdate) {
+      closedByPickRef.current = true
+      onClose()
+      return
+    }
     // Cleared: the field stays empty, not back on the automatic date.
     if (date) input.settle(date)
     else input.change('')
@@ -233,6 +247,7 @@ export function FollowupPopover({
 
   /** What was typed and not written yet, written as the popover goes (whatever closes it). */
   const saveOnClose = () => {
+    if (closedByPickRef.current) return
     const date = untouched || fieldDate === 'invalid' || (mixed && fieldDate === null) ? undefined : fieldDate
     if (hasUpdate) onFollowedUp(date, update)
     else if (date !== undefined && (current === 'mixed' || !sameDay(date, current))) onSetNext(date)

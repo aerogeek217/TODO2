@@ -36,6 +36,9 @@ History before 2026-11-19 is in the git log.
   as before (for example `(due soon or followup soon) and stale`, or `@Aisha`).
 - The Neglect map's list ends with **Show all N**, which opens the whole zone as a popup list. It replaces
   `N more`, which only appeared past nine tasks.
+- A follow-up popup opened by clicking a task row's follow-up date (or its empty flag) closes as soon as a new date
+  is set: a picked day, a quick interval or a typed date and Enter. It stays open if a status update is typed in it.
+  Opened from the task menu's **Pick a date or interval…** or the bulk bar, it still stays open for Mark followed up.
 
 ## 2026-11-30, second deployment
 

@@ -674,6 +674,66 @@ describe('TaskRow', () => {
       await vi.waitFor(() => expect(spies.markFollowedUp).toHaveBeenCalledWith([1], { next: null }))
     })
 
+    describe('a date set in the popover the follow-up cell opened', () => {
+      const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Follow-up"]')
+      function openFromCell() {
+        const todo = makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 20) })
+        useTodoStore.setState({ todos: [todo] })
+        render(<><TaskRow todo={todo} /><FollowupPopoverHost /></>)
+        // A click focuses the cell in a browser; jsdom's doesn't.
+        act(() => { rowBtn('Follow-up: Mon 20').focus() })
+        fireEvent.click(rowBtn('Follow-up: Mon 20'))
+        return dialog()!
+      }
+
+      it('a quick button sets it once and closes the popover, focus back on the cell', () => {
+        const popover = openFromCell()
+        fireEvent.click(within(popover).getByRole('button', { name: 'Follow up in 1 week' }))
+        expect(dialog()).toBeNull()
+        expect(spies.update).toHaveBeenCalledTimes(1)
+        expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 3, 23) })
+        expect(spies.markFollowedUp).not.toHaveBeenCalled()
+        expect(rowBtn('Follow-up: Mon 20')).toHaveFocus()
+      })
+
+      it('a typed date and ⏎ sets it once and closes; a picked day closes too', () => {
+        const popover = openFromCell()
+        const field = within(popover).getByRole('textbox', { name: 'Next follow-up' })
+        fireEvent.change(field, { target: { value: '2w' } })
+        fireEvent.keyDown(field, { key: 'Enter' })
+        expect(dialog()).toBeNull()
+        expect(spies.update).toHaveBeenCalledTimes(1)
+        expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 3, 30) })
+        cleanup()
+        spies.update.mockClear()
+        const again = openFromCell()
+        const picker = within(again).getByRole('button', { name: 'Pick next follow-up date' }).nextElementSibling as HTMLInputElement
+        fireEvent.change(picker, { target: { value: '2026-05-04' } })
+        expect(dialog()).toBeNull()
+        expect(spies.update).toHaveBeenCalledTimes(1)
+        expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 4, 4) })
+      })
+
+      it('with a status update typed, a date leaves it open for Mark followed up', () => {
+        const popover = openFromCell()
+        fireEvent.change(within(popover).getByRole('textbox', { name: 'Status update' }), { target: { value: 'Pinged them' } })
+        fireEvent.click(within(popover).getByRole('button', { name: 'Follow up in 1 week' }))
+        expect(dialog()).not.toBeNull()
+        expect(spies.update).toHaveBeenCalledWith(1, { nextFollowupAt: new Date(2026, 3, 23) })
+      })
+
+      it('opened from the menu’s Pick a date or interval…, a date leaves it open', () => {
+        const todo = makeTodo({ id: 1, nextFollowupAt: new Date(2026, 3, 20) })
+        useTodoStore.setState({ todos: [todo] })
+        render(<><TaskRow todo={todo} /><FollowupPopoverHost /></>)
+        fireEvent.contextMenu(getRow())
+        fireEvent.click(screen.getByRole('menuitem', { name: /^Follow-up/ }))
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Pick a date or interval…' }))
+        fireEvent.click(within(dialog()!).getByRole('button', { name: 'Follow up in 1 week' }))
+        expect(dialog()).not.toBeNull()
+      })
+    })
+
     it('the status menu is the app’s menu: the focus on the current status, the arrows move, Esc hands the focus back to the cell (cr34 M9)', () => {
       useStatusStore.setState({ statuses: [
         { id: 10, name: 'Doing', icon: 'circle', color: '#00ff00', sortOrder: 0 },

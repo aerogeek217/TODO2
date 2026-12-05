@@ -106,16 +106,16 @@ test.describe('the automatic next follow-up', () => {
     await expect.poll(() => followupOf(page, 'delta')).toEqual({ next: '2026-11-10 00:00', last: null })
   })
 
-  test('the user’s flow: open the pill → type 2w → Mark followed up sets today + 14 days; a quick button then only sets the date', async ({ page }) => {
+  test('the user’s flow: open the pill → type 2w → Mark followed up sets today + 14 days; a quick button then only sets the date, and closes it', async ({ page }) => {
     await taskRowByTitle(page, 'beta').getByRole('button', { name: 'Follow-up: Thu 15', exact: true }).click()
     const pop = popover(page)
     await pop.getByRole('textbox', { name: 'Next follow-up' }).fill('2w')
     await pop.getByRole('button', { name: 'Mark followed up' }).click()
     await expect.poll(() => followupOf(page, 'beta')).toEqual({ next: '2026-10-24 00:00', last: '2026-10-10 15:30' })
 
-    // Still open: a quick button sets the next follow-up only (as a picked day does).
+    // Still open: a quick button sets the next follow-up only (as a picked day does), and closes it — opened from the row's date.
     await pop.getByRole('button', { name: 'Follow up in 1 month' }).click()
-    await expect(pop).toBeVisible()
+    await expect(pop).toBeHidden()
     await expect.poll(() => followupOf(page, 'beta')).toEqual({ next: '2026-11-10 00:00', last: '2026-10-10 15:30' })
   })
 

@@ -6,6 +6,7 @@ A change a popover shows either sticks or the user is warned. A popover saves wh
 
 - Esc or a click off saves what was typed: `FollowupPopover`, `SubtaskChecklist` in every host, `TaskNotePopover`, the Due field's repeat popover (`task/DueFacts`; Esc in a repeat being typed puts it back first).
 - A row's follow-up popover is `ui-store.followupPopover` (`openFollowupPopover` / `closeFollowupPopover`), shown by `FollowupPopoverHost`.
+- Opened from the row's follow-up date (or its empty flag), a date set in it closes it: a picked day, a quick interval, ⏎ in the field (`closeOnPick`). It stays open when its Status update line holds text. Opened from the task menu's **Pick a date or interval…** or the bulk bar, it stays open after a date, for Mark followed up.
 - So do, in the task editor, the Status updates add line and the **+ Add subtask** line: Esc leaves them, and the editor's close adds what they hold.
 - Each writes it in an unmount cleanup, so every way of closing is covered. Only a Cancel button drops it.
 - Esc inside an inline edit (a subtask rename, a status entry) cancels that edit and leaves the popover or editor open.

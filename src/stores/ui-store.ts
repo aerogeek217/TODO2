@@ -155,6 +155,8 @@ export interface FollowupPopoverRequest {
   triggerRef: RefObject<HTMLElement | null>
   /** What has focus on open (`FollowupPopover`'s `initialFocus`). */
   initialFocus: 'followedUp' | 'next'
+  /** A date set in it closes it (`FollowupPopover`'s `closeOnPick`): opened from the row's date. */
+  closeOnPick: boolean
   /** The popover level (`usePopoverLevel`) where the row is: 2 in a dialog. */
   level: number
 }

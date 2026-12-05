@@ -172,7 +172,7 @@ test('Esc in a row’s status menu or people picker over the task dialog closes 
   await expect(dialog(page)).toBeVisible()
 })
 
-test('a row’s follow-up popover sits over the dialog at level 2, works there, and Esc closes only it', async ({ page }) => {
+test('a row’s follow-up popover sits over the dialog at level 2, works there, and Esc or a date closes only it', async ({ page }) => {
   await seedWorkspace(page, SEED)
   await tile(page, 'urgent').click()
   const row = dialogRow(page, 'Plan the offsite')
@@ -182,13 +182,18 @@ test('a row’s follow-up popover sits over the dialog at level 2, works there, 
   await expect(popover).toHaveAttribute('data-popover-level', '2')
 
   // On top where it sits: the click lands on the button, and it stays open.
-  await popover.getByRole('button', { name: 'Follow up in 1 week' }).click()
-  await expect(popover).toBeVisible()
-  await expect(row.getByRole('button', { name: /^Follow-up:/ })).toBeVisible()
   await popover.getByRole('button', { name: /^Mark followed up/ }).click()
   await expect(popover.getByText(/^Last followed up/)).toBeVisible()
+  await expect(popover).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(popover).toHaveCount(0)
   await expect(dialog(page)).toBeVisible()
+
+  // Opened from the row's date, a date set there closes it; the dialog stays.
+  await row.getByRole('button', { name: /^Follow-up:/ }).click()
+  await popover.getByRole('button', { name: 'Follow up in 1 week' }).click()
+  await expect(popover).toHaveCount(0)
+  await expect(dialog(page)).toBeVisible()
+  await expect(row.getByRole('button', { name: /^Follow-up:/ })).toBeVisible()
 })

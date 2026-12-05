@@ -148,7 +148,7 @@ test.describe('recording a follow-up from a row stamps today', () => {
     await expect.poll(() => followupOf(page, 'No follow-up yet')).toEqual({ next: null, last: null })
   })
 
-  test('clicking into Next follow-up still edits the next date', async ({ page }) => {
+  test('clicking into Next follow-up still edits the next date; the date set closes it', async ({ page }) => {
     const list = page.locator('[data-list-widget="list"]')
     await rowIn(list, 'Planned pill').getByRole('button', { name: 'Follow-up: Tue 13', exact: true }).click()
     const input = popover(page).getByRole('textbox', { name: 'Next follow-up' })
@@ -156,7 +156,7 @@ test.describe('recording a follow-up from a row stamps today', () => {
     await input.fill('2w')
     await page.keyboard.press('Enter')
     await expect.poll(() => followupOf(page, 'Planned pill')).toEqual({ next: '2026-10-24 00:00', last: null })
-    await expect(popover(page)).toBeVisible()
+    await expect(popover(page)).toBeHidden()
   })
 
   test('the bulk bar follow-up popover opens on Mark followed up: ⏎ records today for every selected task', async ({ page }) => {

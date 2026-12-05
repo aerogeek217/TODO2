@@ -66,8 +66,12 @@ export function useTaskRowPickers({
   const followupAnchorRef = useRef<HTMLButtonElement>(null)
   const followupOpen = useUIStore((s) => s.followupPopover?.triggerRef === followupAnchorRef)
   const popoverLevel = usePopoverLevel()
-  /** The pill / flag open the follow-up popover on "Mark followed up"; the menu's "Pick a date or interval…" on the date field. */
-  const openFollowup = useCallback((initialFocus: 'followedUp' | 'next') => {
+  /**
+   * The pill / flag open the follow-up popover on "Mark followed up", and a
+   * date set in it closes it (`closeOnPick`); the menu's "Pick a date or
+   * interval…" opens it on the date field.
+   */
+  const openFollowup = useCallback((initialFocus: 'followedUp' | 'next', closeOnPick: boolean) => {
     const el = followupAnchorRef.current
     if (!el) return
     const { left, top, right, bottom } = el.getBoundingClientRect()
@@ -76,6 +80,7 @@ export function useTaskRowPickers({
       anchor: { left, top, right, bottom },
       triggerRef: followupAnchorRef,
       initialFocus,
+      closeOnPick,
       level: popoverLevel,
     })
   }, [todo.id, popoverLevel])
@@ -115,7 +120,7 @@ export function useTaskRowPickers({
     e.stopPropagation()
     const ui = useUIStore.getState()
     if (ui.followupPopover?.triggerRef === followupAnchorRef) ui.closeFollowupPopover()
-    else openFollowup('followedUp')
+    else openFollowup('followedUp', true)
   }, [openFollowup])
   const toggleNotes = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
@@ -165,7 +170,7 @@ export function useTaskRowPickers({
     onToggleComplete: handleToggleComplete,
     onSetDueDate: ghost ? undefined : openDeadlinePicker,
     onSetFollowup: (d) => bulk.setFollowup(todo.id, d),
-    onPickFollowup: ghost ? undefined : () => openFollowup('next'),
+    onPickFollowup: ghost ? undefined : () => openFollowup('next', false),
     onFollowedUp: () => bulk.markFollowedUp(todo.id),
     onAssignPeople: ghost ? undefined : () => setPeopleOpen(true),
     onAddTag: ghost ? undefined : () => setTagPickerOpen(true),
