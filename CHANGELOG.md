@@ -20,6 +20,31 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- **The Numbers widget.** Numbers side by side in a cell are now one widget, as the List board is, with two menus.
+  The widget's ⋯ menu has **Add number**, **Name and icon…**, Move / Copy to layout (the whole widget), **Remove
+  widget** (every Number), Collapse and Edit layout. Each Number has its own ⋯ menu, shown as you point at it (or a
+  right-click, or Shift+F10): **Edit number…**, Breakdown, Copy, Open larger, **Move out**, Move / Copy to layout and
+  **Remove from widget**.
+- **Drag a Number to reorder it** inside its widget. Undo puts it back. A Number dragged outside its widget goes back
+  where it was.
+- **Move out** puts a Number in a new cell to the right of its widget, as a Numbers widget of its own.
+- **Move to layout** and **Copy to layout** for one Number: it lands in the other layout as a Numbers widget of its own,
+  with the list it follows.
+
+### Changed
+
+- A Number leaves its widget only through its menu (Move out, Move / Copy to layout, Remove from widget); it no longer
+  drags out of a row of Numbers, and no widget drags into one.
+- A Numbers widget of one Number looks and works as a lone Number did: its menu holds the Number's entries and the
+  widget's, and it takes its name and icon from its Number.
+- **Number** in the add menus and the layout editor's tray adds a Numbers widget of one Number; add more from its ⋯
+  menu.
+- In the layout editor a Numbers widget is a card like any other: it drags whole, its Numbers take no clicks, and its
+  card names how many Numbers it holds (`Numbers · 4`). **Merge with** two cells of Numbers makes one widget of all
+  their Numbers, and so does **Remove row** or **Remove column** when a cell of Numbers moves into another.
+
 ## 2026-12-05
 
 ### Added
