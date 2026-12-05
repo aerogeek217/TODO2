@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-05 (second deployment)
+
 ### Added
 
 - **The Numbers widget.** Numbers side by side in a cell are now one widget, as the List board is, with two menus.
