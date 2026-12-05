@@ -111,17 +111,11 @@ describe('removeTrackMessage', () => {
     expect(message(grid([[e, cell('b')], [cell('c'), cell('d')]]), 'rows', 1)).toBe('C-t moves into the row above. D-t joins B-t as a tab.')
   })
 
-  it('a Numbers strip joining a cell of other widgets: its Numbers become tabs', () => {
+  it('a Numbers widget joins other widgets as a tab, and they join it as tabs; Numbers joining Numbers make one widget', () => {
     const s = cell('s', 'number', ['n1', 'n2'])
-    const body = grid([[s, s], [cell('a'), cell('b')]])
-    expect(message(body, 'rows', 0)).toBe('The Numbers strip (N1 and N2) joins A-t: its Numbers become tabs.')
-  })
-
-  it('widgets joining a Numbers strip: it becomes tabs; Numbers joining Numbers: one strip', () => {
-    const s = cell('s', 'number', ['n1', 'n2'])
-    expect(message(grid([[s], [cell('a')]]), 'rows', 1)).toBe('A-t joins the Numbers strip, whose Numbers become tabs.')
-    expect(message(grid([[s], [cell('m', 'number', ['m1'])]]), 'rows', 1)).toBe('M1 joins the Numbers strip.')
-    expect(message(grid([[cell('k', 'number', ['k1'])], [cell('m', 'number', ['m1'])]]), 'rows', 1)).toBe('M1 joins K1 in one Numbers strip.')
+    expect(message(grid([[s, s], [cell('a'), cell('b')]]), 'rows', 0)).toBe('N1 and N2 join A-t as tabs.')
+    expect(message(grid([[s], [cell('a')]]), 'rows', 1)).toBe('A-t joins N1 as a tab.')
+    expect(message(grid([[cell('k', 'number', ['k1'])], [cell('m', 'number', ['m1'])]]), 'rows', 1)).toBe('M1 joins K1 in one Numbers widget.')
   })
 
   it('nothing lying only in the track: the cells across it get shorter', () => {

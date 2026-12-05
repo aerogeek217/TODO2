@@ -7,7 +7,7 @@ import { box, pointIn } from './fixtures/geometry'
  * toolbar sits inside the card (inside the viewport too, for the right
  * column's card), icons only in a narrow card, its ⋯ the card's menu; the
  * neighbours it makes a rectangle with carry merge buttons worded from its
- * side — as tabs, a Numbers strip's `Merge with`, a slot's `Stretch over` —
+ * side — as tabs, two Numbers cells' `Merge with`, a slot's `Stretch over` —
  * that draw the merge on hover and make it on a click (one step of the
  * mode's undo); its edge tabs and merge buttons follow it in the Tab
  * order; all of it steps aside while a card is dragged; and a card dropped
@@ -106,11 +106,11 @@ test('a merge button on each neighbour that makes a rectangle: drawn on hover, m
   await expect(wsCell(page, 'd').getByRole('tab')).toHaveCount(0)
 })
 
-test('two Numbers merge into a strip; a card stretches over a slot; Merge ▾ lists the same', async ({ page }) => {
+test('two cells of Numbers merge into one widget; a card stretches over a slot; Merge ▾ lists the same', async ({ page }) => {
   await seedWorkspace(page, { layouts: [seed] })
   await enterLayoutEdit(page)
   await wsCard(page, 'n2').focus()
-  // n2's neighbours: the Number on its left (one strip), the slot on its right; the Neglect map above.
+  // n2's neighbours: the Number on its left (one widget), the slot on its right; the Neglect map above.
   await expect(mergeButton(page, 'n1')).toHaveText(/^←Merge with /)
   await expect(mergeButton(page, 'e')).toHaveText('→Stretch over this slot')
   await expect(mergeButton(page, 'b')).toHaveText(/^↑Merge as tabs with /)

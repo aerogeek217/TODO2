@@ -53,15 +53,13 @@ export interface CellGeometry {
   /**
    * In the layout edit mode, a one-widget card's tab area (`tabBand`): a
    * drop there joins it as a tab. Absent outside the mode, for a card with
-   * a tab strip (its header is that), a Numbers strip and an empty cell.
+   * a tab strip (its header is that) and an empty cell.
    */
   band?: Rect
   /** The whole cell card. */
   rect: Rect
   /** The header (tab strip) as drawn; absent for an empty cell and a cell of one widget (it has no strip). */
   header: Rect | null
-  /** A strip of Numbers (flair P10): no header, its slots are its `tabs`, side by side in its body. */
-  strip?: boolean
   /**
    * The body below the header — a cell of one widget's is the whole card,
    * collapsed or not —; absent for a collapsed cell with a strip and an
@@ -289,40 +287,20 @@ export function hitTestWorkspace(geo: WorkspaceGeometry, p: Point): WorkspaceDro
   const band = cell.band
   if (band && inside(band, p)) return { kind: 'tab-strip', cellId: cell.id, index: 1, lineX: band.left + 4 }
   if (cell.body && inside(cell.body, p)) {
-    // A strip of Numbers (flair P10): its middle takes the drop between its slots — all but the outer quarter of
-    // each end slot, which splits, so a drop before the first Number or after the last has room.
-    const numbers = cell.strip === true && cell.tabs.length > 0
-    const zone = bodyZone(band ? { ...cell.body, top: Math.max(cell.body.top, band.bottom) } : cell.body, p, numbers ? stripSideZoneMax(cell) : undefined)
-    if (zone === 'middle' && numbers) return stripHit(cell, cell.body, p)
+    const zone = bodyZone(band ? { ...cell.body, top: Math.max(cell.body.top, band.bottom) } : cell.body, p)
     return { kind: 'cell-body', cellId: cell.id, zone }
   }
   return null
 }
 
-/** A Numbers strip's left / right split zones at most (px): the outer quarter of its narrowest end slot. */
-function stripSideZoneMax(cell: CellGeometry): number {
-  const width = (r: Rect | undefined) => (r ? r.right - r.left : Infinity)
-  return Math.min(width(cell.tabs[0]?.rect), width(cell.tabs.at(-1)?.rect)) / 4
-}
-
-/**
- * Outside the layout edit mode nothing splits, so a point anywhere over a
- * strip of Numbers' body is a drop between its slots — its ends included
- * (`hitTestWorkspace` keeps its sides for splits); null elsewhere.
- */
-export function numberStripHitAt(geo: WorkspaceGeometry, p: Point): WorkspaceDropHit | null {
-  const cell = geo.cells.find((c) => c.strip === true && c.tabs.length > 0 && c.body != null && inside(c.body, p))
-  return cell?.body ? stripHit(cell, cell.body, p) : null
-}
-
 /**
  * A cell body's zone at `p`: a split on the side whose zone it is in — its
- * outer `SIDE_ZONE_SHARE` that way, at most `SIDE_ZONE_MAX_PX` (and at most
- * `sideMax` left and right) —, in a corner the side it is deeper into (by
- * the share of that zone); else the middle.
+ * outer `SIDE_ZONE_SHARE` that way, at most `SIDE_ZONE_MAX_PX` —, in a
+ * corner the side it is deeper into (by the share of that zone); else the
+ * middle.
  */
-export function bodyZone(body: Rect, p: Point, sideMax = Infinity): CellZone {
-  const zw = Math.min(sideZoneWidth(body), sideMax)
+export function bodyZone(body: Rect, p: Point): CellZone {
+  const zw = sideZoneWidth(body)
   const zh = Math.min((body.bottom - body.top) * SIDE_ZONE_SHARE, SIDE_ZONE_MAX_PX)
   // How deep into each side's zone the point is: 1 at the edge, 0 at the zone's inner end, below 0 past it.
   const depth = (gap: number, zone: number) => (zone > 0 ? 1 - gap / zone : -1)
@@ -372,9 +350,9 @@ export function dropTargetForHit(
 /**
  * Outside the layout edit mode (E4: edit mode changes the grid; what's
  * inside a cell changes in place) a drag only reorders a tab inside its own
- * strip — a cell's tab strip, or a Numbers strip's middle: `hit` when it is
- * that, else `null` (no other cell, no split, edge or join zone, no whole
- * cell). In the mode every hit stands.
+ * tab strip: `hit` when it is that cell's tab strip, else `null` (no other
+ * cell, no split, edge or join zone, no whole cell; a Number reorders inside
+ * its widget with its own drag). In the mode every hit stands.
  */
 export function ownStripHit(layout: LayoutBody, hit: WorkspaceDropHit | null, source: WorkspaceDragSource): WorkspaceDropHit | null {
   if (hit?.kind !== 'tab-strip' || source.type !== 'tab') return null
@@ -423,9 +401,6 @@ function tabLabel(tabCount = 1): string {
   return tabCount > 1 ? `Add ${tabCount} tabs` : 'Add as tab'
 }
 
-/** A drop into a strip of Numbers (flair P10). */
-const STRIP_LABEL = 'Add to strip'
-
 /**
  * What a drop on `target` says: "Split Late · above", "Insert row · full
  * width", "Add as tab", "Swap with “Tasks”" — onto an empty cell (a slot,
@@ -442,7 +417,7 @@ export function dropLabel(geo: WorkspaceGeometry, target: LayoutDropTarget, tabC
     case 'insert':
       return insertLabel(target.edge)
     case 'cell':
-      return geo.cells.find((c) => c.id === target.cellId)?.strip ? STRIP_LABEL : tabLabel(tabCount)
+      return tabLabel(tabCount)
     case 'layout':
       return 'First cell'
     case 'swap': {

@@ -48,20 +48,6 @@ export function isFitCell(cell: Pick<LayoutCell, 'tabs'>, fit: KindFlag = isFitH
   return cell.tabs.length > 0 && cell.tabs.every((tab) => fit(tab.kind))
 }
 
-/** How many Numbers a cell holds: its Numbers widgets' items, counted (a tab of a test's own fit kind counts as one). */
-export function cellNumberCount(cell: Pick<LayoutCell, 'tabs'>): number {
-  return cell.tabs.reduce((n, tab) => n + (tab.kind === 'numbers' ? tab.config.items.length : 1), 0)
-}
-
-/**
- * Whether a cell draws its Numbers as a strip, side by side and evenly
- * divided, with no tab strip (flair P10): a cell of only `fitHeight` tabs
- * holding two or more Numbers. Derived, never stored.
- */
-export function isNumberStripCell(cell: Pick<LayoutCell, 'tabs'>, fit: KindFlag = isFitHeightKind): boolean {
-  return isFitCell(cell, fit) && cellNumberCount(cell) > 1
-}
-
 /**
  * Whether row track `row` fits its content: some cells lie only in it and
  * each holds only `fitHeight` tabs (Numbers widgets). Cells

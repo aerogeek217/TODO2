@@ -1,7 +1,6 @@
-import type { CellArea, GridAxis, LayoutBody, LayoutCell } from '../models/workspace-layout'
+import { widgetKindAddLabel, type CellArea, type GridAxis, type LayoutBody, type LayoutCell, type LayoutTab } from '../models/workspace-layout'
 import { cellById, crossAxis, mergeNeighbour, neighbours, readingOrder, sideAxis, spanOf, type Side } from './workspace-grid'
 import { cellAreaFits } from './workspace-layout-ops'
-import { cellNumberCount, isNumberStripCell } from './workspace-rows'
 
 /**
  * The layout edit mode's cards and slots (E3), pure: what a card's ruler
@@ -67,18 +66,26 @@ export function areaRulerName(area: CellArea, names: RulerNames): string {
 
 /**
  * A card's name in the mode (Swap with ▸, Join as tabs ▸, a swap's ghost,
- * the armed move's hint): a one-widget card its widget's title; a Numbers
- * strip `3 Numbers`; a card of tabs its first two tabs' titles and how many
- * more — `Tasks, Notes`, `Tasks, Notes + 2`. `titles` are its tabs'
+ * the armed move's hint): a one-widget card its widget's title (a Numbers
+ * widget's its name); a card of tabs its first two tabs' titles and how
+ * many more — `Tasks, Notes`, `Tasks, Notes + 2`. `titles` are its tabs'
  * titles, in order. An empty cell: `''`.
  */
 export function cardName(cell: Pick<LayoutCell, 'tabs'>, titles: readonly string[]): string {
   const n = cell.tabs.length
   if (n === 0) return ''
-  if (isNumberStripCell(cell)) return `${cellNumberCount(cell)} Numbers`
   const [a = 'A widget', b = 'a widget'] = titles
   if (n === 1) return a
   return n === 2 ? `${a}, ${b}` : `${a}, ${b} + ${n - 2}`
+}
+
+/**
+ * A blueprint's kind line, under its widget's name: the kind's name (`List`,
+ * `Number`), or a Numbers widget of several `Numbers · 4`.
+ */
+export function blueprintKindWords(tab: LayoutTab): string {
+  if (tab.kind === 'numbers' && tab.config.items.length > 1) return `Numbers · ${tab.config.items.length}`
+  return widgetKindAddLabel(tab.kind)
 }
 
 /** The layout's empty cells (slots), in reading order. */
@@ -232,11 +239,15 @@ export function tapOutcome(state: TapState, target: TapTarget): TapOutcome {
 // ── Merging with a neighbour ────────────────────────────────────────────────
 
 /**
- * What a merge with a neighbour makes: one cell of tabs (`tabs`), one strip
- * of Numbers when both hold only Numbers (`strip`), or the card stretched
+ * What a merge with a neighbour makes: one cell of tabs (`tabs`), one
+ * Numbers widget of all their Numbers when both hold only Numbers widgets
+ * (`numbers`, `workspace-layout-ops.mergeCells`), or the card stretched
  * over an empty slot (`slot`).
  */
-export type MergeKind = 'tabs' | 'strip' | 'slot'
+export type MergeKind = 'tabs' | 'numbers' | 'slot'
+
+/** Whether a cell holds only Numbers widgets (Merge with folds two such cells into one widget). */
+const onlyNumbers = (cell: Pick<LayoutCell, 'tabs'>): boolean => cell.tabs.length > 0 && cell.tabs.every((t) => t.kind === 'numbers')
 
 /** A neighbour card `cellId` makes a rectangle with: which side it is on, and what the merge makes. */
 export interface MergeChoice {
@@ -257,7 +268,7 @@ export function mergeChoices(body: LayoutBody, cellId: string): MergeChoice[] {
     const other = mergeNeighbour(body, cellId, side)
     if (!other) return []
     const kind: MergeKind = other.tabs.length === 0 ? 'slot'
-      : isNumberStripCell({ tabs: [...cell.tabs, ...other.tabs] }) ? 'strip' : 'tabs'
+      : onlyNumbers(cell) && onlyNumbers(other) ? 'numbers' : 'tabs'
     return [{ side, cell: other, kind }]
   })
 }
@@ -270,14 +281,14 @@ const SIDE_PLACE: Readonly<Record<Side, string>> = { left: 'left', top: 'above',
 /**
  * A merge button's words, from the selection's side (`name`: the
  * neighbour's active widget's title): `Merge as tabs with Tasks`,
- * `Merge with Overdue` (two Numbers cells: they stay a strip), `Stretch
+ * `Merge with Overdue` (two cells of Numbers: one Numbers widget), `Stretch
  * over this slot`; `short` (a narrow neighbour): `Merge as tabs`, `Merge`,
  * `Stretch here`.
  */
 export function mergeButtonWords(kind: MergeKind, name: string, short = false): string {
   switch (kind) {
     case 'slot': return short ? 'Stretch here' : 'Stretch over this slot'
-    case 'strip': return short ? 'Merge' : `Merge with ${name}`
+    case 'numbers': return short ? 'Merge' : `Merge with ${name}`
     case 'tabs': return short ? 'Merge as tabs' : `Merge as tabs with ${name}`
   }
 }
@@ -287,7 +298,7 @@ export function mergeMenuWords(choice: Pick<MergeChoice, 'kind' | 'side'>, name:
   const where = `(${SIDE_PLACE[choice.side]})`
   switch (choice.kind) {
     case 'slot': return `Over the empty slot ${where}`
-    case 'strip': return `With ${name} ${where}`
+    case 'numbers': return `With ${name} ${where}`
     case 'tabs': return `As tabs with ${name} ${where}`
   }
 }

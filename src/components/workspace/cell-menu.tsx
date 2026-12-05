@@ -222,7 +222,7 @@ interface EditCardPlace {
 export interface EditCardMenuActions {
   /** The card's cell. */
   cell: Pick<LayoutCell, 'id' | 'tabs'>
-  /** The tab Remove widget removes (the card's active one, or a strip's Number the menu came from). */
+  /** The tab Remove widget removes (the card's active one). */
   tab: LayoutTab | undefined
   /** Every slot (empty cell), by ruler name: Move to ▸. */
   slots: readonly EditCardPlace[]

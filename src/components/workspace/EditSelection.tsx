@@ -215,7 +215,7 @@ function Controls({ cell, layout, tableRef }: { cell: LayoutCell; layout: Worksp
         const full = mergeButtonWords(choice.kind, name)
         const short = box.width < SHORT_BELOW_PX
         const words = short ? mergeButtonWords(choice.kind, name, true) : full
-        const belowStrip = choice.cell.tabs.length > 1 && choice.kind !== 'strip' ? 14 : 0
+        const belowStrip = choice.cell.tabs.length > 1 ? 14 : 0
         const top = Math.min(box.top + box.height - 30, box.top + box.height / 2 + 24 + belowStrip)
         return (
           <button

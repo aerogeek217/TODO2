@@ -9,7 +9,6 @@ import {
   dropTargetForHit,
   fitRowHeights,
   hitTestWorkspace,
-  numberStripHitAt,
   sameDropHit,
   tabBand,
   type CellGeometry,
@@ -335,49 +334,23 @@ describe('sameDropHit', () => {
   })
 })
 
-describe('a strip of Numbers (flair P10)', () => {
+describe('a Numbers widget’s card', () => {
   const r = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom })
-  // One cell of three Numbers, each slot 300px wide, no header.
-  const strip: CellGeometry = {
-    id: 'k', rect: r(0, 0, 900, 60), header: null, body: r(0, 0, 900, 60), empty: false, strip: true,
-    tabs: [{ id: 'a', rect: r(0, 0, 300, 60) }, { id: 'b', rect: r(300, 0, 600, 60) }, { id: 'c', rect: r(600, 0, 900, 60) }],
-  }
-  const geo: WorkspaceGeometry = { area: r(-6, -6, 906, 66), cells: [strip] }
-  // Three Numbers widgets of one Number each, as tabs of one cell.
+  // One cell of one Numbers widget of three Numbers: no header, its whole card its body, no tabs measured.
+  const card: CellGeometry = { id: 'k', rect: r(0, 0, 900, 60), header: null, body: r(0, 0, 900, 60), empty: false, tabs: [] }
+  const geo: WorkspaceGeometry = { area: r(-6, -6, 906, 66), cells: [card] }
   const layout = {
     name: 'L', sortOrder: 0, createdAt: new Date(0), modifiedAt: new Date(0),
     grid: { columns: [{ id: 'c1', weight: 1000 }], rows: [{ id: 'r1', weight: 1000 }] },
-    cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: ['a', 'b', 'c'].map((id) => numbersTab(id, [numberItem(`${id}-n`)])) }],
+    cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: [numbersTab('w', ['a', 'b', 'c'].map((id) => numberItem(id)))] }],
   } as WorkspaceLayout
 
-  it('its middle takes a drop between its slots, its sides still split', () => {
-    expect(hitTestWorkspace(geo, { x: 470, y: 30 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 2, lineX: 599 })
-    expect(hitTestWorkspace(geo, { x: 450, y: 2 })).toEqual({ kind: 'cell-body', cellId: 'k', zone: 'top' })
-  })
-
-  it('its ends keep room for a drop before the first Number and after the last: only an end slot’s outer quarter splits', () => {
-    // A 900px strip's side zones would be 120px, past the first slot's middle (150): its outer quarter (75px) instead.
-    expect(hitTestWorkspace(geo, { x: 100, y: 30 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 0, lineX: -1 })
-    expect(hitTestWorkspace(geo, { x: 800, y: 30 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 3, lineX: 901 })
+  it('is a card like any other: its sides split, its middle joins a tab — its Numbers are no drop places', () => {
+    expect(hitTestWorkspace(geo, { x: 470, y: 30 })).toEqual({ kind: 'cell-body', cellId: 'k', zone: 'middle' })
     expect(hitTestWorkspace(geo, { x: 40, y: 30 })).toEqual({ kind: 'cell-body', cellId: 'k', zone: 'left' })
-    expect(hitTestWorkspace(geo, { x: 860, y: 30 })).toEqual({ kind: 'cell-body', cellId: 'k', zone: 'right' })
-  })
-
-  it('outside the mode (nothing splits) a point anywhere over it is a drop between its slots, its very edges too', () => {
-    expect(numberStripHitAt(geo, { x: 2, y: 30 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 0, lineX: -1 })
-    expect(numberStripHitAt(geo, { x: 898, y: 2 })).toEqual({ kind: 'tab-strip', cellId: 'k', index: 3, lineX: 901 })
-    expect(numberStripHitAt(geo, { x: 450, y: 90 })).toBeNull()
-    // Dragging the last Number to the start: index 0 among the others.
-    const target = dropTargetForHit(layout, geo, numberStripHitAt(geo, { x: 2, y: 30 })!, { type: 'tab', tabId: 'c' })
-    expect(target).toEqual({ kind: 'cell', cellId: 'k', index: 0 })
-  })
-
-  it('dragging a slot onto another place reorders it; the label says Add to strip', () => {
-    const hit = hitTestWorkspace(geo, { x: 650, y: 30 })!
-    const target = dropTargetForHit(layout, geo, hit, { type: 'tab', tabId: 'a' })
-    // Before c's middle: between b and c — index 1 among the other tabs (b, c).
-    expect(target).toEqual({ kind: 'cell', cellId: 'k', index: 1 })
-    expect(dropLabel(geo, target!, 1)).toBe('Add to strip')
+    const target = dropTargetForHit(layout, geo, hitTestWorkspace(geo, { x: 470, y: 30 })!, { type: 'new', kind: 'notes' })
+    expect(target).toEqual({ kind: 'cell', cellId: 'k' })
+    expect(dropLabel(geo, target!, 1)).toBe('Add as tab')
   })
 })
 

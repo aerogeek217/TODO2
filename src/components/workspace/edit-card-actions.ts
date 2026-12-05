@@ -152,7 +152,7 @@ function tapZone(e: MouseEvent<HTMLElement>): 'middle' | 'tabs' | 'edge' {
   return bodyZone({ left: r.left, top, right: r.right, bottom: r.bottom }, p) === 'middle' ? 'middle' : 'edge'
 }
 
-/** A click on a card (its surface, a strip's Number): a tap (`workspace-store.tapEdit`). */
+/** A click on a card (its surface): a tap (`workspace-store.tapEdit`). */
 export function tapCard(e: MouseEvent<HTMLElement>, cellId: string): void {
   focusAfterTap(store().tapEdit({ kind: 'card', cellId, zone: tapZone(e) }).kind)
 }

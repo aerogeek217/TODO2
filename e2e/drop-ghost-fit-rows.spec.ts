@@ -102,8 +102,8 @@ test('a cell dragged out of a row leaves it holding only a Number: the other row
   await expectGhostIsLanding(page, await card(page, 'x'), await pointIn(wsCell(page, 'c'), 0.95, 0.5), 'notesX')
 })
 
-test('a Number tab dragged out of a two-Number cell leaves a Numbers row: the ghost below it is full height', async ({ page }) => {
-  // In the layout edit mode (E3) a strip's Numbers take presses again: each drags as a tab, out of the strip.
+test('a Numbers widget of two dragged as a card onto a cell’s right: the ghost is where it lands', async ({ page }) => {
+  // In the layout edit mode a Numbers widget drags whole, as any card: its Numbers take no presses.
   await seedWorkspace(page, { layouts: [{ name: 'Main', table: { areas: ['nn n2', 'a c'], cells: [
     { id: 'nn', tabs: [number('numA', 'open'), number('numB', 'overdue')] },
     { id: 'n2', tabs: [number('num2', 'focus')] },
@@ -112,5 +112,5 @@ test('a Number tab dragged out of a two-Number cell leaves a Numbers row: the gh
   ] } }] })
   // Drops and their ghost live in the layout edit mode (E4).
   await enterLayoutEdit(page)
-  await expectGhostIsLanding(page, await pointIn(page.locator('[data-ws-tab="numB"]')), await pointIn(wsCell(page, 'a'), 0.95, 0.5), 'numB')
+  await expectGhostIsLanding(page, await card(page, 'nn'), await pointIn(wsCell(page, 'a'), 0.95, 0.5), 'numB')
 })

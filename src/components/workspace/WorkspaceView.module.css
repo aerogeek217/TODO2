@@ -221,8 +221,7 @@
    card (E3, `EditCard`): its content dims and takes no presses — a press
    anywhere lands on the card's surface under it (`data-edit-surface`),
    which drags, selects and takes the keys —, except its tabs (each drags
-   on its own) and a strip's Numbers (each a tab's drag; their insides take
-   nothing). The cell's own controls (Open larger, the ⋯, Collapse) give way
+   on its own). The cell's own controls (Open larger, the ⋯, Collapse) give way
    to the card's ⋯ and corner. */
 .area[data-layout-editing] {
   background-color: var(--edit-canvas);
@@ -250,7 +249,7 @@
 
 /* The content over the card's surface (`data-edit-layer`): a header, a body —
    a press there passes through to the surface unless something in it takes
-   presses again (a tab, a strip's Number). */
+   presses again (a tab). */
 .area[data-layout-editing] [data-edit-layer] {
   position: relative;
   z-index: 1;

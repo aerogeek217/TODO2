@@ -97,7 +97,7 @@ Everything that reads the table's geometry measures it — the dividers, `measur
 - A column: **Insert column left** / **right** · **Collapse column** / **Expand column** (off while no filled cell lies only in it) · **Even all widths**, then **Remove column**.
 - A row: **Insert row above** / **below** · **Collapse row** / **Expand row** (off likewise) · **Even all heights**, then **Remove row**.
 - In the mode a collapsed column's cells are cards like any other, a strip's width; a card that narrow names itself down its length.
-- Under **Remove column** / **Remove row**, a line names what goes where: `Status joins Tasks for… as a tab.`, `Notes moves into the row above.`, `The Numbers strip (Open and Overdue) joins Tasks: its Numbers become tabs.`
+- Under **Remove column** / **Remove row**, a line names what goes where: `Status joins Tasks for… as a tab.`, `Notes moves into the row above.`, `Late joins Open in one Numbers widget.` (Numbers joining a cell of Numbers make one widget; elsewhere a Numbers widget joins as a tab).
 
 ### Slivers
 
@@ -141,7 +141,7 @@ While an edge tab, a toolbar's Split, a merge button or a Merge ▾ entry is hov
 Each neighbor that makes a rectangle with the selected card (`layout-edit-cards.mergeChoices`: it shares a whole edge, `mergeNeighbour`) carries a button, centered under its name. It is worded from the selection's side, with an arrow from the selection towards it (`mergeButtonWords`); the name is the neighbor's active widget's title:
 
 - `↑ Merge as tabs with Tasks for…`;
-- `Merge with Overdue` when both cells hold only Numbers: they make one Numbers widget of all their Numbers;
+- `Merge with Overdue` when both cells hold only Numbers widgets: they make one Numbers widget of all their Numbers (its hint: `one widget, 4 Numbers`);
 - `Stretch over this slot` on an empty slot.
 
 A neighbor under 230px shows `Merge as tabs` / `Merge` / `Stretch here`, the whole words its tooltip and description. Hovered it previews; its hint is `Merge Calendar with Tasks for… · one cell, 5 tabs · click to merge`. Clicked it runs `mergeCells(selected, neighbor)`, one mode undo step; the merged cell keeps the selection and the focus. No button where no rectangle can be made.

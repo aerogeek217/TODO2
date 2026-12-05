@@ -503,7 +503,8 @@ function cellsInTrackOver(layout: LayoutBody, axis: GridAxis, neighbour: number,
  *   the empty cells give that place up, what is left of them staying empty;
  * - else its tabs join a filled cell of that place: the one sharing the most
  *   of its edge, the first along it on a tie (a cell sticking out past the
- *   place's ends counts only the part beside it);
+ *   place's ends counts only the part beside it) — Numbers widgets joining
+ *   a cell of only Numbers widgets make one widget of all their Numbers;
  * - an empty cell lying only in the track just goes.
  *
  * No widget is ever deleted.
@@ -630,7 +631,8 @@ function removeTrackToward<L extends LayoutBody>(layout: L, axis: GridAxis, inde
   if (joined.size > 0) {
     cells = cells.map((c) => {
       const extra = joined.get(c.id)
-      return extra ? withStrip(c, stripWith([...c.tabs, ...extra], c.activeTabId)) : c
+      // Numbers widgets joining a cell of Numbers widgets make one widget, as Merge with does (`numbersMerged`).
+      return extra ? withStrip(c, stripWith(numbersMerged([...c.tabs, ...extra]), c.activeTabId)) : c
     })
   }
   // The track's size to its neighbour, where both share space the same way.
