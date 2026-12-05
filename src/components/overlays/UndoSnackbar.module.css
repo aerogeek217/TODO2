@@ -43,6 +43,44 @@
   font-size: var(--font-size-meta);
 }
 
+/* The snackbar's buttons, before Dismiss: one line with the message, a line of their own on a phone. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A completion's status (SnackbarStatusChip): its mark and name, or "Status". */
+.statusChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 160px;
+  padding: 2px 10px;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-meta);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.statusChip:hover,
+.statusChip[aria-expanded='true'] {
+  background: var(--color-surface-bright);
+}
+
+.statusMark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.statusName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .undoButton {
   background: none;
   border: none;
@@ -90,8 +128,33 @@
 /* ── Mobile: raise above tab bar ── */
 
 @media (max-width: 640px) {
+  /* Two lines when it has buttons: the message and Dismiss, then the buttons at touch size — all on the screen. */
   .snackbar {
     bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px) + 72px);
+    flex-wrap: wrap;
+    row-gap: 4px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+
+  .message,
+  .lines {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .actions {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .statusChip {
+    min-height: var(--touch-target-min);
+    padding: 6px 14px;
+    font-size: var(--font-size-task);
   }
 
   .undoButton,

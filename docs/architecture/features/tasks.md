@@ -219,6 +219,16 @@ Under it are the group calls:
 - An `UndoGone` means the subject is gone for good: a task a purge deleted. The entry is dropped, never retried, with the error's message as a notice.
 - A compound step skips its gone parts. It is gone only when every part is.
 
+### The status chip
+
+A completion's snackbar offers the completed tasks' status, before Undo (`SnackbarStatusChip`, `[data-snackbar-status]`).
+
+- A completion's step carries the ids it completed (`UndoEntry.completed`): `toggleComplete`'s and `bulkSetCompleted`'s, not a recurring task's advance. A group keeps them only when it is a completion (`runGroup(…, completes)`: a completion whose checklists start over); any other group (a check-in reply) offers no status.
+- The chip names the tasks' status, or reads `Status` when they have none or not the same one. Nothing shows when no status exists or none of the tasks is left.
+- A click opens the status menu (`StatusMenuPopover`) above it, and the snackbar's timer is held until it closes (`holdSnackbar`; let go, the timer starts again).
+- A pick sets the status on every task the step completed through `undo.extendStep(entry, …)`: what it pushes joins the completion as one step, under the completion's name, and the snackbar goes on showing it. So Undo takes back the completion and the status together. A step that is no longer the newest takes no pick.
+- On a phone the snackbar's buttons take a line of their own, at touch size, below the message, so it stays on the screen.
+
 ### The snackbar and notices
 
 - The snackbar's state auto-dismisses. A timer ends only the snackbar it was started for: `snackbarTimerId` must still be its own. So a replaced timer, or one left from before the store was reset, clears nothing.
