@@ -262,7 +262,7 @@ const PAIR_MAX_CELLS = 2_500
  * lines' tokens × its added lines' — what word-diffing each pair costs at
  * most), the preview pairs none of them: each pair's own cap
  * (`WORD_DIFF_MAX_CELLS`) times up to `PAIR_MAX_CELLS` pairs froze the
- * dialog for seconds on long rewritten lines (cr31 L1). A 50-line note of
+ * dialog for seconds on long rewritten lines. A 50-line note of
  * 20-word lines rewritten whole stays under it.
  */
 const PAIR_MAX_TOKEN_CELLS = 5_000_000

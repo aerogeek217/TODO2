@@ -18,7 +18,7 @@ const LAYER_SELECTOR = '[data-popover-level], [role="dialog"], [role="alertdialo
 const DRAGGING_SELECTOR = '[data-dragging-tab="true"]'
 
 /**
- * Esc in the layout edit mode: a tap's pending move cancelled (E3); else,
+ * Esc in the layout edit mode: a tap's pending move cancelled; else,
  * with changes, Save / Discard / Keep editing (`askLeaveEdit`); with none,
  * the mode closes. Not an Esc a layer took — a
  * menu (it stops it), a popover or a dialog (one open when the key went
@@ -40,7 +40,7 @@ function useModeEscape(): void {
         ws.cancelEdit()
         return
       }
-      // A tap's pending move (E3): Esc cancels it, the mode stays.
+      // A tap's pending move: Esc cancels it, the mode stays.
       if (ws.editing?.moveArmed) {
         ws.disarmEditMove()
         return
@@ -99,7 +99,7 @@ function useLayoutRequestsInMode(): void {
 }
 
 /**
- * The top bar while the layout edit mode is on (layout edit mode E1): in
+ * The top bar while the layout edit mode is on: in
  * place of the bar's contents, `Editing “Default”`, the layouts as tabs
  * (shown, disabled: leaving the layout goes through Done or Cancel), the
  * widget tray (`LAYOUT_EDIT_TRAY_ATTR`, `LayoutEditTray`: the kinds as chips
@@ -138,7 +138,7 @@ export function LayoutEditBar() {
         <LayoutEditTray />
       </div>
       <div className={styles.actions}>
-        {/* Round two (concept A): the cards are blueprints; this shows their widgets, dimmed. */}
+        {/* The cards are blueprints; this shows their widgets, dimmed. */}
         <button
           type="button"
           className={`${styles.ghost} ${showContent ? styles.ghostOn : ''}`}

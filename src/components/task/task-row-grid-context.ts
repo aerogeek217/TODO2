@@ -27,7 +27,7 @@ export function useTaskRowColumn<T>(select: (columns: TaskRowColumns) => T): T {
 }
 
 /**
- * Keeps the row's hover cluster (flair P8: the fields its list has no
+ * Keeps the row's hover cluster (the fields its list has no
  * column for) at the title's end, just left of the details columns that
  * remain: its `right` written straight from the store, as the tracks are.
  */

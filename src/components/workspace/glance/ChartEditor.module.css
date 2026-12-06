@@ -1,4 +1,4 @@
-/* A chart's editor (D26 P8): a popover under the chart's title, as Edit number (board X). */
+/* A chart's editor: a popover under the chart's title, as Edit number. */
 
 .editor {
   z-index: var(--z-overlay);
@@ -128,7 +128,7 @@
   accent-color: var(--color-accent);
 }
 
-/* A Breakdown's count columns (board BC): each a name, a colour, when it lights and a filter. */
+/* A Breakdown's count columns: each a name, a colour, when it lights and a filter. */
 .column {
   display: flex;
   flex-direction: column;

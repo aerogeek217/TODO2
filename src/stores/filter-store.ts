@@ -87,7 +87,7 @@ interface FilterState {
   /** Takes the last chip the box made off its field (back as it was); its token, or null when there is none. */
   unwindSearchToken: () => string | null
   /**
-   * The top bar's field (P2): `expression` and Show completed become the
+   * The top bar's field: `expression` and Show completed become the
    * whole screen filter — each top-level `and` term a chip can say one chip
    * (`splitTopLevel`: one per field, one Priority chip, as the top bar
    * holds), the other terms the screen filter's `expression`, ANDed with

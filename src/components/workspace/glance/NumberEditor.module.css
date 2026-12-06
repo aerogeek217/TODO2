@@ -1,4 +1,4 @@
-/* Edit number (D26 P5, board X): a popover beside the Number. */
+/* Edit number: a popover beside the Number. */
 
 .editor {
   z-index: var(--z-overlay);
@@ -153,7 +153,7 @@
   color: var(--color-text-muted);
 }
 
-/* A group's counts (D26 P6): each a name, a colour and a filter. */
+/* A group's counts: each a name, a colour and a filter. */
 .item {
   display: flex;
   flex-direction: column;

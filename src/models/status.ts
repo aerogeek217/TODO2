@@ -18,7 +18,7 @@ export interface Status {
   /** Its glyph (absent: `DEFAULT_STATUS_ICON`). Kept while an emoji is picked, so a build that knows no emoji still draws a glyph. */
   icon?: StatusIconKey
   /**
-   * An emoji drawn instead of the glyph (widget feedback J17; one emoji, as
+   * An emoji drawn instead of the glyph (one emoji, as
    * `models/icon.isEmoji` reads it). Absent: the glyph. Muted (drawn in the
    * status's color, as the glyph is) unless `emojiShow` is `'color'`.
    */

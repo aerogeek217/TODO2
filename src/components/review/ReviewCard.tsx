@@ -49,8 +49,8 @@ const NO_PEOPLE: Person[] = []
 const NO_TAGS: Tag[] = []
 
 /**
- * The review card (D26; the Review widget's large face): the task editor's
- * layout (task layout B — the shared `TaskDetailsBody`) for one task, every
+ * The review card (the Review widget's large face): the task editor's
+ * layout (the shared `TaskDetailsBody`) for one task, every
  * edit written at once, each its own undo step after the notes typed so far
  * — the box and title; the fact band (Priority, Status, People, Tags, Due +
  * repeat); Subtasks and Notes on the left, Status updates on the right,
@@ -483,7 +483,7 @@ function ReviewPlanButton({ todo, today, compact }: { todo: PersistedTodoItem; t
 }
 
 /**
- * The review's footer. With the follow-up fields (the card, task layout B):
+ * The review's footer. With the follow-up fields (the card):
  * ‹ Back and Skip › at its left end, then the fields — Last, Next and its
  * quick intervals —, Plan ▾ and Mark followed up › (its tooltip says what it will
  * do; the Next field it reads is right beside it). In the DOM the fields,
@@ -543,8 +543,8 @@ function ReviewFooter({ followUp: f, compact = false, onOpenCard, followup }: {
 const COMPACT_UPDATES = 2
 
 /**
- * The review card's essentials (the Review widget's medium face, item 12;
- * board BM): the box and title, a one-line summary of the
+ * The review card's essentials (the Review widget's medium face):
+ * the box and title, a one-line summary of the
  * facts (due, status, priority, next and last follow-up), then the **updates
  * dock** — the Status updates heading (with the count once there is an
  * entry), the latest two entries oldest first (read-only: Open card ↗ edits

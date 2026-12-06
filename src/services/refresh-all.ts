@@ -55,7 +55,7 @@ export async function refreshAllStores() {
   // Note text typed before the replace would be saved over the new note.
   useNoteStore.getState().discardPending()
   await useSettingsStore.getState().load()
-  // Data from before the history log H3 (an older file) starts its log now.
+  // Data from before `historyLogSince` (an older file) starts its log now.
   await useSettingsStore.getState().stampHistoryLogSince()
   // So does the plan log (the `planned` events).
   await useSettingsStore.getState().stampPlanLogSince()

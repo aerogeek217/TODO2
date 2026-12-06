@@ -10,7 +10,7 @@ interface RowFieldLookups {
 }
 
 /**
- * Which row fields any of `todos` uses (flair P8): a field none of them has
+ * Which row fields any of `todos` uses: a field none of them has
  * gets no column in their list. Stops looking once every field is used.
  */
 export function rowFieldsUsed(todos: Iterable<Pick<TodoItem, 'notes' | 'dueDate' | 'nextFollowupAt' | 'statusId'> & { id: number }>, lookups: RowFieldLookups): RowFieldsUsed {

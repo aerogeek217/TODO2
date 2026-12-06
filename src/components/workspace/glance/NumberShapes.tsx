@@ -37,7 +37,7 @@ import base from './NumberWidget.module.css'
 import styles from './NumberShapes.module.css'
 
 /**
- * A Number's other shapes (D26 P6, board Y) — Share of…, Oldest, Against a
+ * A Number's other shapes — Share of…, Oldest, Against a
  * goal, a group of counts, Follow a list —, each its own widget over its
  * own data (`hooks/use-number-shapes`). Every one keeps the Number's frame:
  * its body (`data-number-body`, where its editor opens), its label as its
@@ -155,7 +155,7 @@ function ShareHistory({ history, large, color, deltaText, approximate }: {
 }
 
 /**
- * Share of… (board Y): the tasks its filter keeps as a share of the ones a
+ * Share of…: the tasks its filter keeps as a share of the ones a
  * second filter keeps (every open task by default) — a ring, the percent and
  * `N of M`, its 14-day line of percents and its change in points. Lit by
  * its percent (`litWhen` / `litAt`).
@@ -221,7 +221,7 @@ export function ShareNumber({ tab, onResult, onDrill }: ShapeProps) {
 // ── Oldest ──────────────────────────────────────────────────────────────────
 
 /**
- * Oldest (board Y): the age in days of the stalest task its filter keeps,
+ * Oldest: the age in days of the stalest task its filter keeps,
  * by its date (last follow-up, created, modified or due), that task's
  * title, and `N · median D days` — N the tasks that have that date, the ones
  * a click opens, oldest first. Lit by the age (`litWhen` / `litAt`).
@@ -237,7 +237,7 @@ export function OldestNumber({ tab, onResult, onDrill }: ShapeProps) {
   const top = oldest.oldest
   const age = top ? oldestAge(top.days, by) : null
   const colors = top ? litColors(config, numberIsLit(config, top.days), false) : litColors(config, false, true)
-  // The tasks the age is over (cr34 G3): the figure, the median and the click all read them, so the foot counts them too — by due date, only the dated ones.
+  // The tasks the age is over: the figure, the median and the click all read them, so the foot counts them too — by due date, only the dated ones.
   const foot = oldestFoot(oldest.ids.length, oldest.median, by)
   const none = oldestNone(count.ids.shown.length, by)
   const small = face === 'small'
@@ -274,7 +274,7 @@ export function OldestNumber({ tab, onResult, onDrill }: ShapeProps) {
 // ── Against a goal ──────────────────────────────────────────────────────────
 
 /**
- * Against a goal (board Y): its count over its goal — at most or at least
+ * Against a goal: its count over its goal — at most or at least
  * N, a week's pace marked by a tick — on a bar, and where it stands. Lit
  * while an at-least goal is behind its pace (or, without one, not met) and
  * while an at-most one is over its limit.
@@ -336,7 +336,7 @@ export function GoalNumber({ tab, onResult, onDrill }: ShapeProps) {
 const NO_ITEMS: readonly NumberGroupItem[] = []
 
 /**
- * A group (board Y): up to six counts side by side in one cell, each its
+ * A group: up to six counts side by side in one cell, each its
  * own name, filter and colour — lit by the group's `litWhen` / `litAt`, in
  * its own colour —, each opening its tasks. The small face is the label and
  * the counts.
@@ -418,7 +418,7 @@ export function GroupNumber({ tab, onResult, onDrill }: ShapeProps) {
 // ── Follow a list ───────────────────────────────────────────────────────────
 
 /**
- * Follow a list (board Y): what one of the layout's lists shows — its
+ * Follow a list: what one of the layout's lists shows — its
  * filter as edited, its prompt and the screen filter
  * (`use-built-list`) — as a count, with its tab badge. A click opens the
  * list in the widget popup (`services/widget-popup`); its prompt is answered

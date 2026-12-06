@@ -41,7 +41,7 @@ function openFor(el: HTMLElement, text: string): Open {
 
 /**
  * The one tooltip for every element that names its hover text in
- * `data-tooltip` (flair P9, one tooltip everywhere): mounted once in the
+ * `data-tooltip` (one tooltip everywhere): mounted once in the
  * shell, it listens on the document and shows the app's `TooltipBubble` as
  * `useTooltip` does — after {@link TOOLTIP_DELAY_MS} of hover or keyboard
  * focus; closed on leave, blur, a press, Escape, a scroll or a resize; never

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PLANNER_DOCK_SHARE_MAX, PLANNER_DOCK_SHARE_MIN } from '../../../models/workspace-layout'
 
 /*
- * The portrait Planner's trays dock (board R1): the share's bounds, and the
+ * The portrait Planner's trays dock: the share's bounds, and the
  * days in view for the strip's line (`PlannerDock`, `PlannerStrip`).
  */
 

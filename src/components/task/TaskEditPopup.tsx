@@ -89,7 +89,7 @@ interface CreateModeProps extends TaskEditPopupBaseProps {
   /**
    * The seed's title was typed (Quick Add on a note line, its text edited,
    * then Details): the close's "anything to lose?" counts it, as it counts
-   * the top bar's Quick Add hand-off (cr31 N3).
+   * the top bar's Quick Add hand-off.
    */
   seedTyped?: boolean
   /**
@@ -672,7 +672,7 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
       initialFocus={isEdit ? 'panel' : titleRef}
       onKeyDown={handleKeyDown}
       aria-label={isEdit ? 'Edit task' : 'New task'}
-      // Creating: a new task's flight is decided while the editor is still up (flair P4).
+      // Creating: a new task's flight is decided while the editor is still up.
       data={isEdit ? undefined : { [FLIGHT_SEE_THROUGH_ATTR.slice('data-'.length)]: '' }}
     >
         <TaskEditHeader
@@ -685,7 +685,7 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
           onTitleChange={handleTitleChange}
           onTitleBlur={handleTitleBlur}
           onTitleKeyDown={handleTitleKeyDown}
-          // The × closes as Esc does: a new task's form with anything to lose asks first (cr34, answer 19).
+          // The × closes as Esc does: a new task's form with anything to lose asks first.
           onClose={requestClose}
           acState={ac.state}
           onAcPick={(row) => ac.select(row, titleRef.current)}

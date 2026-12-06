@@ -189,7 +189,7 @@ function GhostTab({ tab }: { tab: DraggedTab }) {
 /**
  * A cell without a strip (one widget) that a drag would join (its body's
  * middle): the strip it will have — its tab, then the ghost tab(s) —, drawn
- * over its top line until the drag leaves (D26 AA1).
+ * over its top line until the drag leaves.
  */
 export function JoinPreviewStrip({ tab, ghosts }: { tab: LayoutTab; ghosts: readonly DraggedTab[] }) {
   const title = useTabTitle(tab)
@@ -219,7 +219,7 @@ interface CellTabStripProps {
   touch?: boolean
   /**
    * The header's other parts, as a key (the layout edit mode swaps its
-   * buttons for the card's ⋯'s room, E3): a change fits the tabs again.
+   * buttons for the card's ⋯'s room): a change fits the tabs again.
    */
   partsKey?: string
   onActivate: (tabId: string) => void
@@ -327,8 +327,8 @@ export function CellTabStrip({
 
   // The tab an arrow key moved to, or picked from the `+N` menu, focused once it
   // shows: a folded one is out of sight (not focusable) until its activation
-  // renders it in place — which a view transition holds back past this task
-  // (cr31 W6), and an editor's leave question past its answer (cr34 X). Only
+  // renders it in place — which a view transition holds back past this task,
+  // and an editor's leave question past its answer. Only
   // once it is the active tab: after Keep editing it never is.
   const pendingFocus = useRef<string | null>(null)
   const focusPending = () => {

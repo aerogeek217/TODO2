@@ -13,7 +13,7 @@ import { sharedMemoByKey } from '../utils/shared-memo'
 import { lookupsFor, numberCountOf, type NumberCount, type StatsBase } from './use-glance-data'
 
 /**
- * A Breakdown's data (D26 P8), over the glance widgets' shared base
+ * A Breakdown's data, over the glance widgets' shared base
  * (`use-glance-data`): its filter counts as a Number's does
  * (`numberCountOf`: its filter over the tasks the top bar shows), and its
  * rows — `services/stats/breakdown`, pure — are memoized per chart

@@ -134,7 +134,7 @@ export function storedListRefs(row: unknown): Set<number> {
     if (node === null || typeof node !== 'object' || seen.has(node)) continue
     seen.add(node)
     if (Array.isArray(node)) {
-      // One by one: a spread of a long array (a crafted row's) overflows the call stack (cr34 S4).
+      // One by one: a spread of a long array (a crafted row's) overflows the call stack.
       for (const item of node as unknown[]) stack.push(item)
       continue
     }

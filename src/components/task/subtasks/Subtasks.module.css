@@ -1,5 +1,5 @@
 /*
- * A task's checklist (cr28): the one list in the editor's Subtasks section,
+ * A task's checklist: the one list in the editor's Subtasks section,
  * the row's popover and the phone's sheet — rows of `checkbox · title · ⋯`,
  * then the add row. `data-density`: `editor` (28px rows), `tight` (26px,
  * the popover), `touch` (44px, the phone sheet).
@@ -22,7 +22,7 @@
 }
 
 /* The section's checklist and its + Add subtask line: they scroll inside past ~260px. The box
- * reaches 20px into the gutter left of the label, where a row's grip hangs (board BL: one left
+ * reaches 20px into the gutter left of the label, where a row's grip hangs (one left
  * edge — the checkboxes and the add line's plus start under the label). */
 .sectionScroll {
   flex: 1 1 auto;
@@ -220,7 +220,7 @@
   font-size: var(--font-size-nav);
 }
 
-/* ⋯ : shown on hover / focus; the open trigger (D21) while its menu is open. */
+/* ⋯ : shown on hover / focus; the open trigger while its menu is open. */
 .more {
   display: inline-flex;
   align-items: center;
@@ -379,7 +379,7 @@
 }
 
 /*
- * The pie (D25 D2): a 1.5px ring in the count's colour, the share done
+ * The pie: a 1.5px ring in the count's colour, the share done
  * filled clockwise from 12 o'clock inside it (a 1px gap between); every
  * subtask done = ring and fill in the accent. The ring is an inset shadow,
  * not a border: a border's width snaps to whole device pixels (1.5 → 1).
@@ -400,7 +400,7 @@
   --pie-color: var(--color-accent);
 }
 
-/* The open trigger (D21). */
+/* The open trigger. */
 .count[data-open],
 .count[data-open]:hover {
   background: var(--color-trigger-open-fill);

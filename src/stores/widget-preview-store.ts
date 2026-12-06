@@ -23,7 +23,7 @@ interface WidgetPreviewState {
    * tab id. A record **with no prototype**, so `configs[tabId]` is an own
    * read: a tab id naming an `Object.prototype` member (`constructor`,
    * `toString`, `__proto__`) reads `undefined`, never the inherited member —
-   * which a widget took for its preview and threw on (cr34 S2).
+   * which a widget took for its preview and threw on.
    */
   configs: PreviewConfigs
   setPreview: (tabId: string, config: object) => void

@@ -59,7 +59,7 @@ function popoverOpenOutside(el: HTMLElement): boolean {
 }
 
 /**
- * The phone's task row: the desktop row's quiet sibling (D17). The checkbox
+ * The phone's task row: the desktop row's quiet sibling. The checkbox
  * (a 44px target, the priority its ring as on desktop — `PriorityRing`), the
  * title up to two lines, and one muted details line under it: the due date
  * in words · the follow-up only while today or late · the checklist's count

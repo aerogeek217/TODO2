@@ -1,5 +1,5 @@
 /*
- * The phone row (D17's quiet row on touch): the checkbox, the title up to two
+ * The phone row (the quiet row on touch): the checkbox, the title up to two
  * lines, one muted details line. The title's button is stretched over the
  * whole row (`.title::after`), so a tap anywhere opens the task; the
  * checkbox sits above it.
@@ -36,7 +36,7 @@
   pointer-events: none;
 }
 
-/* A grouped list (`data-row-group` on each group) has no row hairlines (D25 A1). */
+/* A grouped list (`data-row-group` on each group) has no row hairlines. */
 [data-row-group] .row::after {
   content: none;
 }
@@ -63,7 +63,7 @@
 
 /* ── The checkbox: a 44px target drawn as a 20px box ── */
 
-/* The drawn box and the priority ring over it (D25 B; `PriorityRing`, above the target's box). */
+/* The drawn box and the priority ring over it (`PriorityRing`, above the target's box). */
 .checkWrap {
   position: relative;
   display: flex;

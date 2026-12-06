@@ -41,7 +41,7 @@ interface PlannedFactsProps {
 }
 
 /**
- * **Planned**, the fact band's last cell (after Due; task layout B — the
+ * **Planned**, the fact band's last cell (after Due; the
  * task editor and the review card alike): the task's plan state
  * (`doDate`), on two short lines as Due. The first is a typed
  * date field as Due's (`TypedDateField`): a day typed (`fri`, `11/30`,

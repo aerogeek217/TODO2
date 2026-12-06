@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { openOneEditor, registerEditorFields } from './editor-leave'
 
 /**
- * The chart widgets' temporary state (D26 P8), never in a layout: the open
+ * The chart widgets' temporary state, never in a layout: the open
  * chart editor (beside its chart — `ChartEditorHost`) and Created vs
  * completed's (`TrendEditorHost`). One editor at a time, across every kind
  * (`editor-leave.openOneEditor`, which these fields are registered with).

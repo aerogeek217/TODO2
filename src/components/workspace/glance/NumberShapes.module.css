@@ -1,4 +1,4 @@
-/* A Number's other shapes (D26 P6, board Y): over the Number's own classes
+/* A Number's other shapes: over the Number's own classes
  * (`NumberWidget.module.css`) — a share's ring, an oldest task's title, a
  * goal's bar and pace tick, a group's counts side by side. */
 
@@ -87,7 +87,7 @@
 
 /* Its line and change under the percent, on one line: what doesn't fit
  * wraps onto a second line the fixed height clips — the change first, then
- * the line (as a count's `.figures`, widget feedback 2D). */
+ * the line (as a count's `.figures`). */
 .shareLine {
   display: flex;
   flex-wrap: wrap;

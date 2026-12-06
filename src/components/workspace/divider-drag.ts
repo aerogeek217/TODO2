@@ -11,7 +11,7 @@ import { useLatestRef } from '../../hooks/use-latest-ref'
  * What a divider (`WorkspaceDivider`) drags with: the tracks as drawn, the
  * cells' minimums, throwaway ids for a preview's probe, the preview itself
  * and Esc. (The crossing handles that shared it went with the layout edit
- * mode, E4: a divider's plain drag moves its whole line.)
+ * mode: a divider's plain drag moves its whole line.)
  */
 
 /** Keyboard step for a focused divider (px). */

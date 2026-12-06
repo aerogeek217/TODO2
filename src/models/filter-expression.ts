@@ -45,7 +45,7 @@ export type IdAtomKind = 'person' | 'tag' | 'status'
 /**
  * Most nodes an expression holds (atoms and operators) — one cap for what
  * the editor writes, the Graphical → Expression switch makes (it refuses
- * past it), v75 converted and a stored one reads (cr33 M1: the read's old
+ * past it), v75 converted and a stored one reads (the read's old
  * cap of 200 dropped what v75 and the switch wrote past it).
  */
 export const EXPRESSION_NODES_MAX = 2000

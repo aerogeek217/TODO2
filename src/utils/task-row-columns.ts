@@ -17,7 +17,7 @@
  * the tags go (people takes their room), then people (below `PEOPLE_MIN`).
  * So a divider drag can change the dates as well as the people / tags.
  *
- * **Only the fields a list uses** (flair P8): a field no shown row has —
+ * **Only the fields a list uses**: a field no shown row has —
  * notes, people, tags, the due date, the follow-up, the status — gets no
  * track. The layout above is worked out for the whole set, then the unused
  * tracks are left out and **the tags take their room**, so the details keep
@@ -26,7 +26,7 @@
  */
 
 /**
- * A row date's text width, px (`formatRowDate`, D25 D1): the widest word
+ * A row date's text width, px (`formatRowDate`): the widest word
  * in the app font at the 11.5px meta, tabular figures, bold as an overdue
  * date is (`Today` 34, `MM/DD` 33.4, `Wed` 26; the system fallbacks are
  * narrower). Rows never show a year (the tooltip and name carry it).
@@ -75,7 +75,7 @@ export function datesParts(tier: DatesTier): { due: number; followup: number; ga
 }
 
 /**
- * Track widths and spacing, px. The marker gutter (D25 B: the priority
+ * Track widths and spacing, px. The marker gutter (the priority
  * menu's trigger, a flag on row hover; the priority itself is the ring on
  * the checkbox) is 8px, its hit area reaching into the 2px left padding:
  * 10px from the row's edge.

@@ -1,5 +1,5 @@
 /**
- * Scroll-edge fades (D19): a scrolling body carries `data-can-scroll-up` /
+ * Scroll-edge fades: a scrolling body carries `data-can-scroll-up` /
  * `data-can-scroll-down` while it has more content that way, and the global
  * stylesheet fades that edge (`tokens.css`). A body that doesn't scroll gets
  * neither, so it is never faded.

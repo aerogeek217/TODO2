@@ -1,5 +1,5 @@
 /*
- * The one task layout (task layout B, feedback 2026-11-15): the task editor
+ * The one task layout (feedback 2026-11-15): the task editor
  * and the review card. Under the title the fact band (labelled cells in one
  * row, wrapping when narrow); then two columns — Subtasks and Notes on the
  * left, Status updates anchored to the bottom on the right —, each scrolling
@@ -59,7 +59,7 @@
   border-left: 1px solid var(--color-border-muted);
 }
 
-/* Each cell's width is set by the band's width, never by its value (E6): a change to one fact — a
+/* Each cell's width is set by the band's width, never by its value: a change to one fact — a
  * date's words, a status, a pill added or removed, the Urgent tint — moves no other cell and never
  * changes where the band wraps. Priority is as wide as its three toggles (each the same width);
  * Status at most 180px, its name cut with an ellipsis; People and Tags share what is left of their
@@ -710,7 +710,7 @@ span.dateUnder {
   color: var(--color-text-primary);
 }
 
-/* The repeat (schema v84, board R1): `Repeat every [2w]`, then its read-back `Every 2 weeks · next
+/* The repeat (schema v84): `Repeat every [2w]`, then its read-back `Every 2 weeks · next
  * Mon, Dec 7` under the field, cut with an ellipsis (its tooltip the whole). A text that doesn't
  * read: its hint there instead, wrapping. */
 .repeat {

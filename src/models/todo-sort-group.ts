@@ -74,7 +74,7 @@ export function sortHasDirection(sortBy: TodoSortBy): boolean {
 
 /**
  * The direction a sort starts in when picked, for the sorts that have one of
- * their own: Completed newest first, Last followed up oldest first (D22).
+ * their own: Completed newest first, Last followed up oldest first.
  * Any other sort keeps the direction it is picked with (`Due ↓` → `Name ↓`).
  */
 const SORT_DIRECTION_ON_PICK: Partial<Record<TodoSortBy, TodoSortDirection>> = {

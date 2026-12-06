@@ -5,7 +5,7 @@ import { SubtaskChecklist, type ChecklistItem } from './SubtaskChecklist'
 import styles from './Subtasks.module.css'
 
 /**
- * The task layout's **Subtasks** (cr28, T1; boards BJ, BL — the task
+ * The task layout's **Subtasks** (the task
  * editor and the review card, second in the writing): the label — always
  * shown —, with `2 of 5` and a thin progress bar once there is a subtask,
  * then the checklist — check, rename by a click on the title, drag to

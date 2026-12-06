@@ -8,7 +8,7 @@ function rectOf(el: Element): Rect {
 /**
  * A cell card (`[data-ws-cell]`): its header, body and visible tabs, and its
  * active tab's title (`[data-ws-cell-title]`). A cell of one widget has no
- * header (no strip, D26 AA1): its whole card is its body. In the layout
+ * header (no strip): its whole card is its body. In the layout
  * edit mode, also the card's name (`[data-ws-card-name]`) and a one-widget
  * card's tab area (`band`, `cardTabArea`).
  */

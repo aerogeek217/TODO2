@@ -4,8 +4,8 @@ import { AppIcon } from './AppIcon'
 
 /**
  * A layout's icon beside its name (the picker, the phone's switcher): its
- * picked icon, else the layout glyph (J1); nothing for No icon. In the
- * layout's hue (D19) when it has one, else the color around it — a line
+ * picked icon, else the layout glyph; nothing for No icon. In the
+ * layout's hue when it has one, else the color around it — a line
  * icon and a muted emoji take it, a color emoji keeps its own colors
  * (decision 15).
  */

@@ -13,7 +13,7 @@
   box-sizing: border-box;
 }
 
-/* A layout with a hue (D19): every cell header takes 7 % of it; on the
+/* A layout with a hue: every cell header takes 7 % of it; on the
    tinted header a tab's label steps up to the secondary text (the muted
    one would fall under 4.5:1). */
 .area:not([data-layout-hue='none']) {
@@ -21,7 +21,7 @@
   --cell-tab-text: var(--color-text-secondary);
 }
 
-/* The grain (D19): turbulence screened over the app background, under the
+/* The grain: turbulence screened over the app background, under the
    cells (they paint after it); dark theme only (`--grain-display`). */
 .grain {
   position: absolute;
@@ -34,7 +34,7 @@
   pointer-events: none;
 }
 
-/* The layout's table: one grid, its tracks from the layout (D26); only it
+/* The layout's table: one grid, its tracks from the layout; only it
    scrolls when the cells' minimums don't fit. Tracks sit at the start: an
    all-`auto` table (every row fit or collapsed) doesn't stretch them. */
 .table {
@@ -175,7 +175,7 @@
   pointer-events: none;
 }
 
-/* The drop ghost (D26 board T): where the drop lands, at the size it will
+/* The drop ghost: where the drop lands, at the size it will
    take, its words in the middle. Fades in at each new spot. */
 .ghost {
   position: fixed;
@@ -209,7 +209,7 @@
   to { opacity: 1; }
 }
 
-/* ── The layout edit mode (E1, E3) ──
+/* ── The layout edit mode ──
    The workspace tinted towards the accent under a faint dot grid, an accent
    outline inside its edge. The table steps in for room: a frame round it
    (its padding — the headers' band top and left, a margin right and
@@ -218,7 +218,7 @@
    dividers follow; `workspace-table.EDIT_GUTTER_PX` sizes its tracks). It
    is positioned: the selection's edge tabs and merge buttons
    (`EditSelection`) sit in it by its own coordinates. Each cell is a
-   card (E3, `EditCard`): its content dims and takes no presses — a press
+   card (`EditCard`): its content dims and takes no presses — a press
    anywhere lands on the card's surface under it (`data-edit-surface`),
    which drags, selects and takes the keys —, except its tabs (each drags
    on its own). The cell's own controls (Open larger, the ⋯, Collapse) give way
@@ -308,7 +308,7 @@
   white-space: nowrap;
 }
 
-/* ── The layout edit mode's preview of an edit (round two, concept A) ──
+/* ── The layout edit mode's preview of an edit ──
    A "+" hovered or focused, a toolbar's Split hovered: the table draws the
    layout the edit would leave (`structurePreview`) — its new empty cells as
    solid accent slots, the cells that grow across the new track outlined in

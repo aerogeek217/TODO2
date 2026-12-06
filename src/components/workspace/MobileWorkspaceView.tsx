@@ -63,7 +63,7 @@ function LayoutSheet({ onClose }: { onClose: () => void }) {
 
   const pick = (id: number) => {
     if (id === activeLayoutId) { onClose(); return }
-    // No view transition (cr34 answer 26), as the desktop's layout tabs.
+    // No view transition, as the desktop's layout tabs.
     void useWorkspaceStore.getState().load(id)
     onClose()
   }
@@ -152,7 +152,7 @@ function MobileTopBar({ name, hue, icon, status }: { name: string; hue?: string;
 }
 
 /**
- * The phone top bar's `61 of 109` (D15): what the screen filter's chips
+ * The phone top bar's `61 of 109`: what the screen filter's chips
  * keep of every open task, while a chip is on; a tap lists them in the task
  * dialog (whose filter bar edits the chips). While the filter is paused (the
  * desktop funnel, the palette's Pause / Resume Filter) it says so —
@@ -273,8 +273,8 @@ function ListTabSheet({ tabId, listDefinitionId, result, onClose }: {
 }
 
 /**
- * A cell of the table on mobile: tabs only when there's a choice (D26
- * AA1) — one widget's top line names it and holds the ⋯ (always shown) —;
+ * A cell of the table on mobile: tabs only when there's a choice
+ * — one widget's top line names it and holds the ⋯ (always shown) —;
  * tabs switch; the ⋯ menu has the widget's phone items (a list's Edit list…
  * and Copy tasks) and collapses the row
  * tracks it covers; a list tab's long-press opens its list sheet. No layout
@@ -320,9 +320,9 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
     moreEls.add(el)
     return () => { moreEls.delete(el) }
   }, [moreEls])
-  /** Tabs only when there's a choice (D26 AA1). */
+  /** Tabs only when there's a choice. */
   const stripShown = cell.tabs.length > 1
-  // Its widget's face (D25 R): a page's cell by its size; a cell sized to its
+  // Its widget's face: a page's cell by its size; a cell sized to its
   // content (the column scrolls) by its width alone; a fit row's small; a
   // collapsed one-widget cell's top line is its large face's first line.
   const cellFace = useCellFace(active, {
@@ -337,7 +337,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
   const activeId = active?.id
   // The top lines holding the controls slot (and so its Expand), counted only while collapsed: a
   // widget whose top line can't hold the slot (a Number's is inside its button) gets the cell's
-  // own Expand then (cr34 W5).
+  // own Expand then.
   const [slots, setSlots] = useState(0)
   const claimSlot = useCallback((holdsSlot: boolean) => {
     if (!holdsSlot) return () => {}
@@ -524,7 +524,7 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
   return (
     <div
       className={styles.scroll}
-      // The layout's hue (D19), as the desktop workspace: the cell headers' tint and the focus ring.
+      // The layout's hue, as the desktop workspace: the cell headers' tint and the focus ring.
       style={{ '--layout-hue': hueColor(layout.hue) } as CSSProperties}
       data-layout-hue={hueAttr(layout.hue)}
       data-ws-area
@@ -552,8 +552,8 @@ function MobileTable({ layout }: { layout: WorkspaceLayout }) {
 }
 
 /**
- * The open layout on a phone: every cell in reading order, in one scroll
- * (D26). Tabs switch and cells collapse (view state, saved automatically);
+ * The open layout on a phone: every cell in reading order, in one scroll.
+ * Tabs switch and cells collapse (view state, saved automatically);
  * changing the layout itself is desktop-only, so this view never makes
  * unsaved changes. `status` sits in the top bar beside search (the storage
  * status button).

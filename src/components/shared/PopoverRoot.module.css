@@ -1,5 +1,5 @@
 /*
- * A popover's caret (D21, `PopoverRoot`): a 10px square in the popover's own
+ * A popover's caret (`PopoverRoot`): a 10px square in the popover's own
  * surface, turned 45° so one corner points at the anchor, centred 1px inside
  * the facing edge (`left` / `top`, written inline: the edge point under the
  * anchor). Only its outer half shows (`clip-path`), so it covers the

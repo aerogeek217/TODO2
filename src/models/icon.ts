@@ -1,5 +1,5 @@
 /**
- * An icon a user picks (widget feedback items 11 and 14): one of the app's
+ * An icon a user picks: one of the app's
  * own line icons by key, an emoji, or none. Stored on a widget tab and a
  * layout (a status keeps its emoji beside its glyph's key, `models/status`;
  * `StatusGlyphIcon` draws the glyph); drawn by `components/shared/AppIcon`,
@@ -42,7 +42,7 @@ export type EmojiShow = 'muted' | 'color'
 
 /**
  * A picked icon. Absent where it is stored = never picked (a widget tab then
- * shows its kind's icon, J1); `{ kind: 'none' }` = No icon, picked.
+ * shows its kind's icon); `{ kind: 'none' }` = No icon, picked.
  * An emoji's `show` is stored only as `'color'`; absent = muted.
  */
 export type IconValue =
@@ -73,14 +73,14 @@ function graphemes(text: string): string[] {
   return Array.from(text)
 }
 
-/** Whether one grapheme `g` is an emoji (J7): the Unicode emoji property, no list. */
+/** Whether one grapheme `g` is an emoji: the Unicode emoji property, no list. */
 function isEmojiGrapheme(g: string): boolean {
   if (RGI_EMOJI) return RGI_EMOJI.test(g)
   return PICTOGRAPHIC.test(g)
 }
 
 /**
- * `text` as a stored emoji (J7): exactly one grapheme that is an emoji —
+ * `text` as a stored emoji: exactly one grapheme that is an emoji —
  * with the emoji variation selector added when only that makes it one (a
  * text-style ☺ pasted bare) —, else null.
  */
@@ -155,7 +155,7 @@ export function emojiShow(icon: Extract<IconValue, { kind: 'emoji' }>): EmojiSho
 }
 
 /**
- * A status glyph (J17): what a status draws when it has no emoji. Never
+ * A status glyph: what a status draws when it has no emoji. Never
  * stored as an icon value — a status keeps its glyph's key in `icon` and its
  * emoji beside it (`models/status`) —, only drawn (`AppIcon`) and offered
  * (the status editor's Icons tab).
@@ -198,10 +198,10 @@ export function statusLookAfterPick(look: StatusLook, icon: DrawnIcon): StatusLo
   }
 }
 
-/** The glyph a layout shows while it has no icon picked (J1): the layout glyph. */
+/** The glyph a layout shows while it has no icon picked: the layout glyph. */
 export const LAYOUT_DEFAULT_ICON: IconValue = { kind: 'line', key: 'layout' }
 
-/** What a layout's tab shows: its picked icon (`none`: nothing), else the layout glyph (J1). */
+/** What a layout's tab shows: its picked icon (`none`: nothing), else the layout glyph. */
 export function layoutIcon(layout: { icon?: IconValue }): IconValue {
   return layout.icon ?? LAYOUT_DEFAULT_ICON
 }
@@ -245,7 +245,7 @@ export function iconSummary(icon: DrawnIcon): string {
 }
 
 /**
- * The emoji used in `icons` (J6, the picker's Recent): each once, in the
+ * The emoji used in `icons` (the picker's Recent): each once, in the
  * order first met, at most `limit`. Callers pass every icon the app's data
  * holds (the layouts' own, their tabs', the statuses' — `useRecentEmoji`).
  */

@@ -5,7 +5,7 @@ import { LAYOUT_PART_LIMIT } from './layout-shape'
  * The size of the layouts in a file, checked **before anything else reads
  * them** (`import-pipeline.prepareImport`, ahead of any schema upgrade and
  * the layout check): a layout holding far more parts than the app keeps is
- * refused with a message that says so (cr34 S1, answer 21).
+ * refused with a message that says so.
  *
  * What reads a layout can take time with the square of its parts — the
  * tiling check, the repair's close — and the only limit before them is

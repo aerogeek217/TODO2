@@ -2,8 +2,8 @@ import type { LayoutBody } from '../models/workspace-layout'
 import { isWholeLine, wholeLine, type EdgeStretch } from './workspace-grid'
 
 /**
- * What a divider's drag, arrow key or double-click moves (layout edit mode
- * E4, decision B), in and out of the mode: a plain one moves the **whole
+ * What a divider's drag, arrow key or double-click moves (the layout edit
+ * mode), in and out of the mode: a plain one moves the **whole
  * grid line** the divider lies on, across "+" crossings too (a whole-line
  * resize: its two tracks share their size anew); with Alt (`breakOff`) only
  * the divider's own piece (`stretch`), which leaves its line — a new line

@@ -1,10 +1,10 @@
 /**
- * The review's shapes that are stored or shared below the stores (D26): the
- * rail's sort (item 7).
+ * The review's shapes that are stored or shared below the stores: the
+ * rail's sort.
  */
 
 /**
- * The rail's sort (item 7): the queue's own order (`queue`, the default —
+ * The rail's sort: the queue's own order (`queue`, the default —
  * its group dividers show only then), or by due date, next follow-up, last
  * follow-up, priority or title (`services/review-queue.reviewOrder`).
  */
@@ -30,8 +30,8 @@ export function reviewSortLabel(sort: ReviewSort): string {
 }
 
 /**
- * A Review widget's queue order where its tab stores none (item 12 of the
- * widget feedback): Priority.
+ * A Review widget's queue order where its tab stores none:
+ * Priority.
  */
 export const DEFAULT_REVIEW_WIDGET_SORT: ReviewSort = 'priority'
 

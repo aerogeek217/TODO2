@@ -51,7 +51,7 @@ registerModuleReset(() => { groupQueue = Promise.resolve() })
 /**
  * Resolves once no group run through `runGroup` is open or waiting — an
  * undo or redo pressed meanwhile then takes the whole compound step, never
- * a part of it (cr31 stores L5). A group opened with `beginGroup` alone
+ * a part of it. A group opened with `beginGroup` alone
  * isn't waited for.
  */
 async function groupsSettled(isOpen: () => boolean): Promise<void> {
@@ -75,7 +75,7 @@ export class UndoRefused extends Error {}
  * deleted with no undo step — a purge of completed tasks): the entry is
  * dropped, never retried, and the snackbar shows the error's message — so
  * the next undo reaches the step before it instead of silently "undoing"
- * nothing (cr31 stores L6).
+ * nothing.
  */
 export class UndoGone extends Error {}
 

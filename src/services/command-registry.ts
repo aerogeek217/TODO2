@@ -303,7 +303,7 @@ export function createCommands(
 }
 
 /**
- * Zoom List In / Zoom List Out (D25 I1) for the list tab on screen the user
+ * Zoom List In / Zoom List Out for the list tab on screen the user
  * was last in (`zoomTargetTab`), each while it can step that way; the hint
  * says the step (`Rows → Lines`). None without a list tab on screen.
  */

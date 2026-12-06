@@ -1,4 +1,4 @@
-/* A new task's ghost on its way to its row (flair P4, `task-fly`): the board's pill. */
+/* A new task's ghost on its way to its row (`task-fly`): the board's pill. */
 .ghost {
   position: fixed;
   z-index: var(--z-dialog-nested);

@@ -97,7 +97,7 @@ function focusTabCell(tabId: string, openerName: string | null): void {
  * `ui-store.popupReviewView`). A data replace closes it, as does the
  * workspace leaving.
  *
- * A tab has one live widget at a time (cr34 H1): while the popup shows a
+ * A tab has one live widget at a time: while the popup shows a
  * layout tab, its cell draws `OpenLargerPlaceholder` (`cell-face.useCellFace`'s
  * `open`). The followed list is a second widget on the same list as that
  * list's own tab, if it has one — under the Number's tab id, so their drag

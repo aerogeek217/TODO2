@@ -24,23 +24,23 @@ export interface IconPickerProps {
   anchorRef: RefObject<HTMLElement | null>
   /** The icon picked now (absent: never picked). */
   value: DrawnIcon | undefined
-  /** What shows while none is picked (a tab's kind icon, J1): marked as the current choice. */
+  /** What shows while none is picked (a tab's kind icon): marked as the current choice. */
   fallback?: DrawnIcon
-  /** The Icons tab's choices (default: the built-in line icons; a status's: its glyphs, J17). */
+  /** The Icons tab's choices (default: the built-in line icons; a status's: its glyphs). */
   choices?: readonly IconChoice[]
-  /** The emoji already used in the app's data (J6, `useRecentEmoji`); empty shows no Recent. */
+  /** The emoji already used in the app's data (`useRecentEmoji`); empty shows no Recent. */
   recent: readonly string[]
   /** A pick: an Icons choice or No icon (the picker then closes), or an emoji or its Show as (it stays open). */
   onPick: (icon: DrawnIcon) => void
   onClose: () => void
   /** Its accessible name. Default `Icon`. */
   label?: string
-  /** Whether its foot offers **No icon** (default true; a status always draws one, J17). */
+  /** Whether its foot offers **No icon** (default true; a status always draws one). */
   allowNone?: boolean
 }
 
 /**
- * The one icon picker (items 11, 14; the icons board): tabs **Icons** (the
+ * The one icon picker (the icons board): tabs **Icons** (the
  * built-in line icons) and **Emoji** (a field the OS emoji panel types into —
  * nothing bundled, decision 16 — with Show as Muted | Color and Recent),
  * and **No icon** at its foot (decision 13: no Default icon). A popover

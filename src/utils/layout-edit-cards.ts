@@ -3,7 +3,7 @@ import { cellById, crossAxis, mergeNeighbour, neighbours, readingOrder, sideAxis
 import { cellAreaFits } from './workspace-layout-ops'
 
 /**
- * The layout edit mode's cards and slots (E3), pure: what a card's ruler
+ * The layout edit mode's cards and slots, pure: what a card's ruler
  * name is, which cell an arrow key reaches, the area a stretch makes, and
  * what a tap does after another (tap a card, then a slot: it moves there).
  * The view (`components/workspace/edit-card*`) and the store's actions
@@ -104,7 +104,7 @@ function shared(a: readonly [number, number], b: readonly [number, number]): num
 }
 
 /**
- * The cell an arrow key reaches from cell `cellId` (layout edit mode E3:
+ * The cell an arrow key reaches from cell `cellId` (layout edit mode:
  * the selection moving between cards and slots): the neighbour across
  * `side` sharing the most of that edge — on a tie the one whose middle is
  * nearest its middle, then the first along it. `undefined` at the layout's

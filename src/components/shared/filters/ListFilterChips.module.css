@@ -39,7 +39,7 @@
   color: var(--color-text-primary);
 }
 
-/* The chip whose picker is open (D21): ringed in the accent, its value in
+/* The chip whose picker is open: ringed in the accent, its value in
  * the text accent; focused, the focus ring outside the ring. */
 .listChipOpen,
 .listChipOpen:hover {
@@ -52,8 +52,8 @@
   box-shadow: var(--trigger-open-ring), var(--focus-ring);
 }
 
-/* The chip's own button (its label and value; the × is its sibling, cr31
- * F9): it fills the chip and draws nothing of its own — the chip shows its
+/* The chip's own button (its label and value; the × is its sibling):
+ * it fills the chip and draws nothing of its own — the chip shows its
  * focus, the ring around the whole plate. */
 .chipEdit {
   display: inline-flex;
@@ -106,7 +106,7 @@
   color: var(--color-text-primary);
 }
 
-/* Its menu open: the open trigger's ring (D21). */
+/* Its menu open: the open trigger's ring. */
 .addFilterOpen,
 .addFilterOpen:hover {
   background: var(--color-trigger-open-fill);

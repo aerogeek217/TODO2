@@ -1,5 +1,5 @@
 /**
- * The layout edit mode's focus (E3): every card and slot is a Tab stop
+ * The layout edit mode's focus: every card and slot is a Tab stop
  * marked with its cell id (`EDIT_FOCUS_ATTR`). After a move remounts what
  * moved (a card dropped onto a slot lands in the slot's cell, a removed
  * widget leaves a slot) the focus follows it there.

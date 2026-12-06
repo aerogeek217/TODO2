@@ -129,7 +129,7 @@ export function matchStatus<T extends { name: string }>(name: string, statuses: 
 /**
  * The people, tags and statuses picked from a field's `@ # ! /` popup, newest
  * last, by kind: which one of two that share a name was meant — a pick writes
- * the name alone, which can't say (cr34 F10).
+ * the name alone, which can't say.
  */
 export interface PickedIds {
   person: readonly number[]
@@ -282,7 +282,7 @@ export async function resolveUnmatchedPeople(
  * (`matchStatus`). A status name that matches nothing stays in the title and
  * is reported as an `unmatched` problem. Of two people (statuses) that
  * share a name, the one picked last from the popup (`picked`), else the
- * first (cr34 F10).
+ * first.
  */
 export function resolveInput(
   parsed: ParsedInput,

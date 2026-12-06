@@ -110,7 +110,7 @@ interface MenuPopoverProps {
   point?: { x: number; y: number; rect?: AnchorRect }
   placement?: PopoverPlacement
   /**
-   * Draw the caret towards the anchor (D21). Default: on for a menu anchored
+   * Draw the caret towards the anchor. Default: on for a menu anchored
    * to an element (`anchorRef`, or a `point` with its `rect`) below or above
    * it; never for a bare point (a menu at the pointer) or beside the anchor.
    */
@@ -171,7 +171,7 @@ export function MenuPopover({
 }: MenuPopoverProps) {
   const menuRef = useRef<HTMLDivElement | null>(null)
   const subRef = useRef<HTMLDivElement | null>(null)
-  /** A submenu's own submenu (one level more: Add widget › Insights › Breakdown ›, D26 P8). */
+  /** A submenu's own submenu (one level more: Add widget › Insights › Breakdown ›). */
   const nestedRef = useRef<HTMLDivElement | null>(null)
   /** While the submenu's own submenu (a third level) is open: closes it alone (Esc). */
   const closeNestedRef = useRef<(() => void) | null>(null)
@@ -259,7 +259,7 @@ export function MenuPopover({
    * Runs an item and closes the menu (unless the item keeps it open). The
    * focus goes back first — to what had it (`restoreFocus`), else to the
    * menu's trigger — so a dialog the item opens takes that as its opener
-   * and returns the focus there, not to the item about to go (cr31 T16).
+   * and returns the focus there, not to the item about to go.
    */
   const run = (entry: MenuItemEntry) => {
     if (!entry.keepOpen) {

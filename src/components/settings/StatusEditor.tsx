@@ -52,7 +52,7 @@ function withLook<S extends Status>(status: S, look: StatusLook): S {
 }
 
 /**
- * A status's icon (J17): its mark in its color, opening the one icon picker
+ * A status's icon: its mark in its color, opening the one icon picker
  * (`shared/IconPicker`) — its Icons tab the status glyphs, its Emoji tab as
  * everywhere (Show as Muted | Color, Recent). No No icon: a status always
  * draws a mark (the default glyph while it has none).

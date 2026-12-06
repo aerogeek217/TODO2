@@ -79,7 +79,7 @@
   gap: 5px;
 }
 
-/* Its menu open: the open trigger's ring (D21). */
+/* Its menu open: the open trigger's ring. */
 .filtersTrigger[aria-expanded='true'],
 .filtersTrigger[aria-expanded='true']:hover {
   background: var(--color-trigger-open-fill);

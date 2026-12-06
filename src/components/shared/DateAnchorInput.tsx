@@ -46,11 +46,11 @@ function noEndText(side: DateAnchorSide): string {
 }
 
 /**
- * One end of a date range (`DateFilterPanel`'s From / To, cr25 P8 — D23
- * board B). **Calendar**: a native date input and a **Set to…** action menu
+ * One end of a date range (`DateFilterPanel`'s From / To).
+ * **Calendar**: a native date input and a **Set to…** action menu
  * (`CALENDAR_PRESETS` for the end, each with its day today; Clear the
  * date) that fills the date and reads Set to… again — always a fixed date.
- * **Relative** (typed intervals, board R1): a field the end is typed into —
+ * **Relative** (typed intervals): a field the end is typed into —
  * an interval from today in the app's one grammar, signed (`+2w`, `-1m`,
  * `+3d`), `today`, or a rolling day's words (`parseRelativeEnd`) — written as
  * soon as it reads, never while it doesn't (its hint shows once the field is

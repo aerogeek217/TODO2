@@ -12,7 +12,7 @@ import { TrackExpandButton } from './TrackExpandButton'
 import styles from './WidgetTopLine.module.css'
 
 /**
- * A cell's controls slot (D26 AA1): Open larger (where the widget offers it) and the ⋯ (the
+ * A cell's controls slot: Open larger (where the widget offers it) and the ⋯ (the
  * widget's menu) — shown while the pointer is over the
  * cell, while focus is in it and while a menu of the cell is open, always on
  * touch; hidden, they take no press — and, while its row is
@@ -90,7 +90,7 @@ interface WidgetTopLineProps {
   controls?: 'inline' | 'cell'
   /** Shown only alone in its cell: a slim name line (Notes, the Neglect map). */
   alone?: boolean
-  /** `false`: no picked icon before the lead (J2) — a line that draws the tab's icon itself (a list's small face). */
+  /** `false`: no picked icon before the lead — a line that draws the tab's icon itself (a list's small face). */
   leadIcon?: boolean
   children?: ReactNode
   'data-testid'?: string
@@ -99,7 +99,7 @@ interface WidgetTopLineProps {
 }
 
 /**
- * A widget's top line (D26 AA1): its first line — a list's filter line, the
+ * A widget's top line: its first line — a list's filter line, the
  * calendar's header, a Number's label, a chart's title — which, while the
  * widget is alone in its cell (no tab strip), names it (`lead`) and holds the
  * cell's controls slot (Open larger and the ⋯, `CellControls`). A right-click on it
@@ -116,7 +116,7 @@ export function WidgetTopLine({ as = 'div', className, style, lead, controls = '
   useLayoutEffect(() => (claim ? claim(inline) : undefined), [inline, claim])
   if (alone && value == null) return null
   const Tag = as
-  // J2: alone in its cell, a picked icon leads the name; a tab never given one shows none here.
+  // Alone in its cell, a picked icon leads the name; a tab never given one shows none here.
   const lineTab = value?.tabs.find((t) => t.id === value.tabId)
   const icon = lineTab && leadIcon ? tabTopLineIcon(lineTab) : undefined
   return (

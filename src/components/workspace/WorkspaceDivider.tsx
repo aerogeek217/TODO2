@@ -165,10 +165,10 @@ function SnapGuide({ axis, line, tracks }: { axis: GridAxis; line: number; track
 
 /**
  * The gutter between the cells on either side of a stretch of grid line, as
- * a resize handle (D26 P2). A line parts at its "+" crossings, so each piece
+ * a resize handle. A line parts at its "+" crossings, so each piece
  * between them is a divider of its own (`edgeStretches`). **A plain drag
- * moves the whole line** it lies on, across the crossings (layout edit mode
- * E4, decision B: `dividerMoveStretch`) — its two tracks share their size
+ * moves the whole line** it lies on, across the crossings
+ * (`dividerMoveStretch`) — its two tracks share their size
  * anew, live, saved once at the end as view state (the mode's draft while
  * the mode is on); **Alt + drag moves only its own piece** (Alt can change
  * mid-drag), which leaves the line: a new line and track — or onto another
@@ -404,7 +404,7 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
 
   /**
    * The fit rows beside it lose the height a drag gave them and fit their
-   * content again. One beside a weighted row: only this line moves (J14) —
+   * content again. One beside a weighted row: only this line moves —
    * the row is drawn fitting (at once, to measure its height), then the
    * weighted row across the line takes the difference, re-weighted so the
    * other rows keep their sizes (`withRowDrawnAt`), saved once as view state.

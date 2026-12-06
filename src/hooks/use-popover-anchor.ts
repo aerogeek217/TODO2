@@ -13,7 +13,7 @@ const VIEWPORT_MARGIN_PX = 8
 const DEFAULT_GAP_PX = 4
 
 /**
- * The caret (D21): a 10px square turned 45°, half outside the popover's edge,
+ * The caret: a 10px square turned 45°, half outside the popover's edge,
  * so it reaches ~6px towards the anchor. With a caret the gap to the anchor
  * is at least this, so the tip stays clear of it.
  */
@@ -156,7 +156,7 @@ interface UsePopoverAnchorOptions {
    */
   observeSize?: boolean
   /**
-   * Draw a caret towards the anchor (D21): the result's `caret` then holds
+   * Draw a caret towards the anchor: the result's `caret` then holds
    * where (`computePopoverCaret`), and the gap to the anchor is at least
    * `CARET_GAP_PX`. It implies `observeSize` (a panel that changes size is
    * re-placed, its caret with it). A `point` anchor has nothing to point
@@ -232,7 +232,7 @@ function caretTarget(start: number, end: number, alignEnd: boolean): number {
 }
 
 /**
- * Pure caret maths (D21): which popover edge faces the anchor (from the
+ * Pure caret maths: which popover edge faces the anchor (from the
  * settled placement: `bottom-*` → `top`, `top-*` → `bottom`, `right-start` →
  * `left`, `left-start` → `right`) and where along it the caret goes — under
  * the anchor (its centre, or ~20px in from the edge the placement lines up

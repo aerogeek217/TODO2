@@ -1,4 +1,4 @@
-/* A figure whose digits roll (flair P1, `RollingNumber`). */
+/* A figure whose digits roll (`RollingNumber`). */
 .roll {
   display: inline-flex;
 }

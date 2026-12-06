@@ -70,7 +70,7 @@ export const TREND_SHOW_LABELS: Record<TrendShow, string> = {
 
 /**
  * What each Show as choice draws, in a sentence (the editor's hint).
- * Cumulative's says nothing about the gap between its lines (cr34 G5): a task
+ * Cumulative's says nothing about the gap between its lines: a task
  * completed before the range and reopened in it is open and in neither line,
  * so the gap is not always what is open — Burndown is the open count.
  */

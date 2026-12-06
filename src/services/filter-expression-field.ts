@@ -29,9 +29,9 @@ export function namedIds(e: FilterExpr | null | undefined): NamedIds {
  * initials, a prefix). Two people may share a name, and the text can't say
  * which one it names, so the name goes, in this order, to: the one last
  * picked from the popup among them (`picked` — a click on the second Alex
- * names the second, cr34 F10); else the one the filter already names
+ * names the second); else the one the filter already names
  * (`prefer`, its ids), so `@Alex` naming the second Alex doesn't switch to
- * the first on the next write (cr33 F5); else the first that matches. One
+ * the first on the next write; else the first that matches. One
  * text never names two namesakes: both `@Alex` are the same person.
  */
 export function expressionResolver(

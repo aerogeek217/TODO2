@@ -19,13 +19,13 @@ export function layoutIcons(layouts: readonly WorkspaceLayout[], working: Worksp
   ])
 }
 
-/** The statuses' emoji, as icons, in the order given (J17; Settings' order from the hook). */
+/** The statuses' emoji, as icons, in the order given (Settings' order from the hook). */
 export function statusIcons(statuses: readonly StatusLook[]): DrawnIcon[] {
   return statuses.flatMap((s) => (s.emoji ? [statusIconValue(s)] : []))
 }
 
 /**
- * The emoji already used in the app's data (J6): the icon picker's Recent,
+ * The emoji already used in the app's data: the icon picker's Recent,
  * each once — the layouts' and their tabs' (the open layout first), then
  * the statuses'. It starts empty — nothing is bundled (decision 16).
  */

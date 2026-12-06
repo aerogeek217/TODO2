@@ -44,7 +44,7 @@ const COMPARES: ReadonlyArray<{ value: NumberCompare; label: string }> = [
 ]
 
 /**
- * One of a Number's two colours (widget feedback 2D): when lit (`color`) or
+ * One of a Number's two colours: when lit (`color`) or
  * otherwise (`unlitColor`) — the picker with Auto (absent) before its swatches.
  */
 function NumberColorField({ name, legend, value, onChange, autoLabel, hint }: {
@@ -104,10 +104,10 @@ function findNumber(layout: LayoutBody, id: string): NumberEntry | undefined {
 }
 
 /**
- * Edit number (D26 P5, board X): a Number's name, its colour (Auto, then the
+ * Edit number: a Number's name, its colour (Auto, then the
  * app's colour picker), the filter it counts — the Graphical / Expression
  * filter Edit list has, with Reads as —, when it lights up and what its
- * change compares with — and what it shows (D26 P6, Show): a count, a
+ * change compares with — and what it shows (Show): a count, a
  * share of a second filter, the oldest task, a goal, several counts (each
  * its own name, colour and filter, in place of its filter and colour) or
  * one of the layout's lists (in place of its filter) — only the active
@@ -146,7 +146,7 @@ function NumberEditor({ tab, anchorRef, onClose }: NumberEditorProps) {
   const panelEl = useLatestRef(panel)
   useEscapeCloses(panelEl, edit.requestClose, { leaveLayersAbove: true })
   usePressElsewhereCloses((t) => widgetEditorElsewhere(t, panelEl.current, anchorRef.current), edit.requestClose)
-  // The other shapes' fields, kept while the editor is open (D26 P6): switching back brings them back.
+  // The other shapes' fields, kept while the editor is open: switching back brings them back.
   const [stash, setStash] = useState<ShapeStash>({})
   const firstListId = useLayoutFirstListId()
   const show = config.show

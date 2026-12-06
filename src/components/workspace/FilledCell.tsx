@@ -100,21 +100,21 @@ function onTopLine(cell: HTMLElement, target: EventTarget | null, holding = fals
 }
 
 /**
- * A cell of the layout's table holding tabs (D26 AA1): with one widget no
+ * A cell of the layout's table holding tabs: with one widget no
  * tab strip — the widget's own top line names it and holds the controls
  * slot (Open larger and ⋯, `CellControlsContext`); with two or more, the
  * tab strip, Open larger (the active widget's), collapse and the ⋯ in its
- * header. The rule (layout edit mode E4): edit mode changes the grid;
+ * header. The rule: edit mode changes the grid;
  * what's inside a cell changes in place. Outside the mode the ⋯ — and a
  * right-click or Shift+F10 — opens the widget's own entries, Add widget as
  * tab ›, Remove widget (a lone widget's cell stays, empty), Collapse /
  * Expand row and column and Edit layout (`cell-menu`); tabs reorder only in their own
- * strip. In the mode (E3) the cell is a card (`EditCard`): its surface,
+ * strip. In the mode the cell is a card (`EditCard`): its surface,
  * under the dimmed content, drags it from anywhere and selects it on a
  * click; its tabs drag on their own to another card or slot; its ⋯, a right-click on it and Enter open its menu (Cell layout:
  * Move to, Swap with, Split, Merge with, Stretch, Remove widget, Close
  * cell); its corner stretches it. The
- * active widget's body shows at its face (D25 R) — while the widget popup
+ * active widget's body shows at its face — while the widget popup
  * shows that tab (Open larger), a placeholder in its place: a tab has one
  * live widget at a time (`OpenLargerPlaceholder`).
  */
@@ -125,11 +125,11 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab)
   const removeWidget = useWorkspaceStore((s) => s.removeWidget)
   const setTrackCollapsed = useWorkspaceStore((s) => s.setTrackCollapsed)
-  /** The layout edit mode is on: the cell is a card (E3), its one menu the card's (Cell layout). */
+  /** The layout edit mode is on: the cell is a card, its one menu the card's (Cell layout). */
   const editing = useWorkspaceStore((s) => s.editing != null)
   /** The cell the mode selected (its ⋯ › Edit layout): ringed. */
   const editSelected = useWorkspaceStore((s) => s.editing?.selectedCellId === cell.id)
-  /** In the mode, unless its Content toggle is on: the card is a blueprint (round two, concept A). */
+  /** In the mode, unless its Content toggle is on: the card is a blueprint. */
   const showContent = useWorkspaceStore((s) => s.editing?.showContent ?? false)
   const drag = useWorkspaceDrag()
   /**
@@ -141,7 +141,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
    * it is done; Keep editing, nothing. With none it runs at once, in the same
    * tick. A press elsewhere has asked already (the editors' own rule): this
    * is the keyboard's way here, and a menu's. Removing a widget keeps its
-   * cell (an empty cell when it was alone there, E4).
+   * cell (an empty cell when it was alone there).
    */
   const closeTabAsked = useCallback((tabId: string) => afterLeavingEditors(() => removeWidget(tabId)), [removeWidget])
   const setRowCollapsed = useCallback((next: boolean) => afterLeavingEditors(() => { void setTrackCollapsed(rowTrackIds, next) }), [setTrackCollapsed, rowTrackIds])
@@ -150,7 +150,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
   const activeTitle = useTabTitle(active)
   // The card's name in the layout edit mode (Swap with ▸, a swap's ghost, the armed move's hint).
   const cardName = useCardName(cell)
-  /** Tabs only when there's a choice (D26 AA1): one widget's top line names it. */
+  /** Tabs only when there's a choice: one widget's top line names it. */
   const stripShown = cell.tabs.length > 1
   /**
    * A Numbers widget of two or more: each Number shows its own face and opens
@@ -160,7 +160,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
   const numbers = active?.kind === 'numbers' && active.config.items.length > 1
   const onlyNumber = active?.kind === 'numbers' && active.config.items.length === 1 ? active.config.items[0] : undefined
   const faced = onlyNumber ? numberEntryOf(onlyNumber) : active
-  // The active widget's face (D25 R): a fit row's is small; a collapsed
+  // The active widget's face: a fit row's is small; a collapsed
   // one-widget cell shows its top line, which is its large face's first line
   // — a Numbers widget's Numbers, their small faces.
   const cellFace = useCellFace(faced, { forced: fitRow || (collapsed && numbers) ? 'small' : collapsed && !stripShown ? 'large' : undefined })
@@ -191,7 +191,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
   const setWidgetResult = useCallback((tabId: string, result: WidgetResult) => setWidgetResults((r) => (r[tabId] === result ? r : { ...r, [tabId]: result })), [])
   const [menu, setMenu] = useState<{ tabId: string; at: MenuAt; part: CellMenuPart } | null>(null)
   const [addFlow, setAddFlow] = useState<{ anchor: { x: number; y: number } } | null>(null)
-  /** Name and icon… (items 11, 14): the tab, and what its popover opens under (the tab, or the top line standing for it). */
+  /** Name and icon…: the tab, and what its popover opens under (the tab, or the top line standing for it). */
   const [labelEdit, setLabelEdit] = useState<{ tabId: string; anchor: RefObject<HTMLElement | null> | { x: number; y: number } } | null>(null)
   const [moreRef, setMoreButton] = useButtonSet()
   /**
@@ -337,7 +337,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
     >
-      {/* The layout edit mode (E3): the card's surface, under everything else. */}
+      {/* The layout edit mode: the card's surface, under everything else. */}
       {editing && active && <EditCardSurface cell={cell} title={activeTitle} name={cardName} onMenu={(at) => openMenu(active.id, at)} />}
       {stripShown && (
         <div

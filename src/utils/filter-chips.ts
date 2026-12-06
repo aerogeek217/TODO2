@@ -319,7 +319,7 @@ export function expressionText(p: Pick<TodoPredicate, 'expression'>, names: Pick
 /**
  * One item of a filter line: a chip of a Graphical filter, or a filter
  * written as an expression (a single item): its exact text (`text`, for a
- * tooltip) and the same read back in words (`words`, D26 board BF —
+ * tooltip) and the same read back in words (`words`,
  * `filter-expression/words`), which every summary shows.
  */
 type LineItem =

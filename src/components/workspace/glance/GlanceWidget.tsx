@@ -20,7 +20,7 @@ export function GlanceWidget({ tab: stored, ...props }: GlanceWidgetProps<Glance
   switch (tab.kind) {
     case 'numbers': return <>{tab.config.items.map((item) => <NumberBody key={item.id} item={item} {...props} />)}</>
     case 'trend': return <TrendWidget tab={tab} {...props} />
-    // D26 P8: the chart widget.
+    // The chart widget.
     case 'breakdown': return <BreakdownWidget tab={tab} {...props} />
   }
 }

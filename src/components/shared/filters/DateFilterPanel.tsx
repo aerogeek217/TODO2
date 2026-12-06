@@ -34,7 +34,7 @@ import sheetStyles from './FilterChipBarMobile.module.css'
 import { shortcutScope } from '../../../utils/dom-contract'
 
 /**
- * What the Show row picks (D23 board B): a range entered as calendar dates
+ * What the Show row picks: a range entered as calendar dates
  * or relative to today, or — the optional types (Due, Planned, Next / Last
  * follow-up) — any task with the date (`set`) or none without it (`unset`).
  */
@@ -128,8 +128,8 @@ interface DateFilterPanelProps {
  * types — Due · Planned · Next follow-up · Last follow-up, then Completed ·
  * Created · Modified — each that filters lit with its clause in words, the
  * selected one checked; picking one selects it and writes nothing. Then the
- * selected type's clause: Show (D23
- * board B: Calendar · Relative, and on the optional types Any · None — has
+ * selected type's clause: Show
+ * (Calendar · Relative, and on the optional types Any · None — has
  * the date / hasn't; a range opens in the mode its ends read as, a new one
  * in Relative; switching converts the ends and, while the panel is open,
  * restores them on the way back), the range's Is / Is not (the id pickers'

@@ -8,7 +8,7 @@ export const POPOVER_CARET_ATTR = 'data-popover-caret'
 
 /**
  * A popover's root element (a `div`, every prop passed through): marks its
- * level (`data-popover-level`, D21) and provides it to what renders inside,
+ * level (`data-popover-level`) and provides it to what renders inside,
  * so a popover opened from it — portaled or not — sits a level higher.
  *
  * `caret` (from `usePopoverAnchor({ caret: true })`) draws the caret

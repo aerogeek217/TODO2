@@ -96,7 +96,7 @@
   border-style: dashed;
 }
 
-/* A draft's subtask lines (cr28): under its title, indented, one per line. */
+/* A draft's subtask lines: under its title, indented, one per line. */
 .subtaskLines {
   display: flex;
   flex-direction: column;

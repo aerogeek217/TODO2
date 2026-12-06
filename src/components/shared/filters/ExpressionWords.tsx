@@ -16,7 +16,7 @@ function pieceClass(p: WordPiece): string {
 
 /**
  * A filter written as an expression on the list's filter line, read back in
- * words (D26 board BF, `filter-expression/words`): names as chips styled as
+ * words (`filter-expression/words`): names as chips styled as
  * the Graphical chips, word terms, joining words muted. Too long for its
  * space, it fades at its end and says `+N more` — the top-level terms that
  * start past what shows. The tooltip holds the exact expression; a click

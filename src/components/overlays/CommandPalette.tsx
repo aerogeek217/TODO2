@@ -312,7 +312,7 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
     }
     // The focus goes back first, so a dialog the command opens takes that as
     // its opener and returns the focus there on close — not to this field,
-    // gone by then (cr31 N5).
+    // gone by then.
     if (opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true })
     cmd.action()
     onClose()

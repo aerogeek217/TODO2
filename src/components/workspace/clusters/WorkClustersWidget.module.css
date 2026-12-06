@@ -1,5 +1,5 @@
 /*
- * Work clusters (task maps B2). The field holds, in order: the clusters'
+ * Work clusters. The field holds, in order: the clusters'
  * halos (each with its name on its top edge), the links, then the bubbles.
  * Positions are px from the layout; colours are theme tokens, a tag's own
  * colour through `--node-colour` (`themeColor`).

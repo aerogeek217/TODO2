@@ -14,7 +14,7 @@ import { zoomTargetTab } from './list-zoom'
 import type { AgeBucket, BreakdownRow, DueBucket, PriorityGroupKey } from './stats/breakdown'
 
 /**
- * What each Review button sends to a Review widget (widget feedback 2B): a
+ * What each Review button sends to a Review widget: a
  * filter (`ReviewFilter`, the expression its field shows) built from where
  * the button is — a list tab as it shows its tasks, a person, a tag, several
  * people, a Breakdown row or one of its count columns, the top bar's filter.
@@ -85,7 +85,7 @@ function openCount(ids: readonly number[]): number {
 }
 
 /**
- * List tab `tabId`'s filter as it shows its tasks (J5): the list's whole
+ * List tab `tabId`'s filter as it shows its tasks: the list's whole
  * filter as edited (its chips or its expression as one expression,
  * `wholeExpression`), its prompt pick taking the place of that field's own
  * term as the list applies it (`applyRuntimeFilter`). Its manual order and
@@ -325,7 +325,7 @@ const AGE_TERMS: Record<AgeBucket, FilterExpr> = {
  * on both the Breakdown's filter and the top bar that overlap in part, none
  * of the people every pick names (`BreakdownRow.excludes`): a task that has
  * one of those counts under them alone, so `@Ben and not @Aisha` is what
- * Ben's row holds (cr34 G4).
+ * Ben's row holds.
  */
 function apartFrom(term: FilterExpr, kind: 'person' | 'tag', excludes: readonly number[] | undefined): FilterExpr {
   if (!excludes || excludes.length === 0) return term

@@ -184,7 +184,7 @@ export function splitTopLevel(e: FilterExpr | null | undefined, { markerChips = 
  * — `@a`, or `@a or @b` —, one list per term, in order: `@a and @b` is
  * `[[a], [b]]`, a task needing both. `splitTopLevel` reads only the first
  * such term as the field's chip (Graphical holds one per field); the seeds
- * and the People / Tag group narrowing read them all (cr33 F12). An "is
+ * and the People / Tag group narrowing read them all. An "is
  * not" term (`not @a`) isn't one.
  */
 export function topLevelIdPicks(e: FilterExpr | null | undefined, kind: 'person' | 'tag'): number[][] {

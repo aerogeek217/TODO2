@@ -10,8 +10,8 @@ export function UndoSnackbar() {
   const dismissSnackbar = useUndoStore((s) => s.dismissSnackbar)
 
   // The snackbar appears inside a live region that is always there, so its
-  // message is announced (a region mounted with its text may not be; cr31
-  // T13). The region has no box of its own; the snackbar is fixed. Its
+  // message is announced (a region mounted with its text may not be).
+  // The region has no box of its own; the snackbar is fixed. Its
   // buttons are one group (`actions`): on a phone they take a second line.
   const hasActions = snackbar != null && (snackbar.action != null || !snackbar.notice)
   return (

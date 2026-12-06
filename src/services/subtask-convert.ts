@@ -13,7 +13,7 @@ import { compareSubtasks } from '../utils/subtasks'
 import { SUBTASK_TITLE_MAX } from '../models/subtask'
 
 /**
- * Converting both ways between a task and a subtask (cr28, T3).
+ * Converting both ways between a task and a subtask.
  *
  * - **Make subtask of…**: a task becomes one line of another task's
  *   checklist, keeping only its title and done state; its own subtasks move

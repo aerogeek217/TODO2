@@ -6,7 +6,7 @@ import { GLANCE_PANEL_CLASS } from './glance-hooks'
 import sections from './GlanceSections.module.css'
 
 /**
- * A Breakdown's panel (D26 P8): its top line — the split's glyph, its
+ * A Breakdown's panel: its top line — the split's glyph, its
  * title (where its editor opens, `data-chart-head`), its count (a click
  * opens every task it counts) — over its chart.
  */
@@ -43,7 +43,7 @@ export function ChartPanel({ tabId, title, glyph, count, onCount, children }: {
 }
 
 /**
- * A Breakdown table's sortable heading (item 8): a
+ * A Breakdown table's sortable heading: a
  * button — a click sorts the rows by it, counts largest first and names A–Z,
  * a second reverses (`reversed`) — with ▼ / ▲ while it is the sort
  * (`active`). The widget styles it (`classes`).

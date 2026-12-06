@@ -37,7 +37,7 @@ export const NUMBER_HISTORY_DAYS = 14
  * The event types a filter's history reads (`services/stats/filter-history`,
  * a Number's line): every one that moves a field a filter can test — the
  * trend's (each day's open / done state), the due date, the status, the
- * history log H3's follow-ups, markers, people and tags, and the planned day
+ * history log's follow-ups, markers, people and tags, and the planned day
  * (read by the week load; a filter's history doesn't replay it yet).
  */
 export const FILTER_HISTORY_EVENT_TYPES: readonly TodoEventType[] = [

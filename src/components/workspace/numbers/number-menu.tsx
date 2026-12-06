@@ -33,7 +33,7 @@ export interface NumberMenuParts {
 }
 
 /**
- * A Number's own menu (C4, as a List board tile's): its settings — Edit
+ * A Number's own menu (as a List board tile's): its settings — Edit
  * number…, Breakdown › —, Copy, Open larger (where its face opens larger),
  * then **Move out** (a widget of two or more), Move / Copy to layout › (this
  * Number, landing as a Numbers widget of one) and **Remove from widget**

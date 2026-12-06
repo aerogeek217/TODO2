@@ -1,4 +1,4 @@
-/* A divider (D26 P2): a grid item of the table, in the gutter before the
+/* A divider: a grid item of the table, in the gutter before the
  * track after its line, along its stretch. The gutter is `--workspace-gutter`
  * (6px; 16px in the layout edit mode); the hit area reaches 2px into each
  * neighbour. Its line is drawn in the gutter's middle. */
@@ -141,7 +141,7 @@
   to { opacity: 1; }
 }
 
-/* A divider's whole line (layout edit mode E4, decision B): a plain drag
+/* A divider's whole line: a plain drag
  * moves the whole grid line the divider lies on, across "+" crossings, so
  * its hover (after 120ms), focus and drag light all of it — this element,
  * the sibling right after the divider, placed as a snap guide across the

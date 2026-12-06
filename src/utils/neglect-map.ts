@@ -5,7 +5,7 @@ import { daysSinceModified } from './stale'
 import { isDueNear, type UrgentDueWithinDays } from './urgency'
 
 /**
- * The Neglect map (D25 board H): every open task placed by how long it has
+ * The Neglect map: every open task placed by how long it has
  * gone untouched (x: days since `modifiedAt`) and how soon it needs you (y:
  * days until the earlier of its due date and its next follow-up; late is
  * up). Two lines cut the plot in four — Settings' Stale after (the filter

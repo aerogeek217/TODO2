@@ -51,7 +51,7 @@ function stampOf(value: string | undefined): Date | null {
 }
 
 /**
- * The history log H3 (the follow-ups, priority flags, people and tags) is
+ * The history log's follow-ups, priority flags, people and tags are
  * exact from `historyLogSince` on — for every task here — and the planned
  * days from `planLogSince` on. Appended tasks were logged only as far back
  * as their file's log reaches (its own stamp; a task archive or an older

@@ -548,7 +548,7 @@ function parsePlain(plain: string): FlavourResult {
       else if (!block.statusUpdate) block.statusUpdate = replyStatusValue(text)
       // Both sides are collapsed already, so joining them with one space is
       // the collapsed join — no rescan of the growing text per line (a
-      // pasted reply of many short lines was quadratic, cr31 M3). Past what
+      // pasted reply of many short lines was quadratic). Past what
       // an entry stores (`statusUpdateText` cuts at STATUS_UPDATE_TEXT_MAX)
       // a further line changes nothing, so it isn't read.
       else if (block.statusUpdate.length <= STATUS_UPDATE_TEXT_MAX) block.statusUpdate = `${block.statusUpdate} ${text}`

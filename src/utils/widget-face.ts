@@ -3,7 +3,7 @@ import type { LayoutTab } from '../models/workspace-layout'
 import { LIST_BOARD_MIN_HEIGHT_PX } from './workspace-rows'
 
 /**
- * A widget's face (D25 R): how much of it a cell has room for, picked from
+ * A widget's face: how much of it a cell has room for, picked from
  * the cell body's measured size — never stored, never a setting.
  *
  * - `small` — a glance: a title and one number (a body at most
@@ -58,7 +58,7 @@ export function reviewQueueFolds(width: number): boolean {
 }
 
 /**
- * A Review widget's face (item 12): small as every widget's; medium — the
+ * A Review widget's face: small as every widget's; medium — the
  * card's essentials — while the body is too narrow for the card's two
  * columns or too short for the queue and a scrolling card
  * (`REVIEW_MEDIUM_MAX_*`); else large. Unmeasured is `large`.
@@ -141,7 +141,7 @@ const PLANNER_PORTRAIT_MIN_RATIO = 1.4
 
 /**
  * Whether a Planner of `size` draws its medium face in the **portrait
- * layout** (board R1, 2026-11-21): the days scrolling on top, the trays
+ * layout** (2026-11-21): the days scrolling on top, the trays
  * docked under them. A tall, narrow cell — under the panes' width
  * (`PLANNER_PANES_MIN_WIDTH_PX`), at least 560px tall and 1.4 × as tall
  * as wide. Unmeasured, no.

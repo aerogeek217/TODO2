@@ -21,10 +21,10 @@ export const GLANCE_ROW_MIN_PX = 64
 /**
  * The height (px) a Numbers-only (fit) row fits at: a Number's small face as
  * drawn (its name over its count; 58px in Chromium for a count, a Share of…
- * and an Oldest — widget feedback 2D measured it; it was 76). Also the
+ * and an Oldest, as measured; it was 76). Also the
  * smallest height of a cell holding one Number (`cellMinHeightPx`): the
  * minimum follows the fit height, so a divider beside a fitting row never
- * pushes it taller than it is (cr34 W3).
+ * pushes it taller than it is.
  */
 export const FIT_ROW_PX = 58
 /** The smallest width (px) of a glance cell: a Number's small face reads in it, so a row of them needn't scroll the table. */

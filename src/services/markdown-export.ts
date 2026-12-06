@@ -58,7 +58,7 @@ export async function buildMarkdownExport(): Promise<string> {
     statusUpdatesByTodo.set(u.todoId, list)
   }
   for (const list of statusUpdatesByTodo.values()) list.sort(compareStatusUpdates)
-  // A task's checklist (cr28): indented `- [ ]` / `- [x]` lines under its line.
+  // A task's checklist: indented `- [ ]` / `- [x]` lines under its line.
   const subtasksByTodo = new Map<number, Subtask[]>()
   for (const s of data.subtasks) {
     const list = subtasksByTodo.get(s.todoId) ?? []

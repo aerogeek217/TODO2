@@ -1,5 +1,5 @@
 /*
- * A list tab's compact zoom level (D25 I1): a Lines row — a 15px line, a
+ * A list tab's compact zoom level: a Lines row — a 15px line, a
  * small box where the checkbox was, the title and a date at its end. The
  * box's ring is the task's priority (`PriorityRing`, as on a row's
  * checkbox); its fill is the task's date state (`data-tone`,

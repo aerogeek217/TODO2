@@ -33,7 +33,7 @@ export interface CopyTaskSection {
 export interface CopyTaskContext {
   assignedPeopleMap: Map<number, Person[]>
   statusMap: Map<number, Status>
-  /** Each task's checklist (cr28): indented `[ ]` / `[x]` lines under its line; absent = none copied. */
+  /** Each task's checklist: indented `[ ]` / `[x]` lines under its line; absent = none copied. */
   subtasksByTodo?: ReadonlyMap<number, readonly Subtask[]>
   today?: Date
 }

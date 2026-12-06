@@ -27,7 +27,7 @@ interface DueFactsProps {
 }
 
 /**
- * **Due**, the fact band's cell after Tags (task layout B — the task editor
+ * **Due**, the fact band's cell after Tags (the task editor
  * and the review card alike), on two short lines. The first is a typed date
  * field as the follow-up fields are (`TypedDateField`): at rest the date in
  * the rows' words (`Today`, `Fri`, `11/24`, coloured late / soon; its

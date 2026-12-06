@@ -350,7 +350,7 @@
   flex: 1 1 auto;
 }
 
-/* ── The portrait layout (board R1): the days over the trays dock ───────── */
+/* ── The portrait layout: the days over the trays dock ───────── */
 
 .stack {
   flex: 1 1 auto;
@@ -531,7 +531,7 @@
 
 /* ── Groups ────────────────────────────────────────────────────────────── */
 
-/* Unplanned's filter line under its heading (board E): the funnel, then the filter in words, on a faint plate. */
+/* Unplanned's filter line under its heading: the funnel, then the filter in words, on a faint plate. */
 .filterLine {
   display: flex;
   min-width: 0;

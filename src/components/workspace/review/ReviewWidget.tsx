@@ -39,7 +39,7 @@ import { ReviewFilterField } from './ReviewFilterField'
 import styles from './ReviewWidget.module.css'
 
 /**
- * The Review widget (item 12; widget feedback 2A, board Review-field): a
+ * The Review widget: a
  * review in a cell — where every Review button jumps (2B,
  * `services/review-jump`, which sets its filter). Alone in its cell its top line reads `Review`, the
  * progress (`12 left · 2 followed up`, with a filter; under 820px wide a Queue button
@@ -53,7 +53,7 @@ import styles from './ReviewWidget.module.css'
  * keeps under the screen filter — a task
  * leaving the filter leaves the rail; the current one stays until the
  * review moves on. Its place and – marks last as long as the filter (the
- * tab's session; ✓ is followed up today, item 11); only the rail's sort
+ * tab's session; ✓ is followed up today); only the rail's sort
  * (Priority unless one is stored) is view state. A
  * double-click on a rail row opens the task in its editor. Faces
  * (`utils/widget-face.reviewFaceFor`): large — the rail, the card

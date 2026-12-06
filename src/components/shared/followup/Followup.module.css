@@ -276,7 +276,7 @@
   opacity: 0.75;
 }
 
-/* ═══ The task layout's follow-up fields (task layout B, `TaskFollowupFields`) ═══ */
+/* ═══ The task layout's follow-up fields (`TaskFollowupFields`) ═══ */
 
 /* A field's help line, in the fields' help slot (the footer's spare room before them; after them in
  * the medium face's row): cut with an ellipsis. Gone while it says nothing. */

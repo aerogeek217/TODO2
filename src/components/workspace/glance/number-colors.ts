@@ -14,11 +14,11 @@ export interface NumberColors {
   line: string
 }
 
-/** The two colours a Number may be given (widget feedback 2D): lit, and otherwise. */
+/** The two colours a Number may be given: lit, and otherwise. */
 type NumberColorPicks = Pick<NumberConfig, 'color' | 'unlitColor'>
 
 /**
- * A Number's colours at `count` (D18): lit (`numberIsLit`) or not, by
+ * A Number's colours at `count`: lit (`numberIsLit`) or not, by
  * `litColors`; a 0 is muted.
  */
 export function numberColors(config: NumberColorPicks & Pick<NumberConfig, 'litWhen' | 'litAt'>, count: number): NumberColors {
@@ -35,8 +35,8 @@ export function dimmed(color: string): string {
 
 /**
  * The colours of a figure that is `lit` or not (a shape's own rule: a goal
- * behind its pace, D26 P6), each picked colour drawn as the theme draws it
- * (`themeColor`, J21):
+ * behind its pace), each picked colour drawn as the theme draws it
+ * (`themeColor`):
  * - lit: its label, figure and line in `color` (Auto: the accent);
  * - otherwise, with `unlitColor` picked: the label, figure and line in it
  *   (a `muted` figure — a 0 — dimmed, `dimmed`);

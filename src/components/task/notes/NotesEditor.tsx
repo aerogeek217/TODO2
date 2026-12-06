@@ -26,7 +26,7 @@ interface NotesEditorProps {
   /**
    * Draws `placeholder` in the empty editor (CodeMirror's own, muted; it
    * also names it for assistive tech). Read once, when the editor is
-   * created. The task layout's Notes box (board BL) — always there, so it
+   * created. The task layout's Notes box — always there, so it
    * says what it is for while empty.
    */
   showPlaceholder?: boolean

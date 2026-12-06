@@ -14,7 +14,7 @@ import { SubtasksSheet } from '../task/subtasks/SubtasksSheet'
  * here, not in the row, for the reason `FollowupPopoverHost` gives: what is
  * written in it — a status update that marks the task followed up, a
  * checked subtask or typed notes that move its Modified date — can take the
- * row out of its list or group, and it stays open (cr31 T1). It follows the
+ * row out of its list or group, and it stays open. It follows the
  * row's trigger while the row is there and stays where it was once the row
  * is gone. A layout switch closes it, its task being off the screen; so does
  * the task being deleted.

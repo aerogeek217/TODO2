@@ -70,7 +70,7 @@ function RowMark({ row, color }: { row: BreakdownRow; color: string }) {
 }
 
 /**
- * A count column's count (board BC): filled solid in the column's colour
+ * A count column's count: filled solid in the column's colour
  * while it meets the column's Light up when rule, outlined in it otherwise;
  * a dim `–` for none. A click reviews those tasks (or opens them where there
  * is no review).
@@ -84,7 +84,7 @@ function ColumnCount({ n, column, label, onOpen }: {
   if (n === 0) return <span className={styles.dash} aria-label={`No tasks in ${columnHeading(column)}`}>–</span>
   const lit = columnIsLit(column, n)
   const cls = `${styles.badge} ${lit ? styles.badgeSolid : ''}`
-  // Outlined, the count is text in the colour as the theme draws it (J21);
+  // Outlined, the count is text in the colour as the theme draws it;
   // solid, the fill is the colour as picked, under the dark on-hue text.
   const style = { '--col-color': themeColor(column.color), '--col-fill': column.color } as CSSProperties
   const marks = { 'data-column': column.id, 'data-solid': lit ? '' : undefined }
@@ -108,7 +108,7 @@ function ColumnCount({ n, column, label, onOpen }: {
 }
 
 /**
- * A count column's follow-up age (board V1, option B), right after its
+ * A count column's follow-up age, right after its
  * count: `23d` — the oldest of the row's open tasks by last follow-up —,
  * muted tabular text, in the follow-up color once past the column's
  * `yellowAfterDays`; its tooltip names that task and the median. A dim `–`
@@ -145,7 +145,7 @@ function FollowupAgeCell({ age, columnAge, label, onOpen }: {
 }
 
 /**
- * The heading of a count column with the follow-up age (board V1): its name,
+ * The heading of a count column with the follow-up age: its name,
  * a sort by its count as any count column's, then a small `age` toggle that
  * sorts by the follow-up age — oldest first, a second click reverses, a
  * third goes back to the default order (`nextBreakdownSort`).
@@ -225,7 +225,7 @@ const COLUMN_PX = 40
 /** A count column's width in a narrow table (under 400px): a two-digit badge's. */
 const NARROW_COLUMN_PX = 30
 
-/** A count column with the follow-up age (board V1's 100px): the count, then `23d`; its heading the name and the `age` toggle. */
+/** A count column with the follow-up age: the count, then `23d`; its heading the name and the `age` toggle. */
 const AGE_COLUMN_PX = 100
 
 /** The same in a narrow table: a two-digit badge and `99d`. */
@@ -461,10 +461,10 @@ function Donut({ title, config, rows, onDrill }: { title: string; config: Breakd
 }
 
 /**
- * The Breakdown widget (D26 P8, board Z1): the tasks its filter keeps under
+ * The Breakdown widget: the tasks its filter keeps under
  * the top bar's filter, split by people, tags, status, priority, due date
- * or age — a row each, as bars, a donut or one stacked bar. By its face
- * (D25 R): small is its title and the top row; medium a compact table
+ * or age — a row each, as bars, a donut or one stacked bar. By its face:
+ * small is its title and the top row; medium a compact table
  * (name · its count columns); large the chart, the table with its sortable
  * headings (view state, per split). Its editor (Edit
  * breakdown…, `ChartEditorHost`) opens under its title (`data-chart-head`).
@@ -489,7 +489,7 @@ export function BreakdownWidget({ tab, onResult, onDrill }: GlanceWidgetProps<Br
   // What the rows shown hold (a task in several rows once): the header, Copy and the count's drill
   // agree, a hidden none row counted in none of them.
   const total = useMemo(() => new Set(all.flatMap((r) => r.ids)).size, [all])
-  // `open`, or `tasks` when its filter lets completed ones through: the header, the small face, the figure heading and Copy alike (cr34 G6).
+  // `open`, or `tasks` when its filter lets completed ones through: the header, the small face, the figure heading and Copy alike.
   const word = countWordOf(config.filter)
   const oldestBy = config.oldestBy ?? DEFAULT_BREAKDOWN_OLDEST_BY
   const lines = useMemo(() => breakdownLines(title, total, word, all, config.show, data.columns, oldestBy), [title, total, word, all, config.show, data.columns, oldestBy])

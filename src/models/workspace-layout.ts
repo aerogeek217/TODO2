@@ -45,15 +45,15 @@ import type { IconValue, LineIconKey } from './icon'
 /**
  * Widget kinds a tab can hold. The ids are stored in layouts: `lens` is the
  * list widget (its old name; renaming it would need a migration). The glance
- * kinds (D25 N) are the retired Dashboard's pieces as widgets of their own
+ * kinds are the retired Dashboard's pieces as widgets of their own
  * (v77 made every Dashboard tab these): `numbers` (one count or several,
  * side by side — v90 made each Number tab and each strip of them one), the charts
- * (`trend`, the Breakdown — D26 P8). v78
- * (D26 P4) retired Needs follow-up, Next 7 days, Stale tasks, Recently
+ * (`trend`, the Breakdown). v78
+ * retired Needs follow-up, Next 7 days, Stale tasks, Recently
  * completed, What changed and Today, and made the Eisenhower summary the
- * Eisenhower's small face; P8 made People, Tags and Status Breakdowns. The
- * Status flow chart (P8), the Tag map and the Eisenhower were removed after v78 shipped;
- * v79 dropped every saved one. `review` (item 12) is the Review widget.
+ * Eisenhower's small face; People, Tags and Status Breakdowns were made. The
+ * Status flow chart, the Tag map and the Eisenhower were removed after v78 shipped;
+ * v79 dropped every saved one. `review` is the Review widget.
  * `clusters` (Work clusters) is a task map, a whole widget like the
  * Neglect map. `planner` is the Planner: today and the week ahead, a task
  * on its planned day, else the day its follow-up or due date puts it.
@@ -67,8 +67,8 @@ export type WidgetKind =
   | GlanceWidgetKind
 
 /**
- * The glance widget kinds (D25 N): the Numbers and the charts, each a
- * widget. The Breakdown (D26 P8) is the chart widget: a filter, then what
+ * The glance widget kinds: the Numbers and the charts, each a
+ * widget. The Breakdown is the chart widget: a filter, then what
  * it is split by, with a name and an editor.
  */
 export type GlanceWidgetKind = 'numbers' | 'breakdown' | 'trend'
@@ -154,7 +154,7 @@ export interface TaskRowsViewState {
 }
 
 /**
- * How a list tab draws its tasks (D25 C + I1), most detail first:
+ * How a list tab draws its tasks, most detail first:
  * `stacked` — the title on its own line (up to two), the details on a line
  * under it; `rows` — one row per task, its cells in columns (the default);
  * `lines` — 15px lines, a state tick and the title only.
@@ -171,7 +171,7 @@ export function isListZoom(v: unknown): v is ListZoom {
 /** A list tab's view state: the rows' details width and its zoom. */
 export interface ListTabViewState extends TaskRowsViewState {
   /**
-   * The tab's zoom (D25 C + I1), saved at once like the details width;
+   * The tab's zoom, saved at once like the details width;
    * absent = Settings › Appearance › Default list zoom.
    */
   zoom?: ListZoom
@@ -181,9 +181,9 @@ export interface ListTabViewState extends TaskRowsViewState {
 type NoTabSettings = Record<string, never>
 
 /**
- * A Review widget's settings: none (widget feedback 2A). What it reviews is
+ * A Review widget's settings: none. What it reviews is
  * a filter typed into its field, temporary (`list-widget-store.reviewFilters`),
- * never saved. (Board BM's kind `by` and board BK's `pick`, which earlier
+ * never saved. (The kind `by` and `pick`, which earlier
  * builds stored, were removed by schema v79.)
  */
 type ReviewTabConfig = NoTabSettings
@@ -231,7 +231,7 @@ export function plannerUnplannedFilter(config: PlannerTabConfig): TodoPredicate 
  * task `uid`s, one sequence for the whole widget, each group listing its
  * tasks in that order and the rest after them (`utils/planner.plannerOrder`).
  * Its window is never saved (`stores/planner-store`). In a tall, narrow
- * cell (the portrait layout, board R1) the trays dock under the days:
+ * cell (the portrait layout) the trays dock under the days:
  * `dockShare` is the dock's share of the height (absent: the default,
  * `PLANNER_DOCK_SHARE`), `dockFolded` folds it to one bar.
  */
@@ -335,7 +335,7 @@ interface TabOf<K extends WidgetKind, C, V> {
   config: C
   viewState?: V
   /**
-   * Layout config (items 11, 14): the tab's own name, for a kind without a
+   * Layout config: the tab's own name, for a kind without a
    * name of its own (`tabOwnsName` false — Calendar, Notes, Review, the Planner, the List board,
    * the Numbers, the Neglect map, Work clusters); it replaces the kind's label wherever the
    * tab is named. Absent or blank = the kind's label. A kind with a name of
@@ -344,7 +344,7 @@ interface TabOf<K extends WidgetKind, C, V> {
   name?: string
   /**
    * Layout config: the tab's picked icon. Absent = never picked — the strip
-   * shows its kind's icon (J1) and its top line none (J2); `{ kind: 'none' }`
+   * shows its kind's icon and its top line none; `{ kind: 'none' }`
    * = No icon, picked.
    */
   icon?: IconValue
@@ -361,10 +361,10 @@ export type NeglectTab = TabOf<'neglect', NeglectTabConfig, NoTabSettings>
 export type ClustersTab = TabOf<'clusters', NoTabSettings, NoTabSettings>
 export type NumbersTab = TabOf<'numbers', NumbersTabConfig, NoTabSettings>
 export type TrendTab = TabOf<'trend', TrendTabConfig, NoTabSettings>
-// ── D26 P8: the chart widget ──
+// ── The chart widget ──
 export type BreakdownTab = TabOf<'breakdown', BreakdownConfig, BreakdownViewState>
 
-/** A glance widget's tab (D25 N). */
+/** A glance widget's tab. */
 export type GlanceTab = NumbersTab | TrendTab | BreakdownTab
 
 export type LayoutTab = ListTab | CalendarTab | NotesTab | ReviewTab | PlannerTab | ShortcutsTab | NeglectTab | ClustersTab | GlanceTab
@@ -481,14 +481,14 @@ export interface WorkspaceLayout {
   /** Last time the layout was opened; picks the next layout after a delete. */
   lastUsedAt?: Date
   /**
-   * The layout's hue (D19): its active tab, its cell headers and the focus
+   * The layout's hue: its active tab, its cell headers and the focus
    * ring inside it take it; absent = the app accent. A preset's name
    * (`HUE_NAMES`) or a hex colour (`utils/layout-hue.isLayoutHue`). Set in
    * the Name, icon and hue dialog and saved at once, as the name is.
    */
   hue?: string
   /**
-   * The layout's icon (widget feedback 11, 15; J1): drawn before its name on
+   * The layout's icon: drawn before its name on
    * its tab, in the picker and on the phone. Absent = never picked: the
    * layout glyph (`models/icon.layoutIcon`); `{ kind: 'none' }` = No icon.
    * A line icon and a muted emoji take the hue on the open layout's tab; a
@@ -498,7 +498,7 @@ export interface WorkspaceLayout {
   icon?: IconValue
 }
 
-/** The six preset layout hues (D19), each a token pair (`--hue-<name>`, dark and light). */
+/** The six preset layout hues, each a token pair (`--hue-<name>`, dark and light). */
 export const HUE_NAMES = ['teal', 'violet', 'blue', 'green', 'amber', 'rose'] as const
 
 export type HueName = (typeof HUE_NAMES)[number]
@@ -526,7 +526,7 @@ export interface TabSeed {
   listDefinitionId?: number
   /** The tags a new Neglect map colours by (the workspace store passes the `Project: …` tags). */
   neglectTagIds?: readonly number[]
-  /** A new Breakdown's config over the default (an Add widget preset, D26 P8). */
+  /** A new Breakdown's config over the default (an Add widget preset). */
   breakdown?: Partial<BreakdownConfig>
   /** The id of a new Numbers widget's one Number (the workspace store gives one new to the layout); absent: the tab's id + `-1`. */
   numberItemId?: string
@@ -618,7 +618,7 @@ export const WIDGET_KIND_SPECS: { readonly [K in WidgetKind]: WidgetKindSpec<K> 
   // Insights.
   // The Numbers: added as "Number", a widget of one Number (its + adds more).
   numbers: { ...glanceSpec('Numbers', newNumbersTab, true), addLabel: 'Number' },
-  // D26 P8: the chart widget.
+  // The chart widget.
   breakdown: glanceSpec('Breakdown', (id, seed) => ({ id, kind: 'breakdown', config: newBreakdownConfig(emptyPredicate(), seed.breakdown) })),
   trend: glanceSpec('Created vs completed', (id) => ({ id, kind: 'trend', config: { range: DEFAULT_TREND_RANGE, name: DEFAULT_TREND_NAME, show: DEFAULT_TREND_SHOW } })),
   // In Insights, but a whole widget, not a glance one (no glance minimums).
@@ -676,7 +676,7 @@ export function isGlanceTab(tab: LayoutTab): tab is GlanceTab {
   return isGlanceKind(tab.kind)
 }
 
-/** A Breakdown's tab (D26 P8). */
+/** A Breakdown's tab. */
 export function isBreakdownTab(tab: LayoutTab): tab is BreakdownTab {
   return tab.kind === 'breakdown'
 }
@@ -716,7 +716,7 @@ export function numberTitle(item: Pick<NumberItem, 'name'>): string {
  * A non-list tab's title: a Breakdown's is its name (`Late on Atlas`; a
  * blank one reads `Breakdown`), Created vs completed's its name
  * (`trendName`), a Numbers widget of one Number that Number's
- * (`numberTitle`), every other kind's its tab name (items 11, 14), else
+ * (`numberTitle`), every other kind's its tab name, else
  * its kind's name.
  */
 export function kindTabTitle(tab: LayoutTab): string {
@@ -762,7 +762,7 @@ export function tabStripIcon(tab: Pick<LayoutTab, 'icon'> | LayoutTab): IconValu
 const NO_ICON: IconValue = { kind: 'none' }
 
 /**
- * The icon a tab's top line leads with alone in its cell (J2): a picked one,
+ * The icon a tab's top line leads with alone in its cell: a picked one,
  * none for a tab never given one (as before icons) or given No icon; a
  * Numbers widget of one, its Number's (`tabStripIcon`).
  */

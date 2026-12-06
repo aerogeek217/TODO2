@@ -27,7 +27,7 @@ import { useTrendEvents } from './use-trend-events'
 import { useHeldLists } from './use-held-lists'
 
 /**
- * A Number's shapes' data (D26 P6, board Y), over the count's parts
+ * A Number's shapes' data, over the count's parts
  * (`use-glance-data`): each a shared memo keyed by the Number's own objects,
  * so any number of them on screen compute once and never evict each other.
  * The statistics are the pure `services/stats/number-shapes`.

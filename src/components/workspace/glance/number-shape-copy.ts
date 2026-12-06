@@ -5,7 +5,7 @@ import { formatDateWith } from '../../../utils/date'
 import { signed } from './glance-copy'
 
 /**
- * A Number's shapes' words (D26 P6, board Y): a share's change, an oldest
+ * A Number's shapes' words: a share's change, an oldest
  * task's age, a goal's standing. Pure, so the copy is testable on its own.
  */
 
@@ -50,7 +50,7 @@ export function oldestAge(days: number, by: NumberOldestBy): { figure: string; c
  * An Oldest's foot: `12 · median 6 days` (`12` alone without a median) —
  * `count` the tasks the age is over (by due date, the dated ones). By due
  * date the median reads as the figure does — `median 6 days overdue`,
- * `median due today`, `median due in 6 days` —, never a negative age (cr34 G10).
+ * `median due today`, `median due in 6 days` —, never a negative age.
  */
 export function oldestFoot(count: number, median: number | null, by?: NumberOldestBy): string {
   if (median == null) return String(count)

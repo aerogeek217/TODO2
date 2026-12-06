@@ -2,7 +2,7 @@ import { FLIGHT_SEE_THROUGH_ATTR, TODO_ID_ATTR } from '../../utils/dom-contract'
 import styles from './task-fly.module.css'
 
 /**
- * A new task flies home (flair P4): right after a task is created, when a
+ * A new task flies home: right after a task is created, when a
  * list on screen shows it, a small ghost of its title travels from where it
  * was made to its row, the row opens as the ghost arrives and glows a moment
  * — in place of the recent-task pill (`RecentTaskPill`, which still shows

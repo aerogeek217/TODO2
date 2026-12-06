@@ -2,7 +2,7 @@ import type { TodoItem } from '../models'
 import { addDays, startOfDay } from './date'
 
 /**
- * The top bar's tally of tasks finished today (flair P3, board 12b): one
+ * The top bar's tally of tasks finished today: one
  * scratched mark per task completed today, in groups of five — four strokes
  * and a slash through them. Pure: the count, which marks fit, their shapes.
  */
@@ -88,7 +88,7 @@ export function tallyLayout(count: number, room: number): TallyLayout {
   return { first: (whole - groups) * TALLY_GROUP_SIZE, groups, remainder, width: drawnWidth(groups, remainder) }
 }
 
-/** Hand-wobbled strokes and slashes (board 12b), two of each, group-local px. */
+/** Hand-wobbled strokes and slashes, two of each, group-local px. */
 const STROKES: ReadonlyArray<readonly string[]> = [
   ['M3.2 2.8l-.5 4.1 .4 3.9 -.3 4.3', 'M8.1 2.2l.3 5 -.5 3.7 .2 4.5', 'M12.9 3.1l.4 3.9 -.3 4.5 .4 3.5', 'M17.8 2.5l-.4 4.5 .5 4.1 -.2 4'],
   ['M3.1 2.6l.4 4.3 -.4 4.1 .3 4', 'M8.2 3l-.4 4.6 .5 3.6 -.3 4.2', 'M13 2.3l.3 4.8 -.5 4 .4 4.2', 'M17.9 2.9l-.3 4.2 .4 4.4 -.3 3.7'],

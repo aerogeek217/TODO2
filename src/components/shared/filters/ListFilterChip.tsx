@@ -12,7 +12,7 @@ function chipOf(el: Element): HTMLElement | null {
 
 /**
  * One list filter chip (`PredicateChips`): two sibling controls in one
- * plate (cr31 F9) — the chip's button (its field name muted, then the
+ * plate — the chip's button (its field name muted, then the
  * value; `aria-haspopup="dialog"`) opens its picker under the chip (a
  * second click closes it), Delete / Backspace on it removes the chip; its ×
  * button removes it too. A press on the plate around them (its padding, the

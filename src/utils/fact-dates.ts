@@ -23,7 +23,7 @@ const dayDiff = (date: Date, today: Date) =>
   Math.round((startOfDay(date).getTime() - startOfDay(today).getTime()) / MS_PER_DAY)
 
 /**
- * One date look for the task layout (board BJ): the row's words for the
+ * One date look for the task layout: the row's words for the
  * date (`utils/date.formatRowDate`, so Settings › Appearance › Dates applies
  * as on the rows), how far it is when the words don't say so, and the full
  * date for its tooltip.

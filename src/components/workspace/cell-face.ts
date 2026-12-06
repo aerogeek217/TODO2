@@ -7,7 +7,7 @@ import { useUIStore, type WidgetPopupTarget } from '../../stores/ui-store'
 import { tabOpensLarger, type WidgetFace } from '../../utils/widget-face'
 
 /**
- * A cell's side of the widget faces (D25 R): the face its active widget
+ * A cell's side of the widget faces: the face its active widget
  * reports (`useWidgetFace` through `WidgetFaceContext`), and whether it opens
  * larger — the widget popup (`services/widget-popup`), which a small face's
  * click, its keyboard opener (`CellFaceParts`), the controls slot's Open
@@ -32,7 +32,7 @@ interface CellFace {
   opensLarger: boolean
   /**
    * The widget is open in the popup — the tab's one live widget is there, and
-   * the cell shows `OpenLargerPlaceholder` in its place (cr34 H1).
+   * the cell shows `OpenLargerPlaceholder` in its place.
    */
   open: boolean
   /** Opens it in the popup. */

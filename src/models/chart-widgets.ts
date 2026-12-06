@@ -1,5 +1,5 @@
 /**
- * The chart widgets' settings (D26 P8, board Z1): a filter, then what it is
+ * The chart widgets' settings: a filter, then what it is
  * split by. **Breakdown** (`breakdown`) splits the tasks a filter keeps by
  * one thing — people, tags, status, priority, due date or age — and
  * replaced People, Tags and Status, which are its presets now. Each config
@@ -62,7 +62,7 @@ export type BreakdownOldestBy = (typeof BREAKDOWN_OLDEST_BY)[number]
 export const DEFAULT_BREAKDOWN_OLDEST_BY: BreakdownOldestBy = 'lastFollowup'
 
 /**
- * A Breakdown (D26 P8): the tasks a filter keeps — composed with the top
+ * A Breakdown: the tasks a filter keeps — composed with the top
  * bar's filter, as a Number's — split by one thing.
  */
 export interface BreakdownConfig {
@@ -78,7 +78,7 @@ export interface BreakdownConfig {
   /** The none row (Unassigned / No tags / No status / No priority / No due date) shows. */
   showNone: boolean
   /**
-   * Its count columns (board BC): up to `BREAKDOWN_COLUMNS_MAX`, each a
+   * Its count columns: up to `BREAKDOWN_COLUMNS_MAX`, each a
    * name, a colour and a filter; a row's cell counts that row's tasks the
    * filter keeps. A new Breakdown writes its two defaults here
    * (`defaultBreakdownColumns`), and v79 wrote them on every stored one
@@ -90,7 +90,7 @@ export interface BreakdownConfig {
 }
 
 /**
- * A Breakdown's count column (board BC): its heading, the colour its counts
+ * A Breakdown's count column: its heading, the colour its counts
  * fill with while above 0, and the filter (Graphical or an expression, as a
  * Number's) that picks which of a row's tasks it counts.
  */
@@ -101,12 +101,12 @@ export interface BreakdownColumn {
   /** A hex. */
   color: string
   filter: TodoPredicate
-  /** When a count fills solid in its colour (a Number's rule, D18): never, above or below `litAt`; else it is outlined. */
+  /** When a count fills solid in its colour (a Number's rule): never, above or below `litAt`; else it is outlined. */
   litWhen: NumberLitWhen
   /** The threshold of `above` / `below` (a whole number); absent with `never`. */
   litAt?: number
   /**
-   * The row's **follow-up age** after its count (board V1, option B): the
+   * The row's **follow-up age** after its count: the
    * oldest of the row's open tasks by last follow-up (never followed up:
    * since created), in the follow-up color once past `yellowAfterDays`.
    * Absent: off. Optional, no schema step (the layout repair checks it).
@@ -179,8 +179,8 @@ function rangeColumn(range: TabBadgeRange, field: 'deadline' | 'followup', id: s
  * each lit above 0 in its colour, in Settings › Tasks' ranges of the moment
  * — a range `off` drops its column, `overdue` counts only its late tasks —;
  * ordinary columns from then on, no longer following Settings. With
- * `followupAge` (the People preset, and People via Change widget — board
- * V1) the Follow-up column carries the follow-up age, yellow past
+ * `followupAge` (the People preset, and People via Change widget)
+ * the Follow-up column carries the follow-up age, yellow past
  * `DEFAULT_YELLOW_AFTER_DAYS`.
  */
 export function defaultBreakdownColumns(app: TabBadgeRanges, opts: { followupAge?: boolean } = {}): BreakdownColumn[] {
@@ -210,7 +210,7 @@ export function newBreakdownColumnId(columns: readonly Pick<BreakdownColumn, 'id
   return id
 }
 
-/** The Add widget presets of a Breakdown (D26 P8; Waiting on went with count columns, board BC). */
+/** The Add widget presets of a Breakdown (Waiting on went with count columns). */
 export const BREAKDOWN_PRESETS = ['people', 'tags', 'status', 'custom'] as const
 export type BreakdownPreset = (typeof BREAKDOWN_PRESETS)[number]
 

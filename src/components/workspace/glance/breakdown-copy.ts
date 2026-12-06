@@ -15,7 +15,7 @@ import type { GlanceGlyphName } from '../../../utils/glance-glyphs'
 import { rowHeading } from './chart-drills'
 import type { SummaryPart } from './glance-summary'
 
-/** A Breakdown's words (D26 P8): its splits' names, its headings, its sorts, its Copy lines. Pure. */
+/** A Breakdown's words: its splits' names, its headings, its sorts, its Copy lines. Pure. */
 
 /** Each split as a choice (the editor, the tab menu). */
 export const SPLIT_CHOICE_LABELS: Record<BreakdownSplit, string> = {
@@ -71,7 +71,7 @@ export function columnHeading(column: Pick<BreakdownColumn, 'name'>): string {
 }
 
 /**
- * What a chart's counts are of (cr34 G6): `open` — or `tasks` when its
+ * What a chart's counts are of: `open` — or `tasks` when its
  * filter lets completed tasks through (Show completed, a Completed range:
  * "completed this week by person"), since it then counts those too. One
  * rule for a Breakdown's header, small face and Copy, its figure heading
@@ -160,7 +160,7 @@ export function followupAgeLabel(days: number): string {
 const daysWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
 /**
- * A follow-up age's tooltip (board V1): `Oldest: “Vendor contract renewal”
+ * A follow-up age's tooltip: `Oldest: “Vendor contract renewal”
  * · 23 days since followed up · median 9 days` — the oldest open task, its
  * age, and the median over the row's open tasks; for a task never followed
  * up, `23 days since created, never followed up`.
@@ -173,8 +173,8 @@ export function followupAgeTooltip(age: FollowupAge): string {
 
 /**
  * `19 d` — an age in days. By due date the age is how late the task is, so
- * one not yet due reads when it is due, `in 5 d`, never a negative age
- * (cr34 G10); due today is `0 d`.
+ * one not yet due reads when it is due, `in 5 d`, never a negative age;
+ * due today is `0 d`.
  */
 export function daysLabel(days: number, by?: BreakdownOldestBy): string {
   return by === 'due' && days < 0 ? `in ${-days} d` : `${days} d`

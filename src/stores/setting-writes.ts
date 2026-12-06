@@ -4,7 +4,7 @@ import { trackWrite } from './store-helpers'
 import { useUndoStore, type UndoEntry } from './undo-store'
 
 /**
- * The one way a setting is written (TODO M6): every setting is a
+ * The one way a setting is written: every setting is a
  * {@link SettingSpec} — the store fields it shows, how they are read from
  * and written to the `settings` rows, its undo step and its failure notice —
  * and {@link settingWriter} turns it into its writer.

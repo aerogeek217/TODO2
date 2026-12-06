@@ -59,7 +59,7 @@ function searchWordsOf(expression: FilterExpr | null): string {
 }
 
 /**
- * The top bar's filter field (feedback P2, board Filter-B): it takes a typed
+ * The top bar's filter field: it takes a typed
  * filter — the list Expression grammar (`@person`, `#tag`, `!status`,
  * `/urgent`, date words, `and` / `or` / `not`, brackets, quoted text) and
  * the search box's forms (`overdue`, `done`, terms side by side —

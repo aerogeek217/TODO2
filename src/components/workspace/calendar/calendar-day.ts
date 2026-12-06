@@ -7,7 +7,7 @@ import { isCalendarEntryDragData } from './calendar-drag'
 import styles from './CalendarWidget.module.css'
 
 /**
- * The calendar widget's day helpers (cr31 A7 split `CalendarWidget`): what a
+ * The calendar widget's day helpers (split out of `CalendarWidget`): what a
  * day knows (`DayContext`), the task drag in progress, a day as a drop
  * target, its classes and its overdue wash.
  */

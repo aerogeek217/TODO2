@@ -1,7 +1,7 @@
 import styles from './Cobweb.module.css'
 
 /**
- * A small cobweb in a stale task's checkbox, its top-left corner (flair P2):
+ * A small cobweb in a stale task's checkbox, its top-left corner:
  * drawn over the box inside the row's `checkWrap`, which must be
  * positioned. Decorative — the row's stale fade and tooltip say it.
  *

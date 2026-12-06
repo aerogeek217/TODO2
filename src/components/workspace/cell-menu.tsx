@@ -50,7 +50,7 @@ import { useListReviewMenuEntries } from './list/review-menu'
 import { createListAndTab, openEditList, useListOwnerLayoutId } from './widget-hooks'
 
 /**
- * A cell's menus (D26 AA1, UX cleanup 4A; layout edit mode E3, E4). The
+ * A cell's menus. The
  * rule: **edit mode changes the grid; what's inside a cell changes in
  * place.** Outside the mode the ⋯ (**Cell options**) — and a right-click on
  * a widget's top line or a tab, or Shift+F10 / the Menu key there — is this
@@ -248,7 +248,7 @@ export interface EditCardMenuActions {
 }
 
 /**
- * A card's menu in the layout edit mode (E3, **Cell layout**): Move to ▸
+ * A card's menu in the layout edit mode (**Cell layout**): Move to ▸
  * (every slot by its ruler name), Swap with ▸ (every other card by name,
  * the whole cell), Join as tabs ▸ (the same cards: this card's tabs join
  * it — the keys' way to what a drop on a tab area does),
@@ -467,7 +467,7 @@ export function useWidgetMenuContent(
   // Shortcuts' Add a list ›.
   const shortcutsEntries = useShortcutsMenuEntries(tab?.kind === 'shortcuts' ? tab : undefined)
   const listZoomEntries = useListZoomMenuEntries(tab?.kind === 'lens' ? tab : undefined)
-  // A list tab's Review these N tasks (D26), above its zoom.
+  // A list tab's Review these N tasks, above its zoom.
   const reviewEntries = useListReviewMenuEntries(tab?.kind === 'lens' ? tab : undefined)
   const zoomEntries: MenuEntry[] = [...reviewEntries, ...listZoomEntries]
   if (!tab) return undefined
@@ -521,7 +521,7 @@ export function useWidgetMenuContent(
     ]
   }
 
-  // A Numbers widget (C4): Add number, no Change widget ›. Its Numbers' own entries are in each Number's menu —
+  // A Numbers widget: Add number, no Change widget ›. Its Numbers' own entries are in each Number's menu —
   // a widget of one is drawn as its Number, so its menu has them (Edit number…, Breakdown ›, Copy).
   if (tab.kind === 'numbers') {
     const only = tab.config.items.length === 1 ? tab.config.items[0] : undefined

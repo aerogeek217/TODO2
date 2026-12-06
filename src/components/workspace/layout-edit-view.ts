@@ -2,14 +2,14 @@ import { createContext, useContext } from 'react'
 import type { CellArea } from '../../models/workspace-layout'
 import type { RulerNames } from '../../utils/layout-edit-cards'
 
-/** A card's corner drag in progress (E3): the area its release gives the card, drawn over the table. */
+/** A card's corner drag in progress: the area its release gives the card, drawn over the table. */
 export interface StretchPreview {
   cellId: string
   area: CellArea
 }
 
 /**
- * What the layout edit mode's table lends its cards and slots (E3): the
+ * What the layout edit mode's table lends its cards and slots: the
  * rulers' names of the tracks as drawn (`B4`), and the stretch preview's
  * setter. `null` outside the mode.
  */

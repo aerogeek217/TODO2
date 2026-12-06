@@ -9,7 +9,7 @@ import type { ExpressionNames } from './print'
 import { normalizeExpression } from './tree'
 
 /**
- * A filter expression read back in words (D26 board BF) — what a list's
+ * A filter expression read back in words — what a list's
  * filter line shows for it, and the plain text every summary uses (a
  * Number's description, Copy from's list hints, a list's empty state). The exact
  * text stays the expression's (`printExpression`), for its tooltip.

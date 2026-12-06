@@ -21,7 +21,7 @@ interface ListFilterRowProps {
   /** A list widget's count (`shown of total`) while the screen filter narrows it, before group · sort. */
   count?: string
   /**
-   * It is its list widget's top line (D26 AA1): alone in its cell it starts
+   * It is its list widget's top line: alone in its cell it starts
    * with `lead` (the list's name and badge) and ends with the
    * cell's controls (`WidgetTopLine`).
    */
@@ -29,8 +29,8 @@ interface ListFilterRowProps {
 }
 
 /**
- * A list's top line: in a widget its filter read in words (UX cleanup 2A —
- * `ListFilterWords`; a click opens Edit list, where it is edited; the top
+ * A list's top line: in a widget its filter read in words
+ * (`ListFilterWords`; a click opens Edit list, where it is edited; the top
  * bar's chips are not repeated here), then the list's count while the
  * screen filter narrows it (`22 of 23`, else none), the group · sort
  * summary that opens Edit list, before the cell's ⋯. Used by list
@@ -78,7 +78,7 @@ function FilterRowBody({ tabId, definition, count, topLine }: ListFilterRowProps
 }
 
 /**
- * A widget's filter line read in words (UX cleanup 2A, review finding 6):
+ * A widget's filter line read in words:
  * the list's whole filter — its chips or its expression — as one expression
  * (`wholeExpression`) read back by `ExpressionWords` (muted, one line,
  * fading with `+N more`, the exact text in the tooltip); `Every open task`

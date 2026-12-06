@@ -66,7 +66,7 @@ function groupedClusters(graph: ClusterGraph) {
 }
 
 /**
- * Work clusters (task maps B2, 2026-11-18): the open tasks' people and tags
+ * Work clusters (2026-11-18): the open tasks' people and tags
  * (screen-filtered) as bubbles sized by their tasks, a person joined to a
  * tag by the tasks they share and drawn near it, so the teams round each
  * piece of work gather by themselves (`utils/work-clusters`). Each cluster

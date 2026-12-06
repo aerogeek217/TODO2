@@ -211,7 +211,7 @@ export function useTrend(base: StatsBase, config: Pick<TrendTabConfig, 'range' |
   return trendDataMemo(stats, exact, base.filtered)
 }
 
-// ── A Number (D26 P5) ──────────────────────────────────────────────────────
+// ── A Number ──────────────────────────────────────────────────────
 
 const NO_TEXT = new Map<number, never[]>()
 
@@ -240,7 +240,7 @@ const CRITERIA_KEPT = 256
  * A filter's criteria by its content. A layout read again from the database
  * (every layout switch) hands each widget a new, equal filter object: by
  * identity alone, every memo keyed on the criteria missed and each Number
- * replayed its history on every switch (cr34 M12). One criteria object per
+ * replayed its history on every switch. One criteria object per
  * distinct filter keeps them hitting.
  */
 let criteriaByContent = new Map<string, FilterCriteria>()
@@ -299,7 +299,7 @@ export function useNumberCount(base: StatsBase, config: Pick<NumberConfig, 'filt
   return numberCountOf(base, config)
 }
 
-/** `useNumberCount` outside a hook's order (no hook inside): a group Number counts each of its items with it (D26 P6). */
+/** `useNumberCount` outside a hook's order (no hook inside): a group Number counts each of its items with it. */
 export function numberCountOf(base: StatsBase, config: Pick<NumberConfig, 'filter'>): NumberCount {
   const filter = numberCriteriaMemo(config.filter)
   const screen = base.screen
@@ -324,7 +324,7 @@ export const historyDaysMemo = sharedMemo(function historyDays(todayMs: number) 
 /**
  * Every task replayed to each of the history days' ends: read by no filter,
  * so every Number's line on screen counts from this one replay
- * (`countReplayed`) — each replayed every task itself before (cr34 M12).
+ * (`countReplayed`) — each replayed every task itself before.
  */
 export const historyReplayMemo = sharedMemo(function historyReplay(
   todos: Tasks,
@@ -368,8 +368,8 @@ function whenIdle(run: () => void): () => void {
 const IDLE_TIMEOUT_MS = 300
 
 /**
- * A history line computed off the render that asks for it (cr34 M12; the
- * user's answer 13: a Number's line and its change may update a moment after
+ * A history line computed off the render that asks for it (a
+ * Number's line and its change may update a moment after
  * a write). `now`: the line when the memos hold it for the current inputs;
  * `last`: the line this filter had before a write or a change of the screen
  * filter — only those (`lineBeforeWrite`); `compute`: computes and keeps it.

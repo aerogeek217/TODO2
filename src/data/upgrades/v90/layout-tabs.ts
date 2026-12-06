@@ -146,7 +146,7 @@ interface SideNeighbours {
 /**
  * The neighbours of cell `i` across each of its sides, in `SIDES`' order,
  * from **one pass** over the cells (a pass per side and per question — eight
- * of them — made a crafted file's close take seconds, cr34 S1): per side,
+ * of them — made a crafted file's close take seconds): per side,
  * the first cell in the list sharing the whole of that edge, and the cells
  * touching the edge within reach of it, in list order.
  */
@@ -249,7 +249,7 @@ function mergedTrack(a: unknown, b: unknown): unknown {
  * One pass over the tracks and one over the cells: the lines that are some
  * cell's edge are collected first. (Dropping the lines one at a time — each
  * drop a copy of the track list and of every cell, after a scan of the
- * cells — was quadratic: 40,000 tracks in an 80 KB file took 28 s, cr34 S1.
+ * cells — was quadratic: 40,000 tracks in an 80 KB file took 28 s.
  * The result is the same.)
  */
 function mergeLines(t: Table, axis: Axis): void {

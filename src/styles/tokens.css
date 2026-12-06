@@ -62,9 +62,9 @@
   --list-filter-row-height: 36px;
   --list-prompt-row-height: 40px;
   --list-group-header-height: 28px;
-  /* The open space above every task-list group header but the first (D25 A1). */
+  /* The open space above every task-list group header but the first. */
   --list-group-gap: 18px;
-  /* A list tab's zoom (D25 C + I1): a Stacked row's least height, a Lines
+  /* A list tab's zoom: a Stacked row's least height, a Lines
      row's height, and the group headers and their gap at Lines (Stacked and
      Rows keep the ones above). */
   --task-row-stacked-height: 44px;
@@ -107,7 +107,7 @@
   --spring-duration: 220ms;
   --spring-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
   --transition-spring: var(--spring-duration) var(--spring-easing);
-  /* A dragged task row (D25 E4) lifts on grab and settles on drop, on the
+  /* A dragged task row lifts on grab and settles on drop, on the
      spring curve (the settle is scripted: `task-drop-animation` reads them). */
   --drag-lift-duration: 160ms;
   --drag-settle-duration: 200ms;
@@ -119,7 +119,7 @@
 
   /* Typography */
   --font-family: 'Plus Jakarta Sans', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  /* A picked emoji icon (items 11, 14): the platform's color emoji font. */
+  /* A picked emoji icon: the platform's color emoji font. */
   --font-emoji: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
   /* The type scale: xs 11 · sm 12 · md 13 · body 14 · lg 16 · xl 22. A
      font-size in a stylesheet takes one of these, or one of the role tokens
@@ -165,14 +165,14 @@
   --font-size-body: 14px;
   --font-size-meta: 12px;
   --font-size-input: 16px;
-  /* A task-list group header's name (D25 A1: 13px bold over the 12px count). */
+  /* A task-list group header's name (13px bold over the 12px count). */
   --font-size-group-name: 13px;
-  /* A task row's dates, tags and counts (D25 B: tabular figures, in the muted text). */
+  /* A task row's dates, tags and counts (tabular figures, in the muted text). */
   --font-size-row-meta: 11.5px;
-  /* A Lines row's title and a Lines group header's name (D25 I1). */
+  /* A Lines row's title and a Lines group header's name. */
   --font-size-task-line: 10.5px;
   --font-weight-regular: 400;
-  /* A task row's title (D25 B); a priority's semibold cue is 600. */
+  /* A task row's title; a priority's semibold cue is 600. */
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
@@ -240,7 +240,7 @@
 }
 
 /*
- * Focus ring (D19): the global `:focus-visible` rule below. The inset variant
+ * Focus ring: the global `:focus-visible` rule below. The inset variant
  * is for an element a scroller would clip (tabs, menu rows): the same 2px
  * ring drawn inside its edge. Inside a layout with a hue (`data-layout-hue`,
  * `--layout-hue`, set by the workspace) the ring takes the hue, so these are
@@ -254,7 +254,7 @@
 }
 
 /*
- * The open trigger (D21): while its popover is open the chip or button that
+ * The open trigger: while its popover is open the chip or button that
  * opened it is ringed in the accent over a 12 % accent fill, its value or
  * label in the text accent. A host that is also focused layers the focus
  * ring outside (`box-shadow: var(--trigger-open-ring), var(--focus-ring)`).
@@ -273,7 +273,7 @@
 }
 
 /*
- * Popover levels (D21): every popover's root carries `data-popover-level`
+ * Popover levels: every popover's root carries `data-popover-level`
  * (`PopoverRoot`, `components/shared/popover-level`) — 1 over the page, 2 on
  * another popover or in a dialog. Inside any popover the muted text takes
  * its popover variant (AA on the lifted grounds); at level 2 the popover
@@ -310,7 +310,7 @@
   --color-surface-hover: rgba(255, 255, 255, 0.05);
   /* The Quick Add bar's panel. */
   --color-bg-elevated: var(--color-surface-high);
-  /* Popovers and menus (D21): two tones above the surface, so one reads as
+  /* Popovers and menus: two tones above the surface, so one reads as
      lifted off a cell or a row. */
   --color-popover-bg: #2a2825;
   /* A popover on a popover or in a dialog (`[data-popover-level='2']`): one
@@ -338,9 +338,9 @@
      an `rgba(126,196,188,0.05)` overlay over `--color-surface` so the
      colour editor shows the actual rendered colour. */
   --color-header-bg: #1f2120;
-  /* The cell header's one-step gradient ends here (D19). */
+  /* The cell header's one-step gradient ends here. */
   --cell-header-shade: color-mix(in srgb, var(--color-header-bg) 92%, black);
-  /* The workspace grain (D19): dark only. */
+  /* The workspace grain: dark only. */
   --grain-display: block;
   /* The top bar's search field, recessed into the app background. */
   --color-search-bg: var(--color-inset);
@@ -351,7 +351,7 @@
   /* A calendar day cell. */
   --cal-day-fill: var(--color-tint-5);
 
-  /* Task markers: a task row's priority ring on its checkbox (D25 B), the editor's toggles, the menus.
+  /* Task markers: a task row's priority ring on its checkbox, the editor's toggles, the menus.
      Each follows a theme colour until Settings › Theme colors gives it its own (`models/theme-colors`). */
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
@@ -359,7 +359,7 @@
   /* The fill inside a lone Urgent / Important ring. */
   --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
   --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
-  /* Focus's glow around a task's checkbox (D25 B; `PriorityRing`): the Focus colour at 80 %. */
+  /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
      they follow; a priority given its own colour gets these from it (`settings-store`). */
@@ -367,10 +367,10 @@
   --color-marker-important-bg: var(--color-followup-bg);
   --color-marker-focus-bg: var(--color-accent-bg-medium);
   --color-marker-focus-text: var(--color-accent-text);
-  /* A priority's row glow (D19's Ember, `utils/priority-cues`). */
+  /* A priority's row glow (`utils/priority-cues`). */
   --priority-glow-strength: 11%;
 
-  /* Layout hues (D19, a layout's `hue`): its active tab, cell headers and
+  /* Layout hues (a layout's `hue`): its active tab, cell headers and
      focus ring. Each ≥ 3:1 on every surface. */
   --hue-teal: #7ec4bc;
   --hue-violet: #a78bfa;
@@ -386,8 +386,8 @@
   --hue-green-text: var(--hue-green);
   --hue-amber-text: var(--hue-amber);
   --hue-rose-text: var(--hue-rose);
-  /* How much black a picked colour that's no preset takes as text (J21,
-     `utils/theme-color`): none here, where the picks were made. */
+  /* How much black a picked colour that's no preset takes as text
+     (`utils/theme-color`): none here, where the picks were made. */
   --custom-color-shade: 0%;
 
   /* Glance widgets: a section's panel fill (with an inset border-muted
@@ -453,11 +453,11 @@
   --date-bar-followup-faint: color-mix(in srgb, var(--color-followup) 40%, transparent);
   --date-tint-due: var(--color-overdue-bg);
   --date-tint-followup: var(--color-followup-bg);
-  /* The top bar's tally (flair P3): a pale scratch, its dark lower edge, a faint light rim. */
+  /* The top bar's tally: a pale scratch, its dark lower edge, a faint light rim. */
   --tally-mark: #d6d1ca;
   --tally-edge: rgba(0, 0, 0, 0.7);
   --tally-light: rgba(255, 255, 255, 0.3);
-  /* Calendar heat map (D18): a day's tint per step (1–2 · 3–5 · 6+ entries),
+  /* Calendar heat map: a day's tint per step (1–2 · 3–5 · 6+ entries),
      the due / follow-up colour mixed into the surface */
   --cal-heat-due-1: color-mix(in srgb, var(--color-overdue) 12%, var(--color-surface));
   --cal-heat-due-2: color-mix(in srgb, var(--color-overdue) 24%, var(--color-surface));
@@ -473,9 +473,9 @@
   /* Due-date chip colors */
   --color-deadline: #e86bf0;
   --color-deadline-bg: color-mix(in srgb, var(--color-deadline) 12%, transparent);
-  /* A Lines tick's due-soon state (D25 I1): the deadline colour at 45%. */
+  /* A Lines tick's due-soon state: the deadline colour at 45%. */
   --color-deadline-soon: color-mix(in srgb, var(--color-deadline) 45%, transparent);
-  /* A Lines tick's other states (D25 I1): a plain task in the
+  /* A Lines tick's other states: a plain task in the
      muted text at 80% (3.7 : 1 on the surface, a non-text graphic's 3 : 1),
      a stale one at 35% (1.7 : 1) — still there, plainly dimmer. */
   --color-row-tone-plain: color-mix(in srgb, var(--color-text-muted) 80%, transparent);
@@ -503,7 +503,7 @@
   --color-accent-focus: color-mix(in srgb, var(--color-accent) 40%, transparent);
   --color-accent-shadow: color-mix(in srgb, var(--color-accent) 20%, transparent);
   --color-accent-shadow-subtle: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  /* The layout edit mode (E1): the workspace tinted towards the accent under
+  /* The layout edit mode: the workspace tinted towards the accent under
      a faint dot grid, an accent outline round it, the cells' content dimmed. */
   --edit-canvas: color-mix(in srgb, var(--color-accent) 4%, var(--color-app-bg));
   --edit-dot: color-mix(in srgb, var(--color-accent) 16%, transparent);
@@ -534,7 +534,7 @@
 
   /* Segmented control (the date filter's type tabs and Show choice, a
      picker's Is / Is not): the selected segment lighter than either
-     popover level it sits in (D21). */
+     popover level it sits in. */
   --color-seg-track: rgba(0, 0, 0, 0.22);
   --color-seg-selected: #3f3c39;
   --shadow-seg-selected: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -548,7 +548,7 @@
 
   /* Shadows */
   --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.2);
-  /* A popover's edge and shadow (D21): a top highlight, the light ring, a 3px
+  /* A popover's edge and shadow: a top highlight, the light ring, a 3px
      dark rim just outside it (the edge reads on any ground), then contact,
      near and far layers so the shadow shows as a halo over rows. */
   --shadow-dropdown:
@@ -567,7 +567,7 @@
     0 12px 28px rgba(0, 0, 0, 0.65),
     0 32px 72px rgba(0, 0, 0, 0.75);
   /* A small raised thing that isn't a popover (a drag label, the FAB, the
-     undo snackbar): the shadow popovers had before D21. */
+     undo snackbar): the shadow popovers used to have. */
   --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(48, 46, 43, 0.5);
   --shadow-modal: 0 12px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(48, 46, 43, 0.4);
   --shadow-glass-card:
@@ -619,7 +619,7 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Backgrounds: warm paper (D19), the cards a shade lighter */
+  /* Backgrounds: warm paper, the cards a shade lighter */
   --color-app-bg: #f7f6f3;
   --color-surface: #fcfbf9;
   --color-surface-high: #f3f1ed;
@@ -628,7 +628,7 @@
   --color-surface-hover: rgba(0, 0, 0, 0.05);
   /* The Quick Add bar's panel. */
   --color-bg-elevated: var(--color-surface-high);
-  /* Popovers and menus (D21): white above the warm paper; level 2 stays
+  /* Popovers and menus: white above the warm paper; level 2 stays
      white, its ring and shadow step up. */
   --color-popover-bg: #ffffff;
   --color-popover-bg-2: #ffffff;
@@ -658,14 +658,14 @@
   --notes-text-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='16'><path d='M2 1 H6 M4 1 V15 M2 15 H6' stroke='black' stroke-width='1' fill='none'/></svg>") 4 8, text;
   --cal-day-fill: var(--color-tint-4);
 
-  /* Task markers: a task row's priority ring on its checkbox (D25 B), the editor's toggles, the menus. */
+  /* Task markers: a task row's priority ring on its checkbox, the editor's toggles, the menus. */
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
   --color-marker-focus: var(--color-accent);
   /* The fill inside a lone Urgent / Important ring. */
   --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
   --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
-  /* Focus's glow around a task's checkbox (D25 B; `PriorityRing`): the Focus colour at 80 %. */
+  /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
      they follow; a priority given its own colour gets these from it (`settings-store`). */
@@ -674,7 +674,7 @@
   --color-marker-focus-bg: var(--color-accent-bg-medium);
   --color-marker-focus-text: var(--color-accent-text);
   /* Stronger than the dark theme's 11 %: on a light surface a tint shows
-     less, and at 7 % it didn't show at all (cr31 M5). As visible as dark's. */
+     less, and at 7 % it didn't show at all. As visible as dark's. */
   --priority-glow-strength: 12%;
 
   /* Layout hues: the light twins, each ≥ 3:1 on every light surface. */
@@ -732,7 +732,7 @@
   --color-tooltip-muted: #a8a39d;
   --shadow-tooltip: 0 4px 12px rgba(0, 0, 0, 0.25);
 
-  /* Overdue: D0's light overdue, as the solid fill below — 4.5:1 on every
+  /* Overdue: the light overdue, as the solid fill below — 4.5:1 on every
      surface, a hovered row and its own tint included. */
   --color-overdue: #a32cab;
   --color-overdue-bg: rgba(184, 56, 192, 0.08);
@@ -756,11 +756,11 @@
   /* Quieter than the follow-up pill's fill, level with the due tint. */
   --date-tint-due: var(--color-overdue-bg);
   --date-tint-followup: rgba(245, 200, 66, 0.16);
-  /* The top bar's tally (flair P3): a dark scratch with a light lower edge. */
+  /* The top bar's tally: a dark scratch with a light lower edge. */
   --tally-mark: #5a5650;
   --tally-edge: rgba(255, 255, 255, 0.85);
   --tally-light: rgba(0, 0, 0, 0.15);
-  /* Calendar heat map (D18). The follow-up steps mix the bright fill yellow:
+  /* Calendar heat map. The follow-up steps mix the bright fill yellow:
      the darker text yellow reads brown as a fill. */
   --cal-heat-due-1: color-mix(in srgb, var(--color-overdue) 12%, var(--color-surface));
   --cal-heat-due-2: color-mix(in srgb, var(--color-overdue) 24%, var(--color-surface));
@@ -802,7 +802,7 @@
   --color-accent-focus: color-mix(in srgb, var(--color-accent) 30%, transparent);
   --color-accent-shadow: color-mix(in srgb, var(--color-accent) 15%, transparent);
   --color-accent-shadow-subtle: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  /* The layout edit mode (E1): as in dark, a touch stronger on the paper. */
+  /* The layout edit mode: as in dark, a touch stronger on the paper. */
   --edit-canvas: color-mix(in srgb, var(--color-accent) 5%, var(--color-app-bg));
   --edit-dot: color-mix(in srgb, var(--color-accent) 28%, transparent);
   --edit-outline: color-mix(in srgb, var(--color-accent) 45%, transparent);
@@ -842,9 +842,9 @@
   --color-card-glass-to: rgba(247, 246, 243, 0.96);
 
 
-  /* Shadows — lighter, subtler, tinted toward the paper (D19); cards keep a white top highlight */
+  /* Shadows — lighter, subtler, tinted toward the paper; cards keep a white top highlight */
   --shadow-card: 0 1px 4px rgba(60, 45, 20, 0.06), 0 4px 16px rgba(60, 45, 20, 0.04);
-  /* A popover: its ring, a contact layer, an ambient one (D21). */
+  /* A popover: its ring, a contact layer, an ambient one. */
   --shadow-dropdown: 0 0 0 1px var(--color-popover-ring), 0 1px 2px rgba(60, 45, 20, 0.14), 0 12px 32px rgba(60, 45, 20, 0.2);
   --shadow-dropdown-2: 0 0 0 1px var(--color-popover-ring-2), 0 1px 2px rgba(60, 45, 20, 0.16), 0 16px 40px rgba(60, 45, 20, 0.26);
   --shadow-raised: 0 4px 16px rgba(60, 45, 20, 0.1), 0 0 0 1px rgba(60, 45, 20, 0.07);
@@ -921,7 +921,7 @@ button {
 }
 
 /*
- * One focus ring (D19): a 2px gap in the surface colour, then 2px of the
+ * One focus ring: a 2px gap in the surface colour, then 2px of the
  * accent, drawn as a box-shadow so it follows the element's own rounded
  * corners. In a layer so any component box-shadow wins: an element with its
  * own shadow adds the ring layers in its `:focus-visible` rule
@@ -942,7 +942,7 @@ button {
 }
 
 /*
- * Scroll-edge fades (D19, `utils/scroll-edges`): a scrolling body fades its
+ * Scroll-edge fades (`utils/scroll-edges`): a scrolling body fades its
  * first 18px / last 22px while there is more content that way. A body with
  * a sticky header sets `--scroll-fade-inset` to its height, so the rows fade
  * as they slide under it and the header itself stays solid.
@@ -978,10 +978,10 @@ select optgroup {
 }
 
 /*
- * View transitions (D19, `shared/view-transition`): a tab change, a group
+ * View transitions (`shared/view-transition`): a tab change, a group
  * collapse — named cells and groups slide, resize and crossfade on the
  * spring curve; the rest of the page changes at once (below). A layout
- * switch has none (cr34 answer 26).
+ * switch has none.
  */
 ::view-transition-group(*),
 ::view-transition-old(*),
@@ -990,7 +990,7 @@ select optgroup {
   animation-timing-function: var(--spring-easing);
 }
 
-/* A press made while a transition animates must land (cr34 H4). Whatever a
+/* A press made while a transition animates must land. Whatever a
  * transition takes a picture of takes no press until it ends, and by default
  * that is the whole page (the root). So the page itself is left out: only
  * the named parts — the cells, the list groups — are pictured and animate;

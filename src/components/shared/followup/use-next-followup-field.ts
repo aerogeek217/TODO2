@@ -10,7 +10,7 @@ export function sameDay(a: Date | null, b: Date | null): boolean {
 
 /**
  * The Next follow-up field beside a Mark followed up button — the follow-up
- * popover's and a review card's (cr34 A4): it starts on what Mark followed
+ * popover's and a review card's: it starts on what Mark followed
  * up would leave (`ruled`: the store's rule — a date after today kept, else
  * Settings' automatic one, `proposal`; a mixed selection: nothing, each
  * task's own), and reads back as a date, none (empty) or `invalid`.

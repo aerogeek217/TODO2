@@ -1,4 +1,4 @@
-/* A picked icon (items 11, 14): a line icon or an emoji, at its given size. */
+/* A picked icon: a line icon or an emoji, at its given size. */
 .icon {
   display: inline-flex;
   align-items: center;

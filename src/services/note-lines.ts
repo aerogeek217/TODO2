@@ -10,7 +10,7 @@
  * - **One line** (Alt+T, the editor's hover icon) can be any line with text
  *   that doesn't start with `✓`, list line or not; a leading heading mark,
  *   bullet / dash and box are stripped.
- * - **Subtasks** (cr28): the list lines right under a bullet, indented
+ * - **Subtasks**: the list lines right under a bullet, indented
  *   deeper than it, are that bullet's task's subtasks (`subtaskLinesUnder`;
  *   a done box a done subtask; plain titles, no parsing) — never candidates
  *   of their own.

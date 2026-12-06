@@ -1,7 +1,7 @@
 import type { PersistedTodoItem } from '../../../models'
 import type { TabBadgeCounts } from '../../../utils/tab-badges'
 
-/** A list tab's faces (D25 R, `ListFace`): what their lines read. */
+/** A list tab's faces (`ListFace`): what their lines read. */
 
 /** A quick row's height (px): the medium face fits as many as its room takes. */
 const LIST_FACE_ROW_PX = 24

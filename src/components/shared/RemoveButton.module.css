@@ -24,7 +24,7 @@
   transition: opacity var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
 }
 
-/* A target larger than the circle: 5px each way (a 14px circle's is 24px, UX cleanup 5A). */
+/* A target larger than the circle: 5px each way (a 14px circle's is 24px). */
 :where(.remove)::after {
   content: '';
   position: absolute;

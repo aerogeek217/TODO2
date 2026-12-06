@@ -116,7 +116,7 @@
   position: relative;
 }
 
-/* A 24px target round the 16px circle (UX cleanup 5A): 4px each way —
+/* A 24px target round the 16px circle: 4px each way —
  * inside the tab's 26px height, over its right padding and the gap before
  * it, never over the label's text. */
 .close::after {
@@ -227,7 +227,7 @@
 }
 
 /*
- * Construction controls on hover (UX cleanup 1A): in a cell of several
+ * Construction controls on hover: in a cell of several
  * widgets, the active tab's × and the add-tab + show while the pointer is
  * over the cell or focus is in it. Opacity only, so the strip's fit (what
  * folds into `+N`) never changes and they stay in the accessibility tree.

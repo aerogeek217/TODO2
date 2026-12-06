@@ -50,7 +50,7 @@ export function LayoutControls({ mode }: { mode: LayoutControlsMode }) {
 
   const switchTo = (id: number) => {
     if (id === activeLayoutId) return
-    // No view transition (cr34 answer 26): presses made while the new layout mounts land.
+    // No view transition: presses made while the new layout mounts land.
     void store().load(id)
   }
 

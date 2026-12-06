@@ -37,7 +37,7 @@
 /* ── Card ── */
 
 .card {
-  /* Task layout B (board B-Editor): the fact band's six facts on one line, the two columns, and the
+  /* The task layout: the fact band's six facts on one line, the two columns, and the
    * footer's follow-up fields beside Mark followed up and Done. Its height is its content's (the
    * taller column sets it), up to 82% of the window; then the columns scroll inside. */
   width: min(1040px, calc(100vw - 32px));
@@ -170,7 +170,7 @@
 
 /* How long ago it was modified: a box as wide as its longest words (`123d ago`, `just now`), the
  * words at its start, so an edit (`10d ago` → `just now`) moves nothing before it — the meta is
- * placed by its right end (E6). */
+ * placed by its right end. */
 .headerMetaAge {
   display: inline-block;
   min-width: 8.5ch;
@@ -205,7 +205,7 @@
 
 /* The follow-up fields (`TaskFollowupFields`: Last, Next, the quick intervals; their help in the
  * spare room before them), then Mark followed up and Done — or Cancel and Create task — at the
- * right (task layout B). Its width is what the fields fold by. */
+ * right. Its width is what the fields fold by. */
 .footer {
   padding: 12px 20px 12px 28px;
   display: flex;

@@ -1,5 +1,5 @@
 /**
- * The glance widgets' settings (D25 N): a Number's config (D26 P5) and each section
+ * The glance widgets' settings: a Number's config and each section
  * widget's options — the choices a tab menu offers, their defaults, and the
  * pickers that read them from untrusted input (a stored layout, an import).
  */
@@ -27,7 +27,7 @@ type Obj = Record<string, unknown>
 
 // ── Numbers ─────────────────────────────────────────────────────────────────
 
-/** When a Number lights up in its colour (D18): never, or while its count is above / below `litAt`. */
+/** When a Number lights up in its colour: never, or while its count is above / below `litAt`. */
 export const NUMBER_LIT_WHEN = ['never', 'above', 'below'] as const
 export type NumberLitWhen = (typeof NUMBER_LIT_WHEN)[number]
 
@@ -50,7 +50,7 @@ export const NUMBER_NAME_MAX = 80
 export const NUMBER_LIT_AT_MAX = 1_000_000
 
 /**
- * A Number (D26 P5, board X): the tasks a filter keeps — composed with the
+ * A Number: the tasks a filter keeps — composed with the
  * top bar's filter, as a list's is — shown as their count.
  */
 export interface NumberConfig {
@@ -59,7 +59,7 @@ export interface NumberConfig {
   /** Its colour when lit — its label, count and line —, a hex (`#rgb` / `#rrggbb`, drawn per theme: `utils/theme-color`); absent = Auto (the accent). */
   color?: string
   /**
-   * Its colour while not lit (widget feedback 2D) — its label, count and line —, a hex as `color`;
+   * Its colour while not lit — its label, count and line —, a hex as `color`;
    * absent = Auto (the label muted, the count in the text colour, the line in the accent). Optional.
    */
   unlitColor?: string
@@ -72,7 +72,7 @@ export interface NumberConfig {
   compare: NumberCompare
   /** Its large face's breakdown (the count's); absent = `none`. */
   breakdown?: NumberBreakdown
-  // The active shape's field (D26 P6, `models/number-shapes`): only that one is kept.
+  // The active shape's field (`models/number-shapes`): only that one is kept.
   /** `share`: the tasks it is a share of; absent = every open task. */
   of?: TodoPredicate
   /** `oldest`: the date its tasks age by. */
@@ -162,7 +162,7 @@ function isNumberName(v: unknown): v is string {
  * text **cut** to `max` (`cut`) — what was typed is kept as far as it fits,
  * never replaced by the default name (Name and icon… took up to 200
  * characters and wrote them into a Number's or a chart's `name`, whose
- * limit is `NUMBER_NAME_MAX`: cr34 D1) —; anything but text, `null`. A cut
+ * limit is `NUMBER_NAME_MAX`) —; anything but text, `null`. A cut
  * never splits a surrogate pair.
  */
 export function readStoredName(v: unknown, max: number = NUMBER_NAME_MAX): { name: string; cut: boolean } | null {
@@ -207,7 +207,7 @@ function groupItemProblem(v: unknown): boolean {
 }
 
 /**
- * Where a stored Number's shape fields go wrong (D26 P6): a field of another
+ * Where a stored Number's shape fields go wrong: a field of another
  * shape (a stray), or its own field missing or unreadable — its predicates
  * (`of`, each item's `filter`) are the caller's.
  */
@@ -272,7 +272,7 @@ export function pickNumberConfig(raw: Obj, filter: PickedConfig<TodoPredicate>, 
 }
 
 /**
- * Sets `config`'s shape field from `raw` (D26 P6): `share`'s `of` (absent =
+ * Sets `config`'s shape field from `raw`: `share`'s `of` (absent =
  * every open task), `oldest`'s date (default the last follow-up), `goal`'s
  * goal (default at least 10 a week), `group`'s items (each a name, a filter
  * and a colour; the first `NUMBER_GROUP_MAX`; none = one item counting
@@ -324,7 +324,7 @@ function pickShapeField(raw: Obj, config: NumberConfig, readPredicate: NumberPre
 }
 
 /**
- * What a Number's large face breaks its tasks down by (D25 R): their people,
+ * What a Number's large face breaks its tasks down by: their people,
  * their tags, their status, their priority (the Priority sort's groups), or
  * nothing. Status and priority came later with no schema step: an older
  * build reads them as invalid and drops them (no breakdown).

@@ -5,7 +5,7 @@ import type { MenuEntry, MenuItemEntry } from './MenuPopover'
 
 /**
  * The entries of a widget's menu — `WidgetKindMenu`'s, and the widget part
- * of a cell's ⋯ menu (D26 AA1, `workspace/cell-menu`) —, and what they are
+ * of a cell's ⋯ menu (`workspace/cell-menu`) —, and what they are
  * built from.
  */
 
@@ -30,7 +30,7 @@ export interface WidgetKindMenuProps {
   onEditList?: () => void
   /** Open larger: the widget in the widget popup, after its actions (before Name and icon…). */
   onOpenLarger?: () => void
-  /** Name and icon… (items 11, 14), just before Change widget ›: the tab's name and icon popover. */
+  /** Name and icon…, just before Change widget ›: the tab's name and icon popover. */
   onNameAndIcon?: () => void
   /** `false`: no Change widget › (the widget popup's menu, which holds only the widget's own entries). */
   kindSwitch?: boolean
@@ -52,7 +52,7 @@ export interface WidgetKindMenuProps {
   leadEntries?: readonly MenuEntry[]
   /**
    * Add mode: a kind's presets, as its item's submenu (Breakdown ›
-   * People · Tags · Status · Waiting on · Custom, D26 P8); each runs and
+   * People · Tags · Status · Waiting on · Custom); each runs and
    * closes the menu.
    */
   kindPresets?: Partial<Record<WidgetKind, readonly MenuItemEntry[]>>
@@ -60,7 +60,7 @@ export interface WidgetKindMenuProps {
 
 const KIND_SUBMENU_WIDTH_PX = 240
 
-/** The widget menu's item that opens a tab's name and icon (items 11, 14). */
+/** The widget menu's item that opens a tab's name and icon. */
 const NAME_AND_ICON_LABEL = 'Name and icon…'
 
 /** The action that opens a widget in the widget popup: the menu item's and the controls slot button's name. */
@@ -71,7 +71,7 @@ export type WidgetKindMenuContent = Omit<WidgetKindMenuProps, 'anchor' | 'onClos
 
 /**
  * The entries of a widget's menu. Changing a widget (the cell's ⋯ menu
- * lists them first, D26 AA1): a heading naming the widget's kind, then its
+ * lists them first): a heading naming the widget's kind, then its
  * own items — Edit list…, its settings, its actions, Open larger, Name and
  * icon… — and last **Change widget ›**
  * (the current kind beside it), whose submenu holds every kind by group
@@ -94,7 +94,7 @@ export function widgetKindMenuEntries({
   kindPresets,
 }: WidgetKindMenuContent): MenuEntry[] {
   const kindItem = (k: WidgetKind): MenuItemEntry => {
-    // Add mode: a kind with presets opens them (D26 P8).
+    // Add mode: a kind with presets opens them.
     const presets = currentKind == null ? kindPresets?.[k] : undefined
     if (presets && presets.length > 0) {
       return {

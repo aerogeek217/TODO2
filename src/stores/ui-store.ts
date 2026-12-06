@@ -164,7 +164,7 @@ export interface FollowupPopoverRequest {
 /**
  * A task row's notes popover or checklist (popover, or the phone's sheet),
  * shown by `RowPopoverHost` outside the row: a write in it can take the row
- * out of its list or group, and it stays open (cr31 T1).
+ * out of its list or group, and it stays open.
  */
 export interface RowPopoverRequest {
   kind: 'notes' | 'subtasks'
@@ -183,7 +183,7 @@ export interface RowPopoverRequest {
 
 /**
  * What the task picker (`TaskPickerHost`) is open for: a parent for a task
- * becoming a subtask, or another task for a subtask to move to (cr28).
+ * becoming a subtask, or another task for a subtask to move to.
  */
 export type TaskPickerRequest =
   | { kind: 'make-subtask'; todoId: number }
@@ -298,7 +298,7 @@ interface UIState {
    * sits beside that tab's panel). One at a time.
    */
   listEditor: { listDefinitionId: number; tabId: string } | null
-  /** The Number tab whose editor (Edit number…, D26 P5) is open, beside the Number; one at a time. */
+  /** The Number tab whose editor (Edit number…) is open, beside the Number; one at a time. */
   numberEditorTabId: string | null
   /**
    * QuickAddBar open state. Owned here so the global `Ctrl+Space` shortcut

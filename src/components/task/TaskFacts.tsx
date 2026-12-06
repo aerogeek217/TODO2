@@ -10,7 +10,7 @@ import { useTooltip } from '../shared/use-tooltip'
 import { StatusMenuPopover } from './StatusMenuPopover'
 import styles from './TaskDetails.module.css'
 
-/** The fact band's cells (task layout B), left to right: Planned is the last (the follow-up dates are the footer's). */
+/** The fact band's cells, left to right: Planned is the last (the follow-up dates are the footer's). */
 type FactKind = 'priority' | 'status' | 'people' | 'tags' | 'due' | 'planned'
 
 const FACT_LABELS: Record<FactKind, string> = {
@@ -23,7 +23,7 @@ const FACT_LABELS: Record<FactKind, string> = {
 }
 
 /**
- * A cell of the task layout's fact band (task layout B — the task editor and
+ * A cell of the task layout's fact band (the task editor and
  * the review card alike): its header — the fact's name as the app's standard
  * section label (the writing's `NOTES` / `SUBTASKS`: 11px bold caps, muted;
  * no colour, no icon — colour is the values') — over its value. A thin
@@ -43,7 +43,7 @@ export function FactSection({ fact, children }: { fact: FactKind; children: Reac
 export type FactDateTone = 'due-past' | 'due-soon' | 'followup-late' | 'followup-today'
 
 /**
- * A date as every date in the task layout reads (board BJ, one look): the
+ * A date as every date in the task layout reads (one look): the
  * row's words (`Today`, `Fri`, `11/06`) in the row's colour, how far it is
  * when the words don't say it (`3 days late`, `2 weeks ago`), and the full
  * date in the tooltip.
@@ -229,8 +229,8 @@ interface StatusFactsProps {
  * pill and its menu — No Status, then each status (`StatusMenuPopover`, the
  * app's menu: it follows the pill and stays in the viewport). Enter, Space, ↓ or a click on the pill opens it with the
  * focus on the current status; a press outside, Tab or Esc closes the menu
- * only — never the dialog around it (cr31 T8) —, the focus back on the pill
- * (cr34 U1: the menu is portaled out of the dialog, whose Tab never reaches
+ * only — never the dialog around it —, the focus back on the pill
+ * (the menu is portaled out of the dialog, whose Tab never reaches
  * it, so it takes the focus itself).
  */
 export function StatusFacts({ statuses, statusId, onStatusChange }: StatusFactsProps) {

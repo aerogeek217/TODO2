@@ -15,7 +15,7 @@ import { parseCommandDate } from './slash-commands'
 import { markerTint, type TintSpan, type TokenTint } from './nlp-token-tints'
 
 /**
- * The search box's grammar (D16): what typed into the top bar's search (or
+ * The search box's grammar: what typed into the top bar's search (or
  * the phone sheet's) becomes a screen-filter chip. A pass over Quick Add's
  * parser (`parseInput`) — its `@person`, `#tag`, `!status` and `/command`
  * tokens — that also reads search words:
@@ -41,7 +41,7 @@ export interface SearchSources {
   tags: readonly Tag[]
   statuses: readonly Status[]
   today: Date
-  /** Picked from the popup, newest last: which of two that share a name a name means (cr34 F10). */
+  /** Picked from the popup, newest last: which of two that share a name a name means. */
   picked?: PickedIds
 }
 

@@ -20,7 +20,7 @@
 }
 
 /*
- * The glass (D19): the app background at 72 % over a blur of what is behind.
+ * The glass: the app background at 72 % over a blur of what is behind.
  * On a layer under the bar's content rather than the bar itself, so the bar
  * stays no containing block for its fixed tray and popovers, and no
  * stacking context.

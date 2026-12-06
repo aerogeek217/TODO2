@@ -20,8 +20,8 @@ interface AppIconProps {
 }
 
 /**
- * Draws a picked icon (items 11, 14; `models/icon`): a built-in line icon, a
- * status glyph (J17, the status editor's picker), an emoji (`EmojiGlyph`:
+ * Draws a picked icon (`models/icon`): a built-in line icon, a
+ * status glyph (the status editor's picker), an emoji (`EmojiGlyph`:
  * muted, one color, by default), or nothing for `none`. Decorative
  * (`aria-hidden`): the control that holds it carries the words.
  */

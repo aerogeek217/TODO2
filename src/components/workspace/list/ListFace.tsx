@@ -39,7 +39,7 @@ function uniqueTodos(sections: readonly Section[]): PersistedTodoItem[] {
 }
 
 /**
- * A list tab's small and medium faces (D25 R). Small: the list's name, its
+ * A list tab's small and medium faces. Small: the list's name, its
  * count of tasks shown (under the screen filter, as the tab counts them) in its tab badge's colours, the badge, and its oldest due
  * date. Medium: that line over the top rows — read-only, a title and its
  * due date, a click opens the editor — and `+N more`, which opens the list
@@ -83,7 +83,7 @@ export function ListFace({ tab, definition, face, faceRef, onResult }: {
   const more = shown - quick.length
   const prompt = definition.runtimeFilter ? `Pick a ${definition.runtimeFilter.field === 'person' ? 'person' : definition.runtimeFilter.field}` : null
 
-  // Its top line (D26 AA1); alone in its cell, the cell's controls float over its corner.
+  // Its top line; alone in its cell, the cell's controls float over its corner.
   const line = (
     <WidgetTopLine controls="cell" className={styles.line} leadIcon={false}>
       <span className={styles.name}>

@@ -13,7 +13,7 @@ import { calendarScope, PendingCalendarDropContext } from './calendar-drag'
 import { type DayContext, useTaskDrag } from './calendar-day'
 
 /**
- * What the full calendar and its faces (D25 R) share: the day, the week's
+ * What the full calendar and its faces share: the day, the week's
  * start, and the context every day cell takes — its drag, its pending drop,
  * its date types and the editor it opens.
  */

@@ -433,7 +433,7 @@ function AppShell() {
       <AppQuickAddBar />
       <RecentTaskPill />
       <UndoSnackbar />
-      {/* Every `data-tooltip` hover text, as the app's tooltip (flair P9). */}
+      {/* Every `data-tooltip` hover text, as the app's tooltip. */}
       <TooltipHost />
       {isMobile && <FilterSheet />}
       {isMobile && <BottomTabBar />}

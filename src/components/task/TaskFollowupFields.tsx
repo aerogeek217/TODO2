@@ -12,7 +12,7 @@ export interface FollowupFieldParts {
 }
 
 /**
- * The task layout's follow-up fields (task layout B, feedback 2026-11-15):
+ * The task layout's follow-up fields (feedback 2026-11-15):
  * in the host's footer, just before Mark followed up — the task editor's
  * and the review card's alike, each host keeping its own state —
  * `Last [field] · Next [field] [1w][2w][1m][3m]`. Each label is the field's

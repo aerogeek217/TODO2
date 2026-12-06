@@ -104,7 +104,7 @@ export const LAYOUT_PART_LIMIT = 1000
  * empty cells. Any layout built by hand is far within it — 100 cells over
  * 40 lines may lose every tab —; a layout of a thousand cells whose tabs
  * were all of an unknown kind took seconds to close one by one (and the
- * import now repairs such a row, cr34).
+ * import now repairs such a row).
  */
 export const LAYOUT_CLOSE_WORK_MAX = 2_000_000
 
@@ -115,8 +115,8 @@ type Obj = Record<string, unknown>
  * `MAX_ID_LEN` characters that names no member of `Object.prototype`
  * (`constructor`, `toString`, `__proto__`, …). Ids key plain records — a
  * tab's editor preview, its prompt picks, its collapsed groups —, where such
- * a name read the inherited member and four widget kinds threw in render
- * (cr34 S2). It is a bad id like any other: the check rejects it and the
+ * a name read the inherited member and four widget kinds threw in render.
+ * It is a bad id like any other: the check rejects it and the
  * repair drops its part.
  */
 function isId(v: unknown): v is string {
@@ -128,7 +128,7 @@ function isId(v: unknown): v is string {
  * anything the dividers make (they keep a pair's sum), and small enough that
  * no sum of a layout's parts reaches `Infinity` — two weights near
  * `Number.MAX_VALUE` summed to it, every share became 0 and no divider could
- * resize them back (cr33 S4). A larger one is a bad size (repaired).
+ * resize them back. A larger one is a bad size (repaired).
  */
 export const LAYOUT_SIZE_MAX = 1_000_000
 
@@ -266,13 +266,13 @@ function checkTabSettings(tab: Obj, kind: WidgetKind, path: string): true | stri
       if (bad) return `${path}.config.${bad}`
       return config.filter === undefined ? true : checkChartFilter(config.filter, path)
     }
-    // D26 P8: the Breakdown — its fields, then its filter as a Number's.
+    // The Breakdown — its fields, then its filter as a Number's.
     case 'breakdown': {
       const bad = breakdownConfigProblem(config)
       if (bad) return `${path}.config.${bad}`
       const badView = view ? breakdownViewProblem(view) : null
       if (badView) return `${path}.viewState.${badView}`
-      // Its count columns' filters (board BC), each as a Number's.
+      // Its count columns' filters, each as a Number's.
       for (const [key, raw] of breakdownColumnFilters(config)) {
         const shape = checkPredicateShape(raw)
         if (shape !== true) return `${path}.config.${key}.${shape}`
@@ -337,13 +337,13 @@ function pickShortcutsConfig(config: Obj): { config: ShortcutsTabConfig; fixed: 
   return { config: out, fixed }
 }
 
-/** The first field of a Review widget's view state (item 12) its read would reset, else null. */
+/** The first field of a Review widget's view state its read would reset, else null. */
 function reviewViewProblem(view: Obj): string | null {
   return view.sort !== undefined && !isReviewSort(view.sort) ? 'sort' : null
 }
 
 /**
- * A Review widget's view state as read (item 12): its sort kept when it
+ * A Review widget's view state as read: its sort kept when it
  * reads; a sort that doesn't, or a key it doesn't have (the place an earlier
  * build saved, `currentId` / `skipped`, which v79 removed), dropped (a fix).
  */
@@ -473,7 +473,7 @@ function numberItemProblem(item: unknown): string | null {
   if (!isRecord(item)) return ''
   const bad = numberConfigProblem(item)
   if (bad) return `.${bad}`
-  // Its predicates: its filter, and its shape's (D26 P6).
+  // Its predicates: its filter, and its shape's.
   for (const [key, raw] of numberPredicates(item)) {
     const shape = checkPredicateShape(raw)
     if (shape !== true) return `.${key}.${shape}`
@@ -499,7 +499,7 @@ function numberItemOf(id: string, raw: Obj): PickedConfig<NumberItem> {
   return { ...picked, config: item, fixed }
 }
 
-/** A stored Number's predicates, by their path in its config: its filter, its share's `of`, its group items' filters (D26 P6). */
+/** A stored Number's predicates, by their path in its config: its filter, its share's `of`, its group items' filters. */
 function numberPredicates(config: Record<string, unknown>): Array<[string, unknown]> {
   const out: Array<[string, unknown]> = [['filter', config.filter]]
   if (config.of !== undefined) out.push(['of', config.of])
@@ -546,7 +546,7 @@ function isTabName(v: unknown): v is string {
 }
 
 /**
- * `tab` with the stored tab's name and icon (items 11, 14) when they read:
+ * `tab` with the stored tab's name and icon when they read:
  * a name trimmed (a blank one is none, never a fix), one past
  * `TAB_NAME_MAX` cut to it (`cut`), an icon with only the model's keys; one
  * that doesn't read is dropped (`fix`).
@@ -852,7 +852,7 @@ export function pickLayoutBody(body: RawLayoutBody): PickedLayoutBody {
       }
       case 'trend':
         return { id, kind: 'trend', config: glance(pickTrendConfig(config, readNumberPredicate)) }
-      // D26 P8: the Breakdown.
+      // The Breakdown.
       case 'breakdown': {
         const viewState = glance(pickBreakdownView(view))
         const breakdown: LayoutTab = { id, kind: 'breakdown', config: glance(pickBreakdownConfig(config, chartFilterOf(config), readNumberPredicate)) }

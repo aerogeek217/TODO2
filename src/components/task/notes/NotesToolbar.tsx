@@ -113,7 +113,7 @@ export function NotesToolbar({ viewRef, onCopy, copying = false, convert }: Note
     const { from, to, empty } = selection.main
     const first = doc.lineAt(from).number
     // A selection of whole lines ends at the next line's start: that line
-    // isn't in it (as Indent and Convert read it, cr31 N4).
+    // isn't in it (as Indent and Convert read it).
     const end = doc.lineAt(to)
     const last = !empty && end.number > first && end.from === to ? end.number - 1 : end.number
     const lines = Array.from({ length: last - first + 1 }, (_, i) => doc.line(first + i))
@@ -132,7 +132,7 @@ export function NotesToolbar({ viewRef, onCopy, copying = false, convert }: Note
     view.focus()
   }, [viewRef])
 
-  // The list lines under the selection move one level (cr28): what Tab / ⇧Tab do, from a button.
+  // The list lines under the selection move one level: what Tab / ⇧Tab do, from a button.
   const indent = useCallback((direction: 'in' | 'out') => {
     const view = viewRef.current
     if (!view) return

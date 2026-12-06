@@ -3,9 +3,9 @@ import type { ReviewSort } from '../models/review'
 import { registerModuleReset } from '../utils/module-reset'
 
 /**
- * A review's place (D26): what each Review widget (item 12, one per tab,
- * live) steps through — the queue, the order the rail shows it in (its sort,
- * item 7), the current card, the marks and the text typed per task. The
+ * A review's place: what each Review widget (one per tab,
+ * live) steps through — the queue, the order the rail shows it in (its sort),
+ * the current card, the marks and the text typed per task. The
  * rail, the card and the footer (`components/review/`) read and step one
  * through `ReviewSessionContext`. The order a sort gives is computed by
  * `services/review-queue` (a store doesn't sort tasks) and handed in with
@@ -15,7 +15,7 @@ import { registerModuleReset } from '../utils/module-reset'
 /** A task's mark: followed up (today, here or elsewhere — `shownMark`), or skipped in this review. */
 type ReviewMark = 'done' | 'skipped'
 
-// The rail's sort (item 7) is stored by a Review widget: its type lives with the models.
+// The rail's sort is stored by a Review widget: its type lives with the models.
 export { REVIEW_SORTS, reviewSortLabel, type ReviewSort } from '../models/review'
 
 /** What a session holds. */
@@ -194,7 +194,7 @@ let widgetSessions = new Map<string, StoreApi<ReviewSession>>()
 registerModuleReset(() => { widgetSessions = new Map() })
 
 /**
- * The session of Review widget `tabId` (item 12), made on first use from
+ * The session of Review widget `tabId`, made on first use from
  * `initial` (its view state) and kept while the app runs — the widget popup
  * and the cell share it, and the typed text outlives a face change.
  */
@@ -225,7 +225,7 @@ export function keepReviewSessions(tabIds: ReadonlySet<string>): void {
 // ── What the rail and the header read ──────────────────────────────────────
 
 /**
- * Task `id`'s mark as the rail shows it (item 11): `done` — ✓ — while the
+ * Task `id`'s mark as the rail shows it: `done` — ✓ — while the
  * task's last follow-up is today (`followedUpToday`), whether it was
  * followed up in this review or anywhere else today (an undo of the
  * follow-up takes the ✓ away); else `skipped` — – — as marked here; else

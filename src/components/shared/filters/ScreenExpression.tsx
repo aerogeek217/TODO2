@@ -9,7 +9,7 @@ import styles from './ScreenExpression.module.css'
 
 /**
  * The phone's view of a filter typed into the desktop top bar's field that
- * no chip says (feedback P2: the screen filter's `expression`, ANDed with
+ * no chip says (the screen filter's `expression`, ANDed with
  * the chips): read-only, in words (`ExpressionWords`), with a × that clears
  * it and leaves the chips. Nothing while there is none. The phone's own
  * field and sections edit the chips only.

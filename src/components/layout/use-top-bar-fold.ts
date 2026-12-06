@@ -8,7 +8,7 @@ import { attrSelector } from '../../utils/dom-contract'
  * fold, the filter field narrows (`SEARCH_WIDTH` → `SEARCH_MIN_WIDTH`; its
  * pills fade with `+N more`); once they have folded it may narrow further,
  * to `SEARCH_FOLDED_MIN_WIDTH`. The filters themselves never fold: they are
- * the field's pills (feedback P2).
+ * the field's pills.
  */
 type TopBarFold = 'none' | 'tabs'
 
@@ -17,7 +17,7 @@ export function tabsFolded(fold: TopBarFold): boolean {
   return fold === 'tabs'
 }
 
-/** The filter field's width (board Filter-B had 560px; narrowed to 440px, feedback 2026-11-15). */
+/** The filter field's width (560px at first; narrowed to 440px, feedback 2026-11-15). */
 export const SEARCH_WIDTH = 440
 /** The least it narrows to before the layout tabs fold: two or three pills still show. */
 export const SEARCH_MIN_WIDTH = 240

@@ -21,7 +21,7 @@ export function shortTitle(s: string, max = 40): string {
  * `s` as its leading whitespace, the rest, and its trailing whitespace
  * (all-space text is all lead). By `trimStart` / `trimEnd` lengths, not an
  * `^(\s*)(.*?)(\s*)$` regex — that backtracks quadratically on a long space
- * run before a non-space (cr31 L2).
+ * run before a non-space.
  */
 export function splitEdgeSpace(s: string): { lead: string; core: string; trail: string } {
   const start = s.length - s.trimStart().length

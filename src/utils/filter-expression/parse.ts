@@ -681,7 +681,7 @@ class Parser {
 
   /**
    * A range that ends before it starts keeps nothing, so it is an error, not
-   * a filter (cr34 F9): `created mon..fri` on a Thursday (each the last one:
+   * a filter: `created mon..fri` on a Thursday (each the last one:
    * Monday, then the Friday before it), `due +7d..-3d`. Told where both ends
    * are days of one sort — two dates, or two days from today — which no later
    * day changes; a date against a day from today, or a week / month anchor,

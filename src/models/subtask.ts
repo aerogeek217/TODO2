@@ -1,5 +1,5 @@
 /**
- * A subtask (cr28, schema v73): one line of a task's checklist — a title
+ * A subtask (schema v73): one line of a task's checklist — a title
  * and whether it is done, nothing else (no dates, people, tags, status or
  * notes of its own; one level). It lives purely under its task: never a
  * list row, never counted, filtered, grouped, sorted or searched for on its

@@ -11,7 +11,7 @@
 export const TODO_ID_ATTR = 'data-todo-id'
 /**
  * A creating surface that closes once its task is made (Quick Add, the New
- * task editor): a new task's flight (`overlays/task-fly`, flair P4) is
+ * task editor): a new task's flight (`overlays/task-fly`) is
  * decided while it is still up, so its hit test looks through it.
  */
 export const FLIGHT_SEE_THROUGH_ATTR = 'data-flight-see-through'
@@ -56,7 +56,7 @@ export function shortcutScope(scope: ShortcutScope): { [SHORTCUT_SCOPE_ATTR]: Sh
 /**
  * `[attr]`, or `[attr="value"]` — `value` escaped (`CSS.escape`): pass it
  * as it is stored. An id is any string (a quote, a backslash), which would
- * make a selector `querySelector` throws on (cr34 S5).
+ * make a selector `querySelector` throws on.
  */
 export function attrSelector(attr: string, value?: string): string {
   return value === undefined ? `[${attr}]` : `[${attr}="${CSS.escape(value)}"]`
@@ -109,7 +109,7 @@ export function widgetElement(tabId: string, selector: string): HTMLElement | nu
 }
 
 /**
- * An element's hover text (flair P9, one tooltip everywhere): `TooltipHost`
+ * An element's hover text (one tooltip everywhere): `TooltipHost`
  * shows it as the app's tooltip. Elements write it as `data-tooltip="…"`;
  * the native `title` attribute is banned (ESLint).
  */

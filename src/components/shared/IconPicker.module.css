@@ -1,4 +1,4 @@
-/* The icon picker (items 11, 14; the icons board): Icons | Emoji, then No icon. */
+/* The icon picker (the icons board): Icons | Emoji, then No icon. */
 .picker {
   position: fixed;
   z-index: var(--z-dialog-nested);

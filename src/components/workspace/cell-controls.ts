@@ -2,7 +2,7 @@ import { createContext } from 'react'
 import type { LayoutTab } from '../../models/workspace-layout'
 
 /**
- * What a cell without a tab strip (one widget, D26 AA1) lends its widget's
+ * What a cell without a tab strip (one widget) lends its widget's
  * top line (`WidgetTopLine`): the controls slot — Open larger (the widget
  * popup, where the widget offers it) and the ⋯ that opens the
  * widget's menu (`cell-menu`) — and the tab the

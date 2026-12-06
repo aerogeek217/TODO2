@@ -30,7 +30,7 @@ export type ListRowDragLook =
   | 'dim'
 
 /**
- * Where a dragged task would land (D25 E4): a blank, inset space a row
+ * Where a dragged task would land: a blank, inset space a row
  * high — the one look of every task drop between rows (a reorder, another
  * group, a sorted list). In a sorted list it is dashed
  * and holds `children`, the hint that the drop switches it to manual.
@@ -62,9 +62,9 @@ interface ListWidgetRowProps {
   /** The keyboard cursor sits on this row. */
   cursor: boolean
   look: ListRowDragLook
-  /** Just completed in a list that hides completed tasks: it lingers, then folds away (D19). */
+  /** Just completed in a list that hides completed tasks: it lingers, then folds away. */
   leaving?: LeavingPhase
-  /** The list tab's zoom (D25 C + I1): a stacked or plain row, or a line. */
+  /** The list tab's zoom: a stacked or plain row, or a line. */
   zoom?: ListZoom
   onSelect: (rowKey: string, todoId: number, mods: ListRowSelectMods) => void
   onOpenDetail: (todoId: number) => void

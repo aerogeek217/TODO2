@@ -184,8 +184,8 @@ interface TrendCumulative {
 /**
  * The Cumulative presentation's two lines. Their gap is what is open only
  * while no task re-entered the open set without being created: a task
- * completed before the range and reopened in it is open and in neither line
- * (cr34 G5), as is one a filter starts to keep mid-range. Nothing drawn or
+ * completed before the range and reopened in it is open and in neither line,
+ * as is one a filter starts to keep mid-range. Nothing drawn or
  * said promises the gap; the open count is `openSeries` (Burndown).
  */
 export function trendCumulative(stats: Pick<TrendStats, 'daily' | 'openAtStart'>): TrendCumulative {

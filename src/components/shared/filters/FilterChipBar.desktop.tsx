@@ -184,7 +184,7 @@ function FieldPopover({ field, panelRef, position, caret = null, children }: {
  * The top bar's Filter button (`Filter`) and its menu: every screen filter
  * as a row — each opens that filter's picker beside the menu — then
  * Completed (a toggle) and, while any filter is on, Clear all filters. The
- * filters that are on show as the field's pills (feedback P2); the button's
+ * filters that are on show as the field's pills; the button's
  * name counts them. The menu holds the keyboard as a popover does: its
  * first row takes the focus on opening, Tab wraps inside it, and the focus
  * comes back to the button (from a picker, to its row) when it closes.

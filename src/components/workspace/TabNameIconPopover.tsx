@@ -56,7 +56,7 @@ function namedIn(layout: Parameters<typeof getTab>[0], id: string): LayoutTab | 
 }
 
 /**
- * Name and icon… (items 11, 14; the icons board): a tab's name and icon,
+ * Name and icon… (the icons board): a tab's name and icon,
  * under the tab (or, alone in its cell, its top line). The name is written
  * when it is left — Enter, Esc, a press outside, the popover closing any
  * way (the popover rule: what was typed sticks) —, one undo step

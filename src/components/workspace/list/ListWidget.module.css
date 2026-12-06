@@ -41,9 +41,9 @@
 }
 
 /*
- * A list tab's zoom (D25 C + I1; `data-zoom` on the widget): the group
+ * A list tab's zoom (`data-zoom` on the widget): the group
  * headers, their gap and the manual-order drop slot follow the level — at
- * Lines they shrink, P1's rhythm scaled; the sticky header and the
+ * Lines they shrink, the rhythm scaled; the sticky header and the
  * top fade under it read the same height.
  */
 .widget {
@@ -96,7 +96,7 @@
 }
 
 /*
- * Open space above every group header but the first (D25 A1): outside the
+ * Open space above every group header but the first: outside the
  * group's box, so a cross-group drop's outline and the sticky header's
  * containing block stay the group itself. The phone keeps its tight groups.
  */
@@ -121,7 +121,7 @@
   cursor: pointer;
 }
 
-/* The rule filling the rest of the header line (D25 A1). */
+/* The rule filling the rest of the header line. */
 .groupRule {
   flex: 1 1 0;
   min-width: 0;
@@ -139,7 +139,7 @@
  * The header row sticks to the top of the scrolling body while its group
  * scrolls under it (the surface fill; above the rows, under the drop line).
  * It is a scroll-state container: the hairline below it shows only
- * while it is stuck, so at rest its rule is the list's only line (D25 A1).
+ * while it is stuck, so at rest its rule is the list's only line.
  */
 .groupHeaderRow {
   position: sticky;
@@ -177,7 +177,7 @@
   transform: rotate(-90deg);
 }
 
-/* The group's colour lives in the 8px swatch alone (the colour budget); the name is bold primary text (D25 A1). */
+/* The group's colour lives in the 8px swatch alone (the colour budget); the name is bold primary text. */
 .swatch {
   flex-shrink: 0;
   width: 8px;
@@ -210,7 +210,7 @@
 }
 
 /*
- * A row off screen skips its rendering (cr34 answer 27): no style, layout or
+ * A row off screen skips its rendering: no style, layout or
  * paint for its parts until it nears the list's view, so a list's mount (a
  * layout switch, Open larger, a new List) and every style pass after it cost
  * the rows on screen, not all of them. Unrendered, it keeps the height it
@@ -244,7 +244,7 @@
 }
 
 /*
- * A row just completed in a list that hides completed tasks (D19): after a
+ * A row just completed in a list that hides completed tasks: after a
  * beat it folds to nothing (`FOLD_MS`, 180 ms), then drops out. Never under
  * reduced motion (it leaves at once).
  */
@@ -374,7 +374,7 @@
 /* ── Bulk bar (2+ selected) ─────────────────────────────────────────────── */
 
 /*
- * Docked at the widget's foot (UX cleanup 1A): a flex child after the scroll
+ * Docked at the widget's foot: a flex child after the scroll
  * (the list, the Neglect map), so the scroll gives it
  * room and it covers no row; in a narrow cell its buttons wrap. Sticky at the
  * bottom for a widget that grows past its cell (a stacked Neglect map scrolls
@@ -543,8 +543,8 @@
 /* ── Add task: the list's last row ──────────────────────────────────────── */
 
 /*
- * Add task: a row at the end of the list, inside the scroll (UX cleanup 1A —
- * a footer under the scroll read as drawn over the last row). In the accent,
+ * Add task: a row at the end of the list, inside the scroll
+ * (a footer under the scroll read as drawn over the last row). In the accent,
  * its + on a filled accent tile like the top bar's New task, the tile over
  * the rows' checkboxes and the words where their titles start.
  */

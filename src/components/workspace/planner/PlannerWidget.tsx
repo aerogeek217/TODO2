@@ -117,7 +117,7 @@ function scrollToDay(host: HTMLElement | null, key: string, page: boolean): void
  * Delayed task's plan cleared; with Delayed) and **Unplanned** (the tasks
  * with no plan and no date that match its filter — read back in words
  * under the heading, `PlannerFilterLine`; always there). Medium in a tall,
- * narrow cell (`plannerPortrait`, board R1): the strip over the day list,
+ * narrow cell (`plannerPortrait`): the strip over the day list,
  * and the trays **docked** under it on the darker ground (`PlannerDock`:
  * its top edge shares the height, its chevron folds it to one bar that
  * still takes a drop to Unplanned); the week arrows sit in the top line,
@@ -168,7 +168,7 @@ export function PlannerWidget({ tab: stored }: { tab: PlannerTab }) {
     faceRef(el)
     sizeRef(el)
   }, [faceRef, sizeRef])
-  // The phone keeps its one column; a tall, narrow cell docks the trays under the days (board R1).
+  // The phone keeps its one column; a tall, narrow cell docks the trays under the days.
   const layout: PlannerLayout = isMobile ? 'column' : face === 'large' ? 'panes' : plannerPortrait(size) ? 'stack' : 'column'
   return (
     <div ref={setHost} className={styles.host} data-planner={tab.id} data-planner-face={face}>

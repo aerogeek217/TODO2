@@ -4,7 +4,7 @@ import type { MenuEntry } from '../../shared/MenuPopover'
 import type { ChecklistItem } from './SubtaskChecklist'
 
 /**
- * A stored subtask's ⋯ items beyond Rename and Delete (cr28, T3): **Make a
+ * A stored subtask's ⋯ items beyond Rename and Delete: **Make a
  * task** (`makeTaskFromSubtask`) and **Move to another task…** (the task
  * picker). Not for the editor's create mode, whose rows aren't stored yet.
  */

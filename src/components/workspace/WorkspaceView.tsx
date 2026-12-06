@@ -25,7 +25,7 @@ import { AmbienceBackdrop, AmbienceLamp } from '../ambience/AmbienceWorkspace'
 import { LayoutRulers } from './LayoutRulers'
 import { EditSelection } from './EditSelection'
 import { useDrawnTracks } from './use-drawn-tracks'
-// Layout edit mode E3: the cards' ruler names and the corner's stretch preview.
+// Layout edit mode: the cards' ruler names and the corner's stretch preview.
 import { LayoutEditViewContext, type LayoutEditView, type StretchPreview } from './layout-edit-view'
 import { stretchLabel } from './edit-card-actions'
 import { trackNames } from '../../utils/layout-rulers'
@@ -185,7 +185,7 @@ function dividerItems(layout: WorkspaceLayout, handle: ResizeHandle | null): Div
 
 /**
  * One divider per stretch of grid line between cells (`edgeStretches`),
- * labelled with the cells beside it. (Layout edit mode E4: no crossing
+ * labelled with the cells beside it. (Layout edit mode: no crossing
  * handles — a divider's plain drag moves its whole line, Alt-drag its piece.)
  */
 function Dividers({ layout, handle, pills }: {
@@ -214,7 +214,7 @@ function Dividers({ layout, handle, pills }: {
           value={dividerValue(layout, stretch)}
           style={dividerPlacement(stretch)}
           fitTrackIds={fitTracksBeside(layout, stretch)}
-          // E4: a plain drag moves the whole line; Alt-drag breaks a piece that is part of one off.
+          // A plain drag moves the whole line; Alt-drag breaks a piece that is part of one off.
           partOfLine={!isWholeLine(layout, stretch)}
           collapse={pills ? dividerCollapse(layout, stretch) : undefined}
         />
@@ -229,7 +229,7 @@ function Dividers({ layout, handle, pills }: {
  * row tracks it covers, its collapse, its fit row or its place. Before, every
  * change of the layout object — a tab switched in another cell, a divider's
  * end, a widget added — and every render of the page above (Settings or the
- * palette opening) rendered every cell and every widget in it (cr34 M16).
+ * palette opening) rendered every cell and every widget in it.
  * The props a cell takes as objects are rebuilt from plain values here, so
  * they stay the same objects between renders.
  */
@@ -267,7 +267,7 @@ const TableCell = memo(function TableCell({ cell, rowTracks, columnTracks, colla
 const UNMEASURED_TABLE = { current: null }
 
 /**
- * The layout's table as one CSS grid (D26): each track sized by
+ * The layout's table as one CSS grid: each track sized by
  * `workspace-table.trackTemplate` (weights as `fr` never under the cells'
  * minimums — the table scrolls when they don't fit —, px, a fit row
  * `auto`, a collapsed row its header, a collapsed column its strip), each
@@ -392,7 +392,7 @@ function Table({ layout: working }: { layout: WorkspaceLayout }) {
 }
 
 /**
- * Drag feedback drawn over the workspace (D26 board T): one ghost at the
+ * Drag feedback drawn over the workspace: one ghost at the
  * place and size the drop will produce (`workspace-drop.dropGhost`),
  * labelled in words. Hidden from assistive tech: the drop is said by the
  * drag's announcements.
@@ -441,7 +441,7 @@ function Grain() {
  * tiles. A collapsed row or column it arrives with that nothing can expand,
  * expands (`useExpandOrphanTracks`). In the layout edit mode (`data-layout-editing`)
  * the workspace is tinted under a faint dot grid with an accent outline, and
- * each cell is a card (E3, `EditCard`): its content dims and takes no
+ * each cell is a card (`EditCard`): its content dims and takes no
  * presses — the card's surface under it does, and its tabs; nothing moves.
  */
 export function WorkspaceView({ layout }: { layout: WorkspaceLayout }) {

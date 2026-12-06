@@ -58,7 +58,7 @@ export function TaskDialogFilterBar() {
 }
 
 /**
- * The screen filter's search (D16, as the phone filter sheet's): typed tokens
+ * The screen filter's search (as the phone filter sheet's): typed tokens
  * become the Filters sections' values, the words left the text search
  * (debounced into the store, as the top bar's — the rows behind follow it).
  * The `@ # ! /` popup and the unmatched-name note sit under the bar's first

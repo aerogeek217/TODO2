@@ -156,8 +156,8 @@ interface SettingsData {
   /** When that launch prompt last showed; `null` = never. */
   purgePromptLastAt: Date | null
   /**
-   * When this database began logging the history log H3's events (D26:
-   * follow-ups, markers, people, tags); `null` = not stamped yet
+   * When this database began logging the history log's events for
+   * follow-ups, markers, people, tags; `null` = not stamped yet
    * (`stampHistoryLogSince`). A replay's days before it read those fields
    * as they were when the log began (`services/stats/task-history`).
    */
@@ -716,7 +716,7 @@ export const SETTINGS = {
         },
       }
     },
-    // Both rows in one transaction (cr31 A5: a failure never leaves one range saved).
+    // Both rows in one transaction (a failure never leaves one range saved).
     rows: ({ tabBadges: { due, followup } }) => ({ [K.tabBadgeDue]: formatTabBadgeRange(due), [K.tabBadgeFollowup]: formatTabBadgeRange(followup) }),
     label: 'the tab badge ranges',
     failure: 'Couldn’t save the tab badges.',

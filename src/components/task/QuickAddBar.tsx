@@ -491,7 +491,7 @@ export function QuickAddBar({
   const statuses = useStatusStore((s) => s.statuses)
   const followupInterval = useSettingsStore((s) => s.followupDefaultInterval)
   const autoFollowup = useSettingsStore((s) => s.autoFollowup)
-  /** The people and statuses picked from the popup: of two that share a name, the one a name means (cr34 F10). */
+  /** The people and statuses picked from the popup: of two that share a name, the one a name means. */
   const [picked, setPicked] = useState<PickedIds>(NO_PICKS)
 
   const internalRun = useMemo(
@@ -754,7 +754,7 @@ export function QuickAddBar({
   }
 
   /**
-   * ⏎, and the close prompt's Create task (cr31 N7): the text as ⏎ reads it
+   * ⏎, and the close prompt's Create task: the text as ⏎ reads it
    * — the token the popup is open on completed to the highlighted row, a
    * person / tag still being created waited for — then submitted.
    */
@@ -843,7 +843,7 @@ export function QuickAddBar({
       className={styles.overlay}
       data-testid="quickadd-backdrop"
       {...{ [MODAL_BACKDROP_ATTR]: '' }}
-      // A new task's flight is decided while the bar is still up (flair P4).
+      // A new task's flight is decided while the bar is still up.
       {...{ [FLIGHT_SEE_THROUGH_ATTR]: '' }}
       {...backdropPress}
     >

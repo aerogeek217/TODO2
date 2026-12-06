@@ -119,7 +119,7 @@ function headingText(line: string): string | null {
   return null
 }
 
-/** `draft` with the line's subtask lines as plain subtasks (cr28). */
+/** `draft` with the line's subtask lines as plain subtasks. */
 function withLineSubtasks(draft: TaskDraft, line: ConvertLine): TaskDraft {
   const subtasks = line.subtasks ?? []
   return subtasks.length > 0 ? { ...draft, subtasks: subtasks.map((s) => ({ title: s.title, isCompleted: s.done })) } : draft
@@ -170,8 +170,8 @@ interface NotesConvertOptions {
  * note undoes it. With Settings' `removeConvertedLines` the lines just go,
  * from a single line too, and nothing is asked. A draft checked off in the preview makes no task: its line
  * goes in that same transaction, whichever is picked (with only checked
- * drafts there is nothing to pick). A line's indented list lines become its task's subtasks
- * (cr28): they go with the line on Remove, and on Keep too (their text now
+ * drafts there is nothing to pick). A line's indented list lines become its task's subtasks:
+ * they go with the line on Remove, and on Keep too (their text now
  * lives in the task). The task create is its own undo step (the snackbar's
  * Undo deletes the tasks and leaves the note as it is).
  *

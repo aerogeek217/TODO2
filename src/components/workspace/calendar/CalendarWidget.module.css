@@ -696,7 +696,7 @@ button.heatDay {
 
 /* ── Entries ─────────────────────────────────────────────────────────────── */
 
-/* A line with a 2px bar at its left edge, no fill (flair P6): the bar takes
+/* A line with a 2px bar at its left edge, no fill: the bar takes
    the entry's date type's colour (due / follow-up, as the toolbar's toggles)
    and its strength from `data-level`, the ladder a row date's bar shares
    (date styling 2026-11-17): later faint, soon the full colour, late a 3px bar

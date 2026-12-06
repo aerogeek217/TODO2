@@ -72,7 +72,7 @@ function useTallyGap(
 }
 
 /**
- * The tally of tasks finished today (flair P3, board 12b): scratched marks
+ * The tally of tasks finished today: scratched marks
  * in the top bar's free stretch right of the filter tray, at its right end
  * (just left of the storage pill's sync dot), four strokes then a slash. An absolute layer, so the bar's fold and centring never see it.
  * The newest whole groups that fit show; with no room for one, nothing. Off

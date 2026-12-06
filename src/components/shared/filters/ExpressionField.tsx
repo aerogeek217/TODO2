@@ -54,7 +54,7 @@ export function ExpressionField({ predicate, onChange, allowPeople = true, allow
 
   // The live region is always there, and takes its text once typing rests:
   // one inserted with its text, or changed on every keystroke, is announced
-  // unreliably (cr33 U10). A held close is said at once.
+  // unreliably. A held close is said at once.
   const message = closeHeld ? `${error?.message ?? ''}. ${CLOSE_HELD}` : error?.message ?? ''
   const [announced, setAnnounced] = useState('')
   useEffect(() => {
@@ -101,7 +101,7 @@ export function ExpressionField({ predicate, onChange, allowPeople = true, allow
   const { popupRef, setPopupEl, style: popupStyle } = useNlpPopupAnchor(inputRef, ac.state, { x: caretX, key: text })
 
   // The first press outside while the text doesn't read is held (its click
-  // swallowed, the focus kept here), saying so; the next goes through (U5).
+  // swallowed, the focus kept here), saying so; the next goes through.
   const rootRef = useRef<HTMLDivElement>(null)
   const holdRef = useLatestRef(field.holdClose)
   const syntaxOpenRef = useLatestRef(syntaxOpen)
@@ -195,10 +195,10 @@ export function ExpressionField({ predicate, onChange, allowPeople = true, allow
   )
 }
 
-/** The close held once for a text that doesn't read (U5). */
+/** The close held once for a text that doesn't read. */
 export const CLOSE_HELD = 'This doesn’t read, so it isn’t saved — close again to drop it'
 
-/** A Completed date inside an `or` / `not` keeps no open task, and completed tasks aren't let in (cr33 F10). */
+/** A Completed date inside an `or` / `not` keeps no open task, and completed tasks aren't let in. */
 export const COMPLETED_HINT_DONE = 'A Completed date inside or / not matches completed tasks only — add “and done” to show them'
 const COMPLETED_HINT = 'A Completed date inside or / not matches completed tasks only; one of its own (… and completed …) lets them in'
 

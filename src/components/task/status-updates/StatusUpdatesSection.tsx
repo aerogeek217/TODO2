@@ -27,7 +27,7 @@ export interface StatusUpdateFields {
 const STATUS_UPDATE_ADD_PLACEHOLDER = 'What’s the latest?'
 
 /**
- * The task layout's **Status updates** (boards BJ, BL — the task editor
+ * The task layout's **Status updates** (the task editor
  * and the review card, in the writing's dock): the label — always shown,
  * the count beside it once there is an entry —, then every entry **oldest
  * first**, like a log, one line each `MM/DD text` (the newest — the last —
@@ -177,7 +177,7 @@ export function StatusUpdatesSection({ entries, onAdd, onEdit, onRemove, classNa
   return (
     <section className={className} aria-labelledby={labelId} data-status-updates="" data-empty={entries.length === 0 || undefined}>
       <div className={styles.headingRow}>
-        {/* Always shown (board BL): without it an empty section read as gone. */}
+        {/* Always shown: without it an empty section read as gone. */}
         <div className={`${labelClassName ?? ''} ${styles.heading}`} id={labelId}>
           Status updates
           {entries.length > 0 && <span className={styles.count} data-status-update-count="">{entries.length}</span>}

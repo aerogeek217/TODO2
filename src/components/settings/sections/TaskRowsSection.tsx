@@ -16,7 +16,7 @@ const DATES_OPTIONS: ReadonlyArray<{ dates: RowDates; label: string }> = [
 /** The sample checkbox beside each priority's name, px. */
 const CUE_RING_SIZE = 16
 
-/** What each priority adds to a task's row, beside its ring on the checkbox (D25 B; each name shows its ring). */
+/** What each priority adds to a task's row, beside its ring on the checkbox (each name shows its ring). */
 function PriorityCuesSetting() {
   const cues = useSettingsStore((s) => s.priorityCues)
   const setCues = useSettingsStore((s) => s.setPriorityCues)

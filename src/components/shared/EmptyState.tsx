@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import styles from './EmptyState.module.css'
 
-/** The empty states' line drawings (D19): the icon family's 1.6 stroke, round, at 48px. */
+/** The empty states' line drawings: the icon family's 1.6 stroke, round, at 48px. */
 type EmptyIllustration = 'list' | 'layout' | 'person'
 
 const ILLUSTRATIONS: Record<EmptyIllustration, ReactElement> = {
@@ -48,7 +48,7 @@ interface EmptyStateProps {
 }
 
 /**
- * An empty widget or layout (D19): a line illustration, a title, a line of
+ * An empty widget or layout: a line illustration, a title, a line of
  * text and one action, centred in the space it fills.
  */
 export function EmptyState({ illustration, title, text, action, children }: EmptyStateProps): ReactElement {

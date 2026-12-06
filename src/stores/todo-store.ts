@@ -803,7 +803,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
         // advance a recurring task, or re-complete with a fresh time).
         redo: guardTasks([id], () => writeCompletion(id, completed, completedAt, step)),
         undo: guardTasks([id], () => writeCompletion(id, todo.isCompleted, todo.completedAt, undoStamps(step))),
-        // Every completion offers its undo (D19: the row may fold out of
+        // Every completion offers its undo (the row may fold out of
         // its list) and the task's status; reopening a task stays quiet.
         showSnackbar: completed,
         ...(completed ? { completed: [id] } : {}),
