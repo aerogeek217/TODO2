@@ -25,6 +25,11 @@ History before 2026-11-19 is in the git log.
 - Task rows: the priority ring on a checkbox is thinner, with a light tint of its color inside. Urgent and Important
   together fade into each other across the box, and Focus is a thin ring just outside the box under its glow.
 
+### Removed
+
+- Task rows: a priority no longer tints its row with a glow from the left edge, and Settings › Appearance › Task rows
+  › Priority cues no longer has the three glow switches. The semibold switches stay as they were.
+
 ## 2026-12-06, second deployment
 
 Data version 91. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

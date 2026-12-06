@@ -77,11 +77,11 @@ The desktop rows are quiet.
 
 ### Priority cues
 
-**A priority adds what Settings › Tasks › Priority cues says beside its ring** (`utils/priority-cues`): a glow from the row's left edge, several blending along the row, and a semibold title.
+**A priority can make the title semibold beside its ring**, as Settings › Appearance › Task rows › Priority cues says (`utils/priority-cues.rowSemibold`): one switch per priority. The row itself is never tinted.
 
-- By default Urgent glows, Important glows and is semibold, and Focus adds nothing.
-- Urgent only by its due date glows less.
-- Completed rows have none.
+- By default only Important is semibold.
+- Urgent only by its due date counts as Urgent.
+- A completed row's title is never semibold.
 
 ### Stale tasks
 

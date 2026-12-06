@@ -79,7 +79,7 @@ What each does to a row or a list is in [lists](lists.md).
 - `tallyMarks`: Today’s tally, the top bar's `TallyMarks`. Stored `false` only while off; absent = on.
 - `showWidgetNames`: Show widget names (Appearance › Theme), read by `WidgetNameLine`. Stored `true` only while on; absent = off.
 - `tabBadges`: its rows are `tabBadgeDue` and `tabBadgeFollowup`, both written in one transaction.
-- `priorityCues`.
+- `priorityCues`: one JSON row, each priority's `semibold` (`{ focus: { semibold }, urgent: …, important: … }`, Appearance › Task rows › Priority cues). A value that isn't exactly that reads as the defaults, Important alone on; a file holding one is refused by the import.
 - `listZoom`: the default list zoom, `auto` / `stacked` / `rows` / `lines` (`utils/list-zoom`). Its row is `rowDensity`. The default `auto` is the absent row and is never stored; a picked `rows` is stored. Its undo step reads `Default list zoom: Lines`.
 - `rowDates`: `relative` / `numeric`, default relative (`utils/row-dates`).
 - `newListSort` and `newListSortDirection` are one entry, both rows in one transaction.
