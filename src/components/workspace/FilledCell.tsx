@@ -232,7 +232,8 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
   // ── The ⋯'s menu, the whole one (outside the mode) ──
   const menuTab = menu ? cell.tabs.find((t) => t.id === menu.tabId) : undefined
   const menuTitle = useTabTitle(menuTab)
-  const widgetContent = useWidgetMenuContent(menuTab, menuTab ? widgetResults[menuTab.id] : undefined)
+  // Only the active tab's widget is mounted: another tab's result is what it showed when last in sight.
+  const widgetContent = useWidgetMenuContent(menuTab, menuTab && menuTab.id === active?.id ? widgetResults[menuTab.id] : undefined)
   // Open larger for the menu's tab: by the face it shows (the active tab's), a tab out of sight by its large face.
   const menuFace = menuTab == null ? 'large' : menuTab.id === active?.id ? cellFace.face : 'large'
   // A Numbers widget of one opens its Number larger.

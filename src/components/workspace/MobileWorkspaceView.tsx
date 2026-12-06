@@ -476,7 +476,8 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
         <ListTabSheet
           tabId={tabSheet.tabId}
           listDefinitionId={tabSheet.listDefinitionId}
-          result={listReport?.tabId === tabSheet.tabId ? listReport.result : undefined}
+          // Only the active tab's widget reports: another tab's last report is stale.
+          result={tabSheet.tabId === active?.id ? listResult : undefined}
           onClose={() => setTabSheet(null)}
         />
       )}

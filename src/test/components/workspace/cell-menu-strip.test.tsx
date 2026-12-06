@@ -775,6 +775,30 @@ describe('a cell’s widget faces (D25 R)', () => {
     expect(screen.getByRole('menu', { name: 'Cell options' })).toBeInTheDocument()
   })
 
+  it('a list tab’s menu offers Copy tasks from its result only while it is the active tab: out of sight, its last result is stale', () => {
+    stubSize(400, 400)
+    const shown = cell('k', [listTab, createTab('notes', 'n')], { activeTabId: listTab.id })
+    open(single(shown))
+    const { rerender } = renderCell(shown)
+    fireEvent.contextMenu(document.querySelector(`[data-ws-tab="${listTab.id}"]`)!)
+    expect(menuItem(screen.getByRole('menu', { name: 'Cell options' }), 'Copy tasks')).not.toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    // Notes shown instead: the list's widget is unmounted, its result left behind.
+    const hidden = cell('k', [listTab, createTab('notes', 'n')], { activeTabId: 'n' })
+    act(() => open(single(hidden)))
+    rerender(
+      <DndContext>
+        <WorkspaceCell cell={placed(hidden)} rowTrackIds={['r1']} collapsed={false} />
+        <WidgetPopupHost />
+      </DndContext>,
+    )
+    expect(document.querySelector('[data-testid="list-filter-row"]')).toBeNull()
+    fireEvent.contextMenu(document.querySelector(`[data-ws-tab="${listTab.id}"]`)!)
+    const menu = screen.getByRole('menu', { name: 'Cell options' })
+    expect(menuItem(menu, 'Edit list…')).not.toBeNull()
+    expect(menuItem(menu, 'Copy tasks')).toBeNull()
+  })
+
   it('a widget without faces (Notes) is large and never opens a popover', () => {
     stubSize(400, 60)
     const k = cell('k', [createTab('notes', 'n')])
