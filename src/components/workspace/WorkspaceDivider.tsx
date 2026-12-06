@@ -247,15 +247,16 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
   // Its pointer's moves and release, wherever they go (listened to from the press).
   const pointer = useDragPointer()
 
-  // Esc mid-drag: the table back as it was when the drag started.
-  useEscapeCancel(dragging, () => {
+  // Esc mid-drag, or a cancelled pointer: the table back as it was when the drag started.
+  const cancelDrag = () => {
     const drag = stopDrag()
     if (!drag) return
     const store = useWorkspaceStore.getState()
     void store.copyTrackSizes(drag.layout, [stretch.axis], { live: true })
     showResizePreview(null, handle)
     void store.endResize()
-  })
+  }
+  useEscapeCancel(dragging, cancelDrag)
 
   // After a key press moved it: keep the focus on it (remounted or moved).
   useLayoutEffect(() => {
@@ -313,6 +314,10 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
 
   const onPointerUp = (e: PointerEvent) => {
     if (dragRef.current?.pointerId !== e.pointerId) return
+    if (e.type === 'pointercancel') {
+      cancelDrag()
+      return
+    }
     if (rafRef.current != null) {
       cancelAnimationFrame(rafRef.current)
       flush()
@@ -322,7 +327,7 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
     const store = useWorkspaceStore.getState()
     // The live frames' sizes saved first (a structural move put them back to the start).
     void store.endResize()
-    if (drag.structural && e.type === 'pointerup') void store.moveEdge(drag.moved, drag.delta, drag.opts)
+    if (drag.structural) void store.moveEdge(drag.moved, drag.delta, drag.opts)
     // In the same event: the move's table replaces the preview's in one render.
     showResizePreview(null, handle)
   }
