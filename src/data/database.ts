@@ -267,7 +267,7 @@ export class Todo2Database extends Dexie {
     // v91: no two layouts share a tab id — a layout duplicated by an older build gets new ones (no store changes).
     this.version(91).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 91))
 
-    // v92: every calendar stores whether it shows plans — one saved before calendars showed them gets plan: true (no store changes).
+    // v92: every calendar stores whether it shows plans — one saved before calendars showed them gets plan: true; the priority cues keep each semibold and drop the row glow (no store changes).
     this.version(92).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 92))
 
     // The next schema step N goes here, after the last:

@@ -117,7 +117,7 @@ function buildSeed(): Seed {
       { key: 'removeConvertedLines', value: 'true' },
       { key: 'tabBadgeDue', value: 'overdue' },
       { key: 'tabBadgeFollowup', value: '7' },
-      { key: 'priorityCues', value: JSON.stringify({ focus: { glow: true, semibold: false }, urgent: { glow: false, semibold: false }, important: { glow: true, semibold: true } }) },
+      { key: 'priorityCues', value: JSON.stringify({ focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }) },
       { key: 'urgentDueWithinDays', value: 'off' },
       { key: 'checkinTaskFilter', value: formatCheckinFilterSetting({ ...emptyPredicate(), expression: CHECKIN_EXPRESSION }) },
       { key: 'newListSort', value: 'deadline' },

@@ -11,11 +11,14 @@ import { layoutRepository } from '../../data/layout-repository'
 import type { LayoutBody, LayoutTab } from '../../models/workspace-layout'
 import { cell, grid } from '../helpers/layout-builders'
 import { resetDb } from '../helpers'
+import { useSettingsStore } from '../../stores/settings-store'
+import { DEFAULT_PRIORITY_CUES, parsePriorityCues } from '../../utils/priority-cues'
 
 /**
  * v92 — every calendar stores whether it shows plans: a calendar saved
  * before calendars showed them (`dateTypes` without `plan`) gets
- * `plan: true`. The transform's own tests, then the pipeline, the export →
+ * `plan: true`; the priority cues keep each semibold and lose their glow.
+ * The transform's own tests, then the pipeline, the export →
  * restore round trip and the browser database.
  */
 
@@ -89,9 +92,48 @@ describe('v92: a calendar stored without plans', () => {
   })
 })
 
+/** The `priorityCues` value as a v91 build wrote it: each priority's glow beside its semibold. */
+const OLD_CUES = JSON.stringify({ focus: { glow: true, semibold: false }, urgent: { glow: false, semibold: true }, important: { glow: true, semibold: true } })
+const NEW_CUES = JSON.stringify({ focus: { semibold: false }, urgent: { semibold: true }, important: { semibold: true } })
+
+describe('v92: the priority cues lose their glow', () => {
+  it('the priorityCues row keeps each semibold and nothing else; the other settings rows are the same objects', () => {
+    const other = { key: 'activeLayoutId', value: '1' }
+    const out = upgradeV92({ settings: [other, { key: 'priorityCues', value: OLD_CUES }] }).settings!
+    expect(out[0]).toBe(other)
+    expect(out[1]).toEqual({ key: 'priorityCues', value: NEW_CUES })
+    expect(parsePriorityCues(out[1]!.value)).toEqual({ focus: { semibold: false }, urgent: { semibold: true }, important: { semibold: true } })
+    expect(validateRow('settings', out[1])).toBe(true)
+  })
+
+  it('cues already without a glow: the same data back', () => {
+    const data: DataSet = { settings: [{ key: 'priorityCues', value: NEW_CUES }] }
+    expect(upgradeV92(data)).toBe(data)
+  })
+
+  it.each([
+    ['not JSON', 'nope'],
+    ['not an object', '42'],
+    ['a priority missing', JSON.stringify({ focus: { glow: true, semibold: false }, urgent: { glow: true, semibold: false } })],
+    ['a semibold that isn’t a boolean', JSON.stringify({ focus: { semibold: 'yes' }, urgent: { semibold: false }, important: { semibold: true } })],
+    ['not a string', 7],
+  ])('a value it can’t read (%s) is left as it is', (_, value) => {
+    const data: DataSet = { settings: [{ key: 'priorityCues', value }] }
+    expect(upgradeV92(data)).toBe(data)
+  })
+
+  it('an unreadable value loads as the default cues', async () => {
+    await resetDb()
+    await db.settings.put({ key: 'priorityCues', value: 'nope' })
+    await useSettingsStore.getState().load()
+    expect(useSettingsStore.getState().priorityCues).toEqual(DEFAULT_PRIORITY_CUES)
+    await resetDb()
+  })
+})
+
 describe('v92: the contract', () => {
   it('pure and idempotent: the input untouched; run again, the same object back', () => {
-    const data: DataSet = { layouts: [layout(1, oldBody()), layout(2, oldBody())] }
+    const data: DataSet = { layouts: [layout(1, oldBody()), layout(2, oldBody())], settings: [{ key: 'priorityCues', value: OLD_CUES }] }
     const before = JSON.parse(JSON.stringify(data)) as DataSet
     const once = upgradeV92(data)
     expect(data).toEqual(before)
@@ -107,6 +149,9 @@ describe('v92: the contract', () => {
     const out = upgradeV92({ todos, settings, layouts: [layout(1, oldBody())] })
     expect(out.todos).toBe(todos)
     expect(out.settings).toBe(settings)
+    // Only the cues to change: the layouts come back as the same array.
+    const layouts = [layout(1, grid([[cell('a', [notes('n')])]]))]
+    expect(upgradeV92({ layouts, settings: [{ key: 'priorityCues', value: OLD_CUES }] }).layouts).toBe(layouts)
   })
 
   it('tolerates a missing table and malformed rows, cells and tabs', () => {
@@ -120,6 +165,8 @@ describe('v92: the contract', () => {
       ],
     }
     expect(upgradeV92(odd)).toBe(odd)
+    const oddSettings: DataSet = { settings: [null as unknown as DataRow, 3 as unknown as DataRow, { key: 'priorityCues' }] }
+    expect(upgradeV92(oddSettings)).toBe(oddSettings)
     // A malformed row among its readable parts: the calendar still gets its plans.
     const mixed: DataSet = { layouts: [{ id: 1, cells: [null, { tabs: ['x', { kind: 'calendar', config: { dateTypes: {} } }] }] }] }
     const out = upgradeV92(mixed).layouts!
@@ -127,12 +174,12 @@ describe('v92: the contract', () => {
   })
 })
 
-/** A v91 file holding a calendar saved before calendars showed plans. */
+/** A v91 file holding a calendar saved before calendars showed plans, and the priority cues with their glows. */
 const v91File = () => ({
   [SCHEMA_VERSION_KEY]: 91,
   todos: [],
   layouts: [layout(1, oldBody())],
-  settings: [],
+  settings: [{ key: 'priorityCues', value: OLD_CUES }],
 })
 
 describe('v92 through the pipeline', () => {
@@ -146,6 +193,13 @@ describe('v92 through the pipeline', () => {
       { due: true, followup: false, plan: true },
       { due: false, followup: true, plan: false },
     ])
+  })
+
+  it('a v91 file’s priority cues import with each semibold kept and no glow', () => {
+    const result = prepareImport(JSON.parse(JSON.stringify(v91File())))
+    if (!result.ok) throw new Error(result.error)
+    expect(result.warnings).toEqual([])
+    expect(result.data.settings.find((s) => s.key === 'priorityCues')?.value).toBe(NEW_CUES)
   })
 
   it('the registry runs it from v87 to the current version', () => {
@@ -165,6 +219,7 @@ describe('v92 export → restore', () => {
     if (!first.ok) throw new Error(first.error)
     await restoreFromImportData(first.data)
     const stored = await db.layouts.toArray()
+    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
 
     const again = prepareImportText(JSON.stringify(await buildExportData()))
     if (!again.ok) throw new Error(again.error)
@@ -174,6 +229,7 @@ describe('v92 export → restore', () => {
     await resetDb()
     await restoreFromImportData(again.data)
     expect(await db.layouts.toArray()).toEqual(stored)
+    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
   })
 })
 
@@ -200,8 +256,8 @@ const STORES: Record<string, { keyPath: string; auto: boolean; indexes: IndexSpe
   todos: { keyPath: 'id', auto: true, indexes: [['dueDate', 'dueDate'], ['isCompleted', 'isCompleted'], ['sortOrder', 'sortOrder'], ['statusId', 'statusId'], ['uid', 'uid', 'unique']] },
 }
 
-/** A raw `todo2` database as a v91 build left it (native version 910), holding `rows` in `layouts`. */
-function createV91Db(rows: DataRow[]): Promise<void> {
+/** A raw `todo2` database as a v91 build left it (native version 910), holding `rows` in `layouts` and `settings` in `settings`. */
+function createV91Db(rows: DataRow[], settings: DataRow[] = []): Promise<void> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('todo2', 910)
     req.onupgradeneeded = () => {
@@ -210,6 +266,7 @@ function createV91Db(rows: DataRow[]): Promise<void> {
         for (const [index, keyPath, unique] of spec.indexes) store.createIndex(index, keyPath, { unique: unique === 'unique' })
       }
       for (const row of rows) req.transaction!.objectStore('layouts').add(row)
+      for (const row of settings) req.transaction!.objectStore('settings').add(row)
     }
     req.onsuccess = () => { req.result.close(); resolve() }
     req.onerror = () => reject(req.error)
@@ -233,5 +290,13 @@ describe('v92 in the browser database', () => {
     expect(tabOf(row as unknown as DataRow, 1, 1)).toEqual({ id: 'off', kind: 'calendar', config: { dateTypes: { due: false, followup: true, plan: false } } })
     expect(row?.createdAt).toEqual(new Date(DATE))
     expect((await layoutRepository.get(1))?.fixes).toEqual([])
+  })
+
+  it('a v91 database opens with the priority cues holding each semibold alone', async () => {
+    db.close()
+    await db.delete()
+    await createV91Db([], [{ key: 'priorityCues', value: OLD_CUES }])
+    await db.open()
+    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
   })
 })

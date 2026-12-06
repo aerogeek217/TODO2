@@ -99,7 +99,9 @@ describe('TaskRowsSection — Priority cues', () => {
       el.querySelector('[data-focus-glow]') !== null,
     ])
     expect(rings).toEqual([['focus', null, true], ['urgent', 'urgent', false], ['important', 'important', false]])
-    expect(screen.getByText("Beside the ring on each task's checkbox. Several glows blend along the row.")).toBeInTheDocument()
+    expect(screen.getByText("A semibold title for each priority switched on, beside the ring on the task's checkbox.")).toBeInTheDocument()
+    // One switch per priority, its semibold; no glow.
+    expect(screen.getAllByRole('switch', { name: /^(Focus|Urgent|Important) / }).map((s) => s.getAttribute('aria-label'))).toEqual(['Focus semibold', 'Urgent semibold', 'Important semibold'])
   })
 })
 

@@ -6,8 +6,8 @@ import { openSettings, seedWorkspace, wsTab, wsRow } from './fixtures/workspace'
  * A list tab's badge in a real browser: an inactive tab counts too, its
  * capsule takes room from the title, the top bar's filters and Settings'
  * ranges change it, Edit list turns it off, and tabs folded into `+N` carry
- * theirs. A priority's row cues: the glow (one colour, a blend), hover
- * painting over it, the semibold title, and Settings' switches.
+ * theirs. A priority's row cues: the semibold title, no fill on the row,
+ * and Settings' switches.
  */
 
 const badge = (tab: Locator) => tab.locator('[data-tab-badge]')
@@ -129,7 +129,7 @@ const CUE_SEED = {
   layouts: [{ name: 'Main', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 't1', kind: 'lens' as const, listDefIdx: 0 }] })] }] }],
 }
 
-/** The row itself, inside the fixture's wrapper: it holds the glow. */
+/** The row itself, inside the fixture's wrapper. */
 const rowOf = (page: Page, title: string) => taskRowByTitle(page, title).locator('[data-todo-id]').first()
 const backgroundImage = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundImage)
 const titleWeight = (page: Page, title: string) => page.locator(`[data-task-title="${title}"]`).evaluate((el) => getComputedStyle(el).fontWeight)
@@ -137,40 +137,33 @@ const titleWeight = (page: Page, title: string) => page.locator(`[data-task-titl
 test.describe('priority row cues', () => {
   test.use({ viewport: { width: 1200, height: 800 } })
 
-  test('the default cues: Focus nothing, Urgent a glow, Important a glow and semibold, both a blend; the ring stays', async ({ page }) => {
+  test('the default cues: Important and both semibold, the others regular; no row is painted; the ring stays', async ({ page }) => {
     await seedWorkspace(page, CUE_SEED)
     await expect(taskRowByTitle(page, 'Plain')).toBeVisible()
-    expect(await backgroundImage(rowOf(page, 'Plain'))).toBe('none')
-    expect(await backgroundImage(rowOf(page, 'In focus'))).toBe('none')
-    expect(await backgroundImage(rowOf(page, 'Urgent one'))).toContain('radial-gradient')
-    expect(await backgroundImage(rowOf(page, 'Important one'))).toContain('radial-gradient')
-    expect(await backgroundImage(rowOf(page, 'Both'))).toContain('linear-gradient')
+    for (const title of ['Plain', 'In focus', 'Urgent one', 'Important one', 'Both']) {
+      expect(await backgroundImage(rowOf(page, title))).toBe('none')
+    }
     expect(await titleWeight(page, 'Important one')).toBe('600')
     expect(await titleWeight(page, 'Urgent one')).not.toBe('600')
+    expect(await titleWeight(page, 'In focus')).not.toBe('600')
     expect(await titleWeight(page, 'Both')).toBe('600')
     await expect(taskRowByTitle(page, 'Both').locator('[data-priority-ring="split"]')).toBeVisible()
-  })
-
-  test('hover paints over the glow', async ({ page }) => {
-    await seedWorkspace(page, CUE_SEED)
-    const row = rowOf(page, 'Urgent one')
-    await expect(row).toBeVisible()
-    await row.hover()
-    await expect.poll(() => backgroundImage(row)).toBe('none')
   })
 
   test('Settings’ switches change the rows and last across a reload', async ({ page }) => {
     await seedWorkspace(page, CUE_SEED)
     // Priority cues are how a row looks: Settings › Appearance › Task rows (the Settings regroup).
     const settings = await openSettings(page, 'Task rows')
-    await settings.getByRole('switch', { name: 'Focus glow' }).click()
+    // One switch per priority: its semibold.
+    await expect(settings.getByRole('switch', { name: /^(Focus|Urgent|Important) / })).toHaveCount(3)
+    await settings.getByRole('switch', { name: 'Focus semibold' }).click()
     await settings.getByRole('switch', { name: 'Important semibold' }).click()
-    await expect.poll(() => backgroundImage(rowOf(page, 'In focus'))).toContain('radial-gradient')
+    await expect.poll(() => titleWeight(page, 'In focus')).toBe('600')
     await expect.poll(() => titleWeight(page, 'Important one')).not.toBe('600')
 
     await page.reload()
     await expect(taskRowByTitle(page, 'In focus')).toBeVisible()
-    expect(await backgroundImage(rowOf(page, 'In focus'))).toContain('radial-gradient')
+    expect(await titleWeight(page, 'In focus')).toBe('600')
     expect(await titleWeight(page, 'Important one')).not.toBe('600')
   })
 })

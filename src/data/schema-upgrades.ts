@@ -88,7 +88,7 @@ export const SCHEMA_UPGRADES: ReadonlyMap<number, SchemaUpgrade> = new Map<numbe
   [90, upgradeV90],
   // No two layouts share a tab id: a layout duplicated by an older build gets new ids for the ones an earlier layout holds.
   [91, upgradeV91],
-  // Every calendar stores whether it shows plans: one saved before calendars showed them gets `plan: true`.
+  // Every calendar stores whether it shows plans: one saved before calendars showed them gets `plan: true`. The `priorityCues` setting keeps each priority's `semibold` and drops its `glow`.
   [92, upgradeV92],
 ])
 

@@ -549,14 +549,14 @@
   color: var(--color-text-primary);
 }
 
-/* Priority cues: a priority per row, a switch per cue. */
+/* Priority cues: a priority per row, its semibold switch. */
 .cueGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(2, 72px);
+  grid-template-columns: minmax(0, 1fr) 72px;
   align-items: center;
   justify-items: center;
   gap: 8px 0;
-  max-width: 320px;
+  max-width: 248px;
 }
 
 .cueHead {

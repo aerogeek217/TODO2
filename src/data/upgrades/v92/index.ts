@@ -1,22 +1,28 @@
 import type { DataRow, DataSet } from '../../schema-upgrades'
 
 /**
- * v92 — every calendar stores whether it shows plans. A calendar saved
- * before calendars showed plans has `config.dateTypes` without `plan`; it
- * showed them, so this step writes `plan: true` into it. The layout check
- * then wants `plan` like `due` and `followup`.
+ * v92 does two things.
  *
- * Only a calendar tab (`kind: 'calendar'`) whose `config.dateTypes` is an
- * object without a `plan` key changes. One whose `plan` is there, of any
- * value, and one without readable date types are the layout repair's.
- * Nothing outside a layout row holds a calendar, so no other table is
- * touched.
+ * Every calendar stores whether it shows plans. A calendar saved before
+ * calendars showed plans has `config.dateTypes` without `plan`; it showed
+ * them, so this step writes `plan: true` into it. The layout check then
+ * wants `plan` like `due` and `followup`. Only a calendar tab
+ * (`kind: 'calendar'`) whose `config.dateTypes` is an object without a
+ * `plan` key changes. One whose `plan` is there, of any value, and one
+ * without readable date types are the layout repair's.
+ *
+ * The priority cues hold no glow. The `priorityCues` setting stored each
+ * priority's glow beside its semibold switch; a task row has no glow now,
+ * so the row is rewritten to each priority's `semibold` alone, as the
+ * settings write it. A value that isn't JSON giving each of Focus, Urgent
+ * and Important a boolean `semibold` is left as it is: the settings load
+ * reads an unreadable value as the defaults.
  *
  * Follows the transform contract (`schema-upgrades`): pure, idempotent
- * (data where every calendar has `plan` comes back as the same object, an
- * unchanged row, cell or tab as the same one), tolerant of a missing table
- * and of malformed rows, cells and tabs (skipped); dates are carried as
- * they are.
+ * (data where every calendar has `plan` and the cues hold only `semibold`
+ * comes back as the same object, an unchanged table, row, cell or tab as
+ * the same one), tolerant of a missing table and of malformed rows, cells,
+ * tabs and settings (skipped); dates are carried as they are.
  */
 
 type Obj = Record<string, unknown>
@@ -47,11 +53,48 @@ function layoutOf(row: unknown): unknown {
   return next.every((cell, i) => cell === cells[i]) ? row : { ...row, cells: next }
 }
 
+/** The priorities as v92 found them, in the order the settings write them. */
+const CUE_KEYS = ['focus', 'urgent', 'important'] as const
+
+/** The `priorityCues` value as each priority's `semibold` alone; `undefined` when it can't be read as that. */
+function cuesWithoutGlow(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  let raw: unknown
+  try {
+    raw = JSON.parse(value)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(raw)) return undefined
+  const out: Record<string, { semibold: boolean }> = {}
+  for (const key of CUE_KEYS) {
+    const cue = raw[key]
+    if (!isRecord(cue) || typeof cue.semibold !== 'boolean') return undefined
+    out[key] = { semibold: cue.semibold }
+  }
+  return JSON.stringify(out)
+}
+
+/** `row` with the glows dropped when it is the `priorityCues` setting (the same object when nothing changes). */
+function settingOf(row: unknown): unknown {
+  if (!isRecord(row) || row.key !== 'priorityCues') return row
+  const next = cuesWithoutGlow(row.value)
+  return next === undefined || next === row.value ? row : { ...row, value: next }
+}
+
+/** `rows` with `of` applied to each (the same array when none changes; a table that isn't a list as it is). */
+function tableOf(rows: DataRow[] | undefined, of: (row: unknown) => unknown): DataRow[] | undefined {
+  if (!Array.isArray(rows)) return rows
+  const next = (rows as unknown[]).map(of)
+  return next.every((row, i) => row === rows[i]) ? rows : (next as DataRow[])
+}
+
 export function upgradeV92(data: DataSet): DataSet {
-  const layouts = data.layouts
-  if (!Array.isArray(layouts)) return data
-  const rows = layouts as unknown[]
-  const next = rows.map(layoutOf)
-  if (next.every((row, i) => row === rows[i])) return data
-  return { ...data, layouts: next as DataRow[] }
+  const layouts = tableOf(data.layouts, layoutOf)
+  const settings = tableOf(data.settings, settingOf)
+  if (layouts === data.layouts && settings === data.settings) return data
+  const out: DataSet = { ...data }
+  if (layouts && layouts !== data.layouts) out.layouts = layouts
+  if (settings && settings !== data.settings) out.settings = settings
+  return out
 }

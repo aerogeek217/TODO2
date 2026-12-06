@@ -54,7 +54,7 @@ const CASES: Record<string, Case> = {
   staleAfterDays: { value: { staleAfterDays: 45 }, undo: 'Tasks go stale after 45 days', failure: 'Couldn’t save when tasks go stale.' },
   oftenDelayedAfter: { value: { oftenDelayedAfter: 5 }, undo: 'Tasks are often delayed after 5 delays', failure: 'Couldn’t save when tasks are often delayed.' },
   tabBadges: { value: { tabBadges: { due: 7, followup: 'off' } }, undo: 'Changed the tab badges', failure: 'Couldn’t save the tab badges.' },
-  priorityCues: { value: { priorityCues: { ...DEFAULT_PRIORITY_CUES, focus: { glow: true, semibold: false } } }, undo: 'Changed the priority cues', failure: 'Couldn’t save the priority cues.' },
+  priorityCues: { value: { priorityCues: { ...DEFAULT_PRIORITY_CUES, focus: { semibold: true } } }, undo: 'Changed the priority cues', failure: 'Couldn’t save the priority cues.' },
   listZoom: { value: { listZoom: 'lines' }, undo: 'Default list zoom: Lines', failure: 'Couldn’t save the default list zoom.' },
   rowDates: { value: { rowDates: 'numeric' }, undo: 'MM/DD dates on rows', failure: 'Couldn’t save how rows show dates.' },
   ambience: { value: { ambience: { ...DEFAULT_AMBIENCE, sky: 'vivid' } }, undo: 'Ambience: Vivid, with seasons', failure: 'Couldn’t save the ambience settings.' },

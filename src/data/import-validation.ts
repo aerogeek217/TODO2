@@ -483,7 +483,7 @@ function checkSetting(v: unknown): CheckResult {
     return range !== undefined && range !== 'off' || v.value === 'off' ? true : 'value (a tab badge range must be off, overdue or a day count 0–365)'
   }
   if (v.key === SETTING_KEYS.priorityCues) {
-    return parsePriorityCues(v.value) !== undefined ? true : 'value (priorityCues must give each priority its glow and semibold)'
+    return parsePriorityCues(v.value) !== undefined ? true : 'value (priorityCues must give each priority its semibold, and nothing else)'
   }
   if (v.key === SETTING_KEYS.staleAfterDays) {
     return parseStaleAfterDays(v.value as string) !== undefined

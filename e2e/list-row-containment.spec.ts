@@ -11,9 +11,9 @@ import { box } from './fixtures/geometry'
  *   (`contain-intrinsic-block-size`) is its drawn height at each zoom, so the
  *   list's scroll height is the same as with every row drawn;
  * - on screen, a row draws exactly as it does without the containment —
- *   the priority glow from the row's left edge, the focus ring (a layered
- *   box-shadow 4px outside the focused part), the Focus glow round the
- *   Lines box — and takes presses at the same places;
+ *   the priority rings, the focus ring (a layered box-shadow 4px outside
+ *   the focused part), the Focus glow round the Lines box — and takes
+ *   presses at the same places;
  * - a row dragged while the list auto-scrolls lands among rows that were
  *   off screen when the drag began;
  * - the keyboard cursor moving onto an off-screen row scrolls it in and
@@ -116,7 +116,7 @@ test('rows off screen skip their rendering, and a row’s fallback height is its
 interface RowSnapshot {
   rects: Array<{ key: string | null; x: number; y: number; w: number; h: number }>
   hits: string[]
-  /** The pixels of `list`'s visible part: paint containment clips what is drawn outside a row's box (its priority glow, a focus ring), which neither geometry nor hit-testing sees. */
+  /** The pixels of `list`'s visible part: paint containment clips what is drawn outside a row's box (a focus ring, the Focus glow), which neither geometry nor hit-testing sees. */
   png: Buffer
 }
 
@@ -175,7 +175,7 @@ async function expectSameWithoutContainment(page: Page, list: Locator, what: str
 test('on screen a row draws and takes presses as it does without the containment', async ({ page }) => {
   await seedZooms(page)
 
-  // At rest: the priority glows from the rows' left edges, the rings, the Focus glows.
+  // At rest: the rings, the Focus glows.
   for (const zoom of ZOOMS) await expectSameWithoutContainment(page, await showZoom(page, zoom), `${zoom} at rest`)
 
   // Rows: the focus ring round a row's checkbox — a row at the list's top, its ring at the row's edges.
