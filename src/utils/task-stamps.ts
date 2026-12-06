@@ -48,9 +48,17 @@ export function stampAfter(stamp: Stamp, todoId: number, current: Date): Date {
   return change && sameTime(change.before, current) ? change.after : current
 }
 
+/** The stamps an undo writes (`undoStamps`): a write stamped with them is an undo's (`isUndoStamp`). */
+class UndoStamps extends Map<number, StampChange> {}
+
 /** What an undo of the step that made `step` writes: each task back from `after` to `before`. */
 export function undoStamps(step: StampChanges): Map<number, StampChange> {
-  const inverted = new Map<number, StampChange>()
+  const inverted = new UndoStamps()
   for (const [id, { before, after }] of step) inverted.set(id, { before: after, after: before })
   return inverted
+}
+
+/** Whether `stamp` is an undo's (made by `undoStamps`): the repository marks the events of such a write (`TodoEvent.undo`). */
+export function isUndoStamp(stamp: Stamp): boolean {
+  return stamp instanceof UndoStamps
 }

@@ -186,6 +186,8 @@ function buildSeed(): Seed {
       { id: 10, todoId: 1, type: 'reopened', fromValue: null, toValue: null, timestamp: '2026-09-12T10:00:00.000Z' },
       // The planned day (week load P1).
       { id: 11, todoId: 1, type: 'planned', fromValue: null, toValue: '2026-09-14T00:00:00.000Z', timestamp: '2026-09-12T10:05:00.000Z' },
+      // An Undo's event: the plan taken back.
+      { id: 12, todoId: 1, type: 'planned', fromValue: '2026-09-14T00:00:00.000Z', toValue: null, timestamp: '2026-09-12T10:06:00.000Z', undo: true },
     ],
     statusUpdates: [
       { id: 1, todoId: 1, date: at('2026-09-10T00:00:00.000Z'), text: 'Asked Finance for the numbers', createdAt: at('2026-09-10T15:00:00.000Z') },

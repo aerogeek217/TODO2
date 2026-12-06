@@ -23,6 +23,9 @@ function ev(todoId: number, type: TodoEventType, at: Date, fromValue: string | n
   return { id: ++seq, todoId, type, fromValue, toValue, timestamp: iso(at) }
 }
 
+/** `e` as an Undo's write logs it. */
+const undone = (e: TodoEvent): TodoEvent => ({ ...e, undo: true })
+
 function task(overrides: Partial<PersistedTodoItem> & { id: number }): PersistedTodoItem {
   return makeTodo({ createdAt: OLD, modifiedAt: OLD, ...overrides })
 }
@@ -209,6 +212,57 @@ describe('what became of it', () => {
       expect(on(load, nov(16), 'followup'), undoAt.toString()).toEqual(counts({ late: 1 }))
       expect(everything(load)).toBe(1)
     }
+  })
+
+  it('a planned day set and undone never landed; taken off by hand it was removed', () => {
+    // Dragged to Monday on Monday, and off again a minute later.
+    const t = task({ id: 1 })
+    const set = ev(1, 'planned', nov(16, 9), null, iso(nov(16)))
+    const off = ev(1, 'planned', new Date(2026, 10, 16, 9, 1), iso(nov(16)), null)
+    expect(everything(run([t], { events: [set, undone(off)] }))).toBe(0)
+    const byHand = run([t], { events: [set, off] })
+    expect(on(byHand, nov(16), 'planned')).toEqual(counts({ removed: 1 }))
+  })
+
+  it('a due date moved and undone stayed where it was; moved back by hand it slipped', () => {
+    // Friday's task pulled to Monday on Monday, and put back: undone, it only ever landed on Friday.
+    const t = task({ id: 1, dueDate: nov(20) })
+    const pulled = ev(1, 'deadline', nov(16, 9), iso(nov(20)), iso(nov(16)))
+    const back = ev(1, 'deadline', nov(16, 10), iso(nov(16)), iso(nov(20)))
+    const load = run([t], { events: [pulled, undone(back)] })
+    expect(on(load, nov(16), 'due')).toEqual(NONE)
+    expect(on(load, nov(20), 'due')).toEqual(counts({ late: 1 }))
+    expect(everything(load)).toBe(1)
+    expect(on(run([t], { events: [pulled, back] }), nov(16), 'due')).toEqual(counts({ moved: 1 }))
+  })
+
+  it('a redo stands as the change made then: undone again, it never landed', () => {
+    const t = task({ id: 1, doDate: nov(16) })
+    const set = ev(1, 'planned', nov(16, 9), null, iso(nov(16)))
+    const off = undone(ev(1, 'planned', nov(16, 10), iso(nov(16)), null))
+    const again = ev(1, 'planned', nov(16, 11), null, iso(nov(16)))
+    // Redone: on Monday from 11:00, still there at its end.
+    expect(on(run([t], { events: [set, off, again] }), nov(16), 'planned')).toEqual(counts({ late: 1 }))
+    const offAgain = undone(ev(1, 'planned', nov(16, 12), iso(nov(16)), null))
+    expect(everything(run([task({ id: 1 })], { events: [set, off, again, offAgain] }))).toBe(0)
+  })
+
+  it('a completion undone is not done: the date stayed on its day, late', () => {
+    const t = task({ id: 1, dueDate: nov(16) })
+    const events = [ev(1, 'completed', nov(16, 10)), undone(ev(1, 'reopened', new Date(2026, 10, 16, 10, 1)))]
+    expect(on(run([t], { events }), nov(16), 'due')).toEqual(counts({ late: 1 }))
+  })
+
+  it('an undo that is not the reverse of the field’s last change is an ordinary change', () => {
+    // Planned for Monday, moved to Tuesday by something else, then an older step undone: Monday's plan cleared from Tuesday.
+    const t = task({ id: 1 })
+    const events = [
+      ev(1, 'planned', nov(16, 9), null, iso(nov(16))),
+      ev(1, 'planned', nov(16, 10), iso(nov(16)), iso(nov(17))),
+      undone(ev(1, 'planned', nov(16, 11), iso(nov(17)), null)),
+    ]
+    // Not the reverse of Monday → Tuesday: nothing is left out, so Monday's landing was moved.
+    expect(on(run([t], { events }), nov(16), 'planned')).toEqual(counts({ moved: 1 }))
   })
 
   it('a repeating task’s completion (its due date advanced, its plan cleared) counts as done; a hand move is moved', () => {

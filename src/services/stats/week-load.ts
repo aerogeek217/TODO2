@@ -4,7 +4,7 @@ import { startOfDay } from '../../utils/date'
 import { daysUntil, type WeekStart } from '../../utils/effective-date'
 import { computeNextDueDate } from '../../utils/recurrence'
 import { WEEK_LOAD_PAST_WEEKS } from '../../utils/trend-window'
-import { completionsNotReopened, eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type TaskFields } from './task-history'
+import { completionsNotReopened, eventsByTask, taskFieldReplayAt, withoutUndone, type DatedEvent, type TaskEvents, type TaskFields } from './task-history'
 
 /**
  * The week load: how the dates that put tasks on each day — due, follow-up,
@@ -42,6 +42,10 @@ import { completionsNotReopened, eventsByTask, taskFieldReplayAt, type DatedEven
  * **The usual week.** The median number of completions per week over the
  * `WEEK_LOAD_PAST_WEEKS` full weeks before this one, and each weekday's
  * share of those weeks' completions; a completion later reopened is none.
+ *
+ * **Undo.** A change an Undo took back is left out with its undo
+ * (`task-history.withoutUndone`): a date set and undone never landed, a
+ * completion undone is none.
  */
 
 /** The kinds of date, in the order a day's boxes stack. */
@@ -389,7 +393,7 @@ const NO_ASSIGNMENTS = { personIds: [], tagIds: [] }
  * Every day gone by, and today, that `task` landed on (see the module
  * comment), oldest first, with its replayed history. `events` are the
  * task's, from `eventsByTask` with `WEEK_LOAD_EVENT_TYPES` and the frame's
- * origin.
+ * origin; what an Undo took back is left out of them (`withoutUndone`).
  */
 export function taskLandings(
   task: PersistedTodoItem,
@@ -398,7 +402,8 @@ export function taskLandings(
   frame: LandingFrame,
 ): { landings: Landing[]; timeline: TaskTimeline } {
   const { origin, dayStarts, todayIndex } = frame
-  const t = timelineOf(task, events?.all ?? [], statusUpdates, taskFieldReplayAt(task, events, NO_ASSIGNMENTS), origin)
+  const standing = events && withoutUndone(events)
+  const t = timelineOf(task, standing?.all ?? [], statusUpdates, taskFieldReplayAt(task, standing, NO_ASSIGNMENTS), origin)
   const landings: Landing[] = []
   for (let d = 0; d <= todayIndex && d < frame.dayCount; d++) {
     const dayStart = dayStarts[d] ?? 0

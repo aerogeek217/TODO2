@@ -57,6 +57,8 @@ export interface DatedEvent {
   /** The event's values as stored (`models/todo-event` has their encodings). */
   fromValue: string | number | null
   toValue: string | number | null
+  /** An Undo wrote it (`TodoEvent.undo`). */
+  undo?: true
 }
 
 /** One task's events, oldest first: all of them, its state events, its `deadline` events. */
@@ -97,6 +99,7 @@ export function eventsByTask(
       type: e.type, day: daysUntil(at, origin) ?? 0, time, id: e.id ?? 0,
       from: e.type === 'deadline' ? dateOf(e.fromValue) : null,
       fromValue: e.fromValue ?? null, toValue: e.toValue ?? null,
+      ...(e.undo ? { undo: true as const } : {}),
     })
     lists.set(e.todoId, list)
   }
@@ -120,6 +123,43 @@ export function completionsNotReopened(events: readonly DatedEvent[]): DatedEven
     else if (e.type === 'reopened') kept.pop()
   }
   return kept
+}
+
+/** Whether `undo` is the exact reverse of `change`: a completion and a reopening, or the same two values the other way. */
+function reverses(undo: DatedEvent, change: DatedEvent): boolean {
+  if (STATE_TYPES.has(undo.type)) return undo.type !== change.type
+  return undo.fromValue === change.toValue && undo.toValue === change.fromValue
+}
+
+/**
+ * One task's `events` without the changes an Undo took back. An event an
+ * Undo wrote (`undo`) takes back the latest event of its field still
+ * standing — the completion state for `completed` / `reopened`, else its own
+ * type — when it is that one's exact reverse, and the two are left out
+ * together: a replay over the rest reads as though neither happened. Any
+ * other marked event stays, an ordinary change (something else changed the
+ * field in between). A redo is unmarked, so it stands as the change made
+ * then. `created` and the assignment events are never paired. The same
+ * object when nothing is left out.
+ */
+export function withoutUndone(events: TaskEvents): TaskEvents {
+  if (!events.all.some((e) => e.undo)) return events
+  const standing = new Map<string, DatedEvent[]>()
+  const left = new Set<DatedEvent>()
+  for (const e of events.all) {
+    if (e.type === 'created' || e.type === 'person' || e.type === 'tag') continue
+    const field = STATE_TYPES.has(e.type) ? 'state' : e.type
+    const stack = standing.get(field) ?? []
+    standing.set(field, stack)
+    const last = stack.at(-1)
+    if (e.undo && last && reverses(e, last)) {
+      stack.pop()
+      left.add(last).add(e)
+    } else stack.push(e)
+  }
+  if (left.size === 0) return events
+  const kept = (e: DatedEvent) => !left.has(e)
+  return { all: events.all.filter(kept), states: events.states.filter(kept), deadlines: events.deadlines.filter(kept) }
 }
 
 /** A task at a day's end. */

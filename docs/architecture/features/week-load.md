@@ -45,6 +45,15 @@ The **slipped share** (`slipPct`) is `slipped / (done + slipped)` over the week 
 - `usual.weekdayShares` are those weeks' completions by weekday, from `weekStartsOn`. They are even when there were none.
 - This week is never part of it.
 
+### Undo
+
+- A change an Undo took back is left out with its undo, so the replay reads as though neither happened (`task-history.withoutUndone`). A day planned and undone never landed; a due date moved and undone stayed where it was; a completion undone is none.
+- An Undo's write marks its events (`TodoEvent.undo`, [Task writes](tasks.md#the-modifiedat-stamp)). A marked event takes back the latest event of its field still standing when it is that one's exact reverse: the same two values the other way, or a completion and a reopening.
+- Any other marked event stays, as an ordinary change: something else changed the field in between.
+- A redo is an ordinary event: the change made then.
+- A date changed back by hand is no undo: it moved or was removed. Follow-ups keep their own rule, [above](#what-became-of-it), which also reads an edit back by hand.
+- History written before the mark existed carries none, so an undo from then still counts as it did.
+
 ### Before the logs reach back
 
 - A day before `planLogSince`'s day places tasks without their planned day. The note says `Planned days are recorded from Nov 25`.

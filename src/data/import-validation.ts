@@ -332,6 +332,7 @@ function checkTodoEvent(v: unknown): CheckResult {
     ['toValue', isOptScalarValue(v.toValue)],
     ['value', !assignment || isAssignmentEventValues(v)],
     ['timestamp', typeof v.timestamp === 'string' && !isNaN(Date.parse(v.timestamp))],
+    ['undo', v.undo === undefined || typeof v.undo === 'boolean'],
   ])
 }
 
@@ -747,6 +748,7 @@ function pickTodoEvent(v: Raw): AllFields<TodoEvent> {
     fromValue: (v.fromValue ?? null) as string | number | null,
     toValue: (v.toValue ?? null) as string | number | null,
     timestamp: v.timestamp as string,
+    undo: v.undo === true ? true : undefined,
   } satisfies AllFields<TodoEvent>
 }
 

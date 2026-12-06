@@ -273,6 +273,7 @@ export async function appendImportTasks(
         fromValue: isStatus ? remapStatusValue(e.fromValue) : e.fromValue,
         toValue: isStatus ? remapStatusValue(e.toValue) : e.toValue,
         timestamp: e.timestamp,
+        ...(e.undo ? { undo: true as const } : {}),
       })
     }
     if (events.length > 0) await db.todoEvents.bulkAdd(events)

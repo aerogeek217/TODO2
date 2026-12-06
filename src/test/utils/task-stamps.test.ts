@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { KEEP_STAMPS, stampAfter, undoStamps, type StampChanges } from '../../utils/task-stamps'
+import { KEEP_STAMPS, isUndoStamp, stampAfter, undoStamps, type StampChanges } from '../../utils/task-stamps'
 
 const d = (n: number) => new Date(2026, 10, n)
 
@@ -47,5 +47,14 @@ describe('undoStamps', () => {
     const back = undoStamps(new Map([[1, { before: d(1), after: d(5) }]]))
     expect([...back]).toEqual([[1, { before: d(5), after: d(1) }]])
     expect(stampAfter(back, 1, d(5))).toEqual(d(1))
+  })
+
+  it('says it is an undo’s; a step, a new write and the no-stamp write are not', () => {
+    const step: StampChanges = new Map([[1, { before: d(1), after: d(5) }]])
+    expect(isUndoStamp(undoStamps(step))).toBe(true)
+    expect(isUndoStamp(undoStamps(KEEP_STAMPS))).toBe(true)
+    expect(isUndoStamp(step)).toBe(false)
+    expect(isUndoStamp(d(5))).toBe(false)
+    expect(isUndoStamp(KEEP_STAMPS)).toBe(false)
   })
 })

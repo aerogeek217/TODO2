@@ -33,6 +33,11 @@
  *     at the create timestamp.
  *   - `created` / `completed` / `reopened` — both null (the event type
  *     carries the meaning).
+ *
+ * `undo`: set on the events an Undo's write logs for a task's fields (a redo
+ * logs ordinary ones; the assignment events carry none). Such an event takes
+ * back the change it reverses, so a reader may leave the two out together
+ * (the week load does: `services/stats/week-load`).
  */
 export type TodoEventType =
   | 'created'
@@ -62,6 +67,8 @@ export interface TodoEvent {
   toValue: string | number | null
   /** ISO timestamp. */
   timestamp: string
+  /** An Undo wrote it (see the module comment); absent otherwise. */
+  undo?: true
 }
 
 /** A task's stored priority flags, as a `marker` event logs them. */
