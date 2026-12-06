@@ -31,6 +31,7 @@ const CASES: Record<string, Case> = {
   },
   themeMode: { value: { themeMode: 'light' }, undo: null, failure: 'Couldn’t save the theme.' },
   defaultStatusId: { value: { defaultStatusId: 4 }, undo: 'Changed the default status', failure: 'Couldn’t save the default status.' },
+  completionStatus: { value: { completionStatus: 4 }, undo: 'Changed the status on completion', failure: 'Couldn’t save the status on completion.' },
   completedRetentionDays: { value: { completedRetentionDays: 30 }, undo: 'Offer to delete completed tasks after 30 days', failure: 'Couldn’t save when to offer to delete completed tasks.' },
   weekStartsOn: { value: { weekStartsOn: 0 }, undo: 'Weeks start on Sunday', failure: 'Couldn’t save the first day of the week.' },
   followupDefaultInterval: { value: { followupDefaultInterval: { count: 2, unit: 'w' } }, undo: 'Follow-up interval 2 weeks', failure: 'Couldn’t save the follow-up interval.' },

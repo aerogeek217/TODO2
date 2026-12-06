@@ -423,6 +423,13 @@ function checkSetting(v: unknown): CheckResult {
     const n = Number(v.value)
     return Number.isFinite(n) ? true : `value (${v.key} must be numeric)`
   }
+  if (v.key === SETTING_KEYS.completionStatus) {
+    const value = v.value as string
+    const n = Number(value)
+    return value === '' || value === 'none' || (Number.isInteger(n) && n > 0)
+      ? true
+      : 'value (completionStatus must be none or a status id)'
+  }
   if (v.key === SETTING_KEYS.completedRetentionDays) {
     const n = Number(v.value)
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? true : 'value (retention days out of range)'

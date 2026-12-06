@@ -422,6 +422,17 @@ describe('validateImportData', () => {
     expect(result.warnings).toEqual(['Ignored 1 unrecognized setting: quickStatusId'])
   })
 
+  it('keeps a completionStatus row of none, a status id or empty; refuses any other value', () => {
+    for (const value of ['none', '7', '']) {
+      const result = validateImportData(validData({ settings: [{ key: 'completionStatus', value }] }))
+      if (!result.ok) throw new Error(result.error)
+      expect(result.data.settings).toEqual([{ key: 'completionStatus', value }])
+    }
+    for (const value of ['keep', '-1', '2.5']) {
+      expect(validateImportData(validData({ settings: [{ key: 'completionStatus', value }] })).ok).toBe(false)
+    }
+  })
+
   // Tags have no cap: a maxTags row (a setting of older builds) is an unknown key now.
   it('drops a maxTags row in a current file as an unrecognized setting', () => {
     const result = validateImportData(validData({

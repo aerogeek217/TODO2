@@ -2,7 +2,7 @@
  * The links from the stores of a task's entries (status updates, subtasks,
  * people and tags) to the task store, which imports them — so they can't
  * import it back. The task store subscribes / registers here once, at
- * module load.
+ * module load — and the status store registers the one link the other way.
  */
 
 import type { StampChanges } from '../utils/task-stamps'
@@ -52,4 +52,19 @@ export function registerTaskOpen(handler: (todoId: number) => boolean): void {
 /** Whether the task `todoId` is loaded and open (false before the task store registers). */
 export function isTaskOpen(todoId: number): boolean {
   return taskOpenHandler ? taskOpenHandler(todoId) : false
+}
+
+let statusExistsHandler: ((statusId: number) => boolean) | null = null
+
+/** Registers how to tell whether a status exists (the status store's rows; that store imports the task store). */
+export function registerStatusExists(handler: (statusId: number) => boolean): void {
+  statusExistsHandler = handler
+}
+
+/**
+ * Whether the status `statusId` exists, for the task store's Status on
+ * completion — true before the status store registers (nothing to tell by).
+ */
+export function statusExists(statusId: number): boolean {
+  return statusExistsHandler ? statusExistsHandler(statusId) : true
 }

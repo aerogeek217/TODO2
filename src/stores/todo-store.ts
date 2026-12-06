@@ -5,13 +5,13 @@ import { undoable } from './undoable'
 import { useUndoStore } from './undo-store'
 import { advanceRecurring } from '../utils/recurrence'
 import { loadFresh, mutate, optimistic, captureAssignments, bulkUpdateField, bulkUpdateTasks, makeEnsureLoaded, trackWrite, type CapturedAssignments } from './store-helpers'
-import { autoNextFollowup } from './settings-store'
+import { autoNextFollowup, useSettingsStore } from './settings-store'
 import { captureDependents, forgetDependents, restoreDependents, type TaskDependents } from './task-dependents'
 import { useStatusUpdateStore } from './status-update-store'
 import { statusUpdateRepository } from '../data/status-update-repository'
 import { useSubtaskStore } from './subtask-store'
 import { subtaskRepository } from '../data/subtask-repository'
-import { onTasksStamped, registerCompleteTask, registerTaskOpen } from './task-hooks'
+import { onTasksStamped, registerCompleteTask, registerTaskOpen, statusExists } from './task-hooks'
 import { compareSubtasks } from '../utils/subtasks'
 import { takeSafetySnapshot } from './safety-snapshot'
 import { guardTasks } from './task-undo-guard'
@@ -103,6 +103,22 @@ function asOneStep<T>(description: string, fn: () => Promise<T>, completes = fal
   const undo = useUndoStore.getState()
   if (undo.groupToken != null || undo.isPerformingUndoRedo) return fn()
   return undo.runGroup(description, fn, completes)
+}
+
+/** A status written with a completion (`statusId: undefined` clears it). */
+type StatusWrite = Pick<PersistedTodoItem, 'statusId'>
+
+/**
+ * The status Settings' Status on completion gives `todo` as it is completed,
+ * or `null` for none: No change, a status that no longer exists, or a task
+ * that has it already.
+ */
+function completionStatusWrite(todo: PersistedTodoItem): StatusWrite | null {
+  const setting = useSettingsStore.getState().completionStatus
+  if (setting == null) return null
+  const statusId = setting === 'none' ? undefined : setting
+  if (statusId !== undefined && !statusExists(statusId)) return null
+  return (todo.statusId ?? undefined) === statusId ? null : { statusId }
 }
 
 /** The stored form of a flag: only `true` is kept. */
@@ -270,18 +286,20 @@ export const useTodoStore = create<TodoState>((set, get) => {
 
   /**
    * Sets one task's completion to `isCompleted` with `completedAt` (undo /
-   * redo of a toggle, `stamp` the step's stamp put back): no undo entry,
-   * nothing written when the task already has that completion.
+   * redo of a toggle, `stamp` the step's stamp put back), and `status` with
+   * it (the toggle's Status on completion, or what it replaced): no undo
+   * entry, nothing written when the task already has that completion and status.
    */
-  async function writeCompletion(id: number, isCompleted: boolean, completedAt: Date | undefined, stamp: StampChanges): Promise<void> {
+  async function writeCompletion(id: number, isCompleted: boolean, completedAt: Date | undefined, stamp: StampChanges, status: StatusWrite | null): Promise<void> {
     const current = get().todos.find((t) => t.id === id)
     if (!current) return
     const nextAt = resolveCompletedAt(current, { isCompleted, completedAt }, new Date())
-    if (current.isCompleted === isCompleted && current.completedAt?.getTime() === nextAt?.getTime()) return
-    await todoRepository.complete(id, isCompleted, nextAt, stamp)
+    const sameStatus = status == null || (current.statusId ?? undefined) === status.statusId
+    if (current.isCompleted === isCompleted && current.completedAt?.getTime() === nextAt?.getTime() && sameStatus) return
+    await todoRepository.complete(id, isCompleted, nextAt, stamp, status ?? undefined)
     set({
       todos: get().todos.map((t) => (t.id === id
-        ? { ...t, isCompleted, completedAt: nextAt, modifiedAt: stampAfter(stamp, id, t.modifiedAt) }
+        ? { ...t, isCompleted, completedAt: nextAt, ...status, modifiedAt: stampAfter(stamp, id, t.modifiedAt) }
         : t)),
     })
   }
@@ -375,9 +393,10 @@ export const useTodoStore = create<TodoState>((set, get) => {
 
   /**
    * `bulkSetCompleted`, stamping now — or, given `stamp` (a redo), the
-   * step's stamp put back.
+   * step's stamp put back, and `redoStatuses`, the step's Status on
+   * completion writes (instead of reading the setting again).
    */
-  async function setCompleted(ids: number[], completed: boolean, stamp?: StampChanges): Promise<void> {
+  async function setCompleted(ids: number[], completed: boolean, stamp?: StampChanges, redoStatuses?: ReadonlyMap<number, StatusWrite>): Promise<void> {
     // Split recurring tasks (advance their due date) from normal tasks (toggle completion)
     const allTodos = get().todos.filter((t) => ids.includes(t.id))
     // The next occurrence: its due date advanced and its planned day (the
@@ -407,8 +426,17 @@ export const useTodoStore = create<TodoState>((set, get) => {
     const recurringMutations = recurringAdvances.map((r) => ({ todoId: r.id, changes: r.nextChanges }))
     const prevStates = get().todos
       .filter((t) => normalIds.includes(t.id))
-      .map((t) => ({ id: t.id, wasCompleted: t.isCompleted, prevCompletedAt: t.completedAt, prevRule: t.recurrenceRule }))
+      .map((t) => ({ id: t.id, wasCompleted: t.isCompleted, prevCompletedAt: t.completedAt, prevRule: t.recurrenceRule, prevStatusId: t.statusId }))
     const normalIdSet = new Set(normalIds)
+    // Status on completion for each task this completes, in the same write and step.
+    const statusWrites = new Map<number, StatusWrite>()
+    if (completed) {
+      for (const t of get().todos) {
+        if (!normalIdSet.has(t.id) || t.isCompleted) continue
+        const status = redoStatuses ? redoStatuses.get(t.id) : completionStatusWrite(t)
+        if (status && (t.statusId ?? undefined) !== status.statusId) statusWrites.set(t.id, status)
+      }
+    }
     // A rule without a due date to advance from: the write drops it
     // (`withOrphanedRuleDropped`, as the repository does), the undo puts it back.
     const ruleDropped = new Set(prevStates
@@ -442,6 +470,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
                 ...t,
                 isCompleted: completed,
                 completedAt: completedAtById.get(t.id),
+                ...statusWrites.get(t.id),
                 ...(ruleDropped.has(t.id) ? { recurrenceRule: undefined } : {}),
                 modifiedAt: stampOf.get(t.id) ?? t.modifiedAt,
               }
@@ -453,7 +482,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
       // One transaction: every task changes, or none does.
       () => todoRepository.bulkUpdate([
         ...recurringMutations,
-        ...normalIds.map((id) => ({ todoId: id, changes: { isCompleted: completed, completedAt: completedAtById.get(id) } })),
+        ...normalIds.map((id) => ({ todoId: id, changes: { isCompleted: completed, completedAt: completedAtById.get(id), ...statusWrites.get(id) } })),
       ], stampBy),
       () => {
         const prevCompletedMap = new Map(prevStates.map(s => [s.id, s]))
@@ -467,7 +496,8 @@ export const useTodoStore = create<TodoState>((set, get) => {
             const prevState = prevCompletedMap.get(t.id)
             if (prevState) {
               const rule = ruleDropped.has(t.id) && t.recurrenceRule == null ? { recurrenceRule: prevState.prevRule } : {}
-              return { ...t, isCompleted: prevState.wasCompleted, completedAt: prevState.prevCompletedAt, ...rule, ...keepStamp(t) }
+              const status = statusWrites.has(t.id) ? { statusId: prevState.prevStatusId } : {}
+              return { ...t, isCompleted: prevState.wasCompleted, completedAt: prevState.prevCompletedAt, ...rule, ...status, ...keepStamp(t) }
             }
             return t
           }),
@@ -476,7 +506,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
       `Failed to ${label.toLowerCase()} tasks`,
       {
         description,
-        redo: guardTasks(ids, (present) => setCompleted(present, completed, step)),
+        redo: guardTasks(ids, (present) => setCompleted(present, completed, step, statusWrites)),
         undo: guardTasks(ids, async () => {
           // One transaction for every write of the undo, in the store and
           // the DB: the recurring advances go back (the due date and the plan
@@ -494,6 +524,8 @@ export const useTodoStore = create<TodoState>((set, get) => {
               changes.completedAt = resolveCompletedAt(current, next, undoNow)
             }
             if (ruleDropped.has(s.id)) changes.recurrenceRule = s.prevRule
+            // The status Status on completion replaced.
+            if (statusWrites.has(s.id)) changes.statusId = s.prevStatusId
             return { id: s.id, changes }
           })
           if (recurringAdvances.length === 0 && reverts.length === 0) return
@@ -781,17 +813,20 @@ export const useTodoStore = create<TodoState>((set, get) => {
     const now = new Date()
     const completedAt = resolveCompletedAt(todo, { isCompleted: completed }, now)
     const step: StampChanges = new Map([[id, { before: todo.modifiedAt, after: now }]])
+    // Status on completion, in the same write and step; the status it replaces goes back with the undo.
+    const status = completed ? completionStatusWrite(todo) : null
+    const statusBefore: StatusWrite | null = status ? { statusId: todo.statusId } : null
     return optimistic(
       () => set({
         todos: get().todos.map((t) =>
-          t.id === id ? { ...t, isCompleted: completed, completedAt, modifiedAt: now } : t
+          t.id === id ? { ...t, isCompleted: completed, completedAt, ...status, modifiedAt: now } : t
         ),
       }),
-      () => todoRepository.complete(id, completed, completedAt, now),
+      () => todoRepository.complete(id, completed, completedAt, now, status ?? undefined),
       () => set({
         todos: get().todos.map((t) =>
           t.id === id
-            ? { ...t, isCompleted: !completed, completedAt: todo.completedAt, ...(t.modifiedAt === now ? { modifiedAt: todo.modifiedAt } : {}) }
+            ? { ...t, isCompleted: !completed, completedAt: todo.completedAt, ...statusBefore, ...(t.modifiedAt === now ? { modifiedAt: todo.modifiedAt } : {}) }
             : t
         ),
       }),
@@ -801,8 +836,8 @@ export const useTodoStore = create<TodoState>((set, get) => {
         // Both write the completion this toggle went from / to — never a
         // second toggle from whatever the task is by then (which would
         // advance a recurring task, or re-complete with a fresh time).
-        redo: guardTasks([id], () => writeCompletion(id, completed, completedAt, step)),
-        undo: guardTasks([id], () => writeCompletion(id, todo.isCompleted, todo.completedAt, undoStamps(step))),
+        redo: guardTasks([id], () => writeCompletion(id, completed, completedAt, step, status)),
+        undo: guardTasks([id], () => writeCompletion(id, todo.isCompleted, todo.completedAt, undoStamps(step), statusBefore)),
         // Every completion offers its undo (the row may fold out of
         // its list) and the task's status; reopening a task stays quiet.
         showSnackbar: completed,

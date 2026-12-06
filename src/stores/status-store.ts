@@ -4,6 +4,7 @@ import { statusRepository, settingsRepository } from '../data'
 import { SETTING_KEYS } from '../data/setting-keys'
 import { loadFresh, optimistic, makeEnsureLoaded, trackWrite } from './store-helpers'
 import { useTodoStore } from './todo-store'
+import { registerStatusExists } from './task-hooks'
 import { DEFAULT_ENTITY_COLOR } from '../constants'
 import { undoable } from './undoable'
 import { useSettingsStore } from './settings-store'
@@ -47,6 +48,7 @@ export const useStatusStore = create<StatusState>((set, get) => {
       // Capture affected todos and default setting before deletion
       const settingsState = useSettingsStore.getState()
       const wasDefault = settingsState.defaultStatusId === id
+      const wasOnCompletion = settingsState.completionStatus === id
       const wasSeededAssigned = settingsState.seededAssignedStatusId === id
 
       // One stamp for the tasks it is cleared from, in the store and the DB.
@@ -71,6 +73,10 @@ export const useStatusStore = create<StatusState>((set, get) => {
         // Part of the delete's undo step (its undo puts the default back).
         await useSettingsStore.getState().setDefaultStatusId(null, { record: false })
       }
+      if (wasOnCompletion) {
+        // Status on completion goes back to No change, in the same step.
+        await useSettingsStore.getState().setCompletionStatus(null, { record: false })
+      }
       if (wasSeededAssigned) {
         await settingsRepository.delete(SETTING_KEYS.seededAssignedStatusId)
         useSettingsStore.setState({ seededAssignedStatusId: null })
@@ -84,6 +90,9 @@ export const useStatusStore = create<StatusState>((set, get) => {
             await statusRepository.restoreWithTodos(status, affectedTodoIds, undoStamps(step))
             if (wasDefault) {
               await useSettingsStore.getState().setDefaultStatusId(id)
+            }
+            if (wasOnCompletion) {
+              await useSettingsStore.getState().setCompletionStatus(id)
             }
             if (wasSeededAssigned) {
               await settingsRepository.put(SETTING_KEYS.seededAssignedStatusId, String(id))
@@ -177,3 +186,6 @@ export const useStatusStore = create<StatusState>((set, get) => {
   },
   }
 })
+
+// Status on completion names a status only while it exists (`todo-store`).
+registerStatusExists((statusId) => useStatusStore.getState().statuses.some((s) => s.id === statusId))

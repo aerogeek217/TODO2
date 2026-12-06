@@ -13,6 +13,12 @@
 export const SETTING_KEYS = {
   themeMode: 'themeMode',
   defaultStatusId: 'defaultStatusId',
+  /**
+   * "Status on completion" (Settings › Tasks › New tasks): the status a task
+   * gets when it is completed. `none` = no status; a status id; absent (or
+   * empty) = no change.
+   */
+  completionStatus: 'completionStatus',
   seededAssignedStatusId: 'seededAssignedStatusId',
   completedRetentionDays: 'completedRetentionDays',
   weekStartsOn: 'weekStartsOn',

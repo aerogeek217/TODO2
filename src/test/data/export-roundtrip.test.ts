@@ -142,6 +142,7 @@ function buildSeed(): Seed {
       { key: 'ambience', value: JSON.stringify({ enabled: false, place: { lat: 41.88, lon: -87.63 }, sky: 'subtle', motion: 60, seasons: false }) },
       { key: 'themeMode', value: 'dark' },
       { key: 'defaultStatusId', value: '2' },
+      { key: 'completionStatus', value: 'none' },
       { key: 'completedRetentionDays', value: '30' },
       { key: 'color.dark.accent', value: '#4f8cff' },
       { key: 'color.light.accent', value: '#1a5fd0' },

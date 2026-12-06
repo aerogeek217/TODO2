@@ -24,6 +24,8 @@ History before 2026-11-19 is in the git log.
 
 - Neglect map: after a box is dragged over dots, the count in the bar under the map (`4 selected`) opens those tasks
   as a list, with Review in its footer.
+- Settings › Tasks › New tasks: Status on completion gives a task a status when you complete it, or clears its
+  status (No change by default). Undo takes back the status with the completion.
 
 ### Changed
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
+import { openSettings, seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
  * A completion's snackbar offers the task's status before Undo: the menu
@@ -48,6 +48,33 @@ test('a completion’s snackbar sets the status, above the chip; Undo takes back
   await expect.poll(() => stored(page)).toEqual({ done: true, status: true })
   await snackbar(page).getByRole('button', { name: 'Undo', exact: true }).click()
   await expect.poll(() => stored(page)).toEqual({ done: false, status: false })
+})
+
+interface StatusStoreModule { useStatusStore: { getState(): { statuses: { id?: number; name: string }[] } } }
+
+/** The Lisbon task's completion and its status's name (`null`: none). */
+async function storedStatus(page: Page): Promise<{ done: boolean; status: string | null }> {
+  return page.evaluate(async ({ todoUrl, statusUrl }) => {
+    const todos = (await import(/* @vite-ignore */ todoUrl)) as TodoStoreModule
+    const statuses = (await import(/* @vite-ignore */ statusUrl)) as StatusStoreModule
+    const t = todos.useTodoStore.getState().todos.find((x) => x.title.includes('Lisbon'))
+    const status = statuses.useStatusStore.getState().statuses.find((s) => s.id === t?.statusId)
+    return { done: t?.isCompleted ?? false, status: status?.name ?? null }
+  }, { todoUrl: '/src/stores/todo-store.ts', statusUrl: '/src/stores/status-store.ts' })
+}
+
+test('Status on completion: the completion sets it, the chip shows it, Undo puts back the status before', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await seedWorkspace(page, { ...SEED, tasks: [{ title: 'Reply to the internal transfer request about the Lisbon office move', status: 'Assigned' }] })
+  const settings = await openSettings(page, 'New tasks')
+  await settings.getByRole('combobox', { name: 'Status on completion' }).selectOption({ label: 'Waiting' })
+  await page.keyboard.press('Escape')
+  await expect(settings).toBeHidden()
+  await row(page).getByRole('checkbox', { name: 'Mark complete' }).click()
+  await expect(chip(page)).toHaveText('Waiting')
+  await expect.poll(() => storedStatus(page)).toEqual({ done: true, status: 'Waiting' })
+  await snackbar(page).getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(() => storedStatus(page)).toEqual({ done: false, status: 'Assigned' })
 })
 
 test('on a phone the snackbar’s buttons take a second line, on the screen', async ({ page }) => {
