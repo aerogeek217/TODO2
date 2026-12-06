@@ -31,7 +31,7 @@ export function BoardSquares({ wall, columns, rows }: { wall: Wall; columns: num
   )
 }
 
-/** A task's square: its state the fill, its priority a ring and Focus's glow (`PriorityRing`, as on the task's checkbox); its tooltip its title, state and priority; a click opens it. */
+/** A task's square: its state the fill, its priority a ring and Focus's glow (`PriorityRing`, as on the task's checkbox, without Focus's thin ring); its tooltip its title, state and priority; a click opens it. */
 function Square({ task, tone, markers }: { task: PersistedTodoItem; tone: WallTone; markers: WallMarkers | undefined }) {
   return (
     <SquareButton
@@ -70,7 +70,7 @@ const SquareButton = memo(function SquareButton({ task, tone, focus, urgent, imp
       onClick={() => useUIStore.getState().openEditPopup(task.id)}
     >
       {hasPriority && (
-        <PriorityRing summary={{ focus, urgent, important }} completed={false} size={SQUARE_PX} corner={SQUARE_CORNER_PX} />
+        <PriorityRing summary={{ focus, urgent, important }} completed={false} size={SQUARE_PX} corner={SQUARE_CORNER_PX} focusRing={false} />
       )}
       {tooltip}
     </button>

@@ -69,7 +69,7 @@ function dashedLength(length: number): number {
  * empty element that carries the name. Decorative unless `label` names it —
  * the desktop row's marker gutter carries the name.
  */
-export function PriorityRing({ summary, completed, size, corner, label, dogEar = false }: {
+export function PriorityRing({ summary, completed, size, corner, label, dogEar = false, focusRing = true }: {
   summary: Pick<MarkerSummary, 'focus' | 'urgent' | 'important'>
   completed: boolean
   /** The box's side, px. */
@@ -87,6 +87,11 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
    * a box-shadow leaves it) instead of the rounded span.
    */
   dogEar?: boolean
+  /**
+   * `false`: Focus is its glow alone, without the thin ring — the List board's squares, packed too close for a ring
+   * outside each.
+   */
+  focusRing?: boolean
 }) {
   const ring = priorityRing(summary, completed)
   const ids = useId().replace(/[^\w-]/g, '')
@@ -121,15 +126,16 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
             style={{ fill: 'var(--color-marker-focus-glow)', stroke: 'var(--color-marker-focus-glow)', strokeWidth: 2 * spread, strokeLinejoin: 'miter' }}
           />
           {/* The thin ring: the edge stroked, its inner half under the mask. */}
-          <path d={edge} style={{ fill: 'none', stroke: MARKER_COLOR.focus, strokeWidth: 2 * FOCUS_RING, strokeLinejoin: 'miter' }} data-focus-ring="" />
+          {focusRing && <path d={edge} style={{ fill: 'none', stroke: MARKER_COLOR.focus, strokeWidth: 2 * FOCUS_RING, strokeLinejoin: 'miter' }} data-focus-ring="" />}
         </g>
       </svg>
     )
   } else if (ring.focusGlow) {
+    const light = `0 0 ${blur}px ${spread}px var(--color-marker-focus-glow)`
     glow = (
       <span
         className={styles.glow}
-        style={{ borderRadius: boxCorner, boxShadow: `0 0 0 ${FOCUS_RING}px ${MARKER_COLOR.focus}, 0 0 ${blur}px ${spread}px var(--color-marker-focus-glow)` }}
+        style={{ borderRadius: boxCorner, boxShadow: focusRing ? `0 0 0 ${FOCUS_RING}px ${MARKER_COLOR.focus}, ${light}` : light }}
         data-focus-glow=""
         {...glowNamed}
       />

@@ -103,6 +103,10 @@ describe('PriorityRing (D25 B)', () => {
     expect(alone.container.querySelector<HTMLElement>('[data-focus-glow]')!.style.boxShadow).toBe('0 0 0 1px var(--color-marker-focus), 0 0 2.5px 0.5px var(--color-marker-focus-glow)')
     cleanup()
     expect(ring({ urgent: 'flag' }).svg!.parentElement!.querySelector('[data-focus-glow]')).toBeNull()
+    cleanup()
+    // Without the thin ring (the List board's squares): the glow alone.
+    const board = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={10} corner={2} focusRing={false} />)
+    expect(board.container.querySelector<HTMLElement>('[data-focus-glow]')!.style.boxShadow).toBe('0 0 2px 0.5px var(--color-marker-focus-glow)')
   })
 
   it('named only when given a label (the phone row) — the ring, or the glow when Focus has no ring; else hidden', () => {
