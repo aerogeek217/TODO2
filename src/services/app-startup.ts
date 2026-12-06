@@ -3,7 +3,7 @@ import { usePersonStore } from '../stores/person-store'
 import { useStatusStore } from '../stores/status-store'
 import { useTagStore } from '../stores/tag-store'
 import { backupScheduler } from '../data/backup-scheduler'
-import { db, findDatabaseTooNew, findDatabaseTooOld } from '../data/database'
+import { db } from '../data/database'
 import { useBackupStatusStore } from '../stores/backup-status-store'
 import { expiredCompletedUids } from './purge-completed'
 
@@ -32,8 +32,9 @@ interface AppStartupOptions {
  * 0. the database opens — one a newer build saved or one below the floor
  *    stops launch here (`DatabaseTooNewError` / `DatabaseTooOldError`; the
  *    version check before launch says so already — this is its backstop,
- *    for when the check couldn't read the version); other open
- *    failures surface in the steps below, as they always have;
+ *    for when the check couldn't read the version); any other open
+ *    failure stops launch too, since every step below would only find
+ *    nothing to read;
  * 1. settings (the theme, so every prompt has it), then the backup
  *    freshness read from `localStorage`;
  * 2. the history log's start, stamped once (`historyLogSince`), and the
@@ -52,9 +53,7 @@ interface AppStartupOptions {
  */
 export async function runAppStartup({ onPurgeCheck, onStep }: AppStartupOptions = {}): Promise<AppStartupResult> {
   onStep?.('database')
-  await db.open().catch((err: unknown) => {
-    if (findDatabaseTooNew(err) || findDatabaseTooOld(err)) throw err
-  })
+  await db.open()
   await useSettingsStore.getState().load()
   useBackupStatusStore.getState().refreshFromStorage()
   onStep?.('tasks')

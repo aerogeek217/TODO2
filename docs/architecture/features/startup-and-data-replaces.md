@@ -4,7 +4,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 ## Launch order
 
-1. `App.tsx` checks the database's version.
+1. `App.tsx` checks the database's version, then the database opens. Any open failure stops launch: the version dialogs below, or else **Failed to start TODO2** with the error, which advises reloading and warns that clearing site data deletes the tasks and the in-browser backups.
 2. Settings load (theme, color overrides) and `useBackupStatusStore` reads persisted freshness metadata.
 3. `historyLogSince` / `planLogSince` stamps are ensured and `navigator.storage.persist()` persistence status is recorded.
 4. People, statuses, and tags load.

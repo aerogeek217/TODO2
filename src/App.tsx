@@ -387,7 +387,7 @@ function AppShell() {
         <h2>Failed to start TODO2</h2>
         <p>The database could not be opened. This can happen in private browsing mode, if storage is full, or if the database is corrupted.</p>
         <code>{initError}</code>
-        <p>Try reloading the page, or clearing site data in your browser settings.</p>
+        <p>Try reloading the page. Clearing site data would delete your tasks and the backups kept in this browser.</p>
       </div>
     )
   }
