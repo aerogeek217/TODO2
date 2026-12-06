@@ -125,3 +125,11 @@ export const TOOLTIP_BAR_LABEL_ATTR = 'data-tooltip-bar-label'
 
 /** The layout edit mode's bar's widget tray slot (`LayoutEditBar`; `LayoutEditTray` fills it). */
 export const LAYOUT_EDIT_TRAY_ATTR = 'data-layout-edit-tray'
+/** The layout picker (desktop and phone): where the focus goes when the layout edit mode ends and nothing holds it. */
+export const LAYOUT_PICKER_ATTR = 'data-layout-picker'
+/** A list widget's filter line (`ListFilterRow`): what Edit list opens under when it fits beside nothing. */
+export const LIST_FILTER_ROW_ATTR = 'data-list-filter-row'
+/** A list filter chip (`ListFilterChip`): where the focus goes when a chip does. */
+export const LIST_FILTER_CHIP_ATTR = 'data-list-filter-chip'
+/** A cell's ⋯ (Cell options) in its controls slot: where the focus goes back in a cell after the widget popup. */
+export const CELL_OPTIONS_ATTR = 'data-cell-options'

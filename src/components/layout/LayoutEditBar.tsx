@@ -8,7 +8,7 @@ import { LayoutEditTray } from '../workspace/LayoutEditTray'
 import { EyeIcon, RedoIcon, UndoIcon } from '../shared/icons'
 import { incomingPlaced } from '../../utils/layout-transfer'
 import topBarStyles from './TopBar.module.css'
-import { LAYOUT_EDIT_TRAY_ATTR } from '../../utils/dom-contract'
+import { attrSelector, LAYOUT_EDIT_TRAY_ATTR, LAYOUT_PICKER_ATTR } from '../../utils/dom-contract'
 import styles from './LayoutEditBar.module.css'
 
 /** Where a press or a key may sit without the mode's Esc being its: a popover, a menu, a dialog. */
@@ -74,7 +74,7 @@ function useModeFocus(done: React.RefObject<HTMLButtonElement | null>, first: Re
         const now = document.activeElement
         if (now && now !== document.body && now.isConnected) return
         if (opener?.isConnected) opener.focus()
-        else document.querySelector<HTMLElement>('[data-layout-controls] [role="tab"][aria-selected="true"], [data-testid="layout-picker"]')?.focus()
+        else document.querySelector<HTMLElement>(`[data-layout-controls] [role="tab"][aria-selected="true"], ${attrSelector(LAYOUT_PICKER_ATTR)}`)?.focus()
       }, 0)
     }
   }, [done, first])

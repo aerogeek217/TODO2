@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createTab } from '../../../models/workspace-layout'
 import type { MenuEntry } from '../../../components/shared/MenuPopover'
+import { CELL_OPTIONS_LABEL } from '../../../components/workspace/cell-controls'
 import {
-  CELL_MENU_LABEL,
   cellMenuFor,
   editCardMenuEntries,
   mergedCellMenu,
@@ -213,7 +213,7 @@ describe('cellMenuFor (outside the mode: what is inside a cell changes in place)
   })
 
   it('names the ⋯’s menu and the whole one Cell options', () => {
-    expect(CELL_MENU_LABEL).toEqual({ widget: 'Cell options', all: 'Cell options' })
+    expect(CELL_OPTIONS_LABEL).toBe('Cell options')
   })
 })
 

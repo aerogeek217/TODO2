@@ -21,6 +21,7 @@ import { PredicateFieldPicker, PredicateFieldPickerBody } from './PredicateField
 import type { DateFilterHost } from './DateFilterPanel'
 import { pointBelow } from './popover-point'
 import { ListFilterChip } from './ListFilterChip'
+import { attrSelector, LIST_FILTER_CHIP_ATTR } from '../../../utils/dom-contract'
 import styles from './ListFilterChips.module.css'
 import { FieldPopover } from './PredicateChipsPopovers'
 
@@ -320,7 +321,7 @@ function GraphicalChips({
   }, [autoFocusAdd])
   const refocus = useRef<{ index: number; el: HTMLElement } | null>(null)
   const [keepFocusOnChip] = useState(() => (from?: Element) => {
-    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"][data-testid="list-filter-chip"]`))
+    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"]${attrSelector(LIST_FILTER_CHIP_ATTR)}`))
     const active = document.activeElement
     const index = chips.findIndex((c) => (from ? c === from : c.contains(active)))
     const el = chips[index]
@@ -334,7 +335,7 @@ function GraphicalChips({
     if (pending.el.isConnected && pending.el.contains(active)) return
     refocus.current = null
     if (active && active !== document.body && active.isConnected) return
-    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"][data-testid="list-filter-chip"]`))
+    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"]${attrSelector(LIST_FILTER_CHIP_ATTR)}`))
     const next = chips[Math.min(pending.index, chips.length - 1)]
     // The chip's own button (`ListFilterChip`), else + Filter.
     ;(next?.querySelector<HTMLElement>('[data-chip-edit]') ?? addFilterRef.current)?.focus()

@@ -9,6 +9,7 @@ import { DeleteLayoutDialog, LayoutNameDialog } from './LayoutDialogs'
 import { LayoutTabs } from './LayoutTabs'
 import { LayoutGlyph } from '../shared/LayoutGlyph'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, LayoutIcon, PencilIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
+import { LAYOUT_PICKER_ATTR } from '../../utils/dom-contract'
 import styles from './LayoutControls.module.css'
 
 /** How the top bar shows the layouts: one tab each, or folded into the picker's drop-down. */
@@ -167,6 +168,7 @@ export function LayoutControls({ mode }: { mode: LayoutControlsMode }) {
           aria-label={`Layout: ${name}`}
           onClick={() => setMenuOpen((o) => !o)}
           data-testid="layout-picker"
+          {...{ [LAYOUT_PICKER_ATTR]: '' }}
         >
           <span className={styles.glyph}><LayoutGlyph layout={working} /></span>
           <span className={styles.name}>{name}</span>

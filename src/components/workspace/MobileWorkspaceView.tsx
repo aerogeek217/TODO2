@@ -40,7 +40,8 @@ import { tabBadgeSummary } from '../../utils/tab-badges'
 import { TrackExpandButton } from './TrackExpandButton'
 import styles from './MobileWorkspaceView.module.css'
 import { withViewTransition } from '../shared/view-transition'
-import { CellControlsContext, type CellControlsValue } from './cell-controls'
+import { LAYOUT_PICKER_ATTR } from '../../utils/dom-contract'
+import { CELL_OPTIONS_LABEL, CellControlsContext, type CellControlsValue } from './cell-controls'
 
 const WIDER_SCREEN_HINT = 'To create or edit layouts, use a wider screen.'
 
@@ -126,6 +127,7 @@ function MobileTopBar({ name, hue, icon, status }: { name: string; hue?: string;
         aria-expanded={sheetOpen}
         aria-label={`Layout: ${name}`}
         data-testid="layout-picker"
+        {...{ [LAYOUT_PICKER_ATTR]: '' }}
         onClick={() => setSheetOpen(true)}
       >
         <span className={styles.pickerGlyph}><LayoutGlyph layout={{ hue, icon }} /></span>
@@ -425,7 +427,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
               ref={setMoreButton}
               type="button"
               className={`${styles.cellAction} ${menuOpen ? styles.cellActionPressed : ''}`}
-              aria-label="Cell options"
+              aria-label={CELL_OPTIONS_LABEL}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
@@ -481,7 +483,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
         <MenuPopover
           anchorRef={moreRef}
           placement="bottom-end"
-          label="Cell options"
+          label={CELL_OPTIONS_LABEL}
           entries={menuEntries}
           onClose={() => setMenuOpen(false)}
         />

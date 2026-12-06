@@ -420,12 +420,6 @@ function editLayoutEntry(a: CellMenuActions): MenuEntry[] {
  */
 export type CellMenuPart = 'widget' | 'all'
 
-/** Each menu's name (its `aria-label`; the ⋯'s is its button's too). */
-export const CELL_MENU_LABEL: Readonly<Record<CellMenuPart, string>> = {
-  widget: 'Cell options',
-  all: 'Cell options',
-}
-
 /**
  * The entries of the cell's ⋯ menu (outside the layout edit mode): the
  * widget's entries, then Add widget as tab › (a Numbers widget adds

@@ -47,5 +47,8 @@ export interface CellControlsValue {
 
 export const CellControlsContext = createContext<CellControlsValue | null>(null)
 
+/** The name of a cell's ⋯ and of its menu. */
+export const CELL_OPTIONS_LABEL = 'Cell options'
+
 /** The attribute on a widget's top line: a right-click or Shift+F10 on it opens its cell's ⋯ menu. */
 export const TOP_LINE_ATTR = 'data-widget-top-line'

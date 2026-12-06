@@ -23,7 +23,7 @@ import { LinkIcon } from '../../shared/icons'
 import { SAVE_UNREADABLE_TITLE } from '../glance/editor-draft'
 import { EDIT_LIST_KEEP_ATTR, setEditListCloseRequest } from './edit-list-keep'
 import styles from './EditList.module.css'
-import { shortcutScope, widgetPopupOf } from '../../../utils/dom-contract'
+import { attrSelector, LIST_FILTER_ROW_ATTR, shortcutScope, widgetPopupOf } from '../../../utils/dom-contract'
 import { PopoverRoot } from '../../shared/PopoverRoot'
 
 /** The side popover's width (px) and its gap to the panel. */
@@ -280,7 +280,7 @@ function measurePlacement(cell: HTMLElement, tabId: string): Placement {
   }
   // Last resort: over the lower rows, under the filter line (else the header), right-aligned to the panel.
   const widget = cell.querySelector(byId('data-list-host', tabId))
-  const line = widget?.querySelector('[data-testid="list-filter-row"]') ?? cell.querySelector('[data-ws-cell-header]')
+  const line = widget?.querySelector(attrSelector(LIST_FILTER_ROW_ATTR)) ?? cell.querySelector('[data-ws-cell-header]')
   const b = (line ?? cell).getBoundingClientRect()
   return { mode: 'below', width: POPOVER_WIDTH_PX, rect: { left: r.left, right: r.right - TOP_INSET_PX, top: b.top, bottom: b.bottom } }
 }

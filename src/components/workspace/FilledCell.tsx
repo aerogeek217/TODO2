@@ -22,8 +22,8 @@ import { OpenLargerPlaceholder } from './OpenLargerPlaceholder'
 import { openWidgetLarger } from '../../services/widget-popup'
 import { tabOpensLarger } from '../../utils/widget-face'
 import { transitionName, withViewTransition } from '../shared/view-transition'
-import { CELL_MENU_LABEL, cellMenuFor, useTransferMenu, useWidgetMenuContent, type CellMenuPart } from './cell-menu'
-import { CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
+import { cellMenuFor, useTransferMenu, useWidgetMenuContent, type CellMenuPart } from './cell-menu'
+import { CELL_OPTIONS_LABEL, CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
 import { trackCellHot } from './cell-hot'
 import { CellControls } from './WidgetTopLine'
 import { EditBlueprint, EditCardControls, EditCardMenu, EditCardSurface } from './EditCard'
@@ -401,10 +401,10 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
                 ref={setMoreButton}
                 type="button"
                 className={`${styles.action} ${menu?.at === null ? styles.actionPressed : ''}`}
-                aria-label="Cell options"
+                aria-label={CELL_OPTIONS_LABEL}
                 aria-haspopup="menu"
                 aria-expanded={menu != null}
-                data-tooltip="Cell options"
+                data-tooltip={CELL_OPTIONS_LABEL}
                 onClick={() => toggleMenu(active?.id)}
               >
                 <MoreIcon />
@@ -469,7 +469,7 @@ export function FilledCell({ cell, rowTrackIds, collapsed, columnTrackIds = NO_T
         <MenuPopover
           {...(menu.at ? { point: menu.at, restoreFocus: true } : { anchorRef: moreRef, placement: 'bottom-end' as const })}
           width={248}
-          label={CELL_MENU_LABEL[menu.part]}
+          label={CELL_OPTIONS_LABEL}
           entries={menuEntries}
           onClose={() => setMenu(null)}
         />

@@ -10,6 +10,7 @@ import { afterLeavingEditors } from '../../stores/editor-leave'
 import { useListDefinitionStore } from '../../stores/list-definition-store'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
+import { attrSelector, CELL_OPTIONS_ATTR } from '../../utils/dom-contract'
 import { shortcutListIcon } from '../../utils/shortcuts'
 import { findNumberItem, layoutTabs } from '../../utils/workspace-layout-queries'
 import { DialogFrame } from '../shared/Dialog'
@@ -50,7 +51,7 @@ const leavePopup = () => afterLeavingEditors(closeWidgetPopup)
 const CELL_FOCUS_TARGETS = [
   '[role="tab"][aria-selected="true"]:not([aria-hidden="true"])',
   '[data-widget-top-line][data-ws-tab][tabindex]',
-  '[data-cell-controls] button[aria-label="Cell options"]',
+  `[data-cell-controls] button${attrSelector(CELL_OPTIONS_ATTR)}`,
 ]
 
 /** The cell showing tab `tabId` as its active widget (its top line or its tab stands for it) — or the Number `tabId`. */

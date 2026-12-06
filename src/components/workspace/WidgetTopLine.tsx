@@ -6,7 +6,8 @@ import { ExpandIcon, MoreIcon } from '../shared/icons'
 import type { TooltipLegendItem } from '../shared/TooltipBubble'
 import { useTooltip } from '../shared/use-tooltip'
 import { OPEN_LARGER_LABEL } from '../shared/widget-kind-menu-entries'
-import { CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
+import { CELL_OPTIONS_ATTR } from '../../utils/dom-contract'
+import { CELL_OPTIONS_LABEL, CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
 import { TrackExpandButton } from './TrackExpandButton'
 import styles from './WidgetTopLine.module.css'
 
@@ -25,7 +26,7 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
   /** No top line in the widget's face: the slot is its top line (`data-ws-tab`, its right-click and Shift+F10 the menu). */
   standsForTab?: boolean
 }) {
-  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger, moreLabel = 'Cell options' } = value
+  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger, moreLabel = CELL_OPTIONS_LABEL } = value
   const moreOpen = value.moreOpen ?? menuOpen
   const stop = (e: MouseEvent) => {
     // The body's small-face click (it opens the widget larger) is not this one.
@@ -64,6 +65,7 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
           aria-haspopup="menu"
           aria-expanded={moreOpen}
           data-tooltip={moreLabel}
+          {...(moreLabel === CELL_OPTIONS_LABEL ? { [CELL_OPTIONS_ATTR]: '' } : {})}
           onClick={(e) => { stop(e); onMore() }}
         >
           <MoreIcon size={touch ? 16 : 14} />
@@ -92,6 +94,8 @@ interface WidgetTopLineProps {
   leadIcon?: boolean
   children?: ReactNode
   'data-testid'?: string
+  /** Data attributes for the line's element (`ListFilterRow`'s `LIST_FILTER_ROW_ATTR`). */
+  [attr: `data-${string}`]: string | undefined
 }
 
 /**
@@ -124,7 +128,7 @@ export function WidgetTopLine({ as = 'div', className, style, lead, controls = '
       // Standing for the tab, it takes the focus a closing surface hands back to the tab (Edit list, the face
       // popover) — not inside a button (a Number's label).
       tabIndex={inline ? -1 : undefined}
-      data-testid={rest['data-testid']}
+      {...rest}
     >
       {value != null && icon && <AppIcon icon={icon} size={13} className={styles.leadIcon} />}
       {value != null && lead}

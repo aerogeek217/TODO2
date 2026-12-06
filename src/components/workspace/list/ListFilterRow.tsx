@@ -10,6 +10,7 @@ import { useChipNames } from '../../shared/filters/filter-menu'
 import { EDIT_LIST_KEEP_ATTR, requestEditListClose } from './edit-list-keep'
 import { openEditList } from '../widget-hooks'
 import { WidgetTopLine } from '../WidgetTopLine'
+import { LIST_FILTER_ROW_ATTR } from '../../../utils/dom-contract'
 import styles from './ListFilterRow.module.css'
 
 interface ListFilterRowProps {
@@ -72,8 +73,8 @@ function FilterRowBody({ tabId, definition, count, topLine }: ListFilterRowProps
     </>
   )
   return topLine
-    ? <WidgetTopLine className={styles.filterRow} lead={topLine.lead} data-testid="list-filter-row">{content}</WidgetTopLine>
-    : <div className={styles.filterRow} data-testid="list-filter-row">{content}</div>
+    ? <WidgetTopLine className={styles.filterRow} lead={topLine.lead} data-testid="list-filter-row" {...{ [LIST_FILTER_ROW_ATTR]: '' }}>{content}</WidgetTopLine>
+    : <div className={styles.filterRow} data-testid="list-filter-row" {...{ [LIST_FILTER_ROW_ATTR]: '' }}>{content}</div>
 }
 
 /**
