@@ -91,7 +91,7 @@ import {
 import type { EdgeStretch, Side } from '../utils/workspace-grid'
 import { samePreviewBody } from '../utils/workspace-preview'
 import { cardName, stretchedArea, tapOutcome, type StretchDirection, type TapOutcome, type TapTarget } from '../utils/layout-edit-cards'
-import { carriedTabs, incomingListIds, incomingPlaced, transferListPlan, type IncomingTransfer, type TransferWhat } from '../utils/layout-transfer'
+import { carriedTabs, incomingListIds, incomingPlaced, transferListPlan, withFreshTabIds, type IncomingTransfer, type TransferWhat } from '../utils/layout-transfer'
 
 type Layout = PersistedWorkspaceLayout
 
@@ -1713,7 +1713,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
       const target = get().working
       if (!target || target.id !== targetId || get().editing || refusedByReplaceHold()) return false
-      const landing = carriedTabs(source, what, target, idGenFor(target))
+      const landing = carriedTabs(source, what, target, idGenFor(target), copy)
       if (!landing) return false
       clearForEdit()
       const incoming: IncomingTransfer = {
@@ -1811,9 +1811,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const source = get().saved
       if (!source || source.id !== openId || refusedByReplaceHold()) return null
       const now = new Date()
-      const { id: _from, sortOrder: _order, ...body } = source
+      const { id: _from, sortOrder: _order, ...rest } = source
       void _from
       void _order
+      // Tabs of their own: session state kept by tab id (picks, collapsed groups, a review) isn't shared with the source.
+      const body = withLayoutBody(rest, withFreshTabIds(source, idGenFor(source)))
       const copies = ownedListCopies(source.id, source)
       const original = { ...body, name: clean, createdAt: now, modifiedAt: now, lastUsedAt: now }
       let id: number

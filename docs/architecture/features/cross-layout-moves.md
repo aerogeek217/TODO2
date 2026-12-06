@@ -22,7 +22,7 @@ A pick calls `workspace-store.transferTo(to, what, copy)`. `to` is a layout's id
 
 - whether it is a copy or a move;
 - the source's id and name, and the ids of its tabs that are carried;
-- the tabs as they land, a tab id the target already uses renewed;
+- the tabs as they land: on a move, a tab id the target already uses renewed; on a copy, every tab id renewed;
 - a whole cell's active tab;
 - its name;
 - `madeLayout`, when the target was made for it.
@@ -89,5 +89,5 @@ It is one undo step, `Moved “Errands” to “Second”` / `Copied …`, that 
 
 - Notes carry nothing (one global note).
 - A Review widget's temporary filter stays behind.
-- Every other config and view state goes with the tab; a tab id the target already uses is renewed, and so is a Number's.
+- Every other config and view state goes with the tab. A move renews a tab's or a Number's id the target already uses; a copy renews every tab's and Number's id, so state held by tab id (prompt picks, collapsed groups, a review) stays the source's.
 - A Numbers widget's Numbers that follow a list carry that list, as a list tab carries its own (`layoutListRefs`); one Number moved or copied alone carries only its own.

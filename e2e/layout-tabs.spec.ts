@@ -170,7 +170,9 @@ test('Duplicate layout… from the open tab’s menu copies it under a new name 
   await dialog.getByRole('button', { name: 'Duplicate' }).click()
   await expect(openLayoutTab(page)).toHaveText('Main copy')
   await expect.poll(() => layoutTabNames(page)).toEqual(['Main', 'Second', 'Third', 'Main copy'])
-  await expect.poll(() => wsShape(page)).toEqual([[['m', 'm-cal']]])
+  // The same table, its tabs under ids of their own.
+  await expect.poll(async () => (await wsShape(page)).map((col) => col.map((tabs) => tabs.length))).toEqual([[2]])
+  expect((await wsShape(page)).flat(2).filter((id) => id === 'm' || id === 'm-cal')).toEqual([])
   await expect.poll(() => storedOrder(page)).toEqual(['Main', 'Second', 'Third', 'Main copy'])
 })
 

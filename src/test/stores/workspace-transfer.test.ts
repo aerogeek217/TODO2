@@ -262,11 +262,23 @@ describe('Copy to layout', () => {
     expect(useListDefinitionStore.getState().listDefinitions.some((d) => d.id === copyId)).toBe(true)
   })
 
+  it('gives the copy an id of its own, though the target doesn’t use the original’s: session state by tab id stays the source’s', async () => {
+    const w = await world()
+    await carryAndPlace(w.b, { kind: 'tab', tabId: 'nt' }, true)
+    const landed = ws().editing?.incoming?.tabs[0]?.id
+    expect(landed).toBeDefined()
+    expect(landed).not.toBe('nt')
+    await ws().finishEdit()
+    expect(tabIds(await stored(w.b))).toEqual(['bt', landed])
+    expect(tabIds(await stored(w.a))).toContain('nt')
+  })
+
   it('undo deletes the copy; redo puts it back with the same id and order', async () => {
     const w = await world()
     await carryAndPlace(w.b, { kind: 'tab', tabId: 'lt' }, true)
     await ws().finishEdit()
     const [copyId] = [...layoutListRefs(await stored(w.b))]
+    const copied = tabIds(await stored(w.b))
 
     await undoStore().undo()
     expect(await db.listDefinitions.get(copyId!)).toBeUndefined()
@@ -275,7 +287,7 @@ describe('Copy to layout', () => {
     expect(tabIds(await stored(w.a))).toContain('lt')
 
     await undoStore().redo()
-    expect(tabIds(await stored(w.b))).toEqual(['bt', 'lt'])
+    expect(tabIds(await stored(w.b))).toEqual(copied)
     expect((await db.listDefinitions.get(copyId!))?.owner).toEqual({ layoutId: w.b })
     expect(await ranksOf(copyId!)).toEqual([[1, 1], [2, 2]])
     expect(tabIds(await stored(w.a))).toContain('lt')

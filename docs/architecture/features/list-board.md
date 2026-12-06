@@ -72,7 +72,7 @@ The tile is `--color-surface-high` with a 1px `--color-border-muted` edge and ra
 
 `services/widget-popup.openShortcutList` shows `{ kind: 'shortcut', listDefinitionId }` (`ui-store.WidgetPopupTarget`).
 
-- `WidgetPopupHost` resolves it from `useListDefinitionStore`, as the list a Number follows: a list tab of its own id, `shortcutListTabId(id)` (`shortcut-list-<id>`), in no layout — tab ids repeat across duplicated layouts. It carries the list tab's icon.
+- `WidgetPopupHost` resolves it from `useListDefinitionStore`, as the list a Number follows: a list tab of its own id, `shortcutListTabId(id)` (`shortcut-list-<id>`), in no layout — an older duplicated layout may share its tab ids with the original. It carries the list tab's icon.
 - Its zoom and details width are held by the host, in memory (`ListTabViewContext`).
 - Its prompt picks are under that id. `list-widget-store` keeps that id among the live tabs while the popup shows it, so a pick lasts until it closes.
 - The list deleted closes it.

@@ -91,7 +91,7 @@ The window is seven days from today plus a whole number of weeks, never before t
 `stores/planner-store` (`usePlannerStore`) holds each Planner tab's window in memory only. It is never layout config or view state, and it is gone with a reload.
 
 - `windows[key] = { offset }`. `offset` is the days from today to the window's first day: a multiple of 7, 0 or more (`utils/planner.plannerOffset`). No day is picked: a tile's click [scrolls](planner-widget.md#the-strip).
-- `key` is `plannerWindowKey(layoutId, tabId)`: the tab in its layout, or the tab alone with no layout open. Duplicate layout keeps the tabs' ids, so the copy's Planner has a window of its own and starts on this week.
+- `key` is `plannerWindowKey(layoutId, tabId)`: the tab in its layout, or the tab alone with no layout open. A duplicated layout's Planner has a window of its own and starts on this week, even where an older duplicate shares the original's tab ids.
 - `usePlannerWindow(key)` reads that window: this week until it is moved.
 - `shift(key, weeks)` moves it a whole number of weeks, never before this week. `reset(key)` goes back to this week.
 - It is kept in the store, not in the widget, so the widget popup's remount shows the same week ([Open larger](widget-chrome.md)): a tab has one live widget at a time.

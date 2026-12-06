@@ -14,8 +14,8 @@ import { cell, grid } from '../helpers/layout-builders'
 
 /**
  * A Planner's window (its week, `stores/planner-store`) is
- * its tab's **in its layout**: a duplicated layout keeps its tabs' ids, and
- * its Planner starts on this week all the same; and a tab that stops being
+ * its tab's **in its layout**: a duplicated layout's Planner starts on this
+ * week; and a tab that stops being
  * a Planner — Change widget, an undo — loses its window, so it starts on
  * this week when it is a Planner again. On the real workspace store.
  */
@@ -27,12 +27,13 @@ const ws = () => useWorkspaceStore.getState()
 function Harness() {
   const working = useWorkspaceStore((s) => s.working)
   usePlannerWindowsOf(working)
-  const tab = working ? layoutTabs(working).find((t) => t.id === 'p') : undefined
-  return <div>{tab?.kind === 'planner' ? <Planner /> : <output data-testid="kind">{tab?.kind ?? 'no tab'}</output>}</div>
+  // The first cell's tab: `p`, or a duplicate's own id for it.
+  const tab = working?.cells[0]?.tabs[0]
+  return <div>{tab?.kind === 'planner' ? <Planner id={tab.id} /> : <output data-testid="kind">{tab?.kind ?? 'no tab'}</output>}</div>
 }
 
-function Planner() {
-  const { offset, windowKey } = usePlanner({ id: 'p', kind: 'planner', config: {} }, false)
+function Planner({ id }: { id: string }) {
+  const { offset, windowKey } = usePlanner({ id, kind: 'planner', config: {} }, false)
   return <output data-testid="window" data-key={windowKey}>{String(offset)}</output>
 }
 
@@ -75,16 +76,18 @@ describe('a Planner’s window is its tab’s in its layout', () => {
     expect(shown()).toBe('7')
   })
 
-  it('a duplicated layout keeps its tabs’ ids, and its Planner starts on this week; the original keeps its week', async () => {
+  it('a duplicated layout’s Planner starts on this week; the original keeps its week', async () => {
     render(<Harness />)
     moveOn()
     let copyId: number | null = null
     await act(async () => { copyId = await ws().duplicateLayout('Week copy') })
     expect(copyId).not.toBeNull()
     expect(ws().working?.id).toBe(copyId)
-    // The copy's Planner tab has the original's id.
-    expect(tabIds(ws().working)).toEqual(['p:planner', 'n:notes'])
-    expect(keyShown()).toBe(plannerWindowKey(copyId, 'p'))
+    // The copy's Planner tab has an id of its own.
+    const copyTab = ws().working?.cells[0]?.tabs[0]?.id
+    expect(copyTab).not.toBe('p')
+    expect(tabIds(ws().working).map((t) => t.split(':')[1])).toEqual(['planner', 'notes'])
+    expect(keyShown()).toBe(plannerWindowKey(copyId, copyTab!))
     expect(shown()).toBe('0')
     // A move in the copy is the copy's.
     act(() => usePlannerStore.getState().shift(keyShown(), 2))

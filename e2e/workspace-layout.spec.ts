@@ -460,7 +460,9 @@ test.describe('saved layouts', () => {
     await nameDialog.getByLabel('Name').fill('Planning')
     await nameDialog.getByRole('button', { name: 'Duplicate' }).click()
     await expectOpenLayout(page, 'Planning')
-    await expect.poll(() => wsShape(page)).toEqual([[['notesTab', 'mapTab']], [['calTab']]])
+    // The same table, its tabs under ids of their own.
+    await expect.poll(async () => (await wsShape(page)).map((col) => col.map((tabs) => tabs.length))).toEqual([[2], [1]])
+    expect((await wsShape(page)).flat(2).filter((id) => ['notesTab', 'mapTab', 'calTab'].includes(id))).toEqual([])
 
     await openLayoutAction(page, 'Name, icon and hue…')
     const renameDialog = page.getByRole('dialog', { name: 'Name, icon and hue' })

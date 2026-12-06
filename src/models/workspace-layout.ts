@@ -291,8 +291,9 @@ const SHORTCUT_LIST_TAB_PREFIX = 'shortcut-list-'
 
 /**
  * The tab id the widget popup shows a shortcut's list under: in no layout
- * (tab ids repeat across duplicated layouts), so its prompt picks are its
- * own; a tile's capsule and peek read the same picks.
+ * (a layout duplicated by an older build shares its tab ids with the
+ * original), so its prompt picks are its own; a tile's capsule and peek
+ * read the same picks.
  */
 export function shortcutListTabId(listDefinitionId: number): string {
   return `${SHORTCUT_LIST_TAB_PREFIX}${listDefinitionId}`

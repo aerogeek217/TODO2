@@ -260,7 +260,8 @@ describe('leaving a layout while its write is still running (cr34 D5)', () => {
     const copy = await ws().duplicateLayout('Copy')
     expect(copy).not.toBeNull()
     expect(await storedTabs(plain)).toEqual(['p1'])
-    expect(await storedTabs(copy!)).toEqual(['p1'])
+    // The copy's one tab, under an id of its own.
+    expect(await storedTabs(copy!)).toHaveLength(1)
   })
 
   it('a write that lands lets the switch through as before', async () => {
