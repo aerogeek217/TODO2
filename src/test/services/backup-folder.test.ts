@@ -412,6 +412,26 @@ describe('backupFolderService', () => {
     expect(entries.size).toBe(1)
   })
 
+  it('Back up now waits for the person to answer the permission prompt, however long they take', async () => {
+    vi.spyOn(backupHandleStore, 'clearLegacySync').mockResolvedValue(undefined)
+    let answer: (state: PermissionState) => void = () => {}
+    const { handle, entries } = createFakeDirHandle('Backups', {
+      queryPermission: vi.fn(async (): Promise<PermissionState> => 'prompt'),
+      requestPermission: vi.fn(() => new Promise<PermissionState>((resolve) => { answer = resolve })),
+    })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    await backupFolderService.initialize()
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const result = backupFolderService.backupNow()
+    await vi.advanceTimersByTimeAsync(60_000)
+    vi.useRealTimers()
+    answer('granted')
+    expect(await result).toBe(true)
+    expect(backupNames(entries)).toHaveLength(1)
+  })
+
   it('initialize resolves cleanly on hung permission checks and records write errors without throwing', async () => {
     vi.spyOn(backupHandleStore, 'clearLegacySync').mockResolvedValue(undefined)
     vi.useFakeTimers()

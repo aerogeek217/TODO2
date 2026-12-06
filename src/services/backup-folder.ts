@@ -293,10 +293,8 @@ class BackupFolderService {
         'prompt',
       )
       if (perm !== 'granted') {
-        perm = await withTimeout(
-          requestHandlePermission(handle, 'readwrite').catch((): PermissionState => 'denied'),
-          'denied',
-        )
+        // No timeout: the browser's prompt waits for the person to answer.
+        perm = await requestHandlePermission(handle, 'readwrite').catch((): PermissionState => 'denied')
       }
       if (perm !== 'granted') {
         this.stopTimer()
