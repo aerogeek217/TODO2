@@ -421,7 +421,6 @@ interface UIState {
   closeNumberEditor: () => void
   openQuickAdd: (seed?: string | { rawTitle?: string; defaults?: FilterDefaults }) => void
   closeQuickAdd: () => void
-  setQuickAddDraft: (draft: QuickAddDraftSeed | null) => void
   showRecentlyCreated: (todoId: number) => void
   clearRecentlyCreated: () => void
   /** Opens Settings, on `target` (a section, or a part of one) when given. */
@@ -690,10 +689,6 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   closeQuickAdd() {
     set({ quickAddOpen: false, quickAddDraft: null })
-  },
-
-  setQuickAddDraft(draft) {
-    set({ quickAddDraft: draft })
   },
 
   showRecentlyCreated(todoId) {

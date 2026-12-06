@@ -71,24 +71,6 @@ describe('bulkSetUrgent / bulkSetImportant', () => {
   })
 })
 
-describe('bulkClearDueDate', () => {
-  it('removes the due dates in one undo step and shows the undo snackbar', async () => {
-    const a = await addTask('A')
-    const b = await addTask('B')
-    const due = new Date(2026, 9, 12)
-    await useTodoStore.getState().bulkSetDeadline([a, b], due)
-
-    await useTodoStore.getState().bulkClearDueDate([a, b])
-    expect('dueDate' in (await db.todos.get(a))!).toBe(false)
-    expect(mem(b).dueDate).toBeUndefined()
-    expect(useUndoStore.getState().snackbar?.description).toBe('Removed 2 due dates')
-
-    await useUndoStore.getState().undo()
-    expect((await db.todos.get(a))!.dueDate).toEqual(due)
-    expect(mem(b).dueDate).toEqual(due)
-  })
-})
-
 describe('duplicate', () => {
   it('copies the urgent and important flags', async () => {
     const a = await addTask('A')

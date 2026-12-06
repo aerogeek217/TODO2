@@ -23,7 +23,7 @@ import { useOftenDelayedSync } from './hooks/use-often-delayed'
 import { useStatusStore } from './stores/status-store'
 import { useShortcutLabel } from './hooks/use-shortcut-label'
 import { createValueStore, type ValueStore } from './utils/value-store'
-import { LEGACY_ROUTES, ROUTE_SETTINGS, ROUTE_WORKSPACE } from './routes'
+import { ROUTE_SETTINGS, ROUTE_WORKSPACE } from './routes'
 
 import { createCommands, searchDynamicCommands } from './services/command-registry'
 import { currentTaskDialogEnv, screenTaskCount } from './services/task-dialog'
@@ -407,9 +407,6 @@ function AppShell() {
                 <WorkspacePage />
               </ErrorBoundary>
             } />
-            {LEGACY_ROUTES.map((path) => (
-              <Route key={path} path={path} element={<Navigate to={ROUTE_WORKSPACE} replace />} />
-            ))}
             <Route path={ROUTE_SETTINGS} element={<SettingsRoute />} />
             <Route path="*" element={<Navigate to={ROUTE_WORKSPACE} replace />} />
           </Routes>

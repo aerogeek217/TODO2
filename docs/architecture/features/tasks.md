@@ -56,7 +56,6 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 - `bulkSetStatus`, `bulkSetDeadline`, `bulkSetFollowup` and `bulkSetLastFollowup` set one field on every task given.
 - `bulkSetFocus`: on writes `focus: true`, off removes the key, as one undo step. `bulkSetUrgent` / `bulkSetImportant` have the same shape on `urgent` / `important`.
 - `setMarkerFlags(changes, description)` makes per-task Urgent / Important / Focus writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
-- `bulkClearDueDate(ids)` removes due dates. It is one undo step with the snackbar `Removed the due date` / `Removed N due dates`.
 
 ### Mark followed up
 
@@ -249,7 +248,7 @@ New tasks come through `QuickAddBar`, whose **Details** hands off to `TaskEditPo
 Quick Add's state is in `ui-store`:
 
 - `quickAddOpen`, with `openQuickAdd(seed?)` and `closeQuickAdd()`.
-- `quickAddDraft: QuickAddDraftSeed { rawTitle, personIds?, defaults? } | null`, with `setQuickAddDraft`. `defaults` is a list's predicate seed, from its **Add task** row.
+- `quickAddDraft: QuickAddDraftSeed { rawTitle, personIds?, defaults? } | null`, set by `openQuickAdd` and the bar's handoff to the editor. `defaults` is a list's predicate seed, from its **Add task** row.
 - `recentlyCreated: { todoId, key }`, with `showRecentlyCreated` / `clearRecentlyCreated`: the transient `RecentTaskPill`.
 
 **A list's seed shows as chips.** Quick Add opened by a list's **Add task** starts with the seed's people, tags, status and markers in its chips row, before anything is typed: the chips typing `@person #tag !status /urgent` would show, each with its ×. `AppQuickAddBar` hands them to the bar as its `preset`.
