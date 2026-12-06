@@ -55,7 +55,6 @@ import {
   closeCell,
   closeTab,
   evenTracks,
-  insertTrack,
   insertTrackAt,
   insertTrackBeside,
   mergeCells,
@@ -521,8 +520,6 @@ export interface WorkspaceState {
   closeCell: (cellId: string) => void
   /** Splits a cell: a new empty cell on `side` of it. Returns the new cell's id. */
   splitCell: (cellId: string, side: Side) => string | null
-  /** Inserts a row / column at the layout's `edge` with one new empty cell across it. Returns that cell's id. */
-  insertTrack: (edge: Side) => string | null
   /** Inserts a row / column beside a cell's own, on `side` (`insertTrackBeside`). Returns the first new cell's id. */
   insertTrackBeside: (cellId: string, side: Side) => string | null
   /** Merges cell `bId` into cell `aId` when they make a rectangle (the tabs join); `false` when they don't. */
@@ -1989,16 +1986,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         newCellId = result.cellId
         return result.layout
       }, 'Split cell')
-      return newCellId
-    },
-
-    insertTrack(edge) {
-      let newCellId: string | null = null
-      edit((layout, genId) => {
-        const result = insertTrack(layout, edge, genId)
-        newCellId = result.cellId
-        return result.layout
-      }, edge === 'top' || edge === 'bottom' ? 'Inserted row' : 'Inserted column')
       return newCellId
     },
 

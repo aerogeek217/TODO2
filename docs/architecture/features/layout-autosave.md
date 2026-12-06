@@ -46,7 +46,6 @@ The store's edits and the step each commits:
 | `closeTab(tabId)` | `Removed “<tab>”` |
 | `closeCell(cellId)` | `Closed cell`, `Closed cell “<tab>”` or `Closed cell (N tabs)` |
 | `splitCell(cellId, side)`, which returns the new cell's id | `Split cell` |
-| `insertTrack(edge)`, which returns the new cell's id | `Inserted row` or `Inserted column` |
 | `mergeCells(aId, bId)`, `false` unless the two make a rectangle | `Merged cells` |
 | `moveEdge(stretch, delta, opts, undo?)` moving part of a line (a divider's Alt-drag) | `Moved divider` |
 | `patchTabConfig(tabId, kind, patch, description?)` | `Changed “<tab>”`, or the caller's own |

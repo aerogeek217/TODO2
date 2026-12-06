@@ -16,7 +16,7 @@ const MODULES = { edit, lists, ops, queries, sizes }
 /** Every function the layout modules export (bar the shared setters). */
 const ALL = [
   'addTab', 'cellRowTracks', 'closeCell', 'closeTab', 'copySizes', 'countListTabs', 'extractTab', 'findTab', 'getTab',
-  'insertTrack', 'isCellCollapsed', 'layoutIds', 'layoutListRefs', 'layoutStructureEqual', 'layoutStructureKey',
+  'insertTrack', 'layoutIds', 'layoutListRefs', 'layoutStructureEqual', 'layoutStructureKey',
   'layoutTabs', 'mergeCells', 'moveEdge', 'movePanel', 'moveTab', 'panelOfTab', 'patchTabConfig', 'patchTabViewState',
   'repointLayoutLists', 'replaceTab', 'setActiveTab', 'setLayoutHue', 'setTrackCollapsed', 'setTrackSizes', 'splitCell', 'trackAxes',
 ]

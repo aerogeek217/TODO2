@@ -1323,12 +1323,6 @@ export function cellColumnTracks(layout: LayoutBody, cellId: string): GridTrack[
   return layout.grid.columns.slice(r.c0, r.c1)
 }
 
-/** Whether a cell is collapsed: every row track it covers is. */
-export function isCellCollapsed(layout: LayoutBody, cellId: string): boolean {
-  const rows = cellRowTracks(layout, cellId)
-  return rows.length > 0 && rows.every((t) => t.collapsed === true)
-}
-
 /** View state: make `tabId` its cell's active tab. */
 export function setActiveTab<L extends LayoutBody>(layout: L, tabId: string): L {
   const loc = findTab(layout, tabId)
