@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Fixed
+
+- A layout duplicated before this update no longer shares its selection, collapsed groups and review with the layout
+  it was copied from.
+
 ## 2026-12-06
 
 ### Fixed

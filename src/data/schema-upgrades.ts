@@ -2,6 +2,7 @@ import type { Transaction } from 'dexie'
 import { upgradeV88 } from './upgrades/v88'
 import { upgradeV89 } from './upgrades/v89'
 import { upgradeV90 } from './upgrades/v90'
+import { upgradeV91 } from './upgrades/v91'
 
 /**
  * Permanent schema-upgrade pipeline.
@@ -84,6 +85,8 @@ export const SCHEMA_UPGRADES: ReadonlyMap<number, SchemaUpgrade> = new Map<numbe
   [89, upgradeV89],
   // The Pivot goes (a cell left without tabs closes); every Number lives in a Numbers widget: a cell of Numbers becomes one, a Number among other kinds one of its own.
   [90, upgradeV90],
+  // No two layouts share a tab id: a layout duplicated by an older build gets new ids for the ones an earlier layout holds.
+  [91, upgradeV91],
 ])
 
 /**

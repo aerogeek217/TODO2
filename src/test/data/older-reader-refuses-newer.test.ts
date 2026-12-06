@@ -47,6 +47,19 @@ const CASES = [
       settings: [],
     },
   },
+  {
+    readerVersion: 90,
+    newerVersion: 91,
+    what: 'v90 reading v91 (no tab id shared between layouts)',
+    filePayload: {
+      layouts: [1, 2].map((id) => ({
+        id, name: `Layout ${id}`, sortOrder: id, createdAt: '2026-12-06T09:00:00.000Z', modifiedAt: '2026-12-06T09:00:00.000Z',
+        grid: { columns: [{ id: 'c1', weight: 1000 }], rows: [{ id: 'r1', weight: 1000 }] },
+        cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: [{ id: id === 1 ? 'w' : 'w-2', kind: 'notes', config: {} }] }],
+      })),
+      settings: [],
+    },
+  },
 ] as const
 
 async function loadAtVersion(readerVersion: number) {

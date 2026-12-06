@@ -8,7 +8,7 @@ Launch and `replaceData` are in [startup-and-data-replaces](startup-and-data-rep
 
 Before a file's data is used:
 
-- A file from below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`, v87; current version is v90), or without a version, is refused: nothing read, nothing written. The message names the older build that still converts it.
+- A file from below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`, v87; current version is v91), or without a version, is refused: nothing read, nothing written. The message names the older build that still converts it.
 - A file whose layouts hold far more parts than the app keeps is refused too, with a message, before anything else reads them (`data/layout-size`).
 - `validateImportData` runs after the upgrade pipeline. Import paths call `prepareImport`, not `validateImportData`.
 
