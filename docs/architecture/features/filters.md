@@ -24,7 +24,7 @@ Around it:
 
 - `emptyPredicate()` sets no clause, so it keeps every open task. A new list starts from it.
 - `FilterClauses` is the narrowing fields: `personIds`, `statusIds`, `tags`, `searchText`, `dates`, `markers`, `negate`. It is what a chip can be. A predicate is one, so the clause helpers work on both. `emptyFilterClauses()` is none.
-- In stored form (`utils/filter-clauses.normalizeClauses`) every field is present, `negate` only while a field reads "is not".
+- A stored predicate keeps `negate` only while a field reads "is not" (`utils/filter-negation.withNormalizedNegation`).
 - How a stored predicate is checked and rebuilt on read (`data/predicate-shape`) is in [models-and-data](../models-and-data.md).
 
 ### Runtime: `FilterCriteria`

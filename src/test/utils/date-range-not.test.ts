@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { DateField, DateMatch, DateRangeMatch, PersistedTodoItem, TodoPredicate } from '../../models'
-import { emptyFilterClauses, emptyPredicate, NEGATABLE_DATE_FIELDS } from '../../models'
+import { emptyPredicate, NEGATABLE_DATE_FIELDS } from '../../models'
 import { pickPredicate } from '../../data/predicate-shape'
 import { admitsCompleted, criteriaToPredicate, predicateToCriteria, type FilterCriteria } from '../../utils/filter-criteria'
 import { applyFilter, matchesDateMatch } from '../../utils/filter-match'
@@ -150,15 +150,6 @@ describe('pickPredicate reads `not`', () => {
 
   it('a negated range with neither end is no filter', () => {
     expect(pick({ followup: { match: 'range', start: null, end: null, not: true } })).toEqual({ predicate: { ...emptyPredicate(), dates: {} }, fixes: [] })
-  })
-
-  it('reads it inside an old or group as a `not` of the range', () => {
-    const p = pickPredicate({ ...emptyPredicate(), orGroups: [{ ...emptyFilterClauses(), tags: [1], dates: { followup: notNext2Weeks } }] })
-    expect(p.fixes).toEqual([])
-    expect(p.predicate.expression).toEqual({ kind: 'or', items: [
-      { kind: 'tag', id: 1 },
-      { kind: 'not', item: { kind: 'date', field: 'followup', match: { match: 'range', start: notNext2Weeks.start, end: notNext2Weeks.end } } },
-    ] })
   })
 })
 

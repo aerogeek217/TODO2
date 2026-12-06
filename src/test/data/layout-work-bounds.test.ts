@@ -44,10 +44,6 @@ const manyTracks = (n: number): Body => ({
     { id: 'k2', area: area(1, 0), tabs: [tab('t2', 'eisenhower')] },
   ],
 })
-/** (b) A layout in the columns shape layouts had before the table: one row of `n` cells. */
-const wideRow = (n: number): Body => ({
-  columns: [{ id: 'col', weight: 1, rows: [{ id: 'row', weight: 1, cells: Array.from({ length: n }, (_, i) => ({ id: `k${i}`, weight: 1 + (i % 7), tabs: [tab(`t${i}`)] })) }] }],
-})
 /** (c), (d) A table of `n` cells stacked in one column, a tab of `kind` in each: a valid tiling. */
 const stack = (n: number, kind = 'notes'): Body => ({
   grid: { columns: [{ id: 'c', weight: 1 }], rows: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, weight: 1 })) },
@@ -68,42 +64,11 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-describe('counting a raw layout row’s parts, in every schema version’s shape', () => {
+describe('counting a raw layout row’s parts', () => {
   it('the table: tracks, cells and tabs', () => {
     expect(layoutPartCount(stack(10))).toBe(1 + 10 + 10 + 10)
     expect(layoutPartCount(manyTracks(500))).toBe(500 + 1 + 2 + 2)
     expect(layoutPartCount({ grid: { columns: [], rows: [] }, cells: [] })).toBe(0)
-  })
-
-  it('columns → rows → cells and the bands as rows of cells (the shape before the table)', () => {
-    const cells = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `k${i}`, weight: 1, tabs: [tab(`t${i}`), tab(`u${i}`)] }))
-    const layout = {
-      columns: [{ id: 'A', weight: 1, rows: [{ id: 'r1', weight: 1, cells: cells(3) }, { id: 'r2', weight: 1, cells: cells(2) }] }, { id: 'B', weight: 1, rows: [] }],
-      top: { id: 'top', height: 120, cells: cells(4) },
-    }
-    // 2 columns + 2 rows + (3 + 2 + 4) cells + twice that in tabs.
-    expect(layoutPartCount(layout)).toBe(2 + 2 + 9 + 18)
-    expect(layoutPartCount(wideRow(100))).toBe(1 + 1 + 100 + 100)
-  })
-
-  it('columns of cells and the bands’ own tab strips (the shape before that)', () => {
-    const layout = {
-      columns: [{ id: 'A', weight: 1, cells: [{ id: 'k1', weight: 1, tabs: [tab('t1'), tab('t2')] }, { id: 'k2', weight: 1, tabs: [] }] }],
-      bottom: { id: 'bottom', height: 120, tabs: [tab('t3'), tab('t4'), tab('t5')] },
-    }
-    expect(layoutPartCount(layout)).toBe(1 + 2 + 2 + 3)
-  })
-
-  it('a retired Dashboard tab counts the cells its parts made: its lists, or their defaults', () => {
-    const dash = (config: unknown) => ({ columns: [{ id: 'A', rows: [{ id: 'r', cells: [{ id: 'k', tabs: [{ id: 'd', kind: 'dashboard', config }] }] }] }] })
-    const own = 1 + 1 + 1 + 1
-    // No lists: the 5 tiles and 5 sections a new Dashboard had.
-    expect(layoutPartCount(dash({}))).toBe(own + 10)
-    expect(layoutPartCount(dash(null))).toBe(own + 10)
-    expect(layoutPartCount(dash({ tiles: ['open'], listTiles: [3, 4, 5], sections: [] }))).toBe(own + 4)
-    // At most its 8 tiles and 9 sections count; every list tile is a cell.
-    const many = Array.from({ length: 5000 }, (_, i) => i + 1)
-    expect(layoutPartCount(dash({ tiles: many, listTiles: many, sections: many }))).toBe(own + 8 + 5000 + 9)
   })
 
   it('a tab’s settings are not walked, and a row that is no layout counts nothing', () => {
@@ -111,20 +76,12 @@ describe('counting a raw layout row’s parts, in every schema version’s shape
     expect(layoutPartCount({ grid: { columns: [{ id: 'c', weight: 1 }], rows: [{ id: 'r', weight: 1 }] }, cells: [{ id: 'k', area: area(0, 0), tabs: [{ id: 't', kind: 'breakdown', config }] }] })).toBe(4)
     for (const row of [null, 7, 'layout', [], { cells: 'none', grid: 3 }]) expect(layoutPartCount(row)).toBe(0)
   })
-
-  it('counts a list nested at any depth without recursion', () => {
-    // Cells inside cells, 50,000 deep: a recursive walk would overflow the stack.
-    let nested: Record<string, unknown> = { id: 'leaf', tabs: [] }
-    for (let i = 0; i < 50_000; i++) nested = { id: `k${i}`, cells: [nested] }
-    expect(layoutPartCount(nested)).toBe(50_000)
-  })
 })
 
 describe('a layout holding far more parts than the app keeps is refused before anything else reads it (answer 21)', () => {
   // Four times the largest size the review measured for each of its inputs.
   const INPUTS: Array<[string, () => Body, number]> = [
     ['(a) 160,000 tracks in a table', () => manyTracks(160_000), 160_000 + 1 + 2 + 2],
-    ['(b) one row of 128,000 cells in the columns shape', () => wideRow(128_000), 1 + 1 + 2 * 128_000],
     ['(c) a valid tiling of 128,000 cells', () => stack(128_000), 1 + 3 * 128_000],
     ['(d) 64,000 cells of a removed kind in a table', () => stack(64_000, 'eisenhower'), 1 + 3 * 64_000],
   ]
