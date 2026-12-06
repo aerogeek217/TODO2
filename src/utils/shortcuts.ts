@@ -1,6 +1,6 @@
 import type { IconValue } from '../models/icon'
 import { ownerLayoutId, type PersistedListDefinition } from '../models/list-definition'
-import { getActiveTab, tabStripIcon, type LayoutBody, type ListTab, type PersistedWorkspaceLayout, type ShortcutsSource, type ShortcutsTabConfig } from '../models/workspace-layout'
+import { tabStripIcon, type LayoutBody, type ListTab, type PersistedWorkspaceLayout, type ShortcutsSource, type ShortcutsTabConfig } from '../models/workspace-layout'
 import { bySortOrder } from './sort-order'
 import { readingOrder } from './workspace-grid'
 import { layoutTabs } from './workspace-layout-queries'
@@ -37,11 +37,6 @@ export function layoutListTabs(layout: LayoutBody, exists: (listId: number) => b
     }
   }
   return out
-}
-
-/** Whether `layout`'s cell holding tab `tabId` shows it (its active tab). */
-export function tabIsShowing(layout: LayoutBody, tabId: string): boolean {
-  return layout.cells.some((c) => getActiveTab(c)?.id === tabId)
 }
 
 /** `lists` with `id` added at the end (unchanged when it is there already). */

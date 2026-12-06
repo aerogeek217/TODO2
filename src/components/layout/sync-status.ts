@@ -24,7 +24,6 @@ export interface StoragePillInput {
   folderName: string | null
   needsPermission: boolean
   folderError: string | null
-  lastFolderBackupAt: string | null
   snapshotWarning: string | null
   backupDue: boolean
   purgeCount: number
@@ -182,9 +181,7 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
   const folder = useBackupFolderStore(useShallow((s) => ({
     isConnected: s.isConnected,
     folderName: s.folderName,
-    isSupported: s.isSupported,
     needsPermission: s.needsPermission,
-    lastBackupAt: s.lastBackupAt,
     error: s.error,
     dismissedError: s.dismissedError,
   })))
@@ -213,7 +210,6 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
     folderName: folder.folderName,
     needsPermission,
     folderError,
-    lastFolderBackupAt: folder.lastBackupAt,
     snapshotWarning,
     backupDue,
     purgeCount,

@@ -37,10 +37,7 @@ interface WallSquare<T> {
 export type WallMarkers = Pick<MarkerSummary, 'focus' | 'urgent' | 'important' | 'label'>
 
 export interface WallList<T> {
-  tabId: string
   name: string
-  /** Its cell is showing this tab. */
-  showing: boolean
   /** The list waits on its prompt: nothing to show yet. */
   waiting: boolean
   /** Every open task it shows, the trouble first (in the list's order within a state). */
@@ -50,7 +47,7 @@ export interface WallList<T> {
 
 /** A list's block from its open tasks (`toneOf` each one's state, `markersOf` its priority). */
 export function buildWallList<T>(
-  list: { tabId: string; name: string; showing: boolean; waiting: boolean },
+  list: { name: string; waiting: boolean },
   tasks: readonly T[],
   toneOf: (task: T) => WallTone,
   markersOf?: (task: T) => WallMarkers,

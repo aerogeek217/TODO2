@@ -290,8 +290,6 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
   /** The Number of the cell's Numbers widget it draws. */
   number?: NumberItem
 }) {
-  const noun = 'cell'
-  const rowNoun = 'row'
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab)
   const setTrackCollapsed = useWorkspaceStore((s) => s.setTrackCollapsed)
   // A tab switch and a collapse can take a widget off the screen: an open editor holding changes (the Edit list
@@ -320,7 +318,6 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
     moreEls.add(el)
     return () => { moreEls.delete(el) }
   }, [moreEls])
-  const cellRef = useRef<HTMLElement | null>(null)
   /** Tabs only when there's a choice (D26 AA1). */
   const stripShown = cell.tabs.length > 1
   // Its widget's face (D25 R): a page's cell by its size; a cell sized to its
@@ -382,18 +379,17 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
     ...widgetEntries,
     ...(widgetEntries.length > 0 ? [{ kind: 'separator' } as const] : []),
     collapsed
-      ? { kind: 'item', label: `Expand ${rowNoun}`, icon: <UnfoldIcon axis="rows" />, onSelect: () => setRowCollapsed(false) }
-      : { kind: 'item', label: `Collapse ${rowNoun}`, icon: <ChevronUpIcon />, onSelect: () => setRowCollapsed(true) },
+      ? { kind: 'item', label: 'Expand row', icon: <UnfoldIcon axis="rows" />, onSelect: () => setRowCollapsed(false) }
+      : { kind: 'item', label: 'Collapse row', icon: <ChevronUpIcon />, onSelect: () => setRowCollapsed(true) },
   ]
 
   return (
     <section
-      ref={cellRef}
       className={[styles.cell, fill && !collapsed ? styles.cellFill : '', collapsed ? styles.cellCollapsed : '', compact ? styles.cellCompact : ''].join(' ')}
       data-ws-cell={cell.id}
       data-compact={compact ? 'true' : undefined}
       data-face={!collapsed && active ? cellFace.face : undefined}
-      aria-label={`${activeTitle} ${noun}`}
+      aria-label={`${activeTitle} cell`}
     >
       {stripShown && (
         <div className={styles.cellHeader} data-ws-cell-header={cell.id}>
@@ -418,7 +414,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
           {collapsed ? (
             <TrackExpandButton
               axis="rows"
-              label={`Expand ${rowNoun}`}
+              label="Expand row"
               touch
               tooltip={false}
               className={styles.headerExpand}
@@ -470,7 +466,7 @@ function MobileCell({ cell, rowTrackIds, collapsed, fill, fitRow = false, number
       )}
       {/* Collapsed, and no top line holds the controls slot (a Number): the cell's own Expand. */}
       {collapsed && !stripShown && active && slots === 0 && (
-        <TrackExpandButton axis="rows" label={`Expand ${rowNoun}`} touch className={styles.cellExpand} onClick={() => setRowCollapsed(false)} />
+        <TrackExpandButton axis="rows" label="Expand row" touch className={styles.cellExpand} onClick={() => setRowCollapsed(false)} />
       )}
       {tabSheet && (
         <ListTabSheet

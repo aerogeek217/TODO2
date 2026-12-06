@@ -8,16 +8,14 @@ import sections from './GlanceSections.module.css'
 /**
  * A Breakdown's panel (D26 P8): its top line — the split's glyph, its
  * title (where its editor opens, `data-chart-head`), its count (a click
- * opens every task it counts) and a subtitle — over its chart.
+ * opens every task it counts) — over its chart.
  */
-export function ChartPanel({ tabId, title, glyph, count, onCount, sub, extras, children }: {
+export function ChartPanel({ tabId, title, glyph, count, onCount, children }: {
   tabId: string
   title: string
   glyph: GlanceGlyphName
   count?: string
   onCount?: () => void
-  sub?: string
-  extras?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -38,8 +36,6 @@ export function ChartPanel({ tabId, title, glyph, count, onCount, sub, extras, c
             </button>
           )
           : <span className={sections.panelCount} data-testid="glance-section-count">{count}</span>)}
-        {sub && <span className={sections.panelSub} data-testid="chart-sub">{sub}</span>}
-        {extras && <span className={sections.panelExtras}>{extras}</span>}
       </WidgetTopLine>
       {children}
     </section>
