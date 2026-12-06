@@ -7,10 +7,6 @@ export interface ResolvedInput {
   /** The task title: the text without its recognised tokens. A `!name`
    * naming no status stays in it, like any other unreadable command. */
   title: string
-  /** The text without its command and `!status` tokens (`@` / `#` kept) —
-   * the editor's title after a Quick Add → Details handoff, whose fields
-   * carry the commands and the status. Absent when nothing was parsed. */
-  textWithoutCommands?: string
   dueDate?: Date
   /** From `/plan <date>`: the planned day. */
   doDate?: Date
@@ -317,7 +313,6 @@ export function resolveInput(
 
   return {
     title: unknownStatus ? removeSpans(parsed.text, [...kept, ...ignored]) : parsed.title,
-    textWithoutCommands: removeSpans(parsed.text, [...kept.filter((t) => t.type === 'command' || t.type === 'status'), ...ignored]),
     dueDate: parsed.dueDate,
     ...(parsed.doDate ? { doDate: parsed.doDate } : {}),
     recurrence: parsed.recurrence,

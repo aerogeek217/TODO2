@@ -5,7 +5,6 @@
     "createCommands": 567,
     "parseInput": 338,
     "computeAutocomplete": 550,
-    "resolveInput": 305,
     "checkin-reply/parse": 372,
     "checkin-reply/diff": 383,
     "task-dialog": 576,

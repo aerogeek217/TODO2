@@ -200,6 +200,7 @@ export function AppQuickAddBar() {
       quickAddOpen: false,
       quickAddDraft: {
         rawTitle: submitted.rawTitle,
+        personIds: submitted.resolved.personIds,
         ...(existing?.defaults
           ? { defaults: withoutRemoved(existing.defaults, submitted.removedPreset) }
           : {}),

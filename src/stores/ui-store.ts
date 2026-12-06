@@ -130,6 +130,8 @@ export type WidgetPopupTarget =
 
 interface QuickAddDraftSeed {
   rawTitle: string
+  /** The people Quick Add's text named, as it resolved them: of two that share a name, the one picked. */
+  personIds?: number[]
   defaults?: FilterDefaults
 }
 

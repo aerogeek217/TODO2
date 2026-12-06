@@ -134,6 +134,35 @@ describe('Quick Add from a list’s + Add task', () => {
   })
 })
 
+describe('Quick Add → Details: people and tags it matched', () => {
+  it('become chips only, out of the title: unchecked in the editor, the task does not get them', async () => {
+    renderBar()
+    fireEvent.change(input(), { target: { value: 'Call @Ann #work @Zed' } })
+    fireEvent.click(screen.getByRole('button', { name: /Details/ }))
+    await waitFor(() => expect(screen.getByText('Create task')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ann' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove #work' }))
+    fireEvent.click(screen.getByText('Create task'))
+    const { people, tags } = await createdTask('Call')
+    expect(people).toEqual(['Zed'])
+    expect(tags).toEqual([])
+  })
+
+  it('the namesake picked in Quick Add is the one the editor checks', async () => {
+    const second = await usePersonStore.getState().add('Ann', 'A2')
+    renderBar()
+    fireEvent.change(input(), { target: { value: 'Call @Ann' } })
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Details/ }))
+    await waitFor(() => expect(screen.getByText('Create task')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('Create task'))
+    const { todo } = await createdTask('Call')
+    const joins = await db.todoPeople.where('todoId').equals(todo.id).toArray()
+    expect(joins.map((j) => j.personId)).toEqual([second])
+  })
+})
+
 describe('Quick Add with no list seed (the top bar, +, the shortcut)', () => {
   it('opens with no chips; the screen filter still seeds as before (its people only when the text names nobody)', async () => {
     patchScreenFilter({ personIds: new Set([ids.ann]), tags: new Set([ids.work]) })

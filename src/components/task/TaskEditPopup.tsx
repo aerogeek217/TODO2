@@ -14,7 +14,7 @@ import { personItems, statusItems, tagItems } from '../../services/nlp-autocompl
 import { dueDateChanges, makeRecurrenceRule } from '../../utils/recurrence'
 import { formatInterval, parseInterval } from '../../utils/interval'
 import { parseTaskInput } from '../../services/nlp-task-creator'
-import { draftEditorTitle, type EditorTaskFields, type TaskDraft } from '../../services/task-draft'
+import { draftEditorTitle, draftFromResolved, type EditorTaskFields, type TaskDraft } from '../../services/task-draft'
 import { TaskEditHeader } from './TaskEditHeader'
 import { TaskEditMetadata } from './TaskEditMetadata'
 import { TaskEditFooter } from './TaskEditFooter'
@@ -153,24 +153,15 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
     if (mode !== 'create' || seed) return null
     const draft = useUIStore.getState().quickAddDraft
     if (!draft) return null
-    const { resolved } = parseTaskInput(
-      draft.rawTitle,
-      allPeople,
-      useStatusStore.getState().statuses,
-    )
-    // Sync tag lookup against the registry — pre-fills chips for tags that
-    // already exist. Novel `#foo` slugs aren't created here; the create-time
-    // re-parse in `useTaskEditCallbacks.onCreate` runs `resolveTags`, which
-    // resolves-or-creates against the same registry.
-    const tagIds: number[] = []
-    for (const slug of resolved.tags) {
-      const lower = slug.toLowerCase()
-      const match = allTags.find((t) => t.name.toLowerCase() === lower && t.id !== undefined)
-      if (match?.id !== undefined) tagIds.push(match.id)
-    }
-    // The commands and a `!status` are carried by the fields below, so the title drops them;
-    // `@` / `#` tokens stay (new people and tags are created on create).
-    return { title: resolved.textWithoutCommands ?? draft.rawTitle, resolved, tagIds }
+    const statuses = useStatusStore.getState().statuses
+    const parsed = parseTaskInput(draft.rawTitle, allPeople, statuses).resolved
+    // The people as Quick Add resolved them: the namesake picked there.
+    const resolved = draft.personIds ? { ...parsed, personIds: draft.personIds } : parsed
+    // As a note's draft hands over (`draftEditorTitle`): people and tags that
+    // exist are chips only, so unchecking one sticks; new ones stay tokens,
+    // created on Create. The fields below carry the commands and a `!status`.
+    const handed = draftFromResolved(resolved, '', { people: allPeople, statuses, tags: allTags })
+    return { title: draftEditorTitle(handed).trim(), resolved, personIds: handed.personIds, tagIds: handed.tagIds }
   })
 
   const [title, setTitle] = useState(todo?.title ?? (seed ? draftEditorTitle(seed) : quickAddSeed?.title) ?? '')
@@ -235,7 +226,7 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
   // Local state for create mode assignments (no todoId exists yet). QuickAdd
   // seed merges with filter defaults — both contribute pre-checked entities.
   const [pendingPersonIds, setPendingPersonIds] = useState<Set<number>>(
-    () => new Set([...(seed?.personIds ?? []), ...(filterDefaults?.personIds ?? []), ...(quickAddSeed?.resolved.personIds ?? [])]),
+    () => new Set([...(seed?.personIds ?? []), ...(filterDefaults?.personIds ?? []), ...(quickAddSeed?.personIds ?? [])]),
   )
   const [pendingTagIds, setPendingTagIds] = useState<Set<number>>(
     () => new Set([...(seed?.tagIds ?? []), ...(filterDefaults?.tagIds ?? []), ...(quickAddSeed?.tagIds ?? [])]),
