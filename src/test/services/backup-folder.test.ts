@@ -158,6 +158,10 @@ describe('backupFolderService', () => {
       // An older day-only name: that local day.
       'todo2-backup-2026-10-30.json': { kind: 'file', text: '{}' },
       'todo2-backup-2026-11-19.json': { kind: 'file', text: '{}' },
+      // Newer ones, so the old ones are not among the newest five.
+      'todo2-backup-2026-11-18_10-00-00-000.json': { kind: 'file', text: '{}' },
+      'todo2-backup-2026-11-18_11-00-00-000.json': { kind: 'file', text: '{}' },
+      'todo2-backup-2026-11-19_08-00-00-000.json': { kind: 'file', text: '{}' },
     }
     const { handle, entries } = createFakeDirHandle('Backups', { initial })
     spyHandlePersistence(handle)
@@ -172,6 +176,25 @@ describe('backupFolderService', () => {
     expect(entries.has('notes.txt')).toBe(true)
     expect(entries.has('todo2-backup-manual.json')).toBe(true)
     expect(entries.has('sub')).toBe(true)
+  })
+
+  it('never prunes the newest five backups, however old: a backup after a long gap keeps them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00.000Z'))
+    const initial: Record<string, FakeEntry> = {}
+    for (let day = 1; day <= 7; day++) initial[`todo2-backup-2026-10-0${day}_12-00-00-000.json`] = { kind: 'file', text: '{}' }
+    const { handle, entries } = createFakeDirHandle('Backups', { initial })
+    spyHandlePersistence(handle)
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+
+    await backupFolderService.initialize()
+    expect(backupNames(entries)).toEqual([
+      'todo2-backup-2026-10-04_12-00-00-000.json',
+      'todo2-backup-2026-10-05_12-00-00-000.json',
+      'todo2-backup-2026-10-06_12-00-00-000.json',
+      'todo2-backup-2026-10-07_12-00-00-000.json',
+      'todo2-backup-2026-11-20_12-00-00-000.json',
+    ])
   })
 
   it('reads a backup’s time from its name: a UTC stamp, or a day-only name’s local day', () => {

@@ -20,6 +20,8 @@ const LEGACY_SYNC_BANNER_KEY = 'todo2-file-sync-banner-dismissed'
 /** How often a connected folder checks whether a backup is due ("Back up every" may be an hour). */
 const AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000
 const HANDLE_TIMEOUT_MS = 5_000
+/** Pruning never deletes the newest this many backup files, whatever their age. */
+const KEEP_NEWEST_BACKUPS = 5
 
 export interface BackupFolderStatus {
   isSupported: boolean
@@ -365,16 +367,20 @@ class BackupFolderService {
   /**
    * Settings' "Keep the last N days": deletes the backup files older than N
    * days, read from their names (a lowered count prunes here, at the next
-   * backup). A file not named like a backup is never touched.
+   * backup), except the newest `KEEP_NEWEST_BACKUPS`, so a backup after a
+   * long gap never leaves only itself. A file not named like a backup is
+   * never touched.
    */
   private async pruneOldBackups(handle: FileSystemDirectoryHandle, now: Date): Promise<void> {
     const cutoff = now.getTime() - useSettingsStore.getState().backupFolderRetention * MS_PER_DAY
-    const stale: string[] = []
+    const backups: { name: string; at: number }[] = []
     for await (const [name, entry] of handle.entries()) {
       if (entry.kind !== 'file') continue
       const at = backupFileTime(name)
-      if (at !== null && at < cutoff) stale.push(name)
+      if (at !== null) backups.push({ name, at })
     }
+    backups.sort((a, b) => b.at - a.at)
+    const stale = backups.slice(KEEP_NEWEST_BACKUPS).filter((b) => b.at < cutoff).map((b) => b.name)
     for (const name of stale) {
       await handle.removeEntry(name).catch((err) => {
         console.warn('[backup-folder] pruning old backup failed', name, err)
