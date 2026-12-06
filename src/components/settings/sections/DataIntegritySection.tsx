@@ -27,6 +27,11 @@ export function DataIntegritySection() {
       flash('Nothing was cleaned up.', 4000)
       return
     }
+    if (outcome.status === 'changed') {
+      // With no issues left, the section's "No issues found." says it.
+      if (outcome.remaining > 0) flash('The data changed since this audit. Check the new report, then clean up.', 4000)
+      return
+    }
     const { cleaned, noBackup } = outcome
     flash(`Cleaned up ${cleaned} orphaned record${cleaned !== 1 ? 's' : ''}.${noBackup ? ` ${NO_BACKUP_NOTE}` : ''}`, 4000)
   }
