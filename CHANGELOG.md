@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-06, second deployment
+
+Data version 91. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
 ### Changed
 
 - Week load: the usual week is now the number of dates you usually keep in a week (the median over the last 8 full
