@@ -140,9 +140,9 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/neglect-map.ts': ['NEGLECT_JITTER', 'NeglectFields', 'neglectZone'],
   'utils/notes-preview.ts': ['NOTES_PREVIEW_MAX_CHARS', 'NOTES_PREVIEW_MAX_LINES', 'notesPreviewLines'],
   'utils/planner.ts': [
-    'inPlanner', 'PLANNER_DELAYED_KEY', 'PlannerConflict',
+    'PLANNER_DELAYED_KEY', 'PlannerConflict',
     'PlannerDateKind', 'PlannerNaturalDay', 'plannerNaturalDay', 'plannerOrder', 'plannerPlannedLater',
-    'plannerReorder', 'plannerSnooze', 'plannerTagDay',
+    'plannerReorder', 'plannerTagDay',
   ],
   'utils/priority-cues.ts': ['rowGlow'],
   'utils/priority-groups.ts': ['PriorityGroupContext'],
