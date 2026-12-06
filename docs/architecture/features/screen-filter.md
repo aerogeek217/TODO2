@@ -42,6 +42,7 @@ The field is `components/layout/TopBarFilterField`, with the placeholder `@perso
 - The search box's forms (`parseExpression`'s `searchForms`):
   - Terms side by side are an `and`. But side-by-side names of one kind, or priorities, are an `or`: `@a @b #q4` is `(@a or @b) and #q4`.
   - `completed` alone is `done`.
+  - `no`, `any`, `never` or a date word followed by a plain word, where the term doesn't read, is text: `no reply from bob`, `planned outage`.
   - `/due ⟨day⟩` and `/followup ⟨day | none⟩`.
 - The text is tinted as typed, with the `@ # ! /` popup (`useExpressionField`, its input a one-line box).
 
