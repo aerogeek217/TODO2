@@ -106,8 +106,4 @@
     top: 16px;
     max-width: calc(100vw - 24px);
   }
-
-  .dismissButton {
-    min-height: var(--touch-target-min);
-  }
 }

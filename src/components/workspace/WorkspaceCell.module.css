@@ -204,11 +204,6 @@
   color: var(--color-accent-text);
 }
 
-.emptyHint {
-  font-size: var(--font-size-meta);
-  color: var(--color-text-muted);
-}
-
 /* An empty cell's Edit layout link (outside the layout edit mode): quiet, under the kinds. */
 .emptyEditLayout {
   display: inline-flex;
