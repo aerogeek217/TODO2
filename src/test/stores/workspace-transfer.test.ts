@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { db } from '../../data/database'
 import { layoutRepository } from '../../data/layout-repository'
 import { createTab, type LayoutTab, type WorkspaceLayout } from '../../models/workspace-layout'
@@ -353,6 +353,36 @@ describe('while carrying', () => {
     await ws().transferTo(w.b, { kind: 'tab', tabId: 'nt' }, false)
     expect(ws().tapEdit({ kind: 'card', cellId: 'kb', zone: 'middle' })).toMatchObject({ kind: 'place' })
     expect(ws().working?.cells.find((c) => c.id === 'kb')?.tabs.map((t) => t.id)).toEqual(['bt', 'nt'])
+  })
+
+  it('a Done whose write fails keeps the lists the session made, so its undo brings back a tab whose list is there', async () => {
+    const w = await world()
+    await carryAndPlace(w.b, { kind: 'tab', tabId: 'nt' }, false)
+    // A list made in the mode, then its tab removed: the draft no longer shows it.
+    const made = await useListDefinitionStore.getState().add({
+      name: 'Made', sort: 'manual', grouping: 'none', membership: { kind: 'custom', predicate: emptyPredicate() }, owner: { layoutId: w.b },
+    })
+    ws().noteEditList(made)
+    const tabId = ws().addWidget('lens', { kind: 'cell', cellId: 'kb' }, { listDefinitionId: made })
+    expect(tabId).not.toBeNull()
+    ws().removeWidget(tabId!)
+    vi.spyOn(layoutRepository, 'transfer').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(await ws().finishEdit()).toBe(false)
+    expect(ws().editing).not.toBeNull()
+    expect(await db.listDefinitions.get(made)).toBeDefined()
+    // The session's undo brings the tab back; its list is still stored.
+    ws().undoEdit()
+    expect(layoutListRefs(ws().working!).has(made)).toBe(true)
+    expect(await db.listDefinitions.get(made)).toBeDefined()
+    vi.restoreAllMocks()
+    // Removed again, a Done that lands deletes it, and the transfer's undo doesn't bring it back.
+    ws().redoEdit()
+    expect(await ws().finishEdit()).toBe(true)
+    expect(await db.listDefinitions.get(made)).toBeUndefined()
+    expect(useListDefinitionStore.getState().listDefinitions.some((d) => d.id === made)).toBe(false)
+    await undoStore().undo()
+    expect(await db.listDefinitions.get(made)).toBeUndefined()
   })
 
   it('undoing the transfer while the edit mode is on is refused and stays on the stack', async () => {

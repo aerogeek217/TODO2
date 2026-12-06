@@ -48,10 +48,9 @@ The draft may show the source's lists meanwhile (`edit()` lets `incomingListIds`
 With the widgets placed, `finishEdit` runs `finishTransfer`:
 
 1. A move's source is read again from the repository, and the widgets are taken out of it (`removeTabsKeepCell`: a lone widget's cell stays, empty).
-2. The lists the session made that the draft doesn't show are deleted.
-3. `transferListPlan` sorts the carried lists. A list is **handed over** (the same list, re-owned) on a move whose source no longer names it, else **copied** with its manual order — always on a copy.
-4. `layoutRepository.transfer` writes both layouts in one transaction: the target's draft, and for a move the source without the widgets.
-5. Both rows go into the store (`takeStored`), and the list stores are read again when lists changed hands.
+2. `transferListPlan` sorts the carried lists. A list is **handed over** (the same list, re-owned) on a move whose source no longer names it, else **copied** with its manual order — always on a copy.
+3. `layoutRepository.transfer` writes both layouts in one transaction: the target's draft, and for a move the source without the widgets. The lists the session made that the draft doesn't show (`drop`) are deleted in it, so a write that fails keeps them.
+4. Both rows go into the store (`takeStored`), and the list stores are read again when lists changed hands.
 
 A write that fails keeps the mode open.
 
@@ -59,11 +58,12 @@ A write that fails keeps the mode open.
 
 `layoutRepository.transfer(TransferWrite)` is one read-write transaction over `layouts`, `listDefinitions` and `listOrders`:
 
+- The `drop` lists the target owns are removed first, outside `removed`, so no undo brings them back.
 - Each `ListCopy` is added as a list the target owns, with its ranks. For a redo, `copyRows` are put back with their ids instead.
 - Each `reown` id becomes the target's.
 - The source (a move) and the target are written (`put`), the target's tabs repointed at the copies. Each is pruned as `putAndPrune` prunes.
 
-It returns a `TransferWritten`, `{ target, copyIds, removed }`, or `null` when either layout is gone.
+It returns a `TransferWritten`, `{ target, copyIds, removed, dropped }`, or `null` when either layout is gone.
 
 ### Undo and redo
 

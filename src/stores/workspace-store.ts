@@ -1370,8 +1370,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
       sourceAfter = { ...removeTabsKeepCell(sourceBefore, incoming.sourceTabIds), modifiedAt: now }
     }
-    // The lists the session made that the draft doesn't show go first (as Done's).
-    await pruneListsAmong(session.layoutId, session.createdLists, draft)
+    // The lists the session made that the draft doesn't show go in the write's own transaction, outside
+    // its undo step (as Done's): a write that fails keeps them for the session's undo.
+    const shown = layoutListRefs(draft)
+    const drop = session.createdLists.filter((id) => !shown.has(id))
     const plan = transferListPlan(incoming, draft, sourceAfter ?? null)
     let written: TransferWritten | null
     try {
@@ -1380,6 +1382,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         ...(sourceAfter ? { source: sourceAfter } : {}),
         reown: plan.reown,
         copies: listCopiesOf(plan.copy),
+        drop,
       }))
     } catch (err) {
       reportWriteFailure(`Couldn't ${verb} “${incoming.name}”.`, err)
@@ -1392,7 +1395,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     endSession()
     const target = written.target
     takeStored(sourceAfter ? [target, sourceAfter] : [target])
-    await takeTransferLists(written.removed, plan.reown.length > 0 || written.copyIds.length > 0)
+    await takeTransferLists([written.dropped, ...written.removed], plan.reown.length > 0 || written.copyIds.length > 0)
     const description = `${incoming.copy ? 'Copied' : 'Moved'} “${incoming.name}” to “${saved.name}”`
     const run: TransferRun = {
       description,
