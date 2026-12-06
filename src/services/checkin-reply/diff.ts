@@ -6,8 +6,9 @@
  *
  * - **Completed:** a marked box on an open task → complete it. An unmarked
  *   box proposes nothing; a reply never reopens a task.
- * - **Status:** one line as an entry stores it (`statusUpdateText`), the
- *   email's `(MM/DD)` already dropped (`parse.ts`), compared with the task's
+ * - **Status:** one line as an entry stores it (`statusUpdateText`), a
+ *   leading `(MM/DD)` dropped when it is the date the email printed for the
+ *   task's newest update (`withoutPrintedDate`), compared with the task's
  *   newest status update's text; a different one is a new status update
  *   (`apply.ts` adds it dated today). An empty value, the newest's text left
  *   as it is, or only its date removed proposes nothing — a reply never
@@ -33,6 +34,7 @@ import { htmlToMarkdown, mdToHtml } from '../notes-export'
 import type { CheckinReplyBlock, ParsedCheckinReply } from './parse'
 import { statusUpdateText } from '../../utils/status-updates'
 import { collapseWhitespace } from '../../utils/text'
+import { formatDateNumeric } from '../../utils/date'
 import { diffSequences, lcsCells, wordDiff, wordTokens, type WordDiffPart } from '../../utils/word-diff'
 
 /** Above this many line pairs, the notes diff skips the LCS (keeps huge pastes fast). */
@@ -362,6 +364,21 @@ export function notesPreviewLines(lines: readonly NotesDiffLine[], exact = true)
 
 // ── Task diff ───────────────────────────────────────────────────────────
 
+/** A leading `(MM/DD)` (a year, `(MM/DD/YYYY)`, allowed) and the spaces around it. */
+const STATUS_DATE_PREFIX = /^\(\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*\d{2,4})?\s*\)\s*/
+
+/**
+ * A Status value without the `(MM/DD)` the email printed before `newest`'s
+ * text (kept or retyped, it is never part of the new text). Any other
+ * leading date is the reply's own and stays.
+ */
+function withoutPrintedDate(value: string, newest: Pick<StatusUpdate, 'date'> | undefined): string {
+  const m = STATUS_DATE_PREFIX.exec(value.trimStart())
+  if (!m || !newest) return value
+  const typed = `${(m[1] ?? '').padStart(2, '0')}/${(m[2] ?? '').padStart(2, '0')}`
+  return typed === formatDateNumeric(newest.date) ? value.trimStart().slice(m[0].length) : value
+}
+
 /**
  * The status update change for a reply's Status value, or null when it
  * proposes none: empty, or the newest entry's text (compared as stored).
@@ -371,7 +388,7 @@ function diffStatusUpdate(
   newest: Pick<StatusUpdate, 'date' | 'text'> | undefined,
 ): Extract<CheckinChange, { field: 'statusUpdate' }> | null {
   if (value === undefined) return null
-  const text = statusUpdateText(value)
+  const text = statusUpdateText(withoutPrintedDate(value, newest))
   if (text === '' || (newest && text === statusUpdateText(newest.text))) return null
   return { field: 'statusUpdate', text, ...(newest ? { newest: { date: newest.date, text: newest.text } } : {}), defaultSelected: true }
 }

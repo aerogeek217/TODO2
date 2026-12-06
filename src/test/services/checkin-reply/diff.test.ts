@@ -126,6 +126,20 @@ describe('Status (a new status update)', () => {
     expect(diffOf('( 10/10 )  half done')).toEqual([])
     expect(diffOf('(10/10)')).toEqual([])
     expect(diffOf('(10/10) section 4 done')).toMatchObject([{ field: 'statusUpdate', text: 'section 4 done' }])
+    expect(diffOf('(10/10/2026) section 4 done')).toMatchObject([{ field: 'statusUpdate', text: 'section 4 done' }])
+  })
+
+  it.each(['html', 'plain'] as const)('%s: a leading date that isn’t the one the email printed is the reply’s own text', (flavour) => {
+    const email = sampleEmail()
+    const edit = (cell: string) => (flavour === 'html'
+      ? parse({ html: editHtml(email.html, '0c4d8e17', 'Status:', cell), plain: '' })
+      : parse({ plain: editPlain(email.plain, '0c4d8e17', 'Status:', [`Status: ${cell}`]) }))
+    const diffOf = (cell: string, updates = checkinSampleStatusUpdates()) => changesOf(diffCheckinReply(edit(cell), { todos, statusUpdatesByTodo: updates }), '0c4d8e17')
+    expect(diffOf('(3/4) modules done')).toMatchObject([{ field: 'statusUpdate', text: '(3/4) modules done' }])
+    // With no status update the email printed no date.
+    const none = checkinSampleStatusUpdates()
+    none.delete(1)
+    expect(diffOf('(10/10) modules done', none)).toMatchObject([{ field: 'statusUpdate', text: '(10/10) modules done' }])
   })
 })
 

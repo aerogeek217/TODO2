@@ -46,6 +46,6 @@ The dialog reads the person from the reply's footer. When the footer names none 
 
 `checkin-reply` parses the reply, diffs it against the tasks, and applies the ticked changes as one undo group:
 
-- A changed Status, read without its `(MM/DD)`, adds a [status update](status-updates-and-subtasks.md) dated today.
+- A changed Status adds a [status update](status-updates-and-subtasks.md) dated today. A leading `(MM/DD)` is dropped only when it is the date the email printed for that task; any other is the reply's own text.
 - A reply never removes a status update.
 - **Record a follow-up**, on by default, is where a check-in round records its follow-up.

@@ -5,10 +5,10 @@
     {
       "ref": "0c4d8e17",
       "completed": false,
-      "statusUpdate": "section 4 done",
+      "statusUpdate": "(10/10) section 4 done",
       "notes": ["Sections 4 and 7 still open.", "Sam has the SOC 2 letter."]
     },
-    { "ref": "b71e05d9", "completed": true, "statusUpdate": "40%", "notes": [] },
+    { "ref": "b71e05d9", "completed": true, "statusUpdate": "(10/10) 40%", "notes": [] },
     {
       "ref": "3f9a1c42",
       "completed": false,
