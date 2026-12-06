@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- Neglect map: after a box is dragged over dots, the count in the bar under the map (`4 selected`) opens those tasks
+  as a list, with Review in its footer.
+
 ### Changed
 
 - Task rows: the priority ring on a checkbox is thinner, with a light tint of its color inside. Urgent and Important

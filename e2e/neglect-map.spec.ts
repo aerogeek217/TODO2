@@ -113,6 +113,21 @@ test('a drag on empty plot lassoes the dots into the bulk bar', async ({ page })
   await expect(page.getByText('4 selected')).toHaveCount(0)
 })
 
+test('the bulk bar’s count opens the lassoed tasks as a list, with its Review', async ({ page }) => {
+  const corner = await box(map(page).getByTestId('neglect-slipping-corner'))
+  await page.mouse.move(corner.x + 2, corner.y + 2)
+  await page.mouse.down()
+  await page.mouse.move(corner.x + corner.width - 2, corner.y + corner.height - 2, { steps: 8 })
+  await page.mouse.up()
+  await page.getByRole('button', { name: '4 selected. Open as a list' }).click()
+  const dialog = page.locator('[data-task-dialog]')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Selected on the map')
+  await expect(dialog.getByTestId('task-dialog-count')).toHaveText('4')
+  for (const title of SLIPPING) await expect(dialog.getByText(title, { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Review these 4 tasks' })).toBeVisible()
+})
+
 test('the screen filter narrows the dots', async ({ page }) => {
   await page.locator('header').getByRole('textbox', { name: 'Filter tasks' }).fill('the')
   await expect(dots(page)).toHaveCount(11)

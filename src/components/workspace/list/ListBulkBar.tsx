@@ -45,8 +45,10 @@ function sharedIds(map: Map<number, Array<{ id?: number }>>, todoIds: readonly n
  * gives it to all of them; when all have it, a click takes it off all (Urgent
  * too: a due date that keeps a task urgent is left alone). Each goes through the existing bulk paths
  * (`bulkSet*`, `bulkAssign*`, `markFollowedUp`; Delete asks through `showBulkConfirmation`).
+ * With `onOpenList` (a Neglect map, whose selection is dots) the count is a
+ * button that opens the selected tasks as a list.
  */
-export function ListBulkBar({ ids }: { ids: readonly number[] }) {
+export function ListBulkBar({ ids, onOpenList }: { ids: readonly number[]; onOpenList?: () => void }) {
   const [open, setOpen] = useState<OpenPicker>(null)
   const dateRef = useRef<HTMLInputElement>(null)
   const followupRef = useRef<HTMLButtonElement>(null)
@@ -96,7 +98,19 @@ export function ListBulkBar({ ids }: { ids: readonly number[] }) {
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <span className={styles.bulkCount}>{ids.length} selected</span>
+      {onOpenList ? (
+        <button
+          type="button"
+          className={`${styles.bulkCount} ${styles.bulkCountButton}`}
+          data-tooltip="Open as a list"
+          aria-label={`${ids.length} selected. Open as a list`}
+          onClick={onOpenList}
+        >
+          {ids.length} selected
+        </button>
+      ) : (
+        <span className={styles.bulkCount}>{ids.length} selected</span>
+      )}
       <span className={styles.bulkDate}>
         <button
           type="button"

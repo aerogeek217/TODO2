@@ -408,6 +408,22 @@
   color: var(--color-text-primary);
 }
 
+/* The count as a button (a Neglect map's): it opens the selected tasks as a list. */
+.bulkCountButton {
+  height: 28px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.bulkCountButton:hover {
+  background: var(--color-tint-8);
+}
+
 .bulkButton {
   display: inline-flex;
   align-items: center;

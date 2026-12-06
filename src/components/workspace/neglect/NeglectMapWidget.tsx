@@ -11,7 +11,7 @@ import { useWidgetSelection } from '../../../hooks/use-widget-selection'
 import type { WidgetFace } from '../../../utils/widget-face'
 import type { StatsContext } from '../../../services/stats/stats-context'
 import { neglectZoneReviewFilter, type NeglectReviewZone } from '../../../services/review'
-import { neglectZoneDrill } from '../glance/glance-drills'
+import { neglectSelectionDrill, neglectZoneDrill } from '../glance/glance-drills'
 import { useFilterStore } from '../../../stores/filter-store'
 import { usePersonStore } from '../../../stores/person-store'
 import { useScreenFilter } from '../../../stores/screen-filter'
@@ -668,7 +668,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
       )}
     </div>
     {/* Docked at the foot, after the map (the face host is a column): it covers no dot. */}
-    {showBulkBar && <ListBulkBar ids={[...selectedIds]} />}
+    {showBulkBar && <ListBulkBar ids={[...selectedIds]} onOpenList={() => useUIStore.getState().showTaskDialog(neglectSelectionDrill([...selectedIds]))} />}
     </>
   )
 }
