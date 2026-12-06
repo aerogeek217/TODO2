@@ -40,9 +40,10 @@ The **slipped share** (`slipPct`) is `slipped / (done + slipped)` over the week 
 
 ### The usual week
 
-- `usual.perWeek` is the median number of tasks completed per week over the 8 full weeks before this one, zeros included. It may be a half.
-- A completion a later reopen took back is none, as in Created vs completed (`task-history.completionsNotReopened`, which both read).
-- `usual.weekdayShares` are those weeks' completions by weekday, from `weekStartsOn`. They are even when there were none.
+- `usual.perWeek` is the median number of **dates kept** per week over the 8 full weeks before this one, zeros included: the landings that were done, as the chart counts them. It may be a half.
+- It is in the load's own unit: a follow-up kept on its day counts, and a task completed with no date on it does not.
+- A landing done only by a completion a later reopen took back is none (`task-history.completionsNotReopened`, as in Created vs completed). The chart still shows it done.
+- `usual.weekdayShares` are those weeks' dates kept by weekday, from `weekStartsOn`. They are even when there were none.
 - This week is never part of it.
 
 ### Undo

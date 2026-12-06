@@ -345,22 +345,23 @@ describe('today and the days to come', () => {
 })
 
 describe('the usual week', () => {
-  it('is the median completions per week over the 8 full weeks before this one, with each weekday’s share; this week is never part of it', () => {
-    // Completions per week, oldest first: 0 0 2 2 4 4 4 6 → median 3.
+  it('is the median dates kept per week over the 8 full weeks before this one, with each weekday’s share; this week is never part of it', () => {
+    // Dates kept per week, oldest first: 0 0 2 2 4 4 4 6 → median 3.
     const perWeek = [0, 0, 2, 2, 4, 4, 4, 6]
     const tasks: PersistedTodoItem[] = []
     const events: TodoEvent[] = []
     let id = 100
     perWeek.forEach((n, w) => {
       for (let i = 0; i < n; i++) {
-        // Mondays, but every second one on that week's Wednesday.
-        const at = new Date(2026, 8, 28 + w * 7 + (i % 2 === 1 ? 2 : 0), 10)
-        tasks.push(task({ id: ++id, isCompleted: true, completedAt: at }))
+        // Due on Mondays, but every second one on that week's Wednesday; each completed on its day.
+        const day = new Date(2026, 8, 28 + w * 7 + (i % 2 === 1 ? 2 : 0))
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 10)
+        tasks.push(task({ id: ++id, dueDate: day, isCompleted: true, completedAt: at }))
         events.push(ev(id, 'completed', at))
       }
     })
-    // This week's completions don't count.
-    tasks.push(task({ id: 999, isCompleted: true, completedAt: nov(24, 9) }))
+    // This week's don't count.
+    tasks.push(task({ id: 999, dueDate: nov(24), isCompleted: true, completedAt: nov(24, 9) }))
     events.push(ev(999, 'completed', nov(24, 9)))
     const { usual } = run(tasks, { events })
     expect(usual.perWeek).toBe(3)
@@ -370,9 +371,36 @@ describe('the usual week', () => {
     expect(usual.weekdayShares[1]).toBe(0)
   })
 
-  it('with no completions: zero a week, even shares', () => {
+  it('with no date kept: zero a week, even shares', () => {
     const { usual } = run([])
     expect(usual.perWeek).toBe(0)
+    expect(usual.weekdayShares).toEqual(Array.from({ length: 7 }, () => 1 / 7))
+  })
+
+  it('counts what the load counts: a follow-up kept and a planned day kept, not a task completed with no date', () => {
+    const at = nov(16, 11)
+    const followedUp = task({ id: 1, nextFollowupAt: nov(30), lastFollowupAt: at })
+    const planned = task({ id: 2, doDate: nov(18), isCompleted: true, completedAt: nov(18, 10) })
+    const undated = task({ id: 3, isCompleted: true, completedAt: nov(17, 10) })
+    const events = [
+      ev(1, 'followedUp', at, null, iso(at)), ev(1, 'followup', at, iso(nov(16)), iso(nov(30))),
+      ev(2, 'completed', nov(18, 10)),
+      ev(3, 'completed', nov(17, 10)),
+    ]
+    const load = run([followedUp, planned, undated], { events })
+    expect(on(load, nov(16), 'followup')).toEqual(counts({ done: 1 }))
+    expect(on(load, nov(18), 'planned')).toEqual(counts({ done: 1 }))
+    // Monday and Wednesday share last week's two; Tuesday's completion landed nowhere.
+    expect(load.usual.weekdayShares[0]).toBe(0.5)
+    expect(load.usual.weekdayShares[1]).toBe(0)
+    expect(load.usual.weekdayShares[2]).toBe(0.5)
+  })
+
+  it('a date that slipped is none: completed late, or moved', () => {
+    const late = task({ id: 1, dueDate: nov(16), isCompleted: true, completedAt: nov(18, 10) })
+    const moved = task({ id: 2, dueDate: nov(27) })
+    const events = [ev(1, 'completed', nov(18, 10)), ev(2, 'deadline', nov(17, 9), iso(nov(17)), iso(nov(27)))]
+    const { usual } = run([late, moved], { events })
     expect(usual.weekdayShares).toEqual(Array.from({ length: 7 }, () => 1 / 7))
   })
 
@@ -386,13 +414,14 @@ describe('the usual week', () => {
     expect(usual.weekdayShares[0]).toBe(1)
   })
 
-  it('a completion later reopened does not count, as in Created vs completed', () => {
-    const reopened = task({ id: 1 })
-    const kept = task({ id: 2, isCompleted: true, completedAt: nov(18, 10) })
+  it('a date kept only by a completion later reopened does not count, though the chart shows it done', () => {
+    const reopened = task({ id: 1, dueDate: nov(16) })
+    const kept = task({ id: 2, dueDate: nov(18), isCompleted: true, completedAt: nov(18, 10) })
     const events = [ev(1, 'completed', nov(16, 10)), ev(1, 'reopened', nov(16, 11)), ev(2, 'completed', nov(18, 10))]
-    const { usual } = run([reopened, kept], { events })
-    expect(usual.weekdayShares[0]).toBe(0)
-    expect(usual.weekdayShares[2]).toBe(1)
+    const load = run([reopened, kept], { events })
+    expect(on(load, nov(16), 'due')).toEqual(counts({ done: 1 }))
+    expect(load.usual.weekdayShares[0]).toBe(0)
+    expect(load.usual.weekdayShares[2]).toBe(1)
   })
 })
 

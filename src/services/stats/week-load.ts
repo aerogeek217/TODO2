@@ -39,9 +39,10 @@ import { completionsNotReopened, eventsByTask, taskFieldReplayAt, withoutUndone,
  * tasks without their planned day, one before `historyLogSince`'s without
  * their follow-up; such a week carries a note naming the stamp.
  *
- * **The usual week.** The median number of completions per week over the
- * `WEEK_LOAD_PAST_WEEKS` full weeks before this one, and each weekday's
- * share of those weeks' completions; a completion later reopened is none.
+ * **The usual week.** The median number of dates kept (landings done) per
+ * week over the `WEEK_LOAD_PAST_WEEKS` full weeks before this one, and each
+ * weekday's share of those weeks' dates kept: the load's own unit. A landing
+ * done only by a completion later reopened is none.
  *
  * **Undo.** A change an Undo took back is left out with its undo
  * (`task-history.withoutUndone`): a date set and undone never landed, a
@@ -107,9 +108,9 @@ export interface WeekLoadWeek {
 }
 
 interface UsualWeek {
-  /** The median completions per week over the full weeks read (may be a half). */
+  /** The median dates kept (landings done) per week over the full weeks read (may be a half). */
   perWeek: number
-  /** Each day of the week's share of those completions, indexed as a week's `days` (from `weekStartsOn`); sums to 1 (even shares when there were none). */
+  /** Each day of the week's share of those dates kept, indexed as a week's `days` (from `weekStartsOn`); sums to 1 (even shares when there were none). */
   weekdayShares: readonly number[]
 }
 
@@ -200,7 +201,7 @@ interface TaskTimeline {
   times: readonly number[]
   /** Completions, a repeating task's advances included. */
   completions: readonly number[]
-  /** The same without a completion a later reopen took back (`completionsNotReopened`): what the usual week counts. */
+  /** The same without a completion a later reopen took back (`completionsNotReopened`): what keeps a date for the usual week. */
   lastingCompletions: readonly number[]
   /**
    * The follow-ups (`followedUpsOf`): when each was recorded (`time`), and
@@ -297,7 +298,8 @@ function timelineOf(
  * What became of a landing on day `d` (see the module comment), and when it
  * settled (`at`): the done signal's time (a status update's: D's end), the
  * change that moved or removed it, D's end when late; `null` while ahead.
- * `today` is `d === todayIndex`.
+ * `today` is `d === todayIndex`. `lasting`: done by something other than a
+ * completion a later reopen took back (what the usual week counts).
  */
 function outcomeOf(
   t: TaskTimeline,
@@ -307,7 +309,7 @@ function outcomeOf(
   mode: PlaceMode,
   origin: Date,
   today: boolean,
-): { outcome: Outcome; at: number | null } {
+): { outcome: Outcome; at: number | null; lasting?: boolean } {
   const late: { outcome: Outcome; at: number | null } = today ? { outcome: 'ahead', at: null } : { outcome: 'late', at: dayEnd }
   const { kind } = landing
   const signals = kind === 'due' ? t.completions : [...t.completions, ...t.followedUps.map((f) => f.time)]
@@ -317,13 +319,16 @@ function outcomeOf(
     const set = t.plans.filter((p) => p.day === d && p.time <= landing.time).at(-1)
     if (set) from = Math.min(from, set.time)
   }
+  const within = (s: number) => s >= from && s < dayEnd
   let signal: number | null = null
-  for (const s of signals) if (s >= from && s < dayEnd && (signal == null || s < signal)) signal = s
-  if (signal != null) return { outcome: 'done', at: signal }
-  if (kind === 'planned') {
-    const fromDay = daysUntil(new Date(from), origin) ?? d
-    if (t.statusDays.some((s) => s >= fromDay && s <= d)) return { outcome: 'done', at: dayEnd }
+  for (const s of signals) if (within(s) && (signal == null || s < signal)) signal = s
+  const fromDay = daysUntil(new Date(from), origin) ?? d
+  const updated = kind === 'planned' && t.statusDays.some((s) => s >= fromDay && s <= d)
+  if (signal != null) {
+    const lasting = updated || t.lastingCompletions.some(within) || (kind !== 'due' && t.followedUps.some((f) => within(f.time)))
+    return { outcome: 'done', at: signal, lasting }
   }
+  if (updated) return { outcome: 'done', at: dayEnd, lasting: true }
   let current = kind
   for (const time of t.times) {
     if (time <= landing.time) continue
@@ -385,6 +390,8 @@ interface Landing {
   outcome: WeekLoadOutcome
   /** The done signal's time (a status update's: the day's end); the change that moved or removed it; the day's end when late; `null` while ahead. */
   settledAt: number | null
+  /** Done, and not only by a completion a later reopen took back: a date kept, for the usual week. */
+  kept: boolean
 }
 
 const NO_ASSIGNMENTS = { personIds: [], tagIds: [] }
@@ -422,8 +429,8 @@ export function taskLandings(
       if (placed?.day === d) landing = { time, kind: placed.kind }
     }
     if (landing) {
-      const { outcome, at } = outcomeOf(t, landing, d, dayEnd, mode, origin, d === todayIndex)
-      landings.push({ day: d, kind: landing.kind, time: landing.time, outcome, settledAt: at })
+      const { outcome, at, lasting } = outcomeOf(t, landing, d, dayEnd, mode, origin, d === todayIndex)
+      landings.push({ day: d, kind: landing.kind, time: landing.time, outcome, settledAt: at, kept: lasting === true })
     }
   }
   return { landings, timeline: t }
@@ -455,17 +462,17 @@ export function computeWeekLoad(input: WeekLoadInput): WeekLoad {
     if (c) c[kind][outcome] += 1
     ids[day]?.[kind][outcome].push(taskId)
   }
-  const completionDays: number[] = []
+  /** The days of the dates kept (`Landing.kept`): the usual week's count. */
+  const keptDays: number[] = []
 
   const byTask = eventsByTask(input.events, new Set(tasks.map((t) => t.id)), WEEK_LOAD_EVENT_TYPES, origin)
   for (const task of tasks) {
     // Days gone by and today: replayed.
-    const { landings, timeline } = taskLandings(task, byTask.get(task.id), input.statusUpdates.get(task.id), frame)
-    for (const c of timeline.lastingCompletions) {
-      const day = daysUntil(new Date(c), origin)
-      if (day != null) completionDays.push(day)
+    const { landings } = taskLandings(task, byTask.get(task.id), input.statusUpdates.get(task.id), frame)
+    for (const l of landings) {
+      add(l.day, l.kind, l.outcome, task.id)
+      if (l.kept) keptDays.push(l.day)
     }
-    for (const l of landings) add(l.day, l.kind, l.outcome, task.id)
     // Days to come: the task's dates now.
     if (!task.isCompleted) {
       const placed = plannerDayOf({ dueDate: task.dueDate ?? null, nextFollowupAt: task.nextFollowupAt ?? null, doDate: task.doDate ?? null }, ALL_DATES, origin)
@@ -516,8 +523,8 @@ export function computeWeekLoad(input: WeekLoadInput): WeekLoad {
   // The usual week: the full weeks before this one.
   const perWeek = Array.from({ length: WEEK_LOAD_PAST_WEEKS }, () => 0)
   const perWeekday = Array.from({ length: 7 }, () => 0)
-  for (const day of completionDays) {
-    if (day < 0 || day >= WEEK_LOAD_PAST_WEEKS * 7) continue
+  for (const day of keptDays) {
+    if (day >= WEEK_LOAD_PAST_WEEKS * 7) continue
     const week = Math.floor(day / 7)
     perWeek[week] = (perWeek[week] ?? 0) + 1
     perWeekday[day % 7] = (perWeekday[day % 7] ?? 0) + 1
