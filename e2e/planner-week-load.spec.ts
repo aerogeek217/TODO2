@@ -11,7 +11,9 @@ import { box } from './fixtures/geometry'
  */
 
 const TASKS: NonNullable<WorkspaceSeed['tasks']> = [
-  { title: 'Renew the domain', dueInDays: 0 },
+  // Made yesterday: a seeded task has no history, so one made today lands on no day yet, and on the week's last day
+  // the other two fall in next week.
+  { title: 'Renew the domain', dueInDays: 0, modifiedInDays: -1 },
   { title: 'Chase the invoice', followupInDays: 1 },
   { title: 'Write the brief', doInDays: 2 },
 ]
