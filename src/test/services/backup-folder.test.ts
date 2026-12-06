@@ -71,37 +71,6 @@ const STAMPED = /^todo2-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}(-\d+)?\
 const backupNames = (entries: Map<string, FakeEntry>) => [...entries.keys()].filter((k) => STAMPED.test(k)).sort()
 const textOf = (entries: Map<string, FakeEntry>, name: string) => (entries.get(name) as { kind: 'file'; text: string }).text
 
-async function readMetaHandle(key: string): Promise<unknown> {
-  const metaDb = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('todo2-meta', 1)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  const value = await new Promise<unknown>((resolve, reject) => {
-    const req = metaDb.transaction('handles', 'readonly').objectStore('handles').get(key)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  metaDb.close()
-  return value
-}
-
-async function seedLegacySyncHandle(fileName: string): Promise<void> {
-  await backupHandleStore.load()
-  const metaDb = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('todo2-meta', 1)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  await new Promise<void>((resolve, reject) => {
-    const tx = metaDb.transaction('handles', 'readwrite')
-    tx.objectStore('handles').put({ kind: 'file', name: fileName }, 'todo2-primary')
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-  })
-  metaDb.close()
-}
-
 beforeEach(async () => {
   await resetDb()
   localStorage.clear()
@@ -373,20 +342,6 @@ describe('backupFolderService', () => {
     expect(textOf(other.entries, recorded)).toBe('a copy')
   })
 
-  it('initialize silently clears the retired file sync’s handle and settings, leaving browser tasks alone', async () => {
-    await db.todos.add(makeTodo({ id: undefined, title: 'Browser task stays safe' }))
-    await seedLegacySyncHandle('work-sync.json')
-    localStorage.setItem('todo2-file-sync-state', '{"fileSavedAt":"x"}')
-    localStorage.setItem('todo2-file-sync-banner-dismissed', '1')
-
-    await useBackupFolderStore.getState().initialize()
-
-    expect(await readMetaHandle('todo2-primary')).toBeUndefined()
-    expect(localStorage.getItem('todo2-file-sync-state')).toBeNull()
-    expect(localStorage.getItem('todo2-file-sync-banner-dismissed')).toBeNull()
-    expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Browser task stays safe'])
-  })
-
   it('initialize with prompt permission sets needsPermission cleanly, and backupNow requests & writes when granted', async () => {
     let granted = false
     const { handle, entries } = createFakeDirHandle('Backups', {
@@ -413,7 +368,6 @@ describe('backupFolderService', () => {
   })
 
   it('Back up now waits for the person to answer the permission prompt, however long they take', async () => {
-    vi.spyOn(backupHandleStore, 'clearLegacySync').mockResolvedValue(undefined)
     let answer: (state: PermissionState) => void = () => {}
     const { handle, entries } = createFakeDirHandle('Backups', {
       queryPermission: vi.fn(async (): Promise<PermissionState> => 'prompt'),
@@ -433,7 +387,6 @@ describe('backupFolderService', () => {
   })
 
   it('initialize resolves cleanly on hung permission checks and records write errors without throwing', async () => {
-    vi.spyOn(backupHandleStore, 'clearLegacySync').mockResolvedValue(undefined)
     vi.useFakeTimers()
     const { handle } = createFakeDirHandle('Backups', {
       queryPermission: vi.fn(() => new Promise<PermissionState>(() => {})),

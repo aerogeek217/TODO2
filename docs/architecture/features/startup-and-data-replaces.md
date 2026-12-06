@@ -10,7 +10,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 4. People, statuses, and tags load.
 5. Expired-task purge check runs (`onPurgeCheck` + `expiredCompletedUids`) and `loadLastAutoBackupAt()` populates latest auto-backup status.
 6. `backupScheduler.start()` takes an in-browser automatic backup if ≥ 24 h since the previous one (each backup kind keeps its newest few within a byte budget).
-7. Once startup marks initialized, `useBackupFolderStore.initialize()` runs non-blockingly in the background: silently clears the retired file sync's handle and settings, checks directory handle permission (5 s timeout), and writes a JSON backup if one is due.
+7. Once startup marks initialized, `useBackupFolderStore.initialize()` runs non-blockingly in the background: checks directory handle permission (5 s timeout), and writes a JSON backup if one is due.
 
 ## The database version check
 
@@ -24,7 +24,6 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 - **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and the storage pill's **Backup due** is the reminder.
 - **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). The newest 5 backup files are never deleted, whatever their age. A file not named like a backup is never touched.
 - **A file that fails its self-check** is kept but stamps no backup and prunes nothing, and the error says so. The next automatic try waits **Back up every** from it (Back up now runs at once). Only the newest such file is kept: the next backup written removes the one before, by the name recorded with the folder's state.
-- A handle the retired two-way file sync stored in `todo2-meta`, and its `localStorage` keys, are deleted at startup without a word; the file itself is never read.
 
 ## The start screen
 

@@ -30,8 +30,8 @@ describe('backup-freshness', () => {
       lastExportedAt: 'not-a-date',
       lastMutationAt: 12345,
       dismissedEmptyAt: '2026-11-01T00:00:00.000Z',
-      // A field no longer read (the retired sync notice) is ignored.
-      legacySyncFileName: 'old.json',
+      // A field it doesn't know is ignored.
+      unknownField: 'old.json',
     }))
     expect(readBackupFreshness()).toEqual({
       lastExportedAt: null,

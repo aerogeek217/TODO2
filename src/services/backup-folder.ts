@@ -15,8 +15,6 @@ import { backupHandleStore } from './file-handle-idb'
  */
 const BACKUP_FILE_RE = /^todo2-backup-(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})-(\d{2})-(\d{2})-(\d{3})(?:-\d+)?)?\.json$/
 const FOLDER_STATE_KEY = 'todo2-backup-folder-state'
-const LEGACY_SYNC_STATE_KEY = 'todo2-file-sync-state'
-const LEGACY_SYNC_BANNER_KEY = 'todo2-file-sync-banner-dismissed'
 /** How often a connected folder checks whether a backup is due ("Back up every" may be an hour). */
 const AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000
 const HANDLE_TIMEOUT_MS = 5_000
@@ -82,16 +80,6 @@ function writeStoredState({ lastBackupAt, unverified }: StoredFolderState): void
     }
   } catch {
     // Private browsing or blocked storage: state stays in memory only.
-  }
-}
-
-function removeLegacySyncLocalStorage(): void {
-  try {
-    if (typeof localStorage === 'undefined') return
-    localStorage.removeItem(LEGACY_SYNC_STATE_KEY)
-    localStorage.removeItem(LEGACY_SYNC_BANNER_KEY)
-  } catch {
-    // Blocked localStorage: nothing to remove.
   }
 }
 
@@ -206,8 +194,6 @@ class BackupFolderService {
     this.unverified = unverified
     this.update({ isSupported, lastBackupAt })
 
-    await this.clearLegacySync()
-
     if (typeof indexedDB === 'undefined') return
 
     const handle = await withTimeout(backupHandleStore.load().catch(() => null), null)
@@ -237,14 +223,6 @@ class BackupFolderService {
     } else {
       this.stopTimer()
     }
-  }
-
-  /** Clears what the retired two-way file sync left behind (its file handle and settings), silently. */
-  private async clearLegacySync(): Promise<void> {
-    if (typeof indexedDB !== 'undefined') {
-      await withTimeout(backupHandleStore.clearLegacySync().catch(() => undefined), undefined)
-    }
-    removeLegacySyncLocalStorage()
   }
 
   async chooseFolder(): Promise<boolean> {
