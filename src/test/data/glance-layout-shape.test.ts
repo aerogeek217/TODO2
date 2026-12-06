@@ -91,14 +91,6 @@ describe('glance widget kinds', () => {
     const notObject = layoutRow({ id: 't', kind: 'trend', config: { range: '14d', filter: 'overdue' } })
     expect(checkLayoutBody(notObject)).toBe('cells[0].tabs[0].config.filter')
     expect(tabOf(notObject)).toEqual({ id: 't', kind: 'trend', config: { range: '14d' } })
-
-    // The lens switch v81 removed, whatever it holds: dropped quietly, no fix.
-    for (const ignoreLens of [true, 'yes']) {
-      const lensed = layoutRow({ id: 't', kind: 'trend', config: { range: '14d' }, viewState: { ignoreLens } })
-      expect(checkLayoutBody(lensed)).toBe(true)
-      expect(rowFixes('layouts', lensed)).toEqual([])
-      expect(tabOf(lensed)).toEqual({ id: 't', kind: 'trend', config: { range: '14d' } })
-    }
   })
 
   it.each(SETTINGS)('%s: a known %s round-trips; a bad or missing one is reset to its default', (kind, key, kept, bad, fallback) => {

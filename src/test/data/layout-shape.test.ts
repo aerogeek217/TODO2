@@ -124,7 +124,7 @@ const EVERY_KIND = {
     ] },
     { id: 'k2', area: { col: 0, row: 1, colSpan: 1, rowSpan: 1 }, tabs: [] },
     { id: 'k4', area: { col: 1, row: 1, colSpan: 1, rowSpan: 1 }, tabs: [{ id: 't8', kind: 'notes', config: {} }] },
-    { id: 'k5', area: { col: 0, row: 2, colSpan: 3, rowSpan: 1 }, tabs: [{ ...numberTab('t9', 'overdue', { breakdown: 'tags' }), viewState: { ignoreLens: true } }] },
+    { id: 'k5', area: { col: 0, row: 2, colSpan: 3, rowSpan: 1 }, tabs: [numberTab('t9', 'overdue', { breakdown: 'tags' })] },
   ],
 }
 

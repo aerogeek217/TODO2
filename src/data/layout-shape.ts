@@ -208,18 +208,6 @@ function pickNeglectConfig(config: Obj): { config: NeglectTabConfig; fixed: bool
   return { config: { colourBy, ...hidden }, fixed }
 }
 
-/**
- * A tab's stored view state without the lens switch (`ignoreLens`) lenses
- * had: v81 removed it from the data, and one a file still holds is dropped
- * quietly — never a repair (lenses are gone, so it has nothing to say).
- */
-function withoutLensSwitch(view: Obj): Obj {
-  if (!('ignoreLens' in view)) return view
-  const { ignoreLens: _i, ...rest } = view
-  void _i
-  return rest
-}
-
 /** The kinds whose tabs show task rows: they keep a details width (`TaskRowsViewState`). */
 const ROWS_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(['lens'])
 
@@ -741,7 +729,7 @@ export function pickLayoutBody(body: RawLayoutBody): PickedLayoutBody {
     if (isRecord(tab.config)) config = tab.config
     else fix('settings')
     let view: Obj | undefined
-    if (isRecord(tab.viewState)) view = withoutLensSwitch(tab.viewState)
+    if (isRecord(tab.viewState)) view = tab.viewState
     else if (tab.viewState !== undefined) fix('settings')
     /** The task rows' view state (`detailsWidth`), or none; a bad width is dropped. */
     const rowsView = (): TaskRowsViewState | undefined => {

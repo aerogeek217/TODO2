@@ -226,7 +226,6 @@ For a body that passes the check, `pickLayoutBody` changes little:
 - A calendar offset is clamped.
 - A details width is rounded and capped at 4000. A bad one is dropped.
 - The cells come back in reading order.
-- A tab's stored `viewState.ignoreLens` is dropped quietly before its view state is read (`withoutLensSwitch`). That is never a fix. v81 removed the key from stored layouts.
 
 For a body the check rejects, `fixes` names each repair: `2 tabs dropped`, `size reset`, `grid line merged`, ….
 
