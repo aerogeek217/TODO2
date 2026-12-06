@@ -66,10 +66,10 @@ The desktop rows are quiet.
 
 | Priority | Drawn as |
 |----------|----------|
-| Urgent or Important | an outline: a 2px ring in the marker's color with a faint fill |
-| Urgent + Important | a split ring: top-right urgent, bottom-left important |
-| Urgent only by its due date | the ring finely dashed |
-| Focus | never an outline: a tight glow in the Focus color around the box (4px blur at 18px), with a ring or around the box's own plain border |
+| Urgent or Important | an outline: a thin ring in the marker's color with a light tint inside |
+| Urgent + Important | a split ring: top-right urgent, bottom-left important, over a tint that fades from the one into the other |
+| Urgent only by its due date | the ring finely dashed, with no tint of its own |
+| Focus | a thin solid ring just outside the box under a tight glow, both in the Focus color (4px blur at 18px), with a priority's ring or around the box's own plain border |
 | A completed row | none |
 
 - The phone row draws the same.

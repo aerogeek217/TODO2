@@ -356,9 +356,9 @@
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
   --color-marker-focus: var(--color-accent);
-  /* The fill inside a lone Urgent / Important ring. */
-  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
-  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
+  /* The tint inside an Urgent / Important ring. */
+  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 14%, transparent);
+  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 12%, transparent);
   /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
@@ -662,9 +662,9 @@
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
   --color-marker-focus: var(--color-accent);
-  /* The fill inside a lone Urgent / Important ring. */
-  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
-  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
+  /* The tint inside an Urgent / Important ring. */
+  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 14%, transparent);
+  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 12%, transparent);
   /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
