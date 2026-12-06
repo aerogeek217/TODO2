@@ -67,6 +67,14 @@ describe('file-handle-idb legacy sync handle helpers', () => {
     after.close()
     expect(left).toBeUndefined()
   })
+
+  it('opens no write transaction when neither legacy handle is stored', async () => {
+    await backupHandleStore.clear()
+    const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction')
+    await backupHandleStore.clearLegacySync()
+    expect(transaction).toHaveBeenCalled()
+    expect(transaction.mock.calls.every(([, mode]) => mode === 'readonly')).toBe(true)
+  })
 })
 
 // An open the browser holds up (another connection in the way) fires

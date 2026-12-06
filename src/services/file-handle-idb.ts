@@ -91,8 +91,31 @@ async function clearBackupFolderHandle(): Promise<void> {
   })
 }
 
+/** How many of `keys` the handle store holds, read in one read-only transaction. */
+function countStoredKeys(db: IDBDatabase, keys: readonly string[]): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const store = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME)
+    let found = 0
+    let left = keys.length
+    for (const key of keys) {
+      const req = store.count(key)
+      req.onsuccess = () => {
+        found += req.result
+        if (--left === 0) resolve(found)
+      }
+      req.onerror = () => reject(req.error)
+    }
+  })
+}
+
+/**
+ * Deletes the retired two-way sync's file handles. Read first: a browser
+ * that holds neither (every one since they were cleared) opens no write
+ * transaction.
+ */
 async function clearLegacySyncHandle(): Promise<void> {
   const db = await openMetaDB()
+  if (await countStoredKeys(db, [LEGACY_SYNC_KEY, LEGACY_SYNC_KEY_OLD]) === 0) return
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite')
     const store = tx.objectStore(STORE_NAME)
