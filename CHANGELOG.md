@@ -24,6 +24,7 @@ History before 2026-11-19 is in the git log.
 
 - Task rows: the priority ring on a checkbox is thinner, with a light tint of its color inside. Urgent and Important
   together fade into each other across the box, and Focus is a thin ring just outside the box under its glow.
+- Settings › Backups: backups kept from the old file sync now appear as manual backups.
 
 ### Removed
 

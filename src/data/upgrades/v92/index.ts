@@ -1,7 +1,10 @@
+import type { Transaction } from 'dexie'
 import type { DataRow, DataSet } from '../../schema-upgrades'
 
 /**
- * v92 does two things.
+ * v92 does three things. The first two are the transform below, which an
+ * import runs too; the third is the browser database's alone
+ * (`retagRetiredBackups`).
  *
  * Every calendar stores whether it shows plans. A calendar saved before
  * calendars showed plans has `config.dateTypes` without `plan`; it showed
@@ -17,6 +20,13 @@ import type { DataRow, DataSet } from '../../schema-upgrades'
  * settings write it. A value that isn't JSON giving each of Focus, Urgent
  * and Important a boolean `semibold` is left as it is: the settings load
  * reads an unreadable value as the defaults.
+ *
+ * Every backup is of a kind the app makes. The browser's `backups` table
+ * still held copies of a file the app once synced to (`sync-file`,
+ * `sync-file-original`); each becomes a `manual` backup, the rest of its row
+ * as it was, so it is listed, restored and kept as one (the newest ten).
+ * The transform registry skips `backups` and no file carries them, so this
+ * runs only in the database's `version(92)` upgrade.
  *
  * Follows the transform contract (`schema-upgrades`): pure, idempotent
  * (data where every calendar has `plan` and the cues hold only `semibold`
@@ -97,4 +107,12 @@ export function upgradeV92(data: DataSet): DataSet {
   if (layouts && layouts !== data.layouts) out.layouts = layouts
   if (settings && settings !== data.settings) out.settings = settings
   return out
+}
+
+/** The backup kinds no longer made, re-tagged `manual` by v92. */
+const RETIRED_TRIGGERS = ['sync-file', 'sync-file-original']
+
+/** v92 on the browser database: every backup of a retired kind becomes a manual one. Idempotent. */
+export async function retagRetiredBackups(tx: Transaction): Promise<void> {
+  await tx.table('backups').where('trigger').anyOf(RETIRED_TRIGGERS).modify({ trigger: 'manual' })
 }

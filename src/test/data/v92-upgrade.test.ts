@@ -17,7 +17,9 @@ import { DEFAULT_PRIORITY_CUES, parsePriorityCues } from '../../utils/priority-c
 /**
  * v92 — every calendar stores whether it shows plans: a calendar saved
  * before calendars showed them (`dateTypes` without `plan`) gets
- * `plan: true`; the priority cues keep each semibold and lose their glow.
+ * `plan: true`; the priority cues keep each semibold and lose their glow;
+ * a backup of a retired kind becomes a manual one (the browser database's
+ * alone).
  * The transform's own tests, then the pipeline, the export →
  * restore round trip and the browser database.
  */
@@ -256,8 +258,8 @@ const STORES: Record<string, { keyPath: string; auto: boolean; indexes: IndexSpe
   todos: { keyPath: 'id', auto: true, indexes: [['dueDate', 'dueDate'], ['isCompleted', 'isCompleted'], ['sortOrder', 'sortOrder'], ['statusId', 'statusId'], ['uid', 'uid', 'unique']] },
 }
 
-/** A raw `todo2` database as a v91 build left it (native version 910), holding `rows` in `layouts` and `settings` in `settings`. */
-function createV91Db(rows: DataRow[], settings: DataRow[] = []): Promise<void> {
+/** A raw `todo2` database as a v91 build left it (native version 910), holding `rows` in `layouts`, `settings` in `settings` and `backups` in `backups`. */
+function createV91Db(rows: DataRow[], settings: DataRow[] = [], backups: DataRow[] = []): Promise<void> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('todo2', 910)
     req.onupgradeneeded = () => {
@@ -267,6 +269,7 @@ function createV91Db(rows: DataRow[], settings: DataRow[] = []): Promise<void> {
       }
       for (const row of rows) req.transaction!.objectStore('layouts').add(row)
       for (const row of settings) req.transaction!.objectStore('settings').add(row)
+      for (const row of backups) req.transaction!.objectStore('backups').add(row)
     }
     req.onsuccess = () => { req.result.close(); resolve() }
     req.onerror = () => reject(req.error)
@@ -298,5 +301,20 @@ describe('v92 in the browser database', () => {
     await createV91Db([], [{ key: 'priorityCues', value: OLD_CUES }])
     await db.open()
     expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
+  })
+
+  it('a v91 database opens with the backups of a retired kind made manual, the rest of each row and the other backups kept', async () => {
+    db.close()
+    await db.delete()
+    const backup = (trigger: string, n: number) => ({ createdAt: `2026-11-0${n}T10:00:00.000Z`, trigger, sizeBytes: 10 + n, data: `{"n":${n}}` })
+    await createV91Db([], [], [backup('auto', 1), backup('sync-file', 2), backup('sync-file-original', 3), backup('pre-destructive', 4), backup('manual', 5)])
+    await db.open()
+    expect(await db.backups.orderBy('id').toArray()).toEqual([
+      { id: 1, ...backup('auto', 1) },
+      { id: 2, ...backup('manual', 2) },
+      { id: 3, ...backup('manual', 3) },
+      { id: 4, ...backup('pre-destructive', 4) },
+      { id: 5, ...backup('manual', 5) },
+    ])
   })
 })

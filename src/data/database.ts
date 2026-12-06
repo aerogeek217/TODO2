@@ -7,6 +7,7 @@ import { DEFAULT_ENTITY_COLOR } from '../constants'
 import { DATA_TABLE_NAMES, type DataTableName, type DataTableRows } from './tables'
 import { registerModuleReset } from '../utils/module-reset'
 import { applySchemaUpgradeInTx } from './schema-upgrades'
+import { retagRetiredBackups } from './upgrades/v92'
 
 export interface SettingRow {
   key: string
@@ -26,7 +27,7 @@ export const CURRENT_DB_VERSION = 92
 
 /**
  * Lowest database version this build reads. A browser database whose
- * on-disk version — or a file (export, backup, sync file, task archive) whose
+ * on-disk version — or a file (export, backup, task archive) whose
  * `__schemaVersion` — is below this floor, or a file with no version marker,
  * is refused: nothing in it is read, nothing is written, and there is no way
  * to go on anyway (the upgrades for older shapes are gone). The refusal says
@@ -38,7 +39,7 @@ export const CURRENT_DB_VERSION = 92
  *
  * Policy: PINNED as a literal. Never raise it automatically (and never derive
  * it from CURRENT_DB_VERSION) — raising it is a deliberate, user-approved
- * decision, because it stops older backups / sync files from importing.
+ * decision, because it stops older backups and exports from importing.
  * Raising it also permits deleting the registry entries at or below the new
  * floor.
  *
@@ -267,8 +268,12 @@ export class Todo2Database extends Dexie {
     // v91: no two layouts share a tab id — a layout duplicated by an older build gets new ones (no store changes).
     this.version(91).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 91))
 
-    // v92: every calendar stores whether it shows plans — one saved before calendars showed them gets plan: true; the priority cues keep each semibold and drop the row glow (no store changes).
-    this.version(92).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 92))
+    // v92: every calendar stores whether it shows plans — one saved before calendars showed them gets plan: true; the priority cues keep each semibold and drop the row glow;
+    // a backup of a kind no longer made becomes a manual one, here only — the registry skips `backups` (no store changes).
+    this.version(92).stores({}).upgrade(async (tx) => {
+      await applySchemaUpgradeInTx(tx, 92)
+      await retagRetiredBackups(tx)
+    })
 
     // The next schema step N goes here, after the last:
     //
