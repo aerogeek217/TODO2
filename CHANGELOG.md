@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-06
+
 ### Fixed
 
 - A note's link whose text ends in a backslash exports to Markdown as a working link; the backslash no longer
