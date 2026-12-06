@@ -28,8 +28,8 @@ import { resetStores } from '../store-tracking'
  * Every layout row the workspace store writes is one the import accepts
  * (cr34 T2): after each action that writes a layout, the stored row passes
  * the layout check with nothing to fix, and a full export of the data
- * imports back with no warning. One row that didn't made every export,
- * backup and the sync file unreadable (cr34 D1: a Number renamed past 80
+ * imports back with no warning. One row that didn't made every export
+ * and backup unreadable (cr34 D1: a Number renamed past 80
  * characters) — the import repairs such a row now, but a row the app wrote
  * should never need it.
  *

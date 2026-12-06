@@ -550,7 +550,7 @@ function LockIcon({ size = 14 }: { size?: number }) {
   )
 }
 
-/** Two bars: sync paused; the screen filter's pause. */
+/** Two bars: the screen filter's pause. */
 export function PauseIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M6 4v8M10 4v8" /></Svg>
 }

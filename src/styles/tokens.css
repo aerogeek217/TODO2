@@ -406,7 +406,7 @@
   --color-warning: #f5a623;
   /* All is well: the storage pill's dot while nothing about backups needs you. */
   --color-success: var(--hue-green);
-  /* Sync status (storage pill, its popover, the launch question): amber =
+  /* Storage status (storage pill, its popover, the launch question): amber =
      waiting for you, red = something failed. Mixed from warning / danger so
      theme colour overrides carry over; text keeps 4.5:1. */
   --color-warning-text: var(--color-warning);

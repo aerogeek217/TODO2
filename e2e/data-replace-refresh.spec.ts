@@ -4,7 +4,7 @@ import { openSettings, seedTaskList, seedWorkspace, wsRow } from './fixtures/wor
 import { readStore } from './fixtures/db'
 
 /**
- * After the data is replaced (import, backup restore, sync file load) the
+ * After the data is replaced (import, backup restore) the
  * row selection and an open task editor are cleared: their task ids may now
  * name other tasks. A note save that started before the replace can't land
  * after it.
@@ -59,8 +59,7 @@ test('a data replace while the task editor is open closes it', async ({ page }) 
   const title = page.getByRole('textbox', { name: 'Task title' })
   await expect(title).toHaveValue('alpha')
 
-  // The restore Settings › Backups runs (the editor covers the app meanwhile,
-  // as when a sync file loads under it).
+  // The restore Settings › Backups runs (the editor covers the app meanwhile).
   const outcome = await page.evaluate(async (id) => {
     const mod = (await import(/* @vite-ignore */ '/src/services/replace-data.ts' as string)) as {
       restoreBackup(id: number): Promise<{ status: string }>

@@ -5,8 +5,8 @@ import type { SettingRow } from './database'
 
 /**
  * The table registry: every data table (each table an export carries — all
- * but `backups`) and its row type. Export, restore, import validation, the
- * audit and file sync all walk this one list; the compiler makes each of
+ * but `backups`) and its row type. Export, restore, import validation and
+ * the audit all walk this one list; the compiler makes each of
  * them cover every table:
  *
  * - `DATA_TABLES` in `database.ts` assigns the Dexie database to the

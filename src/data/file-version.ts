@@ -1,7 +1,7 @@
 import { BELOW_FLOOR_BUILD, OLDEST_SUPPORTED_DB_VERSION } from './database'
 
 /**
- * The schema-version marker every export / backup / sync file carries
+ * The schema-version marker every export and backup carries
  * (`buildExportData` stamps it), and the refusal `prepareImport` gives a file
  * below the floor.
  */

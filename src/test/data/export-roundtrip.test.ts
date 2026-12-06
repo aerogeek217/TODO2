@@ -389,7 +389,7 @@ describe('export → import accepts every text length the app can store', () => 
   it('a task note and the workspace note far longer than a typical paste', async () => {
     // Notes have no length limit in the editor (and a check-in reply can
     // replace a note with up to its 2 MB cap), so an export holding them must
-    // import: a cap here made every backup and the sync file unloadable.
+    // import: a cap here made every backup unloadable.
     const long = 'x'.repeat(3_000_000)
     await db.todos.add(makeTodo({ id: 1, notes: long }))
     await db.notes.add({ id: 1, content: long, createdAt: new Date(), modifiedAt: new Date() })

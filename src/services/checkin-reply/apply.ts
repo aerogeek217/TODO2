@@ -1,7 +1,7 @@
 /**
  * Applies the changes the user ticked in the check-in import dialog. Every
  * write goes through the stores, as a manual edit would (completion
- * time, task history, file-sync saves), and the whole import is one undo
+ * time, task history), and the whole import is one undo
  * entry with the undo snackbar: undo reopens the completed tasks and puts
  * back the old notes and follow-up dates and removes the status updates added.
  */

@@ -10,8 +10,7 @@ import { validateTiling } from '../../utils/workspace-grid'
 import { expectWithin } from '../timing'
 
 /**
- * A crafted file can't hang the import (cr34 S1 / M10, answer 21), which is
- * every launch when it is the sync file:
+ * A crafted file can't hang the import (cr34 S1 / M10, answer 21):
  *
  * - a layout holding far more parts than the app keeps is **refused with a
  *   message before anything else reads it** (`data/layout-size`);
