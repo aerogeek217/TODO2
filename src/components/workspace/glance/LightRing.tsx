@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import styles from './NumberWidget.module.css'
 
 /**
- * A Number losing its light (flair P1): when a figure that was lit stops
+ * A Number losing its light: when a figure that was lit stops
  * being lit while mounted — its Light up when rule, reaching zero the common
  * case — one ring in its lit colour (`color`) expands from it and fades.
  * Nothing on becoming lit. A one-shot `aria-hidden` element inside the

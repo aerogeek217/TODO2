@@ -27,7 +27,7 @@ function useAddKind(target: LayoutDropTarget): (kind: WidgetKind) => void {
   return (kind) => afterLeavingEditors(() => addKindAt(kind, target, add, layoutId))
 }
 
-/** Adds a Breakdown from a preset at `target` (D26 P8, `breakdownPreset`); no editor opens, and an open one with changes is asked first (`useAddKind`). */
+/** Adds a Breakdown from a preset at `target` (`breakdownPreset`); no editor opens, and an open one with changes is asked first (`useAddKind`). */
 function useAddBreakdown(target: LayoutDropTarget): (preset: BreakdownPreset) => void {
   const add = useAddWidget()
   return (preset) => afterLeavingEditors(() => {
@@ -53,7 +53,7 @@ interface AddWidgetFlowProps {
 
 /**
  * Add widget to a cell (its strip's `+`; in the layout edit mode a slot's
- * click, E3): the kinds, by group (Tasks, Insights; a Breakdown its
+ * click): the kinds, by group (Tasks, Insights; a Breakdown its
  * presets); a pick adds that widget as a tab of the cell — filling it when
  * it is empty (`useAddKind`). No Where step: where a widget goes is the
  * mode's drop model (a tray chip dragged in) or the slot it fills.

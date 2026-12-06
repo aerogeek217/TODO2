@@ -163,7 +163,7 @@ interface DotProps {
 }
 
 /**
- * A dot. Memoized (cr34 G9): its props are the point and plain values, so a
+ * A dot. Memoized: its props are the point and plain values, so a
  * render of the map — a selection change, a new size — draws again only the
  * dots that changed, not every one with its tooltip.
  */
@@ -215,7 +215,7 @@ interface LassoBoxHandle {
 }
 
 /**
- * The lasso's rectangle. Its place is its own state (cr34 G9), set by the
+ * The lasso's rectangle. Its place is its own state, set by the
  * drag through `ref`: each pointer move re-renders this one element, not the
  * map and every dot on it.
  */
@@ -338,7 +338,7 @@ function xMarks(staleAfterDays: number): Array<{ x: number; label: string; key: 
 }
 
 /**
- * The Neglect map widget (D25 board H): every open task the screen filter
+ * The Neglect map widget: every open task the screen filter
  * keeps, as a dot placed by how long it has gone untouched
  * (across, capped at 60 days) and how soon its due date or next follow-up
  * is, whichever comes first (down: 14 days late at the top, today, the
@@ -361,7 +361,7 @@ function xMarks(staleAfterDays: number): Array<{ x: number; label: string; key: 
  * selection, which the bulk bar acts on.
  */
 export function NeglectMapWidget({ tab }: { tab: NeglectTab }) {
-  // Its face (D25 R), measured on a host the body's size (the full map grows past it when stacked).
+  // Its face, measured on a host the body's size (the full map grows past it when stacked).
   const [faceRef, face] = useWidgetFace()
   return (
     <div ref={faceRef} className={styles.faceHost}>
@@ -410,7 +410,7 @@ function useOpenZone(tab: NeglectTab, staleAfterDays: number): (zone: NeglectZon
 const isReviewZone = (zone: NeglectZone): zone is NeglectReviewZone => zone === 'slipping' || zone === 'drifting' || zone === 'forgotten'
 
 /**
- * The map's small and medium faces (D25 R). Small: the Slipping count, of
+ * The map's small and medium faces. Small: the Slipping count, of
  * the open tasks placed — no 7-day change: what a task's untouched days
  * were a week ago isn't kept (a task touched since has lost its older
  * stamp), so a past Slipping count can't be rebuilt honestly. Medium: the
@@ -585,7 +585,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
 
   return (
     <>
-    {/* Alone in its cell, its top line (D26 AA1): its name (Slipping's count is its corner's word). */}
+    {/* Alone in its cell, its top line: its name (Slipping's count is its corner's word). */}
     <WidgetNameLine name="Neglect map" />
     <div
       ref={sizeRef}
@@ -693,7 +693,7 @@ function useListZone(map: NeglectMap<PersistedTodoItem>): [ListZone, (zone: List
  * Slipping ones numbered as their dots are badged, the Forgotten ones with
  * a yellow dot —, and `Show all N`: the zone's tasks in the task dialog,
  * whose Review reviews them. The full map's own list, and its medium face
- * (D25 R) alone.
+ * alone.
  */
 function ZoneList({ map, zone, onZone, onOpen, selectedIds }: {
   map: NeglectMap<PersistedTodoItem>

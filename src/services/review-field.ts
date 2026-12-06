@@ -12,7 +12,7 @@ import { NAME_MATCH_RANK, rankByName } from './nlp-resolver'
 import { REVIEW_SWEEPS, type ReviewSweepId } from './review'
 
 /**
- * The Review widget's filter field (widget feedback 2A, board Review-field):
+ * The Review widget's filter field:
  * what its popup lists and what a pick writes. The field takes a filter
  * expression (`utils/filter-expression`), and over the expression field's
  * `@ # ! /` popup it adds two lists of people, tags and statuses together,

@@ -84,13 +84,16 @@ interface TransferWrite {
   copies: readonly ListCopy[]
   /** A redo: the copies an undo deleted, put back with their ids (the target already names them). */
   copyRows?: OwnedListsRemoved['rows']
+  /** Lists the target owns that its edit session made and the target doesn't show: removed first, outside `removed`, so no undo brings them back. */
+  drop?: readonly number[]
 }
 
-/** What a `transfer` wrote: the target as stored, the copies' ids, and the lists each layout write removed (source first). */
+/** What a `transfer` wrote: the target as stored, the copies' ids, the lists each layout write removed (source first), and what `drop` removed. */
 export interface TransferWritten {
   target: PersistedWorkspaceLayout
   copyIds: number[]
   removed: OwnedListsRemoved[]
+  dropped: OwnedListsRemoved
 }
 
 /** Undoing a `transfer` (`layoutRepository.untransfer`). */
@@ -131,7 +134,7 @@ export function storedListRefs(row: unknown): Set<number> {
     if (node === null || typeof node !== 'object' || seen.has(node)) continue
     seen.add(node)
     if (Array.isArray(node)) {
-      // One by one: a spread of a long array (a crafted row's) overflows the call stack (cr34 S4).
+      // One by one: a spread of a long array (a crafted row's) overflows the call stack.
       for (const item of node as unknown[]) stack.push(item)
       continue
     }
@@ -317,7 +320,7 @@ export const layoutRepository = {
 
   /**
    * A move or copy of widgets between two layouts (Move / Copy to layout,
-   * `TransferWrite`), in one transaction: the copies made (each a new list
+   * `TransferWrite`), in one transaction: the `drop` lists removed, the copies made (each a new list
    * owned by the target with the manual order of the list it copies — or,
    * for a redo, `copyRows` put back as they were), the lists handed over
    * owned by the target, then the source (a move) and the target written,
@@ -328,6 +331,8 @@ export const layoutRepository = {
     return db.transaction('rw', db.layouts, db.listDefinitions, db.listOrders, async () => {
       if (!(await db.layouts.get(w.target.id))) return null
       if (w.source && !(await db.layouts.get(w.source.id))) return null
+      const drop = new Set(w.drop)
+      const dropped = await removeLists(w.target.id, drop.size === 0 ? [] : (await ownedListIds(w.target.id)).filter((id) => drop.has(id)))
       const listIds = new Map<number, number>()
       for (const { from, def } of w.copies) {
         const sortOrder = await nextSortOrder(db.listDefinitions, -1)
@@ -350,7 +355,7 @@ export const layoutRepository = {
         const named = storedListRefs(layout)
         removed.push(await removeLists(layout.id, (await ownedListIds(layout.id)).filter((id) => !named.has(id))))
       }
-      return { target, copyIds: [...listIds.values(), ...(w.copyRows?.defs.map((d) => d.id) ?? [])], removed }
+      return { target, copyIds: [...listIds.values(), ...(w.copyRows?.defs.map((d) => d.id) ?? [])], removed, dropped }
     })
   },
 

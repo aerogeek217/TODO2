@@ -78,7 +78,7 @@ import { registerModuleReset } from '../../../utils/module-reset'
 export interface ListWidgetResult {
   /**
    * The tab's count — `shown of total`, only while the screen filter
-   * narrows the list (UX cleanup 2A) — only while the list's filter line is
+   * narrows the list — only while the list's filter line is
    * hidden; the line shows it otherwise.
    */
   countLabel?: string
@@ -114,7 +114,7 @@ function uniqueCount(sections: readonly Section[]): number {
 export function ListWidget({ tab, onResult }: ListWidgetProps) {
   const listId = tab.config.listDefinitionId
   const definition = useEffectiveListDefinition(listId)
-  // Its face (D25 R): the name and count when small, with the top rows when medium, the list itself when large.
+  // Its face: the name and count when small, with the top rows when medium, the list itself when large.
   const [faceRef, face] = useWidgetFace()
   if (listId == null || !definition) {
     return <EmptyState illustration="list" title={listId == null ? 'No list configured' : 'This list was deleted'} />
@@ -149,7 +149,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
   faceRef: (el: HTMLElement | null) => void
 }) {
   const isMobile = useIsMobile()
-  // The tab's zoom (D25 C + I1): its own, else the Settings default — Auto by
+  // The tab's zoom: its own, else the Settings default — Auto by
   // the list's measured width (`autoListZoom`). The phone has one density.
   const zoomSetting = useSettingsStore((s) => s.listZoom)
   const [autoZoom, measureAutoZoom] = useAutoListZoom(tab.id)
@@ -214,7 +214,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
   const [pendingReassign, setPendingReassign] = useState<PendingReassign | null>(null)
   const [headerMenu, setHeaderMenu] = useState<{ section: Section; person: GroupPerson | null; at: { x: number; y: number } } | null>(null)
 
-  // A row completed here lingers, then folds, before it drops out (D19; desktop rows).
+  // A row completed here lingers, then folds, before it drops out (desktop rows).
   const shownIdsRef = useRef<ReadonlySet<number>>(new Set())
   const leaving = useLeavingRows((id) => shownIdsRef.current.has(id))
   const { list, baseCount, runtimeFilterPending, mergedPredicate, orderCandidates, kept } = useBuiltList(
@@ -229,11 +229,11 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
 
   const sections = list?.sections ?? EMPTY_SECTIONS
   const shown = useMemo(() => uniqueCount(sections), [sections])
-  // The row fields the list's tasks use (flair P8; collapsed groups too, so expanding one moves nothing): a field none has gets no column.
+  // The row fields the list's tasks use (collapsed groups too, so expanding one moves nothing): a field none has gets no column.
   const fieldTodos = useMemo(() => sections.flatMap((s) => s.todos.map((built) => keptTodos?.get(built.id) ?? built)), [sections, keptTodos])
   const rowFields = useRowFieldsUsed(fieldTodos)
   const total = list?.todos.length ?? 0
-  // One number per list (UX cleanup 2A): the tab's badge says what is due; a
+  // One number per list: the tab's badge says what is due; a
   // count shows only while the screen filter narrows the list.
   const countLabel = !runtimeFilterPending && shown < baseCount ? `${shown} of ${baseCount}` : undefined
 
@@ -369,7 +369,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
     const target = dropTarget?.sectionKey === section.key ? dropTarget : null
     const out: React.ReactNode[] = []
     let j = 0
-    // Where the row would land: a blank slot, whatever the drop (D25 E4).
+    // Where the row would land: a blank slot, whatever the drop.
     const indicator = () => {
       if (!target || !drag) return
       if (target.cross) {
@@ -490,7 +490,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
             key={section.key}
             className={`${styles.group} ${isCollapsed ? styles.groupCollapsed : ''} ${crossTarget ? styles.groupDropTarget : ''}`}
             data-list-group={section.key}
-            // A grouped body's rows draw no hairline (D25 A1; TaskRow / MobileTaskRow styles).
+            // A grouped body's rows draw no hairline (TaskRow / MobileTaskRow styles).
             data-row-group=""
             style={isMobile ? undefined : { viewTransitionName: transitionName('ws-group', tab.id, section.key) }}
             {...{ [LIST_SECTION_ATTR]: section.key }}
@@ -544,7 +544,7 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
       // Phones: the filter chips (a shared stylesheet) get their touch height.
       data-touch-chips={isMobile ? '' : undefined}
     >
-      {/* Its top line (D26 AA1): the filter line — or, hidden, a slim name line alone in its cell. */}
+      {/* Its top line: the filter line — or, hidden, a slim name line alone in its cell. */}
       {filterLineShown ? (
         <ListFilterRow
           tabId={tab.id}
@@ -631,8 +631,7 @@ async function applyCrossGroup(listDefinitionId: number, mutation: CrossGroupMut
  * The level Auto last showed for each list tab (by tab id): where the tab's
  * next mount starts, before it is measured. A list is rendered once before
  * its element can be measured; starting every mount at Rows meant a narrow
- * list (Stacked) rendered every row twice on each layout or tab switch
- * (cr34 M15).
+ * list (Stacked) rendered every row twice on each layout or tab switch.
  */
 const lastAutoZoom = new Map<string, ListZoom>()
 registerModuleReset(() => { lastAutoZoom.clear() })

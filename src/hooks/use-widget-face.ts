@@ -3,7 +3,7 @@ import { widgetFaceFor, type WidgetFace } from '../utils/widget-face'
 import { useElementSize } from './use-element-size'
 
 /**
- * What the cell a widget renders in tells its face (D25 R), and hears back.
+ * What the cell a widget renders in tells its face, and hears back.
  * Outside a cell (a test, a dialog) every field is absent: the face is the
  * body's measured one.
  */
@@ -24,11 +24,11 @@ const NO_HOST: WidgetFaceHost = {}
 export const WidgetFaceContext = createContext<WidgetFaceHost>(NO_HOST)
 
 /**
- * The face (D25 R) of the widget whose body gets the returned callback ref:
+ * The face of the widget whose body gets the returned callback ref:
  * `small` / `medium` / `large` from the body's measured size, kept current as
  * the cell resizes (`utils/widget-face.widgetFaceFor`) — or the face its
  * host forces (`WidgetFaceContext`). The host hears every face it settles on.
- * `faceFor`: a widget's own thresholds (the Review widget's, item 12).
+ * `faceFor`: a widget's own thresholds (the Review widget's).
  */
 export function useWidgetFace(faceFor: FaceFor = widgetFaceFor): [(el: HTMLElement | null) => void, WidgetFace] {
   const host = useContext(WidgetFaceContext)

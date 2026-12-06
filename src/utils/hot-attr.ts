@@ -4,8 +4,8 @@
  * something inside it (a cell's controls, a list's column divider), when the
  * container holds many elements.
  *
- * Why an attribute and not `.container:hover .part` in a stylesheet (cr34 H5,
- * measured on the built file): a browser keeps one set of "descendants to
+ * Why an attribute and not `.container:hover .part` in a stylesheet
+ * (measured on the built file): a browser keeps one set of "descendants to
  * style again" per pseudo-class, shared by every rule in the page — for
  * `:hover` it holds every task-row part a `.row:hover .x` rule names and
  * every `button` (a task-editor rule's subject), for `:focus-within` it is

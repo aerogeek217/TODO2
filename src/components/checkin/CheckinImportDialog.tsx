@@ -29,11 +29,10 @@ import { useUIStore } from '../../stores/ui-store'
 import { DialogFrame } from '../shared/Dialog'
 import { DialogCloseButton } from '../shared/DialogCloseButton'
 import styles from './CheckinImportDialog.module.css'
-import { collapseWhitespace, splitEdgeSpace } from '../../utils/text'
+import { collapseWhitespace, plural, splitEdgeSpace } from '../../utils/text'
 import { byName } from '../../utils/sort-order'
 import type { WordDiffPart } from '../../utils/word-diff'
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** `, sent Oct 12` for the footer's send date (`YYYY-MM-DD`); empty without one. Information only. */
 function sentOn(sentDate: string | undefined): string {
   const [y, m, d] = (sentDate ?? '').split('-').map(Number)

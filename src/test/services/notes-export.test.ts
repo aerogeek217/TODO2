@@ -127,6 +127,12 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<p><a href="//evil.example/a">X</a></p>')).toBe('[X](#)')
   })
 
+  it('escapes backslashes in a link’s text, so one can’t escape the bracket after it', () => {
+    expect(htmlToMarkdown('<p><a href="https://x.com">a\\</a></p>')).toBe('[a\\\\](https://x.com)')
+    expect(htmlToMarkdown('<p><a href="https://x.com">a\\](https://evil.example)[b</a></p>'))
+      .toBe('[a\\\\\\](https://evil.example)\\[b](https://x.com)')
+  })
+
   it('strips <script> tags', () => {
     const md = htmlToMarkdown('<p>before</p><script>alert(1)</script><p>after</p>')
     expect(md).not.toContain('alert')

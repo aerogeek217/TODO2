@@ -23,7 +23,6 @@ const base: StoragePillInput = {
   folderName: null,
   needsPermission: false,
   folderError: null,
-  lastFolderBackupAt: null,
   snapshotWarning: null,
   backupDue: false,
   purgeCount: 0,

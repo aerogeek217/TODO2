@@ -7,8 +7,8 @@ import { PLANNER_WINDOW_DAYS, plannerOffset, type PlannerDrop, type PlannerReset
  * config or view state, gone with a reload. Kept by its layout's id and its
  * tab's id (`plannerWindowKey`) — not in the widget — so the widget popup's
  * remount (Open larger: a tab has one live widget at a time) shows the same
- * week, while the same tab id in another layout (Duplicate layout
- * keeps the tabs' ids) has a window of its own. A tab that stops being a
+ * week, while the same tab id in another layout (a layout duplicated by an
+ * older build shares its tabs' ids) has a window of its own. A tab that stops being a
  * Planner loses its window (`keep`).
  */
 interface PlannerTabWindow {

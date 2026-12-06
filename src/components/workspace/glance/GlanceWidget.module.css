@@ -1,4 +1,4 @@
-/* A glance widget (D25 N): one glance piece filling its cell — a
+/* A glance widget: one glance piece filling its cell — a
  * section with its header, or a Number. */
 
 .widget {
@@ -19,7 +19,7 @@
   box-shadow: none;
 }
 
-/* A glance widget's small face (D25 R): its title over its headline number,
+/* A glance widget's small face: its title over its headline number,
    centred, as a small Number reads. */
 .smallFace {
   display: flex;

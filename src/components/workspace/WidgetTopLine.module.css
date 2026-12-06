@@ -1,4 +1,4 @@
-/* A widget's top line (D26 AA1): the widget's own first line, which —
+/* A widget's top line: the widget's own first line, which —
  * alone in its cell — names the widget and ends with the cell's controls. */
 
 .topLine {
@@ -6,7 +6,7 @@
 }
 
 /* The widget's name at the line's start (alone in its cell). */
-/* J2: a picked icon before the name, muted as a line icon at rest. */
+/* A picked icon before the name, muted as a line icon at rest. */
 .leadIcon {
   color: var(--color-text-muted);
 }
@@ -52,7 +52,7 @@
  * and `:focus-within` — `cell-hot.ts` says why it isn't those pseudo-classes
  * here) and while a menu of the cell is open, always on touch. Opacity only,
  * so the line never moves, and no fade (a fading control is a stacking
- * context drawn over its neighbours, UX cleanup 1A). In a top line the slot
+ * context drawn over its neighbours). In a top line the slot
  * is a flex item of its own at the line's end: nothing lies under it. */
 .slot {
   display: inline-flex;
@@ -75,7 +75,7 @@
   opacity: 1;
 }
 
-/* Floating over the face, hidden, it takes no press (UX cleanup 4A): a tap
+/* Floating over the face, hidden, it takes no press: a tap
  * on a screen with no hover, or a press before the pointer has made the cell
  * show it, reaches the face under it (a Number's or a small face's corner). */
 .floating .controls {

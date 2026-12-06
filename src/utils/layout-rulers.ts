@@ -4,10 +4,10 @@ import { spanOf } from './workspace-grid'
 import { trackSizing } from './workspace-table'
 
 /**
- * The layout edit mode's rulers (E2): what each track's ruler says, which
+ * The layout edit mode's rulers: what each track's ruler says, which
  * tracks are slivers, and the words Remove row / column shows. Pure.
  *
- * **Major and sliver tracks** (decision F): a track is a *sliver* when it is
+ * **Major and sliver tracks**: a track is a *sliver* when it is
  * drawn under `SLIVER_PX` and no cell lies only in it — every cell over it
  * also covers a track beside it, as when part of a line was dragged a few
  * px off its line. A cell's minimum (58px and up) keeps any track a cell

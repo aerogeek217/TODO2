@@ -26,7 +26,7 @@ interface FollowupEditorGroupProps {
 
 /**
  * The task editor's follow-up fields, in its footer before Mark followed up
- * (task layout B; `TaskFollowupFields` draws them): **Last** (a date, never
+ * (`TaskFollowupFields` draws them): **Last** (a date, never
  * in the future; the calendar), then **Next** — the date in the rows' words
  * at rest, typed entry on a click or the focus (an interval or a date; ×
  * clears, the calendar picks), then the quick intervals (Settings › Tasks); their

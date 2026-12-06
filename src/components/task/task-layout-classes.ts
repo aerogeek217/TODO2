@@ -1,7 +1,7 @@
 import styles from './TaskDetails.module.css'
 
 /**
- * The task layout's writing-side classes (board BJ), for the sections a
+ * The task layout's writing-side classes, for the sections a
  * host renders into `TaskDetailsBody`'s slots — the task editor's and the
  * review card's alike, so both read the same: a section of the writing
  * (Subtasks, Status updates) and its label.

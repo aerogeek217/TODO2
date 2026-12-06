@@ -60,7 +60,7 @@ describe('a rule without a due date', () => {
     await useTodoStore.getState().update(id, { dueDate: due, recurrenceRule: WEEKLY })
     useUndoStore.getState().clear()
 
-    await useTodoStore.getState().bulkClearDueDate([id])
+    await useTodoStore.getState().bulkSetDeadline([id], null)
     for (const row of [mem(id), await stored(id)]) {
       expect(row.dueDate).toBeUndefined()
       expect(row.recurrenceRule).toBeUndefined()

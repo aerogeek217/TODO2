@@ -77,7 +77,7 @@ function calendarDaysFrom(today: Date, date: Date): number {
 }
 
 /**
- * A task row's due or next follow-up date (D25 D1). `numeric`: `MM/DD`.
+ * A task row's due or next follow-up date. `numeric`: `MM/DD`.
  * `relative`: `Today`; the next six days (tomorrow too) their weekday
  * (`Sat`); any other day `11/20` — an overdue date too (the row's colour
  * says it is late), and another year's, with no year: the row's date

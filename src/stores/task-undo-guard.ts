@@ -5,7 +5,7 @@ import { UndoGone } from './undo-store'
  * The guard of an undo / redo that writes to tasks (`todoIds`): when none of
  * them exists any more — deleted with no undo step of its own, by a purge of
  * completed tasks — it throws `UndoGone`, so the entry is dropped with a
- * notice instead of "undoing" nothing (cr31 stores L6). Resolves the ones
+ * notice instead of "undoing" nothing. Resolves the ones
  * that exist.
  */
 async function requireTasks(todoIds: Iterable<number>): Promise<number[]> {

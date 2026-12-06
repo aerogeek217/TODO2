@@ -9,7 +9,7 @@ import styles from './Subtasks.module.css'
 const MAX_SHOWN = 40
 
 /**
- * Picking a task by search (cr28, T3): "Make subtask of…" and "Move to
+ * Picking a task by search: "Make subtask of…" and "Move to
  * another task…". A small dialog with a search field and the matching
  * tasks — tasks only (never subtasks), open ones first, completed ones
  * muted after them, `excludeIds` left out (the task itself, a subtask's
@@ -36,7 +36,7 @@ export function TaskPickerDialog({ title, excludeIds, onPick, onClose }: {
     return [...open, ...done].slice(0, MAX_SHOWN)
   }, [todos, query, excludeIds])
   const highlighted = Math.min(index, Math.max(0, matches.length - 1))
-  // A combobox over the list (cr31 T12): the field keeps the focus, the
+  // A combobox over the list: the field keeps the focus, the
   // highlighted option is its active descendant and is kept in view; the
   // options aren't tab stops.
   const listId = useId()

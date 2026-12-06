@@ -1,4 +1,4 @@
-/* An empty widget or layout (D19): illustration, title, text, one action, centred. */
+/* An empty widget or layout: illustration, title, text, one action, centred. */
 .empty {
   display: flex;
   flex-direction: column;

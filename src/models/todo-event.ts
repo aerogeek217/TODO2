@@ -8,11 +8,11 @@
  *
  * Tracked since the log began: the due date (`deadline`), the status
  * (`status`) and completion (`completed` / `reopened`). Tracked since the
- * history log H3 (D26; the `historyLogSince` settings row says when this
- * database began): the next and last follow-up dates (`followup` /
+ * `historyLogSince` settings row (when this
+ * database began logging them): the next and last follow-up dates (`followup` /
  * `followedUp`), the priority markers (`marker`) and the task's people and
- * tags (`person` / `tag`). Only a v78 file may carry the H3 types.
- * Tracked since the `planLogSince` settings row (week load P1): the
+ * tags (`person` / `tag`). Only a v78 file may carry these types.
+ * Tracked since the `planLogSince` settings row: the
  * Planner's planned day (`planned`, from `doDate`), whatever writes it —
  * a plan write logs it although it leaves `modifiedAt` alone.
  *

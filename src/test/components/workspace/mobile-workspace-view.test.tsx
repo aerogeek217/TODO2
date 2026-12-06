@@ -123,6 +123,23 @@ describe('a tab open larger on the phone', () => {
   })
 })
 
+describe('a list tab’s sheet on the phone', () => {
+  const sheetItems = () => [...document.querySelectorAll('[role="menu"][aria-label="List"] [role="menuitem"]')].map((el) => el.textContent)
+
+  it('offers Copy tasks only while the list is the active tab: out of sight, its last report is stale', () => {
+    show(grid([[cell('k', [{ id: 'l', kind: 'lens', config: { listDefinitionId: 7 } }, createTab('notes', 'n')], { activeTabId: 'l' })]]))
+    fireEvent.contextMenu(document.querySelector('[data-ws-tab="l"]')!)
+    expect(sheetItems()).toContain('Copy tasks')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    // Notes shown instead: the list's widget is gone, its report left behind.
+    fireEvent.click(document.querySelector('[data-ws-tab="n"]')!)
+    expect(cellEl('k').querySelector('[data-list-host]')).toBeNull()
+    fireEvent.contextMenu(document.querySelector('[data-ws-tab="l"]')!)
+    expect(sheetItems()).toContain('Edit list…')
+    expect(sheetItems()).not.toContain('Copy tasks')
+  })
+})
+
 describe('an open editor with changes is asked before a phone cell’s tab switch or collapse', () => {
   const activeTab = () => useWorkspaceStore.getState().working?.cells[0]?.activeTabId
   const tab = (id: string) => document.querySelector<HTMLElement>(`[data-ws-tab="${id}"]`)!

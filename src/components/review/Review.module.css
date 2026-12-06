@@ -1,4 +1,4 @@
-/* The review's parts (D26, board BL): the queue rail, the card (the task
+/* The review's parts: the queue rail, the card (the task
  * layout between its title and the footer), the footer, and the Review
  * widget's medium face. The widget lays them out in a grid (`rail`,
  * `card`, `footer`). */
@@ -222,7 +222,7 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* ── The rail's sort (item 7) ───────────────────────────────────────────── */
+/* ── The rail's sort ───────────────────────────────────────────── */
 
 /* At the rail's top, over a hairline; the rows scroll under it. */
 .railHead {
@@ -308,7 +308,7 @@
 
 /* ── Card ───────────────────────────────────────────────────────────────── */
 
-/* The task editor's layout (task layout B): the box and title, then the
+/* The task editor's layout: the box and title, then the
  * shared body (`TaskDetailsBody`: the fact band, then Subtasks and Notes beside
  * Status updates) between them and the footer; on its host's ground. It fills
  * its grid area; the columns scroll inside. */
@@ -551,7 +551,7 @@ input.titleInput {
   container-name: review-footer;
 }
 
-/* The card's footer (task layout B): ‹ Back and Skip › at its left end (last in the DOM, after Mark
+/* The card's footer: ‹ Back and Skip › at its left end (last in the DOM, after Mark
  * followed up, so the update line's Tab reaches the follow-up fields first), then the follow-up
  * fields taking the room between, then Mark followed up ›. */
 .footerSteps {
@@ -645,7 +645,7 @@ input.titleInput {
   min-width: 8px;
 }
 
-/* ── The medium face's card (the Review widget, item 12; board BM) ──────── */
+/* ── The medium face's card (the Review widget) ──────── */
 
 /* The box and title and a line of facts, then the updates dock — the Status updates heading, the
  * latest two entries, the update line — at the card's bottom, over the footer. In a short cell the
@@ -864,7 +864,7 @@ input.titleInput {
   font-size: var(--font-size-sm);
 }
 
-/* The medium face's Back and Skip: words alone (board BM). */
+/* The medium face's Back and Skip: words alone. */
 .footerCompact .secondaryBtn {
   padding: 0 6px;
   box-shadow: none;

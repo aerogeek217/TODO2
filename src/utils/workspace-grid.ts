@@ -1,7 +1,7 @@
 import type { CellArea, GridAxis, GridTrack, LayoutBody, LayoutCell } from '../models/workspace-layout'
 
 /**
- * The layout's table (D26): its tracks, its lines and where its cells are.
+ * The layout's table: its tracks, its lines and where its cells are.
  * Pure reads plus the two checks every layout op ends with —
  * `normalizeGrid` (merges a line no cell's edge lies on, expands a collapsed
  * row or column nothing can expand, keeps the cells in reading order) and
@@ -156,7 +156,7 @@ export function mergeTracks(a: GridTrack, b: GridTrack): GridTrack {
  * `body` with every inner line of `axis` that no cell's edge lies on gone:
  * each run of tracks between two kept lines merged into one (`mergeTracks`,
  * in order), every cell's coordinates shifted back past the lines that
- * went. One pass over the cells and the tracks (cr34: a line at a time,
+ * went. One pass over the cells and the tracks (a line at a time,
  * walking every cell for each, was quadratic). The same object when every
  * inner line is an edge.
  */

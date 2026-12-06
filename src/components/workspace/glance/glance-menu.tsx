@@ -33,7 +33,7 @@ function openTrendEditor(tabId: string): void {
 export function numberSettingEntries(number: NumberEntry): MenuEntry[] {
   return [
     { kind: 'item', label: 'Edit number…', onSelect: () => openNumberEditor(number.id) },
-    // A count's breakdown (D26 P6: the other shapes have none).
+    // A count's breakdown (the other shapes have none).
     ...(number.config.show === 'count' ? [settingEntry('Breakdown', NUMBER_BREAKDOWNS.map((b) => ({ value: b, label: NUMBER_BREAKDOWN_LABELS[b] })),
       number.config.breakdown ?? DEFAULT_NUMBER_BREAKDOWN,
       (breakdown) => useWorkspaceStore.getState().patchNumberItem(number.id, { breakdown }),
@@ -55,7 +55,7 @@ function settingEntries(tab: GlanceTab): MenuEntry[] {
         settingEntry('Range', TREND_RANGES.map((r) => ({ value: r, label: trendRangeLabel(r).replace(/^Last /, '') })), tab.config.range,
           (range) => ws().patchTabConfig(tab.id, 'trend', { range })),
       ]
-    // D26 P8: the chart widget.
+    // The chart widget.
     case 'breakdown':
       return breakdownSettingEntries(tab)
   }

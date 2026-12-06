@@ -48,7 +48,7 @@ const KIND_PATHS: Record<WidgetKind, ReactNode> = {
       <path d="M6 8h4.5M6 10.5h4.5" />
     </>
   ),
-  // Review (item 12): the review's glyph — list lines and a play triangle.
+  // Review: the review's glyph — list lines and a play triangle.
   review: (
     <>
       <path d="M2.5 4h8M2.5 7.5h8M2.5 11h4" />
@@ -92,7 +92,7 @@ const KIND_PATHS: Record<WidgetKind, ReactNode> = {
   // The glance widgets: a Number is a tile holding a 1; each section, its glyph (`GLANCE_GLYPH`).
   numbers: <path d="M3.5 2.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM6.8 6.2 8.2 5v6M6.8 11h2.8" />,
   trend: <path d={GLANCE_GLYPH.chart} />,
-  // D26 P8 — Breakdown: a bar per row, longest first.
+  // Breakdown: a bar per row, longest first.
   breakdown: <path d="M2.5 3.5h11M2.5 8h7M2.5 12.5h4" />,
 }
 
@@ -100,13 +100,13 @@ export function WidgetKindIcon({ kind, size = 14 }: { kind: WidgetKind; size?: n
   return <Svg size={size}>{KIND_PATHS[kind]}</Svg>
 }
 
-/** The widget kind whose glyph a line icon is (the kinds' icons lead the picker, J1). */
+/** The widget kind whose glyph a line icon is (the kinds' icons lead the picker). */
 const KIND_OF_LINE_ICON: Partial<Record<LineIconKey, WidgetKind>> = Object.fromEntries(
   (Object.entries(KIND_LINE_ICON) as Array<[WidgetKind, LineIconKey]>).map(([kind, key]) => [key, kind]),
 )
 
 /**
- * One of the built-in line icons a user can pick (items 11, 14), by key: a
+ * One of the built-in line icons a user can pick, by key: a
  * widget kind's glyph or one of the app's generic icons — the one icon
  * family, nothing drawn twice.
  */
@@ -253,12 +253,12 @@ export function CheckIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size} strokeWidth={2}><path d="M3.5 8.5l3 3 6-7" /></Svg>
 }
 
-/** A checklist: three lines, the lower two indented under a bracket (subtasks, cr28). */
+/** A checklist: three lines, the lower two indented under a bracket (subtasks). */
 export function ChecklistIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M3 3.5h10M6 8h7M6 12.5h7M3 8v4.5" /></Svg>
 }
 
-/** An arrow turning in under a line: make this a subtask of another task (cr28). */
+/** An arrow turning in under a line: make this a subtask of another task. */
 export function IndentIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M4 3v5.5a2 2 0 0 0 2 2h6.5M9.5 7.5l3 3-3 3" /></Svg>
 }

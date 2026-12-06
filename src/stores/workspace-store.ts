@@ -55,7 +55,6 @@ import {
   closeCell,
   closeTab,
   evenTracks,
-  insertTrack,
   insertTrackAt,
   insertTrackBeside,
   mergeCells,
@@ -91,7 +90,7 @@ import {
 import type { EdgeStretch, Side } from '../utils/workspace-grid'
 import { samePreviewBody } from '../utils/workspace-preview'
 import { cardName, stretchedArea, tapOutcome, type StretchDirection, type TapOutcome, type TapTarget } from '../utils/layout-edit-cards'
-import { carriedTabs, incomingListIds, incomingPlaced, transferListPlan, type IncomingTransfer, type TransferWhat } from '../utils/layout-transfer'
+import { carriedTabs, incomingListIds, incomingPlaced, transferListPlan, withFreshTabIds, type IncomingTransfer, type TransferWhat } from '../utils/layout-transfer'
 
 type Layout = PersistedWorkspaceLayout
 
@@ -107,7 +106,7 @@ interface ResizeOptions {
 /**
  * The resize handle a preview belongs to: a divider (its axis and the first
  * cells on either side, as it was keyed when the drag started). The
- * crossing handles went with the layout edit mode (E4): a divider's plain
+ * crossing handles went with the layout edit mode: a divider's plain
  * drag moves its whole line.
  */
 export type ResizeHandle = { kind: 'divider'; axis: GridAxis; beforeId: string; afterId: string }
@@ -155,7 +154,7 @@ interface EditUndoOptions {
 }
 
 /**
- * The layout edit mode's session (layout edit mode E1): which layout it
+ * The layout edit mode's session: which layout it
  * edits, the cell it selected, its own undo steps and the lists it made.
  */
 interface LayoutEditSession {
@@ -274,7 +273,7 @@ const NOTHING_MOVED_NOTICE = 'Nothing moved. Place the widgets before saving to 
  *   owns but doesn't show (`pruneOwnedLists`).
  * - `load(id)` switches layouts; `createLayout(name)` stores a new, empty
  *   layout at once and opens it.
- * - **The layout edit mode** (`editing`, layout edit mode E1): while it is
+ * - **The layout edit mode** (`editing`): while it is
  *   on, `working` is its draft and `saved` stays the layout as stored.
  *   Every structural edit changes only the draft and is a step of the
  *   mode's own undo (`undoEdit` / `redoEdit`; merge keys merge there too);
@@ -343,7 +342,7 @@ export interface WorkspaceState {
   /** Disarms the pending move (Esc, Move again), the card staying selected. */
   disarmEditMove: () => void
   /**
-   * A tap on a card or a slot in the mode (E3, `layout-edit-cards.tapOutcome`):
+   * A tap on a card or a slot in the mode (`layout-edit-cards.tapOutcome`):
    * selects (arming a move), disarms, moves the armed card onto a slot or
    * joins it to a card as tabs (on the draft, the moved card selected).
    * Returns what it did — `menu` (a slot with nothing armed: selected) for
@@ -432,8 +431,8 @@ export interface WorkspaceState {
   /**
    * Opens a layout. Unknown id → no-op. Never rejects: a failure is
    * reported, the open layout kept — as it is when the open layout's
-   * failed write fails again (`writeFailed`). No view transition (cr34
-   * answer 26): every cell is new, nothing morphs, and a transition held
+   * failed write fails again (`writeFailed`). No view transition:
+   * every cell is new, nothing morphs, and a transition held
    * the page — losing presses — while the new layout mounted.
    */
   load: (id: number) => Promise<void>
@@ -459,9 +458,9 @@ export interface WorkspaceState {
   duplicateLayout: (name: string) => Promise<number | null>
   /**
    * Renames a layout (not a structural edit: no undo step). Empty name → `false`.
-   * With `hue`, sets its hue in the same write (`null` = none; D19 — the
+   * With `hue`, sets its hue in the same write (`null` = none; the
    * Name, icon and hue dialog's swatches). With `icon`, sets its icon in the same
-   * write (items 11, 14; `{ kind: 'none' }` = No icon) — absent leaves it.
+   * write (`{ kind: 'none' }` = No icon) — absent leaves it.
    */
   rename: (id: number, name: string, hue?: string | null, icon?: IconValue) => Promise<boolean>
   /**
@@ -495,7 +494,7 @@ export interface WorkspaceState {
   movePanel: (cellId: string, target: LayoutDropTarget) => void
   closeTab: (tabId: string) => void
   /**
-   * Remove widget (the ⋯, a tab's ×; layout edit mode E4): removes tab
+   * Remove widget (the ⋯, a tab's ×): removes tab
    * `tabId`, and a cell it leaves with no tabs stays as an empty cell
    * (`removeTabKeepCell`) — one undo step, `Removed “X”`. Only the mode's
    * Close cell gives a cell's space away (`closeCell`). A Number's id
@@ -512,7 +511,7 @@ export interface WorkspaceState {
    */
   moveNumberOut: (itemId: string) => boolean
   /**
-   * A Number dragged inside its Numbers widget (C5): `itemId` to the place of
+   * A Number dragged inside its Numbers widget: `itemId` to the place of
    * `overId`, of the same widget (`moveNumberItem`), one undo step
    * `Moved “Open”`. Nothing for a Number of another widget.
    */
@@ -521,8 +520,6 @@ export interface WorkspaceState {
   closeCell: (cellId: string) => void
   /** Splits a cell: a new empty cell on `side` of it. Returns the new cell's id. */
   splitCell: (cellId: string, side: Side) => string | null
-  /** Inserts a row / column at the layout's `edge` with one new empty cell across it. Returns that cell's id. */
-  insertTrack: (edge: Side) => string | null
   /** Inserts a row / column beside a cell's own, on `side` (`insertTrackBeside`). Returns the first new cell's id. */
   insertTrackBeside: (cellId: string, side: Side) => string | null
   /** Merges cell `bId` into cell `aId` when they make a rectangle (the tabs join); `false` when they don't. */
@@ -588,7 +585,7 @@ export interface WorkspaceState {
   /** "Change widget": swaps the tab's kind in place, with the new kind's defaults. */
   changeTabKind: (tabId: string, kind: WidgetKind, seed?: TabSeed) => void
   /**
-   * Name and icon… (items 11, 14): renames tab `tabId` — a list tab's list
+   * Name and icon…: renames tab `tabId` — a list tab's list
    * (as Edit list does; a blank name keeps it), a chart's `config.name`, a
    * Number's own name (`tabId` a Number's, or a Numbers widget of one's,
    * which is named as its Number), any other kind's tab name (blank: back
@@ -619,7 +616,7 @@ function randomId(): string {
  * Tasks' ranges of the moment (`defaultBreakdownColumns`) — its Follow-up
  * column with the follow-up age for the People preset (`splitBy: 'people'`
  * in the seed) and for Change widget, which seeds nothing and splits by
- * people (board V1); every other preset, Custom among them, without.
+ * people; every other preset, Custom among them, without.
  */
 function seedFor(kind: WidgetKind, seed: TabSeed | undefined, genId: IdGen): TabSeed | undefined {
   if (kind === 'neglect' && !seed?.neglectTagIds) return { ...seed, neglectTagIds: projectTagIds(useTagStore.getState().tags) }
@@ -1370,8 +1367,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
       sourceAfter = { ...removeTabsKeepCell(sourceBefore, incoming.sourceTabIds), modifiedAt: now }
     }
-    // The lists the session made that the draft doesn't show go first (as Done's).
-    await pruneListsAmong(session.layoutId, session.createdLists, draft)
+    // The lists the session made that the draft doesn't show go in the write's own transaction, outside
+    // its undo step (as Done's): a write that fails keeps them for the session's undo.
+    const shown = layoutListRefs(draft)
+    const drop = session.createdLists.filter((id) => !shown.has(id))
     const plan = transferListPlan(incoming, draft, sourceAfter ?? null)
     let written: TransferWritten | null
     try {
@@ -1380,6 +1379,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         ...(sourceAfter ? { source: sourceAfter } : {}),
         reown: plan.reown,
         copies: listCopiesOf(plan.copy),
+        drop,
       }))
     } catch (err) {
       reportWriteFailure(`Couldn't ${verb} “${incoming.name}”.`, err)
@@ -1392,7 +1392,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     endSession()
     const target = written.target
     takeStored(sourceAfter ? [target, sourceAfter] : [target])
-    await takeTransferLists(written.removed, plan.reown.length > 0 || written.copyIds.length > 0)
+    await takeTransferLists([written.dropped, ...written.removed], plan.reown.length > 0 || written.copyIds.length > 0)
     const description = `${incoming.copy ? 'Copied' : 'Moved'} “${incoming.name}” to “${saved.name}”`
     const run: TransferRun = {
       description,
@@ -1713,7 +1713,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
       const target = get().working
       if (!target || target.id !== targetId || get().editing || refusedByReplaceHold()) return false
-      const landing = carriedTabs(source, what, target, idGenFor(target))
+      const landing = carriedTabs(source, what, target, idGenFor(target), copy)
       if (!landing) return false
       clearForEdit()
       const incoming: IncomingTransfer = {
@@ -1811,9 +1811,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const source = get().saved
       if (!source || source.id !== openId || refusedByReplaceHold()) return null
       const now = new Date()
-      const { id: _from, sortOrder: _order, ...body } = source
+      const { id: _from, sortOrder: _order, ...rest } = source
       void _from
       void _order
+      // Tabs of their own: session state kept by tab id (picks, collapsed groups, a review) isn't shared with the source.
+      const body = withLayoutBody(rest, withFreshTabIds(source, idGenFor(source)))
       const copies = ownedListCopies(source.id, source)
       const original = { ...body, name: clean, createdAt: now, modifiedAt: now, lastUsedAt: now }
       let id: number
@@ -1984,16 +1986,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         newCellId = result.cellId
         return result.layout
       }, 'Split cell')
-      return newCellId
-    },
-
-    insertTrack(edge) {
-      let newCellId: string | null = null
-      edit((layout, genId) => {
-        const result = insertTrack(layout, edge, genId)
-        newCellId = result.cellId
-        return result.layout
-      }, edge === 'top' || edge === 'bottom' ? 'Inserted row' : 'Inserted column')
       return newCellId
     },
 

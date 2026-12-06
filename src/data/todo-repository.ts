@@ -45,8 +45,8 @@ function pickMarkers(changes: Partial<TodoItem>): Pick<TodoItem, 'urgent' | 'imp
 
 /**
  * Diff a todo write against its prior state and produce one event per
- * tracked-field change (`dueDate`, `statusId`, `isCompleted`, and — the
- * history log H3 — `nextFollowupAt`, `lastFollowupAt` and the priority
+ * tracked-field change (`dueDate`, `statusId`, `isCompleted`, and — since
+ * `historyLogSince` — `nextFollowupAt`, `lastFollowupAt` and the priority
  * flags; since `planLogSince`, the planned day `doDate`; `models/todo-event`
  * has the encodings). Idempotent — an unchanged value emits nothing.
  *

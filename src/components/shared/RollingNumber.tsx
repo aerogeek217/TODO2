@@ -19,7 +19,7 @@ interface Roll {
 }
 
 /**
- * A figure whose digits roll when it changes while mounted (flair P1): each
+ * A figure whose digits roll when it changes while mounted: each
  * digit that changed slides out as the new one slides in — up when the
  * number rises, down when it falls (about 280 ms, the spring curve) — in its
  * own clip window, the figure's line box. Nothing rolls on the first render

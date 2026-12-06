@@ -2,7 +2,7 @@ import { createContext } from 'react'
 import type { LayoutTab } from '../../models/workspace-layout'
 
 /**
- * What a cell without a tab strip (one widget, D26 AA1) lends its widget's
+ * What a cell without a tab strip (one widget) lends its widget's
  * top line (`WidgetTopLine`): the controls slot — Open larger (the widget
  * popup, where the widget offers it) and the ⋯ that opens the
  * widget's menu (`cell-menu`) — and the tab the
@@ -46,6 +46,9 @@ export interface CellControlsValue {
 }
 
 export const CellControlsContext = createContext<CellControlsValue | null>(null)
+
+/** The name of a cell's ⋯ and of its menu. */
+export const CELL_OPTIONS_LABEL = 'Cell options'
 
 /** The attribute on a widget's top line: a right-click or Shift+F10 on it opens its cell's ⋯ menu. */
 export const TOP_LINE_ATTR = 'data-widget-top-line'

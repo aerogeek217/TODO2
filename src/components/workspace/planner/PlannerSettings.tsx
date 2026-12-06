@@ -31,7 +31,7 @@ const isPlannerTab = (tab: LayoutTab): tab is PlannerTab => tab.kind === 'planne
 const findPlanner = tabFinder(isPlannerTab)
 
 /**
- * The **Planner settings** (board E): **Unplanned holds** — the filter an
+ * The **Planner settings**: **Unplanned holds** — the filter an
  * open task with no day matches to join Unplanned on its own, in the
  * Number editor's filter field (Graphical / Expression, Reads as, Syntax…) —
  * and what it means. A widget editor (`useEditorDraft`): the Planner draws

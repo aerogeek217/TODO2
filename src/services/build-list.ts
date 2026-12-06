@@ -180,7 +180,7 @@ export function buildList(
  * not" pick doesn't narrow: its members have none of the picked people /
  * tags, so their groups never show anyway. Of an expression only the
  * top-level `and` terms narrow them, each "is" term a pick of its own
- * (`@a and @b` is two, intersected — cr33 F12): a pick inside an `or` may
+ * (`@a and @b` is two, intersected): a pick inside an `or` may
  * not be what a member has. The
  * 0 pick (Unassigned / No tags) keeps the trailing section, as in
  * `buildListSections`, which intersects several.

@@ -16,7 +16,7 @@ export interface PopoverPoint {
   /**
    * The rect of the element the point was measured from (`pointBelow`), when
    * there is one: the popover is then anchored to it (`anchorAtPoint`), so
-   * its caret points at it (D21).
+   * its caret points at it.
    */
   rect?: { left: number; top: number; right: number; bottom: number }
 }
@@ -49,7 +49,7 @@ export interface ShownList {
 export type ListFilterField = 'people' | 'tags' | 'status' | 'markers' | 'dates' | 'text'
 
 /**
- * What a Review widget reviews (widget feedback 2A): the filter its field
+ * What a Review widget reviews: the filter its field
  * last read — an expression (`TodoPredicate.expression`) and its `done`.
  */
 export interface ReviewFilter {
@@ -82,8 +82,8 @@ export function reviewFilterKey(filter: ReviewFilter | null | undefined): string
 /**
  * State of workspace list widgets that is never saved: per-tab prompt picks
  * and collapsed groups (keyed by layout tab id, so they follow a tab that is
- * moved to another cell). A Review widget's filter is kept here too (widget
- * feedback 2A), under its own tab id.
+ * moved to another cell). A Review widget's filter is kept here too,
+ * under its own tab id.
  *
  * Every record by tab id has no prototype (`byTab`), so a tab id such as
  * `constructor` reads as absent wherever it is read (a stored id is any

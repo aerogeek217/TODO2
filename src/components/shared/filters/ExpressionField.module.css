@@ -92,7 +92,7 @@
   color: var(--color-danger-text);
 }
 
-/* The held close's line, after the error (cr33 U5). */
+/* The held close's line, after the error. */
 .held {
   font-weight: var(--font-weight-semibold);
 }

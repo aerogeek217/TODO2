@@ -1,6 +1,6 @@
 import { backupRepository } from '../data/backup-repository'
 import { backupScheduler } from '../data/backup-scheduler'
-import { cleanupIssues } from '../data/audit'
+import { auditData, cleanupIssues, type AuditIssue } from '../data/audit'
 import { prepareImportText } from '../data/import-pipeline'
 import type { ImportData } from '../data/import-validation'
 import { restoreFromImportData } from '../data/restore'
@@ -105,6 +105,9 @@ export async function replaceData<T>(
       // An edit's write still running lands before the replace, never over it.
       if (release) await settleBeforeReplace()
       result = await write()
+      // An audit report's ids are of the data it scanned: after any other
+      // replace they may name rows that are valid now.
+      if (source !== 'audit-cleanup') useFileOpsStore.getState().setAuditReport(null)
       try {
         await (source === 'append-import' ? refreshTaskStores() : refreshAllStores())
       } catch (error) {
@@ -136,10 +139,30 @@ type ImportOutcome =
 /** A backup restore: an import's outcome, or the backup is missing / unreadable. */
 type RestoreOutcome = ImportOutcome | { status: 'error'; error: string }
 
-/** Audit cleanup: `cleaned` records fixed or deleted, or `cancelled` — nothing changed. */
+/**
+ * Audit cleanup: `cleaned` records fixed or deleted, `cancelled` — nothing
+ * changed, or `changed` — the data no longer matches the report on show, so
+ * nothing was cleaned and the fresh report (`remaining` issues) is on show.
+ */
 type CleanupOutcome =
   | { status: 'done'; cleaned: number; noBackup: boolean }
   | { status: 'cancelled' }
+  | { status: 'changed'; remaining: number }
+
+/** Whether two audits found the same issues: same table, fix, ids, keys and field, in the same order. */
+function sameIssues(a: readonly AuditIssue[], b: readonly AuditIssue[]): boolean {
+  const sameList = (x: readonly (number | string)[] = [], y: readonly (number | string)[] = []) =>
+    x.length === y.length && x.every((v, i) => v === y[i])
+  return a.length === b.length && a.every((issue, i) => {
+    const other = b[i]
+    return other !== undefined
+      && issue.table === other.table
+      && issue.fix === other.fix
+      && issue.field === other.field
+      && sameList(issue.ids, other.ids)
+      && sameList(issue.keys, other.keys)
+  })
+}
 
 /** Replaces the database with imported data (Settings › Import JSON), backing up the current data first. */
 export async function restoreFromImport(data: ImportData): Promise<ImportOutcome> {
@@ -170,14 +193,22 @@ export async function restoreBackup(id: number): Promise<RestoreOutcome> {
 /**
  * Cleans the issues of the audit report on show (Settings › Data integrity),
  * backing up the database first; the report goes once cleaned, and stays
- * when the user cancels.
+ * when the user cancels. The data is audited again first: when it no longer
+ * finds the same issues, the fresh report replaces it and nothing is cleaned.
  */
 export async function cleanupCurrentAudit(): Promise<CleanupOutcome> {
   const report = useFileOpsStore.getState().auditReport
   if (!report) return { status: 'done', cleaned: 0, noBackup: false }
+  // The cleanup deletes by the report's ids; data changed since the scan
+  // could hold valid rows under them.
+  const fresh = await auditData()
+  if (!sameIssues(report.issues, fresh.issues)) {
+    useFileOpsStore.getState().setAuditReport(fresh)
+    return { status: 'changed', remaining: fresh.totalOrphans }
+  }
   const outcome = await replaceData('audit-cleanup', {
     backup: { operation: 'cleaning up the database' },
-    write: () => cleanupIssues(report.issues),
+    write: () => cleanupIssues(fresh.issues),
   })
   if (outcome.status === 'cancelled') return outcome
   useFileOpsStore.getState().setAuditReport(null)

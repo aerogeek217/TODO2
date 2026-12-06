@@ -21,6 +21,7 @@ import { PredicateFieldPicker, PredicateFieldPickerBody } from './PredicateField
 import type { DateFilterHost } from './DateFilterPanel'
 import { pointBelow } from './popover-point'
 import { ListFilterChip } from './ListFilterChip'
+import { attrSelector, LIST_FILTER_CHIP_ATTR } from '../../../utils/dom-contract'
 import styles from './ListFilterChips.module.css'
 import { FieldPopover } from './PredicateChipsPopovers'
 
@@ -78,7 +79,7 @@ interface PredicateChipsProps {
   /**
    * `false`: an expression's `done` is refused (an error line), for the
    * filters that never show completed tasks by it — the check-in —
-   * which would drop it silently (cr33 F9).
+   * which would drop it silently.
    */
   allowDone?: boolean
 }
@@ -112,7 +113,7 @@ export function PredicateChips(props: PredicateChipsProps) {
   const text = useMemo(() => expressionText(predicate, names), [predicate, names])
   // Edit expression / Clear and use Graphical replace the block their button is
   // in: the focus goes to the field / + Filter, never <body>, where Esc would
-  // close the editor (cr33 U6).
+  // close the editor.
   const [focusNext, setFocusNext] = useState<'field' | 'add' | null>(null)
   /** Why the switch to Expression was refused (until the filter or the mode changes). */
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -228,7 +229,7 @@ function FilterModeSwitch({ mode, onGraphical, onExpression, refusal }: {
 }) {
   const help = useTooltip(MODE_HELP)
   // A radio group: one tab stop (the checked radio), the arrows move the
-  // choice and the focus with it (cr33 U9).
+  // choice and the focus with it.
   const graphicalRef = useRef<HTMLButtonElement>(null)
   const expressionRef = useRef<HTMLButtonElement>(null)
   const focusChecked = useRef(false)
@@ -320,7 +321,7 @@ function GraphicalChips({
   }, [autoFocusAdd])
   const refocus = useRef<{ index: number; el: HTMLElement } | null>(null)
   const [keepFocusOnChip] = useState(() => (from?: Element) => {
-    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"][data-testid="list-filter-chip"]`))
+    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"]${attrSelector(LIST_FILTER_CHIP_ATTR)}`))
     const active = document.activeElement
     const index = chips.findIndex((c) => (from ? c === from : c.contains(active)))
     const el = chips[index]
@@ -334,7 +335,7 @@ function GraphicalChips({
     if (pending.el.isConnected && pending.el.contains(active)) return
     refocus.current = null
     if (active && active !== document.body && active.isConnected) return
-    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"][data-testid="list-filter-chip"]`))
+    const chips = Array.from(document.querySelectorAll<HTMLElement>(`[data-chips-owner="${owner}"]${attrSelector(LIST_FILTER_CHIP_ATTR)}`))
     const next = chips[Math.min(pending.index, chips.length - 1)]
     // The chip's own button (`ListFilterChip`), else + Filter.
     ;(next?.querySelector<HTMLElement>('[data-chip-edit]') ?? addFilterRef.current)?.focus()

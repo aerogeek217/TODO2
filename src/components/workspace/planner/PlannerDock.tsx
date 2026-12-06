@@ -27,7 +27,7 @@ interface PlannerDockProps {
 }
 
 /**
- * The trays dock of a portrait Planner (board R1): Delayed, the Clear
+ * The trays dock of a portrait Planner: Delayed, the Clear
  * plans button and Unplanned on the darker ground under the days, in a scroll of
  * their own (`data-planner-pane="trays"`, so a drag measures and scrolls it
  * as the large face's right pane). Its top edge is a **separator**: a drag

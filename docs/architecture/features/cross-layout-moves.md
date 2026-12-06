@@ -22,7 +22,7 @@ A pick calls `workspace-store.transferTo(to, what, copy)`. `to` is a layout's id
 
 - whether it is a copy or a move;
 - the source's id and name, and the ids of its tabs that are carried;
-- the tabs as they land, a tab id the target already uses renewed;
+- the tabs as they land: on a move, a tab id the target already uses renewed; on a copy, every tab id renewed;
 - a whole cell's active tab;
 - its name;
 - `madeLayout`, when the target was made for it.
@@ -48,10 +48,9 @@ The draft may show the source's lists meanwhile (`edit()` lets `incomingListIds`
 With the widgets placed, `finishEdit` runs `finishTransfer`:
 
 1. A move's source is read again from the repository, and the widgets are taken out of it (`removeTabsKeepCell`: a lone widget's cell stays, empty).
-2. The lists the session made that the draft doesn't show are deleted.
-3. `transferListPlan` sorts the carried lists. A list is **handed over** (the same list, re-owned) on a move whose source no longer names it, else **copied** with its manual order — always on a copy.
-4. `layoutRepository.transfer` writes both layouts in one transaction: the target's draft, and for a move the source without the widgets.
-5. Both rows go into the store (`takeStored`), and the list stores are read again when lists changed hands.
+2. `transferListPlan` sorts the carried lists. A list is **handed over** (the same list, re-owned) on a move whose source no longer names it, else **copied** with its manual order — always on a copy.
+3. `layoutRepository.transfer` writes both layouts in one transaction: the target's draft, and for a move the source without the widgets. The lists the session made that the draft doesn't show (`drop`) are deleted in it, so a write that fails keeps them.
+4. Both rows go into the store (`takeStored`), and the list stores are read again when lists changed hands.
 
 A write that fails keeps the mode open.
 
@@ -59,11 +58,12 @@ A write that fails keeps the mode open.
 
 `layoutRepository.transfer(TransferWrite)` is one read-write transaction over `layouts`, `listDefinitions` and `listOrders`:
 
+- The `drop` lists the target owns are removed first, outside `removed`, so no undo brings them back.
 - Each `ListCopy` is added as a list the target owns, with its ranks. For a redo, `copyRows` are put back with their ids instead.
 - Each `reown` id becomes the target's.
 - The source (a move) and the target are written (`put`), the target's tabs repointed at the copies. Each is pruned as `putAndPrune` prunes.
 
-It returns a `TransferWritten`, `{ target, copyIds, removed }`, or `null` when either layout is gone.
+It returns a `TransferWritten`, `{ target, copyIds, removed, dropped }`, or `null` when either layout is gone.
 
 ### Undo and redo
 
@@ -89,5 +89,5 @@ It is one undo step, `Moved “Errands” to “Second”` / `Copied …`, that 
 
 - Notes carry nothing (one global note).
 - A Review widget's temporary filter stays behind.
-- Every other config and view state goes with the tab; a tab id the target already uses is renewed, and so is a Number's.
+- Every other config and view state goes with the tab. A move renews a tab's or a Number's id the target already uses; a copy renews every tab's and Number's id, so state held by tab id (prompt picks, collapsed groups, a review) stays the source's.
 - A Numbers widget's Numbers that follow a list carry that list, as a list tab carries its own (`layoutListRefs`); one Number moved or copied alone carries only its own.

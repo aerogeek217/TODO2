@@ -12,11 +12,11 @@ import styles from './Subtasks.module.css'
 import { KEEP_EVENTS_INSIDE } from '../../shared/keep-events-inside'
 
 /**
- * The phone's checklist (cr28, T2): a bottom sheet over a scrim, opened by
+ * The phone's checklist: a bottom sheet over a scrim, opened by
  * the row's `2/5 subtasks` chip — the task's title and count, the checklist
  * with touch-height rows, the add row. The scrim's tap and Esc close it.
  *
- * A modal dialog (cr31 T9): it opens with the focus on the first open
+ * A modal dialog: it opens with the focus on the first open
  * subtask's checkbox — on the add field when there is none or `focusAdd`
  * (the menu's Add subtask…) —, Tab stays inside, Esc closes only the sheet
  * (not a dialog it was opened from), and on close the focus goes back to

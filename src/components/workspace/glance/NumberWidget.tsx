@@ -96,7 +96,7 @@ function Breakdown({ entries, by, total, title, onDrill }: {
 }
 
 /**
- * The Number widget: its shape's widget (D26 P6, `show`) — the count, or one
+ * The Number widget: its shape's widget (`show`) — the count, or one
  * of the other shapes (`NumberShapes`).
  */
 export function NumberWidget(props: GlanceWidgetProps<NumberEntry>) {
@@ -111,17 +111,17 @@ export function NumberWidget(props: GlanceWidgetProps<NumberEntry>) {
 }
 
 /**
- * A count (D26 P5): the tasks its filter keeps under the top
+ * A count: the tasks its filter keeps under the top
  * bar's filter, as their count
  * — `shown of total` while the top bar hides some, with its 14-day line
  * (`filter-history`; approximate while the history log doesn't hold all it
  * reads for the whole line — said in its tooltip, `NumberLine`) and its change against yesterday or the same day last
- * week (`compare`) beside the count wherever they fit (widget feedback 2D:
- * by the room, not the face — in a fit row too; the change goes first, then
- * the line; `.figures`). By its face (D25 R): small and medium are the name
+ * week (`compare`) beside the count wherever they fit
+ * (by the room, not the face — in a fit row too; the change goes first, then
+ * the line; `.figures`). By its face: small and medium are the name
  * over the count (a fit row's, 58px); large draws it bigger and adds the
  * breakdown its config picks (by person, tag, status or priority). Lit in its colour while
- * its count crosses its threshold (D18, `litWhen`). A click opens its
+ * its count crosses its threshold (`litWhen`). A click opens its
  * tasks, at every face. Its editor (Edit number…, `NumberEditorHost`)
  * opens beside its body (`data-number-body`).
  */

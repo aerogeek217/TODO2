@@ -987,12 +987,12 @@ describe('TaskEditPopup', () => {
       useStatusStore.setState(useStatusStore.getInitialState(), true)
     })
 
-    it('a Quick Add handoff fills the fields and drops the commands from the title', async () => {
+    it('a Quick Add handoff fills the fields and drops the commands and the people and tags that exist from the title', async () => {
       useUIStore.setState({
         quickAddDraft: { rawTitle: 'Call legal @Alice #urgent /urgent /important /focus /due fri /repeat weekly /followup 2w !waiting' },
       })
       const { onCreate } = renderCreateMode()
-      expect(screen.getByPlaceholderText(TITLE_PLACEHOLDER)).toHaveValue('Call legal @Alice #urgent')
+      expect(screen.getByPlaceholderText(TITLE_PLACEHOLDER)).toHaveValue('Call legal')
       expect(screen.getByRole('button', { name: /Urgent/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: /Important/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: /Focus/ })).toHaveAttribute('aria-pressed', 'true')
@@ -1001,7 +1001,7 @@ describe('TaskEditPopup', () => {
       await waitFor(() => expect(onCreate).toHaveBeenCalled())
       const [partial, assignments] = onCreate.mock.calls[0]!
       expect(partial).toMatchObject({
-        title: 'Call legal @Alice #urgent',
+        title: 'Call legal',
         urgent: true,
         important: true,
         focus: true,

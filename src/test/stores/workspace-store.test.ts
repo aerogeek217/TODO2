@@ -11,6 +11,8 @@ import { edgeBetween, wholeLine } from '../../utils/workspace-grid'
 import { trackSizing } from '../../utils/workspace-table'
 import type { LayoutBody } from '../../models/workspace-layout'
 import { cell, emptyBody, grid, picture, type GridOptions, freshNumberTab, numberWidgetId } from '../helpers/layout-builders'
+import { useListWidgetStore } from '../../stores/list-widget-store'
+import { layoutTabs } from '../../utils/workspace-layout-queries'
 
 const T0 = new Date('2026-09-01T09:00:00.000Z')
 
@@ -120,8 +122,8 @@ describe('structural edits are saved at once, each an undo step', () => {
     ws().closeTab(tabId)
     const split = ws().splitCell('kb', 'bottom')!
     ws().closeCell(split)
-    ws().insertTrack('top')
-    ws().insertTrack('left')
+    ws().insertTrackAt('rows', 0)
+    ws().insertTrackAt('columns', 0)
     ws().mergeCells('ka', 'kb')
     ws().patchTabConfig('a2', 'calendar', { dateTypes: { due: false, followup: true, plan: false } })
     ws().changeTabKind('a1', 'trend')
@@ -162,7 +164,7 @@ describe('structural edits are saved at once, each an undo step', () => {
     const cellId = ws().splitCell('kb', 'bottom')
     expect(picture(ws().working!)).toEqual(['ka kb', `ka ${cellId}`])
     expect(picture(await stored(id!))).toEqual(['ka kb', `ka ${cellId}`])
-    const inserted = ws().insertTrack('top')
+    const inserted = ws().insertTrackAt('rows', 0)
     expect(picture(ws().working!)).toEqual([`${inserted} ${inserted}`, 'ka kb', `ka ${cellId}`])
     expect(ws().mergeCells('ka', 'zz')).toBe(false)
     await undo()
@@ -560,6 +562,27 @@ describe('layouts', () => {
     expect((await stored(id!)).icon).toEqual({ kind: 'none' })
   })
 
+  it('Duplicate layout gives the copy’s tabs and Numbers ids of their own, so a tab’s session state stays its layout’s', async () => {
+    const withNumber = cell('ka', [createTab('notes', 'a1'), freshNumberTab('n1')], { activeTabId: numberWidgetId('n1') })
+    const [orig] = await seedAndInit({ ...twoColumns(), ...grid([[withNumber, KB]], { colIds: ['A', 'B'], rowIds: ['R'] }) })
+    const copy = await ws().duplicateLayout('Daily copy')
+    const body = ws().working!
+    const ids = layoutTabs(body).flatMap((t) => [t.id, ...(t.kind === 'numbers' ? t.config.items.map((i) => i.id) : [])])
+    expect(ids).toHaveLength(4)
+    for (const id of ['a1', numberWidgetId('n1'), 'n1', 'b1']) expect(ids).not.toContain(id)
+    // Each cell's active tab follows its tab's new id.
+    const ka = cellOf(body, 'ka')!
+    expect(ka.activeTabId).toBe(ka.tabs[1]!.id)
+    expect(cellOf(body, 'kb')!.activeTabId).toBe(cellOf(body, 'kb')!.tabs[0]!.id)
+    expect(layoutTabs(await stored(copy!)).map((t) => t.id)).toEqual(layoutTabs(body).map((t) => t.id))
+    // A group collapsed in the copy's list is not collapsed in the original's.
+    const copyList = cellOf(body, 'kb')!.tabs[0]!.id
+    useListWidgetStore.getState().toggleGroup(copyList, 'g')
+    await ws().load(orig!)
+    expect(useListWidgetStore.getState().collapsed[copyList]).toEqual(['g'])
+    expect(useListWidgetStore.getState().collapsed.b1).toBeUndefined()
+  })
+
   it('Duplicate layout carries the icon', async () => {
     const [id] = await seedAndInit(twoColumns())
     await ws().rename(id!, 'Daily', undefined, { kind: 'line', key: 'flag' })
@@ -655,10 +678,10 @@ describe('an open editor holding changes is asked before the layout is left (cr3
   const withNumber = (name: string): Omit<WorkspaceLayout, 'id'> => ({
     sortOrder: 0, name, createdAt: T0, modifiedAt: T0, ...grid([[NUMBER]], { colIds: ['A'], rowIds: ['R'] }),
   })
-  /** The Number `u1`'s name, in whichever Numbers widget holds it. */
+  /** The layout's one Number's name (`u1`, or a duplicate's own id for it), in whichever Numbers widget holds it. */
   const numberName = (l: LayoutBody | null | undefined) => l?.cells.flatMap((c) => c.tabs)
     .flatMap((t) => (t.kind === 'numbers' ? t.config.items : []))
-    .find((n) => n.id === 'u1')?.name
+    .at(0)?.name
 
   /**
    * A widget editor open on the Number with a changed name, as the store

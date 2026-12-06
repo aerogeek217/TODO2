@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import type { Person, Status, Tag } from '../../models'
 import type { ListDefinition } from '../../models/list-definition'
 import { emptyPredicate, type TodoPredicate } from '../../models'
@@ -180,6 +180,19 @@ describe('filterChips on a list with many ids', () => {
 })
 
 describe('describeAnchor / describeRange', () => {
+  // This year is 2026: a fixed date shows its year only when it is another one.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 2))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('words a fixed date of another year with its year', () => {
+    expect(describeAnchor({ kind: 'fixed', iso: new Date(2027, 9, 31).toISOString() })).toBe('Oct 31, 2027')
+    expect(describeAnchor({ kind: 'fixed', iso: new Date(2025, 9, 31).toISOString() })).toBe('Oct 31, 2025')
+    expect(describeAnchor({ kind: 'fixed', iso: new Date(2026, 9, 31).toISOString() })).toBe('Oct 31')
+  })
+
   it('words each anchor kind', () => {
     expect(describeAnchor({ kind: 'offset', days: 0 })).toBe('today')
     // One day either way is its name, as the tokens say it (P7–P8 review).
@@ -271,6 +284,12 @@ describe('a date range chip’s tooltip spells its exact days (cr25 P7)', () => 
   // A date's words are joined by no-break spaces (a tooltip never wraps inside one); compared as plain spaces.
   const plain = (s: string | null | undefined) => s?.replaceAll('\u00a0', ' ')
   const tip = (dates: TodoPredicate['dates']) => filterChips({ ...emptyPredicate(), dates }, withDay).map((c) => plain(c.tooltip))
+  // A fixed date's words show the year only when it isn't this one.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(day.today)
+  })
+  afterEach(() => { vi.useRealTimers() })
 
   it('never wraps inside a date (a coming day, which reads with its weekday)', () => {
     const [chip] = filterChips({ ...emptyPredicate(), dates: { deadline: { match: 'range', start: null, end: { kind: 'offset', days: 7 } } } }, withDay)
@@ -294,7 +313,7 @@ describe('a date range chip’s tooltip spells its exact days (cr25 P7)', () => 
       .toEqual(['Completed: start of week – end of week\nCompleted from Mon 2 Nov through Sun 8 Nov'])
     // Another year shows it; a range that starts after it ends says it holds no day.
     expect(tip({ deadline: { match: 'range', start: null, end: { kind: 'fixed', iso: new Date(2027, 0, 5).toISOString() } } }))
-      .toEqual(['Due: on or before Jan 5\nDue on or before Tue 5 Jan 2027'])
+      .toEqual(['Due: on or before Jan 5, 2027\nDue on or before Tue 5 Jan 2027'])
     expect(tip({ deadline: { match: 'range', start: { kind: 'offset', days: 3 }, end: { kind: 'offset', days: 1 } } }))
       .toEqual(['Due: in 3 days – tomorrow\nDue from Thu 5 Nov through Tue 3 Nov (no day: it starts after it ends)'])
   })

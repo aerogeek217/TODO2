@@ -9,7 +9,7 @@ import { focusEditItem } from './edit-focus'
 import { cardTabArea } from './measure'
 
 /**
- * The layout edit mode's cards and slots (E3): what their presses and keys
+ * The layout edit mode's cards and slots: what their presses and keys
  * do (`EditCard` draws them). Each acts on the draft through the store and
  * keeps the focus on what moved (`focusEditItem`).
  */

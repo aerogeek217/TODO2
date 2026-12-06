@@ -12,7 +12,6 @@ import {
   shortcutLayoutName,
   shortcutListIcon,
   shortcutsSource,
-  tabIsShowing,
   withShortcutAdded,
   withShortcutMoved,
   withShortcutRemoved,
@@ -124,16 +123,13 @@ describe('a List board’s picked lists', () => {
 })
 
 describe('the layout’s lists', () => {
-  it('every list tab whose list exists, in reading order (by cell, then strip order); whether its cell shows it', () => {
+  it('every list tab whose list exists, in reading order (by cell, then strip order)', () => {
     const lens = (id: string, listDefinitionId?: number) => ({ ...createTab('lens', id), config: listDefinitionId != null ? { listDefinitionId } : {} })
     const body = grid([
       [cell('a', [lens('t1', 1), createTab('notes', 'n'), lens('t2', 2)], { activeTabId: 't2' }), cell('b', [lens('t3', 3), lens('t4')])],
       [cell('c', [lens('t5', 9), lens('t6', 1)]), cell('b')],
     ])
     expect(layoutListTabs(body, (id) => id !== 9).map((t) => t.id)).toEqual(['t1', 't2', 't3', 't6'])
-    expect(tabIsShowing(body, 't2')).toBe(true)
-    expect(tabIsShowing(body, 't1')).toBe(false)
-    expect(tabIsShowing(body, 't3')).toBe(true)
   })
 
   it('a board’s source: absent is the lists picked', () => {

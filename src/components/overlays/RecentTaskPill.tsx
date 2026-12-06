@@ -15,7 +15,7 @@
  * Render lifetime is keyed on `recentlyCreated.key` so a fresh creation
  * remounts the pill — the CSS animation restarts cleanly.
  *
- * **A new task flies home** (flair P4): before the pill is first painted, a
+ * **A new task flies home**: before the pill is first painted, a
  * list row on screen showing the task (`findFlightRow`) takes its place —
  * the task flies there (`flyTaskHome`) and the pill is cleared unseen. The
  * pill shows only when no list on screen shows the task, on a phone, and

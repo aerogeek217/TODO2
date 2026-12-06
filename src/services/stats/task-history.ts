@@ -18,11 +18,11 @@ import { daysUntil } from '../../utils/effective-date'
  *
  * `taskFieldReplay` replays every logged field the same way, backwards from
  * now: a field at a day's end is the `from` of its next event after that
- * day, else what it is now — the due date, the status, and (the history log
- * H3, D26) the next and last follow-up dates, the priority flags and the
+ * day, else what it is now — the due date, the status, and (since
+ * `historyLogSince`) the next and last follow-up dates, the priority flags and the
  * task's people and tags (each later add / remove undone, newest first),
  * and the planned day (`planned`, since `planLogSince`). A
- * field the log didn't cover yet (before `historyLogSince` for the H3
+ * field the log didn't cover yet (before `historyLogSince` for those
  * fields, before `planLogSince` for the planned day) thus reads as it was
  * when the log began — its first logged change's `from`, or what it is now.
  * `taskFieldReplayAt` reads the same replay at a moment instead of a day's
@@ -106,6 +106,20 @@ export function eventsByTask(
     out.set(id, { all: list, states: list.filter((e) => STATE_TYPES.has(e.type)), deadlines: list.filter((e) => e.type === 'deadline') })
   }
   return out
+}
+
+/**
+ * A task's `completed` events among `events` (oldest first) that no later
+ * `reopened` takes back: each reopen undoes the latest completion still
+ * standing. Created vs completed and the week load's usual week count these.
+ */
+export function completionsNotReopened(events: readonly DatedEvent[]): DatedEvent[] {
+  const kept: DatedEvent[] = []
+  for (const e of events) {
+    if (e.type === 'completed') kept.push(e)
+    else if (e.type === 'reopened') kept.pop()
+  }
+  return kept
 }
 
 /** A task at a day's end. */

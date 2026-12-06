@@ -42,7 +42,7 @@ interface MoreState {
  * move their own date; recurring occurrences don't drag.
  */
 export function CalendarWidget({ tab }: { tab: CalendarTab }) {
-  // Its face (D25 R): today and the week's heat when small, the week's days when medium, the calendar when large.
+  // Its face: today and the week's heat when small, the week's days when medium, the calendar when large.
   const [faceRef, face] = useWidgetFace()
   return face === 'large'
     ? <CalendarFull tab={tab} faceRef={faceRef} />
@@ -225,7 +225,7 @@ function CalendarFull({ tab, faceRef }: { tab: CalendarTab; faceRef: (el: HTMLEl
       data-mobile={isMobile ? 'true' : undefined}
       data-dragging={drag ? 'true' : undefined}
     >
-      {/* Alone in its cell, a calendar given a name (items 11, 14) shows it first; one never named, its month header only. */}
+      {/* Alone in its cell, a calendar given a name shows it first; one never named, its month header only. */}
       <WidgetTopLine className={styles.toolbar} lead={tab.name ? <TopLineName>{kindTabTitle(tab)}</TopLineName> : undefined}>
         <button
           type="button"

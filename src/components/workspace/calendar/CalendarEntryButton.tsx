@@ -34,8 +34,8 @@ interface CalendarEntryButtonProps {
 /**
  * One calendar entry: a task's due date, next follow-up or planned day on a
  * day (or an occurrence of a recurring task) — a line, no fill, with a bar
- * at its left edge in its date type's colour (due magenta, follow-up yellow;
- * flair P6, E6) whose strength is how soon (`data-level`, the ladder a row
+ * at its left edge in its date type's colour (due magenta, follow-up yellow)
+ * whose strength is how soon (`data-level`, the ladder a row
  * date's bar shares: faint later, full soon, heavier over a faint tint
  * late). A plan's bar is hollow, outlined in the secondary text color, its
  * title in that color too; a missed plan (`isEntryMissed`) is faded. Repeat

@@ -12,7 +12,7 @@ import { incomingPlaced, type IncomingTransfer } from '../../utils/layout-transf
 import styles from './LayoutEditTray.module.css'
 
 /**
- * The layout edit mode's widget tray (E3), in the mode bar: the common
+ * The layout edit mode's widget tray, in the mode bar: the common
  * widget kinds as chips (List, Calendar, Notes, Number, Breakdown) and
  * **More ›** with the rest — Number makes a Numbers widget of one Number. A chip dragged onto the workspace drops a new
  * widget where the drop model says (a slot takes it, a card's middle or tab
@@ -119,7 +119,7 @@ export function LayoutEditTray() {
   const placed = useWorkspaceStore((s) => incomingPlaced(s.working, s.editing?.incoming))
   const armedCell = useWorkspaceStore((s) => (s.editing?.moveArmed ? s.editing.selectedCellId : null))
   const armed = incoming ? null : armedCell
-  // Round two (concept A): a preview of an edit not yet made, said in words in the chips' place.
+  // A preview of an edit not yet made, said in words in the chips' place.
   const previewHint = useWorkspaceStore((s) => s.structurePreview?.hint ?? null)
   const [more, setMore] = useState(false)
   const moreRef = useRef<HTMLButtonElement | null>(null)

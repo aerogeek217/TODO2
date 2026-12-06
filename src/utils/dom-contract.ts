@@ -11,7 +11,7 @@
 export const TODO_ID_ATTR = 'data-todo-id'
 /**
  * A creating surface that closes once its task is made (Quick Add, the New
- * task editor): a new task's flight (`overlays/task-fly`, flair P4) is
+ * task editor): a new task's flight (`overlays/task-fly`) is
  * decided while it is still up, so its hit test looks through it.
  */
 export const FLIGHT_SEE_THROUGH_ATTR = 'data-flight-see-through'
@@ -56,7 +56,7 @@ export function shortcutScope(scope: ShortcutScope): { [SHORTCUT_SCOPE_ATTR]: Sh
 /**
  * `[attr]`, or `[attr="value"]` — `value` escaped (`CSS.escape`): pass it
  * as it is stored. An id is any string (a quote, a backslash), which would
- * make a selector `querySelector` throws on (cr34 S5).
+ * make a selector `querySelector` throws on.
  */
 export function attrSelector(attr: string, value?: string): string {
   return value === undefined ? `[${attr}]` : `[${attr}="${CSS.escape(value)}"]`
@@ -109,7 +109,7 @@ export function widgetElement(tabId: string, selector: string): HTMLElement | nu
 }
 
 /**
- * An element's hover text (flair P9, one tooltip everywhere): `TooltipHost`
+ * An element's hover text (one tooltip everywhere): `TooltipHost`
  * shows it as the app's tooltip. Elements write it as `data-tooltip="…"`;
  * the native `title` attribute is banned (ESLint).
  */
@@ -125,3 +125,11 @@ export const TOOLTIP_BAR_LABEL_ATTR = 'data-tooltip-bar-label'
 
 /** The layout edit mode's bar's widget tray slot (`LayoutEditBar`; `LayoutEditTray` fills it). */
 export const LAYOUT_EDIT_TRAY_ATTR = 'data-layout-edit-tray'
+/** The layout picker (desktop and phone): where the focus goes when the layout edit mode ends and nothing holds it. */
+export const LAYOUT_PICKER_ATTR = 'data-layout-picker'
+/** A list widget's filter line (`ListFilterRow`): what Edit list opens under when it fits beside nothing. */
+export const LIST_FILTER_ROW_ATTR = 'data-list-filter-row'
+/** A list filter chip (`ListFilterChip`): where the focus goes when a chip does. */
+export const LIST_FILTER_CHIP_ATTR = 'data-list-filter-chip'
+/** A cell's ⋯ (Cell options) in its controls slot: where the focus goes back in a cell after the widget popup. */
+export const CELL_OPTIONS_ATTR = 'data-cell-options'

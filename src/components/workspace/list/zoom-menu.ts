@@ -8,12 +8,12 @@ import type { MenuEntry } from '../../shared/MenuPopover'
 import { ListTabViewContext } from './list-tab-view'
 
 /**
- * A list tab's menu item for its zoom (D25 C + I1): **Zoom − Rows +** — −
+ * A list tab's menu item for its zoom: **Zoom − Rows +** — −
  * zooms out (towards Lines), + in (towards Stacked), each disabled at its
  * end; the menu stays open. Saved at once (view state) — on the layout's
  * tab, or where the list's view state is held (`ListTabViewContext`: the list
  * a Number follows, in the widget popup — the layout's tab of that id is the
- * Number, cr34 U3).
+ * Number).
  */
 export function useListZoomMenuEntries(tab: ListTab | undefined): MenuEntry[] {
   const setting = useSettingsStore((s) => s.listZoom)

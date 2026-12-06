@@ -40,7 +40,7 @@ const NUMBER_ITEM_ATTR = 'data-number-item'
 const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)
 
 /**
- * A Numbers widget (Numbers widget C3): its Numbers side by side,
+ * A Numbers widget: its Numbers side by side,
  * evenly divided — wrapping onto another line when they can't each keep
  * their 72px —, with no top line of its own.
  *
@@ -49,10 +49,10 @@ const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F
  *   Remove widget, Collapse, Edit layout) float over the widget's corner,
  *   in a gutter clear of every Number. Each Number has its own face, its
  *   own ⋯ and Open larger (shown on its own hover) and its ×; its ⋯ — and
- *   a right-click or Shift+F10 on it — opens its own menu (C4,
- *   `number-menu`). A fit row (or a collapsed one, `WidgetFaceContext`'s
+ *   a right-click or Shift+F10 on it — opens its own menu
+ *   (`number-menu`). A fit row (or a collapsed one, `WidgetFaceContext`'s
  *   forced small face) draws every Number at its small face. A Number
- *   drags to reorder inside its widget only (C5: its own `DndContext`, as
+ *   drags to reorder inside its widget only (its own `DndContext`, as
  *   the List board's tiles; not on touch, nor in the layout edit mode,
  *   where the card drags whole), one undo step `Moved “Open”`; Move out is
  *   its way out.

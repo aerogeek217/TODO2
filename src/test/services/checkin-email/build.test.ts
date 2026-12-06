@@ -208,7 +208,7 @@ describe('update box', () => {
       const result = parseCheckinReply(input)
       expect(result.ok).toBe(true)
       if (!result.ok) continue
-      expect(result.reply.blocks.map((b) => [b.completed, b.statusUpdate])).toEqual([[false, 'half done'], [false, '40%'], [false, '']])
+      expect(result.reply.blocks.map((b) => [b.completed, b.statusUpdate])).toEqual([[false, '(10/11) half done'], [false, '(10/11) 40%'], [false, '']])
       expect(replyNotesLines(result.reply.blocks[0]!)).toEqual(['Sections 4 and 7 still open.', 'Sam has the SOC 2 letter.'])
       expect(JSON.stringify(result.reply.blocks)).not.toContain('Section 4 answers')
     }

@@ -6,12 +6,13 @@ import { ExpandIcon, MoreIcon } from '../shared/icons'
 import type { TooltipLegendItem } from '../shared/TooltipBubble'
 import { useTooltip } from '../shared/use-tooltip'
 import { OPEN_LARGER_LABEL } from '../shared/widget-kind-menu-entries'
-import { CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
+import { CELL_OPTIONS_ATTR } from '../../utils/dom-contract'
+import { CELL_OPTIONS_LABEL, CellControlsContext, TOP_LINE_ATTR, type CellControlsValue } from './cell-controls'
 import { TrackExpandButton } from './TrackExpandButton'
 import styles from './WidgetTopLine.module.css'
 
 /**
- * A cell's controls slot (D26 AA1): Open larger (where the widget offers it) and the ⋯ (the
+ * A cell's controls slot: Open larger (where the widget offers it) and the ⋯ (the
  * widget's menu) — shown while the pointer is over the
  * cell, while focus is in it and while a menu of the cell is open, always on
  * touch; hidden, they take no press — and, while its row is
@@ -25,7 +26,7 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
   /** No top line in the widget's face: the slot is its top line (`data-ws-tab`, its right-click and Shift+F10 the menu). */
   standsForTab?: boolean
 }) {
-  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger, moreLabel = 'Cell options' } = value
+  const { setMoreButton, menuOpen, touch, collapsed, onExpand, onMore, tabId, onOpenLarger, moreLabel = CELL_OPTIONS_LABEL } = value
   const moreOpen = value.moreOpen ?? menuOpen
   const stop = (e: MouseEvent) => {
     // The body's small-face click (it opens the widget larger) is not this one.
@@ -64,6 +65,7 @@ export function CellControls({ value, floating = false, standsForTab = false }: 
           aria-haspopup="menu"
           aria-expanded={moreOpen}
           data-tooltip={moreLabel}
+          {...(moreLabel === CELL_OPTIONS_LABEL ? { [CELL_OPTIONS_ATTR]: '' } : {})}
           onClick={(e) => { stop(e); onMore() }}
         >
           <MoreIcon size={touch ? 16 : 14} />
@@ -88,14 +90,16 @@ interface WidgetTopLineProps {
   controls?: 'inline' | 'cell'
   /** Shown only alone in its cell: a slim name line (Notes, the Neglect map). */
   alone?: boolean
-  /** `false`: no picked icon before the lead (J2) — a line that draws the tab's icon itself (a list's small face). */
+  /** `false`: no picked icon before the lead — a line that draws the tab's icon itself (a list's small face). */
   leadIcon?: boolean
   children?: ReactNode
   'data-testid'?: string
+  /** Data attributes for the line's element (`ListFilterRow`'s `LIST_FILTER_ROW_ATTR`). */
+  [attr: `data-${string}`]: string | undefined
 }
 
 /**
- * A widget's top line (D26 AA1): its first line — a list's filter line, the
+ * A widget's top line: its first line — a list's filter line, the
  * calendar's header, a Number's label, a chart's title — which, while the
  * widget is alone in its cell (no tab strip), names it (`lead`) and holds the
  * cell's controls slot (Open larger and the ⋯, `CellControls`). A right-click on it
@@ -112,7 +116,7 @@ export function WidgetTopLine({ as = 'div', className, style, lead, controls = '
   useLayoutEffect(() => (claim ? claim(inline) : undefined), [inline, claim])
   if (alone && value == null) return null
   const Tag = as
-  // J2: alone in its cell, a picked icon leads the name; a tab never given one shows none here.
+  // Alone in its cell, a picked icon leads the name; a tab never given one shows none here.
   const lineTab = value?.tabs.find((t) => t.id === value.tabId)
   const icon = lineTab && leadIcon ? tabTopLineIcon(lineTab) : undefined
   return (
@@ -124,7 +128,7 @@ export function WidgetTopLine({ as = 'div', className, style, lead, controls = '
       // Standing for the tab, it takes the focus a closing surface hands back to the tab (Edit list, the face
       // popover) — not inside a button (a Number's label).
       tabIndex={inline ? -1 : undefined}
-      data-testid={rest['data-testid']}
+      {...rest}
     >
       {value != null && icon && <AppIcon icon={icon} size={13} className={styles.leadIcon} />}
       {value != null && lead}

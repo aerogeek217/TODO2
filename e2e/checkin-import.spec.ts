@@ -26,6 +26,16 @@ const RUNBOOK_NOTES = [
 // The four tasks the fixture replies to (`src/test/fixtures/checkin-replies/sample-tasks.ts`),
 // last modified before the email's send date (2026-10-12).
 const modifiedAt = '2026-10-10T15:30'
+
+/** Days from today back to the last October 10: the day the email printed before a task's newest update (`(10/10) 40%`). */
+function daysBackToOct10(): number {
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const day = new Date(now.getFullYear(), 9, 10)
+  if (day > today) day.setFullYear(now.getFullYear() - 1)
+  return Math.round((day.getTime() - today.getTime()) / 86_400_000)
+}
+
 const seed: WorkspaceSeed = {
   people: ['Marcus Chen'],
   listDefinitions: [{ name: 'All' }],
@@ -34,8 +44,9 @@ const seed: WorkspaceSeed = {
       title: 'Answer Northwind’s security questionnaire', people: ['Marcus Chen'], uid: '0c4d8e17-5b2a-4f1e-9c3d-7a6b5c4d3e2f',
       statusUpdates: [{ text: 'half done', inDays: -3 }], notes: 'Sections 4 and 7 still open.\nSam has the SOC 2 letter.', modifiedAt,
     },
-    // A planned follow-up after today: recording one keeps it.
-    { title: 'Review the staging load-test results', people: ['Marcus Chen'], uid: 'b71e05d9-1111-4222-8333-444455556666', statusUpdates: [{ text: '40%', inDays: -3 }], followupInDays: 5, modifiedAt },
+    // A planned follow-up after today: recording one keeps it. Its update is dated as the email printed it, so
+    // the reply's untouched `(10/10) 40%` proposes nothing.
+    { title: 'Review the staging load-test results', people: ['Marcus Chen'], uid: 'b71e05d9-1111-4222-8333-444455556666', statusUpdates: [{ text: '40%', inDays: daysBackToOct10() }], followupInDays: 5, modifiedAt },
     { title: 'Draft the migration runbook', people: ['Marcus Chen'], uid: '3f9a1c42-aaaa-4bbb-8ccc-ddddeeeeffff', notes: RUNBOOK_NOTES, modifiedAt },
     {
       title: 'Renew the Contoso support contract — confirm pricing tier & seats (<50 users?)', people: ['Marcus Chen'],

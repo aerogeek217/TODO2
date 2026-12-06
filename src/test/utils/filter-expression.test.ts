@@ -437,8 +437,33 @@ describe('filter expressions — the search box forms (`searchForms`, the top ba
     expect(loose('/followup none')).toBe('no followup')
   })
 
+  it('reads a keyword whose term doesn’t read before a word as text', () => {
+    expect(loose('no reply from bob')).toBe('"no reply from bob"')
+    expect(loose('planned outage')).toBe('"planned outage"')
+    expect(loose('due diligence')).toBe('"due diligence"')
+    expect(loose('any good ideas')).toBe('"any good ideas"')
+    expect(loose('never mind')).toBe('"never mind"')
+    expect(loose('planned outage due today')).toBe('"planned outage" and due today')
+  })
+
+  it('still reads the keywords’ terms, and their errors where no word follows', () => {
+    expect(loose('no tags')).toBe('no tag')
+    expect(loose('due today')).toBe('due today')
+    expect(loose('planned fri')).toBe(loose('planned = fri'))
+    expect(loose('not @Aisha')).toBe('not @Aisha')
+    expect(loose('overdue')).toBe('overdue')
+    expect(loose('stale')).toBe('stale')
+    expect(loose('never followed')).toBe('never followed')
+    expect(loose('any person')).toBe('any person')
+    expect(() => loose('no')).toThrow('no what?')
+    expect(() => loose('due')).toThrow('due when?')
+    expect(() => loose('due <= frday')).toThrow("Can't read “frday”")
+  })
+
   it('leaves the list editors’ grammar as it was', () => {
     expect(errorOf('@Aisha #q4')).toBe('Add and / or before “#q4”')
     expect(errorOf('completed')).toBe('completed when?')
+    expect(errorOf('no reply')).toBe('no what?')
+    expect(errorOf('planned outage')).toBe("Can't read “outage”")
   })
 })

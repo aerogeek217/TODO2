@@ -29,7 +29,7 @@ describe('parseCheckinReply — the email as sent', () => {
     expect(reply.orphanUpdates).toBe(0)
     expect(reply.blocks.map((b) => b.ref)).toEqual(REFS)
     expect(reply.blocks.map((b) => b.completed)).toEqual([false, false, false, false])
-    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['half done', '40%', '', ''])
+    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['(10/10) half done', '(10/10) 40%', '', ''])
     expect(block(reply, '0c4d8e17').title).toBe('Answer Northwind’s security questionnaire')
     expect(block(reply, '9e8d7c6b').title).toBe('Renew the Contoso support contract — confirm pricing tier & seats (<50 users?)')
     expect(replyNotesLines(block(reply, '3f9a1c42'))).toEqual([
@@ -49,7 +49,7 @@ describe('parseCheckinReply — the email as sent', () => {
     expect(reply.sentDate).toBe('2026-10-12')
     expect(reply.blocks.map((b) => b.ref)).toEqual(REFS)
     expect(reply.blocks.map((b) => b.completed)).toEqual([false, false, false, false])
-    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['half done', '40%', '', ''])
+    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['(10/10) half done', '(10/10) 40%', '', ''])
     expect(block(reply, '3f9a1c42').notesText).toBe(checkinSampleTasks()[2]?.notes)
     expect(block(reply, '0c4d8e17').notesText).toBe('Sections 4 and 7 still open.\nSam has the SOC 2 letter.')
     expect(block(reply, 'b71e05d9').notesText).toBe('')
@@ -80,25 +80,21 @@ describe('parseCheckinReply — the email as sent', () => {
 })
 
 describe('the Status row', () => {
-  it.each(['html', 'plain'] as const)('%s: the newest update’s (MM/DD) is dropped, kept or retyped', (flavour) => {
+  it.each(['html', 'plain'] as const)('%s: reads the value as typed, a leading (MM/DD) kept for the diff to judge', (flavour) => {
     const email = sampleEmail()
     const read = (value: string) => block(flavour === 'html'
       ? parse({ html: editHtml(email.html, '0c4d8e17', 'Status:', value), plain: '' })
       : parse({ plain: editPlain(email.plain, '0c4d8e17', 'Status:', [`Status: ${value}`]) }), '0c4d8e17').statusUpdate
-    expect(read('(10/10) section 4 done')).toBe('section 4 done')
-    expect(read('( 10/10 )   section 4 done')).toBe('section 4 done')
-    expect(read('(10/10/2026) section 4 done')).toBe('section 4 done')
-    expect(read('(10/10)')).toBe('')
+    expect(read('(10/10) section 4 done')).toBe('(10/10) section 4 done')
+    expect(read('( 10/10 )   section 4 done')).toBe('( 10/10 ) section 4 done')
+    expect(read('(3/4) modules done')).toBe('(3/4) modules done')
     expect(read('section 4 done')).toBe('section 4 done')
-    // Only a leading date: one later in the text stays.
-    expect(read('waiting (until 10/20) on Sam')).toBe('waiting (until 10/20) on Sam')
-    expect(read('section 4 done (10/10)')).toBe('section 4 done (10/10)')
   })
 
-  it('HTML: the muted date span in the cell as sent is dropped', () => {
+  it('HTML: the muted date span in the cell as sent is read with its text', () => {
     const email = sampleEmail()
     expect(email.html).toContain('(10/10)</span> half done')
-    expect(block(parse({ html: email.html, plain: '' }), '0c4d8e17').statusUpdate).toBe('half done')
+    expect(block(parse({ html: email.html, plain: '' }), '0c4d8e17').statusUpdate).toBe('(10/10) half done')
   })
 
   it.each(['html', 'plain'] as const)('%s: reads the Progress label of emails sent before status updates', (flavour) => {
@@ -107,7 +103,7 @@ describe('the Status row', () => {
     const plain = email.plain.replace(/^Status:/gm, 'Progress:')
     expect(html).not.toContain('>Status:<')
     const reply = parse(flavour === 'html' ? { html, plain: '' } : { plain })
-    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['half done', '40%', '', ''])
+    expect(reply.blocks.map((b) => b.statusUpdate)).toEqual(['(10/10) half done', '(10/10) 40%', '', ''])
     expect(replyNotesLines(block(reply, '0c4d8e17'))).toHaveLength(2)
   })
 })
@@ -172,7 +168,7 @@ describe('plain-text replies', () => {
 
   it('joins the text wrapped after the (MM/DD) alone on the label line', () => {
     const plain = editPlain(sampleEmail().plain, '0c4d8e17', 'Status:', ['Status: (10/10)', 'section 4 done'])
-    expect(block(parse({ plain }), '0c4d8e17').statusUpdate).toBe('section 4 done')
+    expect(block(parse({ plain }), '0c4d8e17').statusUpdate).toBe('(10/10) section 4 done')
   })
 
   it('reads a task line wrapped before its Ref, or with the Ref on its own line', () => {
@@ -190,7 +186,7 @@ describe('plain-text replies', () => {
     const plain = sampleEmail().plain.replace('2. Review the staging load-test results  Ref b71e05d9', '2. Review the staging load-test results\n\nRef b71e05d9')
     const reply = parse({ plain })
     expect(reply.blocks.map((b) => b.ref)).toEqual(REFS)
-    expect(block(reply, 'b71e05d9').statusUpdate).toBe('40%')
+    expect(block(reply, 'b71e05d9').statusUpdate).toBe('(10/10) 40%')
   })
 
   it('does not join a numbered notes line to the next task line', () => {
@@ -205,7 +201,7 @@ describe('plain-text replies', () => {
     plain = editPlain(plain, '0c4d8e17', 'Notes:', ['Notes:', 'Completed: sections 1-3', '- [x] SOC 2 letter received', 'Progress is slow', 'Status: on track', 'Your update is below'])
     const b = block(parse({ plain }), '0c4d8e17')
     expect(b.completed).toBe(false)
-    expect(b.statusUpdate).toBe('half done')
+    expect(b.statusUpdate).toBe('(10/10) half done')
     expect(b.notesText).toBe('Completed: sections 1-3\n- [x] SOC 2 letter received\nProgress is slow\nStatus: on track\nYour update is below')
   })
 

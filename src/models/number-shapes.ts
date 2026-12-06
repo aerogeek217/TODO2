@@ -1,5 +1,5 @@
 /**
- * What a Number shows of the tasks its filter keeps (D26 P6, board Y): its
+ * What a Number shows of the tasks its filter keeps: its
  * shapes and each shape's own fields — the choices, their defaults and the
  * checks that read them from untrusted input. `NumberConfig`
  * (`models/glance-widgets`) holds the active shape's fields only.

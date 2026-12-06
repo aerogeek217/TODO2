@@ -9,7 +9,7 @@ import { guardTasks } from './task-undo-guard'
  * entity stores (tag, person). Centralizes the duplicated pattern
  * so bug fixes apply once.
  *
- * An assignment is activity on its task (cr32): each write stamps the
+ * An assignment is activity on its task: each write stamps the
  * tasks whose people / tags it changed (`modifiedAt`, in the join write's
  * transaction — `TaskTouch`), and the todo store follows
  * (`task-hooks.notifyTasksStamped`); its undo puts back each task's earlier

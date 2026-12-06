@@ -17,6 +17,7 @@ Outside the mode the cell has one menu, named **Cell options**. It opens from th
 5. **Collapse row** / **Expand row**, then **Collapse column** / **Expand column**: every row (column) track the cell covers. Expand column shows while any column it covers is collapsed.
 6. **Edit layout**, last: the mode, this cell selected.
 
+- Copy and a list's **Collapse all groups** / **Expand all groups** act on what the widget shows, so they are offered only for the cell's active tab, whose widget is mounted; the phone's list tab sheet offers **Copy tasks** the same way.
 - In a cell showing a tab strip, the two read **Add tab ›** and **Remove tab** (`cell-menu.showsTabStrip`). A Numbers widget's ⋯ has no **Add widget as tab ›** ([A Numbers widget](#a-numbers-widget)).
 - **A lone widget's cell stays, empty**: `workspace-store.removeWidget` / `workspace-layout-ops.removeTabKeepCell`, one undo step `Removed “X”`.
 - Only the mode's **Close cell** gives a cell's space away, by [the absorb rule](layout-ops.md#cells).

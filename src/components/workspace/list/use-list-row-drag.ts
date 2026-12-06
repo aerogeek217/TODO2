@@ -81,7 +81,7 @@ export function useListRowDrag({ tabId, scrollRef, canCross, onDrop }: UseListRo
       follow(e.clientX, e.clientY)
     }
     // The list scrolling under a still pointer (dnd-kit's auto-scroll at its
-    // edge) moves the landing spot too (cr31 W7).
+    // edge) moves the landing spot too.
     const onScroll = () => { if (last) follow(last.x, last.y) }
     const scrollEl = scrollRef.current
     window.addEventListener('pointermove', onMove)

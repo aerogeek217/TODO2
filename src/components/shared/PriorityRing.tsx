@@ -50,7 +50,7 @@ function dashedLength(length: number): number {
 }
 
 /**
- * A task's priority drawn on its checkbox (D25 B), the same at every zoom:
+ * A task's priority drawn on its checkbox, the same at every zoom:
  * Urgent and Important as an SVG ring over the box, `size` px square — one
  * 2px ring in the marker's colour with a faint fill, or Urgent + Important
  * as a split ring (top-right urgent, bottom-left important); urgent only by

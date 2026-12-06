@@ -10,7 +10,7 @@ import { NUMBER_HISTORY_DAYS } from '../../utils/trend-window'
 import { statsFilter } from './stats-context'
 
 /**
- * A Number's count (D26 P5): the tasks its filter keeps among the tasks the
+ * A Number's count: the tasks its filter keeps among the tasks the
  * top bar shows. Its filter decides completion on its own — an empty one
  * keeps every open task, a Completed range lets the completed ones it holds
  * through (`admitsCompleted`) —, and the top bar's Show completed changes

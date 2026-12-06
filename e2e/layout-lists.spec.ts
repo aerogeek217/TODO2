@@ -94,7 +94,9 @@ test('Duplicate layout: the new layout shows copies of its lists that edit on th
   await expectLayoutStored(page)
 
   // Edit the copy's filter (Edit list, from its line's words): Text contains "plumber"; Save.
-  await wsTab(page, 'mineTab').click()
+  // The copy's tabs have ids of their own: its Mine tab by its name.
+  await expect(wsTab(page, 'mineTab')).toHaveCount(0)
+  await wsCell(page, 'a1').locator('[data-ws-tab]:not([aria-hidden="true"])').filter({ hasText: 'Mine' }).click()
   const widget = wsCell(page, 'a1')
   const editor = await openListFilterEditor(page, widget)
   await editor.getByRole('button', { name: ADD_FILTER }).click()

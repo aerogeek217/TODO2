@@ -4,7 +4,7 @@ import { ChecklistIcon } from '../../shared/icons'
 import styles from './Subtasks.module.css'
 
 /**
- * The count's pie (D25 D2): a 12px ring filled by the share done, in the
+ * The count's pie: a 12px ring filled by the share done, in the
  * count's colour — the accent once every subtask is done.
  */
 function SubtaskPie({ count }: { count: SubtaskCount }) {
@@ -20,7 +20,7 @@ function SubtaskPie({ count }: { count: SubtaskCount }) {
 }
 
 /**
- * The `2/5` after a row's title (cr28, T2), its pie before it (D25 D2):
+ * The `2/5` after a row's title, its pie before it:
  * muted like the rest of a quiet row, the accent when every subtask is done,
  * the open-trigger ring while its popover is open. A click opens the checklist popover (the first click
  * of a run only, so a double-click opens it once); it is a row cell, so the

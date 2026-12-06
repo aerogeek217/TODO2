@@ -60,4 +60,13 @@ describe('the launch’s open, when the version check found nothing', () => {
     expect(dialog.textContent).toContain(`(schema v${CURRENT_DB_VERSION + 1})`)
     expect(await rawVersion()).toBe((CURRENT_DB_VERSION + 1) * 10)
   })
+
+  it('shows the failure screen on any other open failure, not an empty workspace', async () => {
+    const open = vi.spyOn(db, 'open').mockRejectedValue(new Error('The database is corrupted'))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Failed to start TODO2' })).toBeTruthy()
+    expect(screen.getByText('The database is corrupted')).toBeTruthy()
+    expect(screen.getByText('Try reloading the page. Clearing site data would delete your tasks and the backups kept in this browser.')).toBeTruthy()
+    open.mockRestore()
+  })
 })

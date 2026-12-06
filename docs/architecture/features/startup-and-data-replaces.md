@@ -4,7 +4,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 ## Launch order
 
-1. `App.tsx` checks the database's version.
+1. `App.tsx` checks the database's version, then the database opens. Any open failure stops launch: the version dialogs below, or else **Failed to start TODO2** with the error, which advises reloading and warns that clearing site data deletes the tasks and the in-browser backups.
 2. Settings load (theme, color overrides) and `useBackupStatusStore` reads persisted freshness metadata.
 3. `historyLogSince` / `planLogSince` stamps are ensured and `navigator.storage.persist()` persistence status is recorded.
 4. People, statuses, and tags load.
@@ -22,7 +22,8 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 - Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way JSON exports, never read back automatically.
 - **Every backup is a new file**, named like a manual export with its UTC time (`todo2-backup-2026-11-29_21-05-03-123.json`); a name already in the folder gets `-2`, `-3`, … — a file is never written over.
 - **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and the storage pill's **Backup due** is the reminder.
-- **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). A file not named like a backup is never touched.
+- **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). The newest 5 backup files are never deleted, whatever their age. A file not named like a backup is never touched.
+- **A file that fails its self-check** is kept but stamps no backup and prunes nothing, and the error says so. The next automatic try waits **Back up every** from it (Back up now runs at once). Only the newest such file is kept: the next backup written removes the one before, by the name recorded with the folder's state.
 - A handle the retired two-way file sync stored in `todo2-meta`, and its `localStorage` keys, are deleted at startup without a word; the file itself is never read.
 
 ## The start screen

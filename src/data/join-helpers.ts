@@ -42,7 +42,7 @@ type JoinTableRow<AK extends string, BK extends string> =
  * it changed (none when the row was already there / already gone), in its
  * own transaction, and records what it stamped (`touch-todos`). Each row it
  * adds or deletes is logged as an `eventType` add / remove in the same
- * transaction (`todoEvents`, the history log H3) — an undo or redo too,
+ * transaction (`todoEvents`, the history log) — an undo or redo too,
  * which runs these again.
  * @param table The Dexie join table (e.g., db.todoPeople)
  * @param aKey The task's foreign key field name ('todoId')
@@ -162,7 +162,7 @@ async function readAssignmentMap<L, E extends { id?: number }>(
 
 /**
  * The task join table of a person or tag: the table, its entity's key, its
- * task's key, and the event a row change logs (`todoEvents`, H3).
+ * task's key, and the event a row change logs (`todoEvents`).
  */
 export interface EntityLink {
   table: Table

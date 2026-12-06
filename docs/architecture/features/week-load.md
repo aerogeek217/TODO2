@@ -41,6 +41,7 @@ The **slipped share** (`slipPct`) is `slipped / (done + slipped)` over the week 
 ### The usual week
 
 - `usual.perWeek` is the median number of tasks completed per week over the 8 full weeks before this one, zeros included. It may be a half.
+- A completion a later reopen took back is none, as in Created vs completed (`task-history.completionsNotReopened`, which both read).
 - `usual.weekdayShares` are those weeks' completions by weekday, from `weekStartsOn`. They are even when there were none.
 - This week is never part of it.
 

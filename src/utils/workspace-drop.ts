@@ -22,7 +22,7 @@ import { FIT_TRACK_NOMINAL_PX, spanPx, tableTrackSizes, trackSizing, trackStart 
  *    reaching {@link INSERT_EDGE_OUTSIDE_PX} past it too —, full width; but
  *    never over a cell (its strip and its body's zones win).
  * 3. A cell's header (its tab strip) → insert at that position. A cell
- *    with one widget has none (D26 AA1): its whole card is its body — but
+ *    with one widget has none: its whole card is its body — but
  *    in the layout edit mode its top band (`band`, `tabBand`: about a
  *    header's height) is its tab area, and joins as tab(s) after its tab.
  * 4. A cell body (below its band) → its outer {@link SIDE_ZONE_SHARE} on
@@ -147,7 +147,7 @@ export type WorkspaceDropHit =
 
 /**
  * What is dragged: one tab, a whole panel (a cell — in the layout edit
- * mode, its card), or a new widget of `kind` from the mode's tray (E3).
+ * mode, its card), or a new widget of `kind` from the mode's tray.
  */
 export type WorkspaceDragSource =
   | { type: 'tab'; tabId: string }
@@ -244,7 +244,7 @@ function edgeReach(geo: WorkspaceGeometry, edge: Side): number {
  * `edge` at `p`: `edgeReach` — but over a cell's body no further
  * than half of that body's own split zone on that side, so a narrow edge
  * cell (a 72px Number: a 14px zone the insert zone would cover whole) keeps
- * the inner half of it for Split left / right (cr34 W10). A body 180px wide
+ * the inner half of it for Split left / right. A body 180px wide
  * or more is as before.
  */
 function insertColumnReach(geo: WorkspaceGeometry, p: Point, edge: 'left' | 'right'): number {
@@ -348,7 +348,7 @@ export function dropTargetForHit(
 }
 
 /**
- * Outside the layout edit mode (E4: edit mode changes the grid; what's
+ * Outside the layout edit mode (edit mode changes the grid; what's
  * inside a cell changes in place) a drag only reorders a tab inside its own
  * tab strip: `hit` when it is that cell's tab strip, else `null` (no other
  * cell, no split, edge or join zone, no whole cell; a Number reorders inside
@@ -404,7 +404,7 @@ function tabLabel(tabCount = 1): string {
 /**
  * What a drop on `target` says: "Split Late · above", "Insert row · full
  * width", "Add as tab", "Swap with “Tasks”" — onto an empty cell (a slot,
- * layout edit mode E3) "Move here" for a whole cell (`source` a panel),
+ * layout edit mode) "Move here" for a whole cell (`source` a panel),
  * else "Add here".
  */
 export function dropLabel(geo: WorkspaceGeometry, target: LayoutDropTarget, tabCount: number, source?: WorkspaceDragSource): string {
@@ -450,7 +450,7 @@ export function cellRectIn(body: LayoutBody, cellId: string, table: TableMetrics
  * The heights (px, by row track id) the fit rows of `next` — the layout a
  * drop makes — will be drawn at, from the table as measured over `before`
  * (`measured`: each row track's drawn height). A fit row's height is its
- * content's, which only the browser knows (widget feedback 2D):
+ * content's, which only the browser knows:
  * - a row that was a fit row when measured keeps its drawn height;
  * - any other — a new one (a split above / below a fit row's Number), or one
  *   a drop leaves holding only Numbers (what else was in it moved out) — the

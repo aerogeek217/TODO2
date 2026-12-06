@@ -332,7 +332,7 @@ export function pickPredicate(raw: unknown): PickedPredicate {
     const whole = wholeExpression({ ...predicate, ...(expression ? { expression } : {}) }, orGroups)
     // The clauses folded in can take the whole past the caps a stored
     // expression is read within (`readExpression`): written so, the next read
-    // dropped it and the filter kept every task, unreported (cr34 S3). The
+    // dropped it and the filter kept every task, unreported. The
     // expression (and the or groups) go on this read instead, reported, and
     // the clauses stay as they are — what is stored reads back the same.
     if (whole && (expressionSize(whole) > EXPRESSION_NODES_MAX || expressionDepth(whole) > EXPRESSION_DEPTH_MAX)) {
@@ -358,7 +358,7 @@ interface ReadBudget { nodes: number }
  * longer than the cap is shortened (one fix). `depth` is the node's (the
  * root's 1): past `EXPRESSION_DEPTH_MAX`, or past `EXPRESSION_NODES_MAX`
  * nodes read, it throws before reading further, so a deep or wide stored
- * tree is refused, never a `RangeError` (cr33 S3).
+ * tree is refused, never a `RangeError`.
  */
 function readExpressionNode(v: unknown, fixes: PredicateFix[], depth: number, budget: ReadBudget): FilterExpr {
   if (depth > EXPRESSION_DEPTH_MAX || ++budget.nodes > EXPRESSION_NODES_MAX) throw new BadExpression()

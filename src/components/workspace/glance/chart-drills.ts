@@ -3,7 +3,7 @@ import type { GlanceGlyphName } from '../../../utils/glance-glyphs'
 import type { GlanceDrill } from './glance-types'
 
 /**
- * What a chart widget's click opens (D26 P8): a row, bar, segment, cell or
+ * What a chart widget's click opens: a row, bar, segment, cell or
  * tile drills into the task dialog (`GlanceDrill`), built here from the ids
  * the pure statistics return. The Breakdown hands a row's filter to its list
  * for the list's Review (`BreakdownWidget`'s `rowDrill`).

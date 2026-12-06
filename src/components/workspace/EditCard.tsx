@@ -20,7 +20,7 @@ import styles from './EditCard.module.css'
 const store = useWorkspaceStore.getState
 
 /**
- * The layout edit mode's cards and slots (E3). Every cell is a card: its
+ * The layout edit mode's cards and slots. Every cell is a card: its
  * whole surface drags it (past dnd-kit's 5px; the drop model decides what
  * the drop does), a short click selects it — and arms a move, so a click on
  * a slot next moves it there, on another card's middle swaps with it, on
@@ -140,7 +140,7 @@ function EditCardCorner({ cell }: { cell: LayoutCell }) {
 }
 
 /**
- * A card's chrome over its content (E3): its label (the widget's icon and
+ * A card's chrome over its content: its label (the widget's icon and
  * name; a card with a tab strip shows its tabs instead), its ⋯ (**Cell
  * layout**: the card's menu) and its corner. Selected (and nothing
  * dragged), its toolbar instead of the ⋯ (`EditCardToolbar`, whose own ⋯
@@ -209,7 +209,7 @@ export function EditCardControls({ cell, name, selected, label, stripLabel, labe
 }
 
 /**
- * A card as a blueprint (layout editor round two, concept A): over its
+ * A card as a blueprint: over its
  * hidden body (still mounted), its active widget's icon, name and kind
  * (`blueprintKindWords`: a Numbers widget of several, `Numbers · 4`) — under the tab strip on a card of tabs, whose strip stays (its tabs drag,
  * and a drop there joins as a tab). Takes no presses: the surface under it

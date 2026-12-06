@@ -97,7 +97,7 @@ class NoDragSensor implements SensorInstance {
  * The pointer sensor's options, one object for the page's life: `useSensor`
  * memoizes on it, and a new sensor list changes dnd-kit's internal context —
  * every `useDraggable` (each list row, each calendar entry) would render
- * again on every render of the page (cr34 M16).
+ * again on every render of the page.
  */
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE_PX } }
 
@@ -152,11 +152,11 @@ function useWorkspaceData(): void {
 /**
  * Tab and panel drags: measures the workspace when one starts, follows the
  * pointer to find the drop target, and applies the move on drop. Outside
- * the layout edit mode (E4) a tab only reorders inside its own strip
+ * the layout edit mode a tab only reorders inside its own strip
  * (`ownStripHit`: no other cell, no split, edge or join zone, no ghost) and
  * no whole cell drags (a Number reorders inside its widget with its own
  * drag, `NumbersWidget`); in the mode every drop target stands, on the
- * draft — a card dragged from anywhere on it (E3), a tab, and a new widget dragged in from the tray (`registerNewWidgetDrag`: not a
+ * draft — a card dragged from anywhere on it, a tab, and a new widget dragged in from the tray (`registerNewWidgetDrag`: not a
  * dnd-kit drag — its own pointer-up drops it, Esc cancels it). The card or
  * tab dropped is selected where it landed and keeps the focus.
  */
@@ -206,7 +206,7 @@ function useWorkspaceDragState() {
     }
     // The columns (or a column) scrolling under the drag — dnd-kit's
     // auto-scroll at an edge — move every cell: measured again, once a
-    // frame, and the pointer hit-tested against the new places (cr31 W3).
+    // frame, and the pointer hit-tested against the new places.
     let frame = 0
     const onScroll = () => {
       if (frame) return
@@ -282,7 +282,7 @@ function useWorkspaceDragState() {
     }
   }, [setDrag])
 
-  /** A tray chip dragged in (E3): a new widget's drag, from the point the chip left. */
+  /** A tray chip dragged in: a new widget's drag, from the point the chip left. */
   const startNew = useCallback((kind: WidgetKind, title: string, x: number, y: number) => {
     const area = document.querySelector<HTMLElement>('[data-ws-area]')
     if (!area || dragRef.current || useWorkspaceStore.getState().editing == null) return
@@ -466,8 +466,8 @@ export function WorkspacePage() {
   const hydrated = useWorkspaceStore((s) => s.hydrated)
   const [activeDrag, setActiveDrag] = useState<ActiveTaskDrag | null>(null)
   /**
-   * The last drag was a task row's (the lifted overlay): its drop animates
-   * (D25 E4). Kept past the drop — the animation runs after it — and set at
+   * The last drag was a task row's (the lifted overlay): its drop animates.
+   * Kept past the drop — the animation runs after it — and set at
    * the next drag's start; tab, panel and calendar-entry ghosts just go.
    */
   const [liftedDrag, setLiftedDrag] = useState(false)

@@ -39,7 +39,7 @@ interface TaskEditMetadataProps {
 }
 
 /**
- * The fact band's People, Tags and Due cells (task layout B — the task
+ * The fact band's People, Tags and Due cells (the task
  * editor and the review card alike), in that order after Status. Each person
  * and tag is a pill: its name opens the picker, its own × unassigns. After
  * them a dashed round **+** — always shown, so where to add one is never a

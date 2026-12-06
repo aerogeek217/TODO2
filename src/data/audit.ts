@@ -154,7 +154,7 @@ function repairedSubtask(row: unknown): RowRepair | null {
  * rejects is rebuilt with its bad parts dropped (`sanitizeRow` →
  * `pickLayout`), so cleanup never deletes a layout — the active one, maybe
  * the only one, included. A subtask whose title is too long (stored by a
- * build before v74's checks, data H1 of cr31) keeps its text up to the
+ * build before v74's checks) keeps its text up to the
  * limit; one with no title is deleted, as it holds nothing.
  */
 const REPAIRS: Partial<Record<DataTableName, (row: unknown) => RowRepair | null>> = {

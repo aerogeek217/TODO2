@@ -75,7 +75,7 @@ export function periodRange(period: PeriodWord, field: DateField): DateMatch {
  * Whether two range ends are the same day however each is stored: the same
  * anchor, or the same day from today — `yesterday` / `today` / `tomorrow`
  * and a -1 / 0 / 1 day offset (what the Relative panel, a Breakdown row's
- * filter and the default count columns store) are one day (cr34 F7). The
+ * filter and the default count columns store) are one day. The
  * shortcuts and the period names are found through it, so a stored offset
  * prints as the text the parser reads back to the same words.
  */

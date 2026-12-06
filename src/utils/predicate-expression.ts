@@ -63,7 +63,7 @@ export function withExpression<T extends TodoPredicate>(p: T, expression: Filter
  * where none are let in: inside an `or` (or under a `not`'s `not`), with no
  * Completed range among its top-level terms and no Show completed
  * (`filter-criteria.admitsCompleted`) — `completed this week or completed
- * last week` keeps nothing (cr33 F10).
+ * last week` keeps nothing.
  */
 export function completedOnlyInside(e: FilterExpr, showCompleted: boolean): boolean {
   if (showCompleted) return false

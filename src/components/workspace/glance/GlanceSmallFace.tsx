@@ -4,7 +4,7 @@ import { WidgetTopLine } from '../WidgetTopLine'
 import styles from './GlanceWidget.module.css'
 
 /**
- * A glance widget's small face (D25 R): its title and its headline number —
+ * A glance widget's small face: its title and its headline number —
  * with what the number is in a word or two, and the top entry's name for a
  * breakdown (Status, People, Tags). Not interactive: its cell opens the full
  * widget on a click.

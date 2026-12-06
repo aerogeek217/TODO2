@@ -8,8 +8,9 @@
  * Each task is a table row ending in a `Ref <token>` cell; its update box is
  * the next table whose first cell reads `Your update`, with one label / value
  * row each for `Completed:`, `Status:` and `Notes:` (`Progress:` for `Status:`
- * in emails sent before status updates). The Status value's leading
- * `(MM/DD)` — the date of the update the email showed — is dropped. Mail clients restyle
+ * in emails sent before status updates). The Status value keeps any leading
+ * `(MM/DD)`: the diff drops it when it is the date of the update the email
+ * showed for that task. Mail clients restyle
  * the markup freely (Word's `MsoNormal` paragraphs, `<o:p>`, `mso-*` styles,
  * extra wrappers), so only the label cells' text and the row structure are
  * relied on.
@@ -55,8 +56,8 @@ export interface CheckinReplyBlock {
   /** The Completed box: `true` when marked, `false` when left empty; absent without a Completed row. */
   completed?: boolean
   /**
-   * The Status text, whitespace collapsed and its leading `(MM/DD)` dropped
-   * (`''` when empty); absent without a Status (or Progress) row.
+   * The Status text, whitespace collapsed (`''` when empty), a leading
+   * `(MM/DD)` kept; absent without a Status (or Progress) row.
    */
   statusUpdate?: string
   /**
@@ -150,16 +151,13 @@ function fieldOfLabel(text: string): Field | null {
   return FIELD_ORDER.find((f) => FIELD_LABELS[f].includes(label)) ?? null
 }
 
-/** A leading `(MM/DD)` (a year, `(MM/DD/YYYY)`, allowed) and the spaces around it. */
-const STATUS_DATE_PREFIX = /^\(\s*\d{1,2}\s*\/\s*\d{1,2}(?:\s*\/\s*\d{2,4})?\s*\)\s*/
-
 /**
- * A Status value as read: whitespace collapsed, without the `(MM/DD)` the
- * email put before the newest update's text (kept or not, it is never part
- * of the new text).
+ * A Status value as read: whitespace collapsed. A leading `(MM/DD)` stays:
+ * only the diff, which has the task, knows whether it is the date the email
+ * printed (`diff.ts`).
  */
 function replyStatusValue(value: string): string {
-  return collapseWhitespace(value).replace(STATUS_DATE_PREFIX, '')
+  return collapseWhitespace(value)
 }
 
 /** Words that mark the Completed box when typed without the brackets. */
@@ -550,7 +548,7 @@ function parsePlain(plain: string): FlavourResult {
       else if (!block.statusUpdate) block.statusUpdate = replyStatusValue(text)
       // Both sides are collapsed already, so joining them with one space is
       // the collapsed join — no rescan of the growing text per line (a
-      // pasted reply of many short lines was quadratic, cr31 M3). Past what
+      // pasted reply of many short lines was quadratic). Past what
       // an entry stores (`statusUpdateText` cuts at STATUS_UPDATE_TEXT_MAX)
       // a further line changes nothing, so it isn't read.
       else if (block.statusUpdate.length <= STATUS_UPDATE_TEXT_MAX) block.statusUpdate = `${block.statusUpdate} ${text}`

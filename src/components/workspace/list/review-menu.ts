@@ -13,7 +13,7 @@ function reviewMenuLabel(n: number): string {
 }
 
 /**
- * A list tab's menu item for a review (widget feedback 2B): **Review these N
+ * A list tab's menu item for a review: **Review these N
  * tasks** — a jump to a Review widget with the list's filter as it shows its
  * tasks (`listReviewFilter`; its manual order and groups don't carry over),
  * N the open tasks the tab shows (each once), its key as the note. Offered

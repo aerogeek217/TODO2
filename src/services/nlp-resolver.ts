@@ -7,10 +7,6 @@ export interface ResolvedInput {
   /** The task title: the text without its recognised tokens. A `!name`
    * naming no status stays in it, like any other unreadable command. */
   title: string
-  /** The text without its command and `!status` tokens (`@` / `#` kept) —
-   * the editor's title after a Quick Add → Details handoff, whose fields
-   * carry the commands and the status. Absent when nothing was parsed. */
-  textWithoutCommands?: string
   dueDate?: Date
   /** From `/plan <date>`: the planned day. */
   doDate?: Date
@@ -133,7 +129,7 @@ export function matchStatus<T extends { name: string }>(name: string, statuses: 
 /**
  * The people, tags and statuses picked from a field's `@ # ! /` popup, newest
  * last, by kind: which one of two that share a name was meant — a pick writes
- * the name alone, which can't say (cr34 F10).
+ * the name alone, which can't say.
  */
 export interface PickedIds {
   person: readonly number[]
@@ -286,7 +282,7 @@ export async function resolveUnmatchedPeople(
  * (`matchStatus`). A status name that matches nothing stays in the title and
  * is reported as an `unmatched` problem. Of two people (statuses) that
  * share a name, the one picked last from the popup (`picked`), else the
- * first (cr34 F10).
+ * first.
  */
 export function resolveInput(
   parsed: ParsedInput,
@@ -317,7 +313,6 @@ export function resolveInput(
 
   return {
     title: unknownStatus ? removeSpans(parsed.text, [...kept, ...ignored]) : parsed.title,
-    textWithoutCommands: removeSpans(parsed.text, [...kept.filter((t) => t.type === 'command' || t.type === 'status'), ...ignored]),
     dueDate: parsed.dueDate,
     ...(parsed.doDate ? { doDate: parsed.doDate } : {}),
     recurrence: parsed.recurrence,

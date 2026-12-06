@@ -5,6 +5,7 @@ import { useUIStore } from '../stores/ui-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { usePurgeNoticeStore } from '../stores/purge-notice-store'
 import { nextPurgePromptDay, selectExpiredCompleted } from '../utils/completed-at'
+import { plural } from '../utils/text'
 import { buildTaskArchive, selfCheckTaskArchiveJson, taskArchiveFileName } from './task-archive'
 import { saveTextFile } from './save-file'
 
@@ -81,10 +82,6 @@ type ExportAndPurgeResult =
   | { status: 'kept'; reason: 'unconfirmed' | 'no-backup'; fileName: string }
   | { status: 'cancelled' }
   | { status: 'error'; message: string }
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
-}
 
 /**
  * "Export & delete": writes the given completed tasks to a task

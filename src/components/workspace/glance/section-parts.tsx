@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { GlanceGlyphName } from '../../../utils/glance-glyphs'
 import { GlanceGlyph } from '../../shared/GlanceGlyph'
 import { WidgetTopLine } from '../WidgetTopLine'
@@ -12,31 +12,20 @@ interface PanelDef {
   glyphColor: string
 }
 
-export function Panel({ def, count, onCount, sub, extras, titleData, style, className, children }: {
+export function Panel({ def, sub, extras, titleData, className, children }: {
   def: PanelDef
-  count?: string
-  /** Opens the tasks behind the count; absent = plain text. */
-  onCount?: () => void
   sub?: string
   extras?: ReactNode
   /** Data attributes on its title (Created vs completed's editor anchors there, `data-trend-head`). */
   titleData?: Record<`data-${string}`, string>
-  style?: CSSProperties
   className?: string
   children: ReactNode
 }) {
   return (
-    <section className={`${styles.panel} ${styles.surface}${className ? ` ${className}` : ''}`} style={style} aria-label={def.title} data-glance-section={def.id}>
+    <section className={`${styles.panel} ${styles.surface}${className ? ` ${className}` : ''}`} aria-label={def.title} data-glance-section={def.id}>
       <WidgetTopLine className={styles.panelHeader}>
         <GlanceGlyph name={def.glyph} color={def.glyphColor} />
         <span className={styles.panelTitle} {...titleData}>{def.title}</span>
-        {count != null && (onCount
-          ? (
-            <button type="button" className={`${styles.panelCount} ${styles.panelCountBtn}`} data-testid="glance-section-count" aria-label={`${def.title}: ${count}. Show tasks`} onClick={onCount}>
-              {count}
-            </button>
-          )
-          : <span className={styles.panelCount} data-testid="glance-section-count">{count}</span>)}
         {sub && <span className={styles.panelSub}>{sub}</span>}
         {extras && <span className={styles.panelExtras}>{extras}</span>}
       </WidgetTopLine>
@@ -55,11 +44,11 @@ export function Empty({ title, hint }: { title: string; hint: string }) {
   )
 }
 
-/** A chart key: the series' colour as a swatch, or as its glyph when the marks carry it too (Next 7 days). */
-export function Legend({ color, label, glyph }: { color: string; label: string; glyph?: GlanceGlyphName }) {
+/** A chart key: the series' colour as a swatch. */
+export function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className={styles.legend}>
-      {glyph ? <GlanceGlyph name={glyph} size={11} color={color} /> : <i className={styles.swatch} style={{ background: color }} />}
+      <i className={styles.swatch} style={{ background: color }} />
       {label}
     </span>
   )

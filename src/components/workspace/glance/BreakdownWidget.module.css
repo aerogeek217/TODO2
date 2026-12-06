@@ -1,4 +1,4 @@
-/* A Breakdown (D26 P8, board Z1 + review mode's board F): the chart (a
+/* A Breakdown: the chart (a
    stacked bar or a donut) and the table of rows. */
 
 /* ── The chart ─────────────────────────────────────────────────────────── */
@@ -313,7 +313,7 @@
   min-width: 0;
 }
 
-/* A count column with the follow-up age (board V1, option B): the count in a slot of its own, then the age. */
+/* A count column with the follow-up age: the count in a slot of its own, then the age. */
 .countAgeCell {
   justify-content: flex-start;
   align-items: center;

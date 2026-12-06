@@ -51,7 +51,7 @@ interface SubtaskChecklistProps {
 const ADD_PLACEHOLDER = 'Add a subtask…'
 
 /**
- * A task's checklist (cr28, T1 / T2): rows of `checkbox · title · ⋯`, then
+ * A task's checklist: rows of `checkbox · title · ⋯`, then
  * an add row. Space on a checkbox checks it; a click on the title renames it
  * in place (⏎ or leaving saves, Esc cancels — the key stops there, so a
  * dialog around the list stays open; a blank title cancels too); ⋯ opens the

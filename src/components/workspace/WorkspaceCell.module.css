@@ -204,11 +204,6 @@
   color: var(--color-accent-text);
 }
 
-.emptyHint {
-  font-size: var(--font-size-meta);
-  color: var(--color-text-muted);
-}
-
 /* An empty cell's Edit layout link (outside the layout edit mode): quiet, under the kinds. */
 .emptyEditLayout {
   display: inline-flex;
@@ -238,7 +233,7 @@
   align-self: stretch;
 }
 
-/* In the layout edit mode: the room the card's ⋯ takes at the header's end (E3). */
+/* In the layout edit mode: the room the card's ⋯ takes at the header's end. */
 .editMoreRoom {
   flex-shrink: 0;
   width: 30px;
@@ -278,7 +273,7 @@
   height: auto;
 }
 
-/* A small face (D25 R): the whole body opens its widget larger. */
+/* A small face: the whole body opens its widget larger. */
 .bodySmall {
   overflow: hidden;
   cursor: pointer;

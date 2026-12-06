@@ -58,7 +58,7 @@ function badgeRect(d: LabelDot): Owned | null {
 }
 
 /**
- * The boxes in the way, bucketed by where they are (cr34 G9 / S6): a grid of
+ * The boxes in the way, bucketed by where they are: a grid of
  * `CELL_W` × `CELL_H` px cells, each box listed in every cell it touches. A
  * name looks only at the cells its own strip crosses, so placing every name
  * costs the dots near each one, not every dot for every dot.

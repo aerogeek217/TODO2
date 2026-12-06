@@ -5,7 +5,7 @@ import type { NoteSubtaskTarget } from '../../services/note-subtasks'
 import styles from './TaskDetails.module.css'
 
 /**
- * The one task layout's body (task layout B, feedback 2026-11-15): what the
+ * The one task layout's body (feedback 2026-11-15): what the
  * task editor (`TaskEditPopup`, every mode) and the review card (the Review
  * widget) show between their title and their footer.
  * First the **fact band** (`facts`: Priority · Status · People · Tags · Due,
@@ -50,7 +50,7 @@ export function TaskDetailsBody({ facts, notes, subtasks, statusUpdates }: {
 }
 
 /**
- * The task layout's Notes, after Subtasks in the writing (task layout B):
+ * The task layout's Notes, after Subtasks in the writing:
  * the label and the notes editor in its dark box — always there, one line
  * with its placeholder while empty, growing as it is written to 300px (then
  * it scrolls inside); it takes no more room than its text. The formatting

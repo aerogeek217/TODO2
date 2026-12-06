@@ -10,7 +10,7 @@ import { storedSubtaskMenuEntries } from './subtask-menu'
 import styles from './Subtasks.module.css'
 
 /**
- * A task row's checklist popover (cr28, T2), opened by the row's `2/5`
+ * A task row's checklist popover, opened by the row's `2/5`
  * count: the task's title and count, the checklist (tight rows: check,
  * rename, ⋯), the add row, a hint line and Open task. Anchored under the
  * count by `usePopoverAnchor` (flipped / clamped, a caret); Esc closes it

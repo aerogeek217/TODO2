@@ -5,7 +5,7 @@ import { findTab, getTab, layoutIds, layoutStructureEqual, layoutStructureKey, p
 import { countListTabs } from '../../utils/workspace-layout-lists'
 import { copySizes, setTrackSizes, trackAxes, withoutTrackFitPx } from '../../utils/workspace-layout-sizes'
 import { FIT_ROW_PX, isFitTrack } from '../../utils/workspace-rows'
-import { cellMinPx, rowDrawsFitFaces, tableTrackSizes, trackSizing } from '../../utils/workspace-table'
+import { cellMinPx, isCellCollapsedIn, rowDrawsFitFaces, tableTrackSizes, trackSizing } from '../../utils/workspace-table'
 import {
   addTab,
   cellAreaFits,
@@ -19,7 +19,6 @@ import {
   insertTrack,
   insertTrackAt,
   insertTrackBeside,
-  isCellCollapsed,
   mergeCells,
   mergeTrackInto,
   moveEdge,
@@ -38,6 +37,12 @@ import {
   withRowDrawnAt,
   type LayoutDropTarget,
 } from '../../utils/workspace-layout-ops'
+
+/** Whether cell `cellId` is collapsed (every row track it covers is); false for no such cell. */
+function isCellCollapsed(layout: LayoutBody, cellId: string): boolean {
+  const cell = layout.cells.find((c) => c.id === cellId)
+  return cell != null && isCellCollapsedIn(layout, cell)
+}
 import { cell as spec, emptyBody, grid, picture, type CellSpec, freshNumberTab, numberWidgetId } from '../helpers/layout-builders'
 
 /** A cell of notes tabs (`<id>-t` unless named), its first tab active. */

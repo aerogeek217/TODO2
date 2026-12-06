@@ -18,10 +18,10 @@ import { countWordOf, sortHeading, sortWords, SPLIT_CHOICE_LABELS, STYLE_LABELS 
 import { settingEntry, type Choice } from './menu-entries'
 
 /**
- * A Breakdown's tab-menu settings (D26 P8), listed first in its ⋯ menu:
+ * A Breakdown's tab-menu settings, listed first in its ⋯ menu:
  * Edit breakdown… (its editor), then its Split by, Style, Sort (view
  * state, saved at once, per split) and its none row — its count columns
- * are its editor's (board BC). Every other choice is layout config.
+ * are its editor's. Every other choice is layout config.
  */
 
 /** Opens a chart's editor beside it (its tab shown first, as Edit list's: an open editor with changes asks before that). */
@@ -43,7 +43,7 @@ function sortEntry(tab: BreakdownTab): MenuEntry {
   const key = (s: BreakdownSort | undefined) => (s ? `${s.by}${s.reversed ? '-r' : ''}` : 'default')
   const keys = [...BREAKDOWN_FIXED_SORT_KEYS, ...columnKeys]
   const sorts: Array<BreakdownSort | undefined> = [undefined, ...keys.flatMap((by): BreakdownSort[] => [{ by }, { by, reversed: true }])]
-  // A Breakdown whose filter lets completed tasks through counts tasks, not open ones (cr34 G6).
+  // A Breakdown whose filter lets completed tasks through counts tasks, not open ones.
   const word = countWordOf(tab.config.filter)
   const choices: Choice<string>[] = sorts.map((s) => ({
     value: key(s),

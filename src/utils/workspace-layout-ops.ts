@@ -292,7 +292,7 @@ export function insertTrack<L extends LayoutBody>(layout: L, edge: Side, genId: 
   const tracks = layout.grid[axis]
   const order = tracks.map((_, i) => i)
   if (!atStart) order.reverse()
-  // A weighted track as drawn: a fit row's or a collapsed row's weight isn't in use (cr34 W6).
+  // A weighted track as drawn: a fit row's or a collapsed row's weight isn't in use.
   const heirIdx = order.find((i) => trackSizing(layout, axis, i).kind === 'weighted')
   const heir = heirIdx != null ? tracks[heirIdx] : undefined
   const trackId = genId()
@@ -345,7 +345,7 @@ export function insertTrackBeside<L extends LayoutBody>(layout: L, cellId: strin
 
 /**
  * A new full row / column on inner line `line` of `axis` (layout edit
- * mode E2): it takes half the size of track `own` (or, when that one isn't
+ * mode): it takes half the size of track `own` (or, when that one isn't
  * drawn by its weight, of the nearest weighted track; with none, the
  * default weight). The cells crossing the line grow into the new track;
  * every gap they leave along it gets a new empty cell. Returns the first
@@ -402,7 +402,7 @@ function insertTrackOnLine<L extends LayoutBody>(layout: L, axis: GridAxis, line
 }
 
 /**
- * A new full row / column on line `index` of `axis` (layout edit mode E2:
+ * A new full row / column on line `index` of `axis` (layout edit mode:
  * a ruler's "+", its menu's Insert … left / right / above / below): line 0
  * and the last line are the layout's edges (`insertTrack`); on an inner line
  * the cells crossing it grow across the new track and its other places
@@ -652,7 +652,7 @@ function removeTrackToward<L extends LayoutBody>(layout: L, axis: GridAxis, inde
 
 /**
  * Removes track `index` of `axis` (a ruler's Remove row / column, layout
- * edit mode E2) toward the track before it, else the one after: cells
+ * edit mode) toward the track before it, else the one after: cells
  * spanning it shrink, a cell lying only in it moves into the place beside
  * it or its tabs join a cell there (`trackRemoval` says which), and its
  * size goes to that track. Refused — the same layout — for the axis's last
@@ -664,7 +664,7 @@ export function removeTrack<L extends LayoutBody>(layout: L, axis: GridAxis, ind
 
 /**
  * Merges track `index` of `axis` into its neighbour `into` (a sliver's
- * Merge into B, layout edit mode E2): the line between them goes. The
+ * Merge into B): the line between them goes. The
  * track's space joins `into`; every cell edge on that line moves to the
  * track's far line — the cells spanning the track lose it, the cells in
  * `into` grow over it —, and a cell lying only in the track moves as
@@ -712,7 +712,7 @@ export function mergeCells<L extends LayoutBody>(layout: L, aId: string, bId: st
 
 /**
  * Tabs that are all Numbers widgets, two or more, as one widget of all their
- * Numbers in order — the first widget's id, name and icon (Merge with, C5);
+ * Numbers in order — the first widget's id, name and icon (Merge with);
  * any other tabs as they are.
  */
 function numbersMerged(tabs: readonly LayoutTab[]): LayoutTab[] {
@@ -859,8 +859,8 @@ function relocate<L extends LayoutBody>(layout: L, srcId: string, place: (layout
  * moved tab active), or a new cell from a split or an insert (keeping its
  * active tab). Its old place closes (`closeCell`, by `relocate`: a
  * neighbour or the new cell takes it, or it stays as an empty cell). Onto
- * an empty cell (a slot — a whole cell moves only in the layout edit mode,
- * E3) the two swap places (`swapCells`): the cell takes the slot's area and
+ * an empty cell (a slot — a whole cell moves only in the layout edit mode)
+ * the two swap places (`swapCells`): the cell takes the slot's area and
  * its old place is the empty cell, so a move never grows a card over its
  * old place. A `swap` target trades the two cells' places whole
  * (`swapCells`). A drop onto the cell itself (its strip or a
@@ -891,15 +891,15 @@ export interface MoveEdgeOptions {
    * The gap (px) the table draws between tracks (`--workspace-gutter`),
    * default 0. A line's place is its tracks' sizes and the gaps before it,
    * so a stretch moved into or past other tracks stays under the pointer,
-   * and a new line's gutter comes out of the track it splits (cr34 W8).
+   * and a new line's gutter comes out of the track it splits.
    */
   gap?: number
   /** Snap onto another line within this many px (default `EDGE_SNAP_PX`). */
   snapPx?: number
   /**
    * A whole line snaps back onto its own place too (within `snapPx`: no
-   * change). Nothing in the app passes it since the crossing handles went
-   * (E4); the layout-op fuzz tests' two-line moves do.
+   * change). Nothing in the app passes it since the crossing handles went;
+   * the layout-op fuzz tests' two-line moves do.
    */
   snapHome?: boolean
   /**
@@ -952,7 +952,7 @@ function pairTrack(layout: LayoutBody, axis: GridAxis, i: number, size: number |
  * weight set so it draws `size` px while every other weighted track keeps
  * the size it had (`sizes`, measured before the edit) — the space a fixed
  * track (a `px` track, a fit row's `fitPx`, a fit row's content) gave or
- * took all lands in track `i`, so no other line moves (J14). The grid
+ * took all lands in track `i`, so no other line moves. The grid
  * shares the free space by weight (`workspace-table.trackTemplate`), so the
  * others keep their sizes when `i`'s weight is to theirs as `size` is to
  * their summed size. Which tracks share the space is read from `layout`
@@ -987,7 +987,7 @@ const WEIGHT_SHARE_TOLERANCE_PX = 0.5
  * becomes its measured size's share of their summed weight. That draws the
  * same table, and a resize computed from it moves only its own line by
  * what was asked: computed from the stored weights, the line would lag the
- * pointer and the other lines drift (cr34 W7). The same layout when every
+ * pointer and the other lines drift. The same layout when every
  * weighted track is drawn by its weight (within half a px), so a move among
  * such tracks changes only its own two.
  */
@@ -1121,7 +1121,7 @@ function edgeTarget(layout: LayoutBody, stretch: EdgeStretch, delta: number, opt
   if (least > most) return null
   // A cell already under its minimum (a fit row drawn a fraction short of
   // it, a fixed track set low) keeps the size it has: the clamp holds the
-  // line where it is, and never moves it against the drag (cr34 W3).
+  // line where it is, and never moves it against the drag.
   const lo = Math.min(at(line), least)
   const hi = Math.max(at(line), most)
   let target = Math.max(lo, Math.min(hi, at(line) + delta))
@@ -1174,8 +1174,8 @@ export function edgeSnapLine(layout: LayoutBody, stretch: EdgeStretch, delta: nu
  * - The whole line (or a stretch holding every cell edge on its line),
  *   staying between its two neighbouring lines: the two tracks beside it
  *   share their size anew (two weights; a fixed track's px; a fit row's
- *   height, its `fitPx` — `pairTrack`) — view state. Only that line moves
- *   (J14): two weighted tracks keep their summed weight, and a fixed or fit
+ *   height, its `fitPx` — `pairTrack`) — view state. Only that line moves:
+ *   two weighted tracks keep their summed weight, and a fixed or fit
  *   track beside a weighted one leaves the weighted one to give or take the
  *   px, re-weighted so every other weighted track keeps its size
  *   (`weightedTo`).
@@ -1323,12 +1323,6 @@ export function cellColumnTracks(layout: LayoutBody, cellId: string): GridTrack[
   return layout.grid.columns.slice(r.c0, r.c1)
 }
 
-/** Whether a cell is collapsed: every row track it covers is. */
-export function isCellCollapsed(layout: LayoutBody, cellId: string): boolean {
-  const rows = cellRowTracks(layout, cellId)
-  return rows.length > 0 && rows.every((t) => t.collapsed === true)
-}
-
 /** View state: make `tabId` its cell's active tab. */
 export function setActiveTab<L extends LayoutBody>(layout: L, tabId: string): L {
   const loc = findTab(layout, tabId)
@@ -1356,7 +1350,7 @@ export function replaceTab<L extends LayoutBody>(layout: L, tabId: string, next:
 }
 
 /**
- * Layout config (items 11, 14): sets a tab's own name and / or its picked
+ * Layout config: sets a tab's own name and / or its picked
  * icon. `null` removes one (a blank name is none; no icon key = never
  * picked, the kind's icon). The same layout when nothing changes.
  */
@@ -1495,7 +1489,7 @@ export function withTrackIdsOf<L extends LayoutBody>(body: L, model: LayoutBody)
 }
 
 /**
- * Remove widget outside the layout edit mode (layout edit mode E4, the rule
+ * Remove widget outside the layout edit mode (the rule
  * "edit mode changes the grid; what's inside a cell changes in place"):
  * removes a tab as `closeTab` does, but a cell it leaves with no tabs stays
  * where it is as an empty cell — its space goes to no neighbour (only the
@@ -1537,7 +1531,7 @@ export function addNumberItem<L extends LayoutBody>(layout: L, widgetId: string,
 }
 
 /**
- * A Number dragged inside its Numbers widget (C5): `itemId` moves to where
+ * A Number dragged inside its Numbers widget: `itemId` moves to where
  * `overId`, a Number of the same widget, is — the others close up around it.
  * The same layout for a Number of another widget, an unknown id or no move.
  */
@@ -1638,7 +1632,7 @@ export function removeTabsKeepCell<L extends LayoutBody>(layout: L, tabIds: read
   return tabIds.reduce((l, id) => removeTabKeepCell(l, id), layout)
 }
 
-// ── Cards (layout edit mode E3) ─────────────────────────────────────────────
+// ── Cards ─────────────────────────────────────────────
 
 /** Whether `area` lies in `layout`'s grid: whole tracks, at least one each way, inside it. */
 function areaInGrid(layout: LayoutBody, area: CellArea): boolean {
@@ -1665,7 +1659,7 @@ export function cellAreaFits(layout: LayoutBody, cellId: string, area: CellArea)
 
 /**
  * Stretches (or shrinks, or moves) cell `cellId` onto `area` (a card's
- * corner, Stretch right / down, Shift+arrow — layout edit mode E3). Valid
+ * corner, Stretch right / down, Shift+arrow). Valid
  * only over the cell's own places and empty cells (`cellAreaFits`): the
  * empty cells it covers give those places up — what is left of one is cut
  * into rectangles (in reading order, each as wide as it runs, then as deep
@@ -1697,7 +1691,7 @@ export function setCellArea<L extends LayoutBody>(layout: L, cellId: string, are
 
 /**
  * Swaps two cells' places (a card's Swap with ▸, Alt+arrow onto a card —
- * layout edit mode E3): each takes the other's area, keeping its id, tabs
+ * layout edit mode): each takes the other's area, keeping its id, tabs
  * and active tab; the tiling holds whatever their sizes. The same layout
  * for an unknown cell or a cell with itself.
  */

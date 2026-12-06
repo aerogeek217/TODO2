@@ -28,13 +28,13 @@ interface TaskRowGridProps {
    */
   liveDetailsWidth?: ValueStore<number | null>
   /**
-   * How the rows are drawn (`data-zoom`; a list tab's zoom, D25 C + I1);
+   * How the rows are drawn (`data-zoom`; a list tab's zoom);
    * default `rows`. The divider shows at `rows` only: the other levels have
    * no details columns.
    */
   zoom?: ListZoom
   /**
-   * The fields the list's shown rows use (flair P8): an unused one gets no
+   * The fields the list's shown rows use: an unused one gets no
    * column (its rows show it on hover). Without it every column is there.
    */
   used?: RowFieldsUsed

@@ -26,7 +26,7 @@ export interface DraggedTab {
   id: string
   kind: WidgetKind
   title: string
-  /** Its picked icon (items 11, 14); absent = its kind's. */
+  /** Its picked icon; absent = its kind's. */
   icon?: IconValue
 }
 
@@ -104,7 +104,7 @@ export async function runDrop(drop: () => Promise<void>): Promise<void> {
 
 /**
  * Starts a drag of a new widget of `kind` from the layout edit mode's tray
- * (E3) at the viewport point (`x`, `y`): the workspace page's drag state
+ * at the viewport point (`x`, `y`): the workspace page's drag state
  * (`registerNewWidgetDrag`) follows the pointer from there with today's
  * drop model and ghost, and a release adds the widget where the ghost says.
  */

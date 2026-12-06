@@ -11,7 +11,7 @@ import { bySortOrder } from '../utils/sort-order'
 import { useStatsBase, type StatsBase } from './use-glance-data'
 
 /**
- * A Review widget's live queue (widget feedback 2A): the open tasks its
+ * A Review widget's live queue: the open tasks its
  * filter keeps — the expression typed into its field — under the screen
  * filter, in `sortOrder`. Kept current as the tasks change: a task leaving
  * the filter leaves the queue. No dividers: the queue is one run of tasks.

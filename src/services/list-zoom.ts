@@ -8,7 +8,7 @@ import { defaultListZoom, stepListZoom, type ListZoomSetting, type ZoomDirection
 import { getTab } from '../utils/workspace-layout-queries'
 
 /**
- * A list tab's zoom (D25 C + I1) as the controls change it — Ctrl + wheel
+ * A list tab's zoom as the controls change it — Ctrl + wheel
  * over the list, the tab menu's − / +, the palette's Zoom List In / Out.
  * A tab's zoom is view state: saved at once, never an unsaved layout edit.
  */

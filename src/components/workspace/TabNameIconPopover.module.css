@@ -1,4 +1,4 @@
-/* Name and icon… (items 11, 14; the icons board): a tab's name, its icon. */
+/* Name and icon… (the icons board): a tab's name, its icon. */
 .popover {
   position: fixed;
   z-index: var(--z-dialog-nested);

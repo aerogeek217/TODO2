@@ -260,8 +260,9 @@ function walkNode(node: Node): string {
       const href = sanitizeHref(rawHref)
       const text = inner().trim() || href
       if (!rawHref) return text
-      // A bracket in the text would end the link's text early, or start another.
-      return `[${text.replace(/[[\]]/g, '\\$&')}](${href})`
+      // A bracket in the text would end the link's text early, or start another;
+      // a backslash would escape the bracket after it.
+      return `[${text.replace(/[\\[\]]/g, '\\$&')}](${href})`
     }
     case 'ul':
     case 'ol': {

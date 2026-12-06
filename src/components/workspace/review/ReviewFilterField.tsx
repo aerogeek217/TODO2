@@ -66,7 +66,7 @@ function useReviewFieldCounts(): ReviewFieldCounts {
 }
 
 /**
- * The Review widget's prompt row (widget feedback 2A, board Review-field):
+ * The Review widget's prompt row:
  * one field that takes a filter expression — what a list's Expression filter
  * takes (`@person`, `#tag`, `!status`, `/urgent`, date words, `and` / `or` /
  * `not`, parentheses) but `done` and Completed dates (a review takes open
@@ -236,7 +236,7 @@ export function ReviewFilterField({ tabId, filter, inputRef, trailing }: {
       print: (expression, showCompleted) => printExpression(expression, showCompleted, field.names),
     })
     ac.dismiss()
-    // The row's person / tag / status, so a namesake's pick names that one (cr34 F10).
+    // The row's person / tag / status, so a namesake's pick names that one.
     field.apply(next.value, next.cursor, true, row.item)
   }
 
@@ -381,7 +381,7 @@ export function ReviewFilterField({ tabId, filter, inputRef, trailing }: {
 }
 
 /**
- * Check-in and Paste reply at the field's end (J9): Check-in opens the
+ * Check-in and Paste reply at the field's end: Check-in opens the
  * check-in dialog for the filter's people (the first of them selected), where
  * the message is copied; nothing is sent from here. Paste reply opens the
  * reply import — for the one person, or for whoever the reply names.

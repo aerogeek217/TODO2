@@ -77,6 +77,9 @@ Each `AuditIssue` carries:
 
 Cleanup applies every issue's `fix` (`cleanupIssues`). It is a data replace: see [startup-and-data-replaces](startup-and-data-replaces.md#data-replaces).
 
+- **A report never outlives its data.** Every other data replace (an import, a backup restore, an append import) clears the report on show.
+- **Clean Up audits again first**, before the backup. When the issues found (table, fix, ids or keys, field, in order) differ from those on show, nothing is cleaned and the fresh report takes their place, with `The data changed since this audit. Check the new report, then clean up.` (or `No issues found.`).
+
 ### The checks, in order
 
 1. **Unknown tables.** The raw IndexedDB store list is walked against `KNOWN_DB_TABLES`. It finds, for example, a store left behind by an older schema. `drop-store` clears it through raw IndexedDB.

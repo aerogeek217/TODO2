@@ -61,7 +61,7 @@ export interface AutocompleteItem {
   initials?: string
   /** Statuses: the status glyph. */
   icon?: StatusIconKey
-  /** Statuses: the emoji drawn instead of the glyph (J17), and whether in its own colors. */
+  /** Statuses: the emoji drawn instead of the glyph, and whether in its own colors. */
   emoji?: string
   emojiShow?: 'color'
   kind: 'person' | 'tag' | 'status'

@@ -5,7 +5,6 @@ import type { NumberConfig } from '../models/glance-widgets'
 import { DEFAULT_NUMBER_OLDEST_BY, type NumberGroupItem, type NumberOldestBy } from '../models/number-shapes'
 import type { ListTab } from '../models/workspace-layout'
 import { countReplayed, historyExactness, type TaskReplays } from '../services/stats/filter-history'
-import { numberHistoryDays } from '../services/stats/number-count'
 import { oldestOf, shareOf, shareSeries, type NumberOldest, type NumberShare } from '../services/stats/number-shapes'
 import { statsFilter } from '../services/stats/stats-context'
 import type { Section } from '../services/list-sections'
@@ -18,9 +17,9 @@ import { useSettingsStore } from '../stores/settings-store'
 import type { TodoNameLookups } from '../utils/filter'
 import type { FilterCriteria } from '../utils/filter-criteria'
 import type { FilterSettings } from '../utils/filter-match'
-import { sharedMemo, sharedMemoByKey } from '../utils/shared-memo'
+import { sharedMemoByKey } from '../utils/shared-memo'
 import { useBuiltList } from './use-built-list'
-import { historyReplayMemo, lineBeforeWrite, lookupsFor, numberCountOf, useOffRender, type NumberCount, type NumberHistory, type StatsBase } from './use-glance-data'
+import { historyDaysMemo, historyReplayMemo, lineBeforeWrite, lookupsFor, numberCountOf, useOffRender, type NumberCount, type NumberHistory, type StatsBase } from './use-glance-data'
 import { useEffectiveListDefinition } from './use-list-draft'
 import { useActiveScreenFilter } from '../stores/screen-filter'
 import { useTabBadges, type TabBadge } from './use-tab-badges'
@@ -28,7 +27,7 @@ import { useTrendEvents } from './use-trend-events'
 import { useHeldLists } from './use-held-lists'
 
 /**
- * A Number's shapes' data (D26 P6, board Y), over the count's parts
+ * A Number's shapes' data, over the count's parts
  * (`use-glance-data`): each a shared memo keyed by the Number's own objects,
  * so any number of them on screen compute once and never evict each other.
  * The statistics are the pure `services/stats/number-shapes`.
@@ -58,10 +57,6 @@ export function useNumberShare(base: StatsBase, config: Pick<NumberConfig, 'filt
   const share = shareMemo(count, whole.ids.shown)
   return useMemo(() => ({ count, whole, share }), [count, whole, share])
 }
-
-const historyDaysMemo = sharedMemo(function shapeHistoryDays(todayMs: number) {
-  return numberHistoryDays(new Date(todayMs))
-})
 
 const shareHistoryMemo = sharedMemoByKey(function shareHistory(
   filter: FilterCriteria,

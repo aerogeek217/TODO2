@@ -51,8 +51,8 @@ interface UseNlpAutocompleteOptions {
   /**
    * Writes a pick into the input: set the value, then put the caret at
    * `cursor`. `picked`: the person / tag / status the pick names — its text
-   * is the name alone, which two that share a name can't tell apart (cr34
-   * F10): a field resolves its names with it (`nlp-resolver.withPicked`).
+   * is the name alone, which two that share a name can't tell apart:
+   * a field resolves its names with it (`nlp-resolver.withPicked`).
    */
   onApply: (value: string, cursor: number, picked?: AutocompleteItem) => void
   /** A picked create row: makes the person / tag (default: the stores, `services/nlp-create`). */

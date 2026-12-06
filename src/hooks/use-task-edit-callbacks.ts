@@ -3,6 +3,7 @@ import { useTodoStore } from '../stores/todo-store'
 import { usePersonStore } from '../stores/person-store'
 import { useTagStore } from '../stores/tag-store'
 import { useUIStore } from '../stores/ui-store'
+import { useUndoStore } from '../stores/undo-store'
 import type { Person, Tag, TodoChanges } from '../models'
 import { createEditorTask } from '../services/create-task'
 import type { EditorTaskFields } from '../services/task-draft'
@@ -10,11 +11,22 @@ import type { EditorTaskFields } from '../services/task-draft'
 const NO_PEOPLE: Person[] = []
 const NO_TAGS: Tag[] = []
 
-/** Return the IDs of other multi-selected tasks (excluding the primary edit target). */
+/**
+ * The other multi-selected tasks an edit of `primaryId` also goes to — none
+ * when the edited task isn't in the selection (opened from a Planner or a
+ * calendar while list rows stay selected).
+ */
 function getOtherSelectedIds(primaryId: number): number[] {
   const { selectedTodoIds } = useUIStore.getState()
-  if (selectedTodoIds.size <= 1) return []
+  if (selectedTodoIds.size <= 1 || !selectedTodoIds.has(primaryId)) return []
   return [...selectedTodoIds].filter(id => id !== primaryId)
+}
+
+/** Runs the editor's write and the same write on the other selected tasks as one undo step. */
+function asOneEdit(count: number, writes: () => Promise<unknown>[]): void {
+  void useUndoStore.getState().runGroup(`Edited ${count} tasks`, async () => {
+    await Promise.allSettled(writes())
+  })
 }
 
 /**
@@ -58,34 +70,42 @@ export function useTaskEditCallbacks() {
   const bulkAwareUpdate = useCallback((id: number, changes: TodoChanges) => {
     // The task's values before this edit (the optimistic update replaces them).
     const current = useTodoStore.getState().todos.find(t => t.id === id)
-
-    void updateTodo(id, changes)
-
     const otherIds = getOtherSelectedIds(id)
-    if (otherIds.length === 0 || !current) return
 
     const store = useTodoStore.getState()
-    if ('statusId' in changes && changes.statusId !== current.statusId)
-      store.bulkSetStatus(otherIds, changes.statusId)
-    if ('dueDate' in changes && changes.dueDate?.getTime() !== current.dueDate?.getTime())
-      store.bulkSetDeadline(otherIds, changes.dueDate ?? null)
-    if ('nextFollowupAt' in changes && changes.nextFollowupAt?.getTime() !== current.nextFollowupAt?.getTime())
-      store.bulkSetFollowup(otherIds, changes.nextFollowupAt ?? null)
-    if ('lastFollowupAt' in changes && changes.lastFollowupAt?.getTime() !== current.lastFollowupAt?.getTime())
-      store.bulkSetLastFollowup(otherIds, changes.lastFollowupAt ?? null)
+    const bulk: (() => Promise<void>)[] = []
+    if (otherIds.length > 0 && current) {
+      if ('statusId' in changes && changes.statusId !== current.statusId)
+        bulk.push(() => store.bulkSetStatus(otherIds, changes.statusId))
+      if ('dueDate' in changes && changes.dueDate?.getTime() !== current.dueDate?.getTime())
+        bulk.push(() => store.bulkSetDeadline(otherIds, changes.dueDate ?? null))
+      if ('nextFollowupAt' in changes && changes.nextFollowupAt?.getTime() !== current.nextFollowupAt?.getTime())
+        bulk.push(() => store.bulkSetFollowup(otherIds, changes.nextFollowupAt ?? null))
+      if ('lastFollowupAt' in changes && changes.lastFollowupAt?.getTime() !== current.lastFollowupAt?.getTime())
+        bulk.push(() => store.bulkSetLastFollowup(otherIds, changes.lastFollowupAt ?? null))
+    }
+
+    if (bulk.length === 0) {
+      void updateTodo(id, changes)
+      return
+    }
+    asOneEdit(otherIds.length + 1, () => [updateTodo(id, changes), ...bulk.map(write => write())])
   }, [updateTodo])
 
   const editProps = useMemo(() => {
     if (!selectedTodo) return null
 
     const bulkAssign = (
-      singleFn: (todoId: number, entityId: number) => void,
-      bulkFn: (ids: number[], entityId: number) => void,
+      singleFn: (todoId: number, entityId: number) => Promise<void>,
+      bulkFn: (ids: number[], entityId: number) => Promise<void>,
     ) => (entityId: number) => {
       if (!selectedTodoId) return
-      singleFn(selectedTodoId, entityId)
       const otherIds = getOtherSelectedIds(selectedTodoId)
-      if (otherIds.length > 0) bulkFn(otherIds, entityId)
+      if (otherIds.length === 0) {
+        void singleFn(selectedTodoId, entityId)
+        return
+      }
+      asOneEdit(otherIds.length + 1, () => [singleFn(selectedTodoId, entityId), bulkFn(otherIds, entityId)])
     }
 
     return {

@@ -16,7 +16,6 @@ import {
   shortcutChoices,
   shortcutLayoutName,
   shortcutListIcon,
-  tabIsShowing,
   type ShortcutChoiceGroup,
 } from '../utils/shortcuts'
 import { useBuiltList } from './use-built-list'
@@ -123,11 +122,11 @@ export function useShortcutTile(entry: BoardEntry): ShortcutTileData | undefined
   const titles = useMemo(() => shown.slice(0, SHORTCUT_PEEK_MAX_LINES).map((t) => t.title), [shown])
   const name = definition?.name ?? ''
   const wall = useMemo(() => buildWallList(
-    { tabId, name, showing: working ? tabIsShowing(working, tabId) : false, waiting: pending },
+    { name, waiting: pending },
     pending ? [] : shown.filter((t) => !t.isCompleted),
     (t) => wallTone(rowTone(t, today, { urgentRange, staleAfterDays })),
     (t) => markerSummary(t, today, urgentRange),
-  ), [tabId, name, working, pending, shown, today, urgentRange, staleAfterDays])
+  ), [name, pending, shown, today, urgentRange, staleAfterDays])
   const owner = definition?.owner
   const id = definition?.id
   const layoutName = useMemo(() => (owner !== undefined ? shortcutLayoutName({ owner }, layouts, working) : ''), [owner, layouts, working])

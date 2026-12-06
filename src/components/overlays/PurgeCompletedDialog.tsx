@@ -7,6 +7,7 @@ import { doneMessage, exportAndPurgeCompleted, keptMessage } from '../../service
 import { Dialog, DialogActions, DialogBody } from '../shared/Dialog'
 import styles from './TaskArchiveDialogs.module.css'
 import { formatDateWith } from '../../utils/date'
+import { plural } from '../../utils/text'
 
 interface PurgeCompletedDialogProps {
   /** The expired completed tasks, as currently in the store. */
@@ -16,10 +17,6 @@ interface PurgeCompletedDialogProps {
   onDone: () => void
   /** "Not now" / Escape — nothing deleted; the notice comes back at a launch once the interval has passed. */
   onDismiss: () => void
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
 function completedLabel(t: PersistedTodoItem): string {

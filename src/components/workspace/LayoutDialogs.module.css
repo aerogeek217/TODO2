@@ -88,7 +88,7 @@
   color: var(--color-text-secondary);
 }
 
-/* Edit layout's hue swatches (D19): None, then the six hues. */
+/* Edit layout's hue swatches: None, then the six hues. */
 .hues {
   display: flex;
   flex-wrap: wrap;

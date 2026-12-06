@@ -7,7 +7,7 @@ import { useTabTitle } from '../widget-hooks'
 import styles from './ListFilterRow.module.css'
 
 /**
- * A list's name on its top line, alone in its cell (D26 AA1): what its tab
+ * A list's name on its top line, alone in its cell: what its tab
  * would show — the name and the badge capsule.
  */
 export function ListTopLineLead({ tab }: { tab: ListTab }) {

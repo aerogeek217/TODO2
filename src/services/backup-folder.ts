@@ -20,6 +20,8 @@ const LEGACY_SYNC_BANNER_KEY = 'todo2-file-sync-banner-dismissed'
 /** How often a connected folder checks whether a backup is due ("Back up every" may be an hour). */
 const AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000
 const HANDLE_TIMEOUT_MS = 5_000
+/** Pruning never deletes the newest this many backup files, whatever their age. */
+const KEEP_NEWEST_BACKUPS = 5
 
 export interface BackupFolderStatus {
   isSupported: boolean
@@ -33,27 +35,50 @@ export interface BackupFolderStatus {
 
 type StatusListener = (status: BackupFolderStatus) => void
 
-function readStoredLastBackupAt(): string | null {
+/** The last file written that failed its self-check, and when: the next automatic try waits "Back up every" from then. */
+interface UnverifiedBackup {
+  at: string
+  file: string
+}
+
+interface StoredFolderState {
+  lastBackupAt: string | null
+  unverified: UnverifiedBackup | null
+}
+
+function validStamp(stamp: unknown): string | null {
+  return typeof stamp === 'string' && stamp.length > 0 && !Number.isNaN(Date.parse(stamp)) ? stamp : null
+}
+
+function readStoredState(): StoredFolderState {
+  const none: StoredFolderState = { lastBackupAt: null, unverified: null }
   try {
-    if (typeof localStorage === 'undefined') return null
+    if (typeof localStorage === 'undefined') return none
     const raw = localStorage.getItem(FOLDER_STATE_KEY)
-    if (!raw) return null
+    if (!raw) return none
     const parsed = JSON.parse(raw) as unknown
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
-    const stamp = (parsed as { lastBackupAt?: unknown }).lastBackupAt
-    return typeof stamp === 'string' && stamp.length > 0 && !Number.isNaN(Date.parse(stamp)) ? stamp : null
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return none
+    const { lastBackupAt, unverifiedAt, unverifiedFile } = parsed as { lastBackupAt?: unknown; unverifiedAt?: unknown; unverifiedFile?: unknown }
+    const at = validStamp(unverifiedAt)
+    // Only a backup's name is ever removed later.
+    const file = typeof unverifiedFile === 'string' && BACKUP_FILE_RE.test(unverifiedFile) ? unverifiedFile : null
+    return { lastBackupAt: validStamp(lastBackupAt), unverified: at && file ? { at, file } : null }
   } catch {
-    return null
+    return none
   }
 }
 
-function writeStoredLastBackupAt(lastBackupAt: string | null): void {
+function readStoredLastBackupAt(): string | null {
+  return readStoredState().lastBackupAt
+}
+
+function writeStoredState({ lastBackupAt, unverified }: StoredFolderState): void {
   try {
     if (typeof localStorage === 'undefined') return
-    if (lastBackupAt === null) {
+    if (lastBackupAt === null && unverified === null) {
       localStorage.removeItem(FOLDER_STATE_KEY)
     } else {
-      localStorage.setItem(FOLDER_STATE_KEY, JSON.stringify({ lastBackupAt }))
+      localStorage.setItem(FOLDER_STATE_KEY, JSON.stringify({ lastBackupAt, unverifiedAt: unverified?.at, unverifiedFile: unverified?.file }))
     }
   } catch {
     // Private browsing or blocked storage: state stays in memory only.
@@ -92,9 +117,12 @@ function isAbortError(err: unknown): boolean {
 /**
  * Whether the folder is due a backup: none yet, or changes made since the
  * last one (`lastMutationAt` after it) and that one at least Settings' "Back
- * up every" old. Nothing changed, nothing is written.
+ * up every" old. Nothing changed, nothing is written. A try whose file
+ * failed its self-check waits "Back up every" too, so it isn't rewritten at
+ * every check.
  */
-function isDueForBackup(lastBackupAt: string | null, lastMutationAt: string | null, now: Date, intervalMs: number): boolean {
+function isDueForBackup(lastBackupAt: string | null, unverifiedAt: string | null, lastMutationAt: string | null, now: Date, intervalMs: number): boolean {
+  if (unverifiedAt !== null && now.getTime() - Date.parse(unverifiedAt) < intervalMs) return false
   if (!lastBackupAt) return true
   const lastMs = Date.parse(lastBackupAt)
   if (Number.isNaN(lastMs)) return true
@@ -146,6 +174,8 @@ class BackupFolderService {
   private timer: ReturnType<typeof setInterval> | null = null
   private initPromise: Promise<void> | null = null
   private activeBackup: Promise<boolean> | null = null
+  /** Read from storage at `initialize`. */
+  private unverified: UnverifiedBackup | null = null
 
   get status(): BackupFolderStatus {
     return { ...this._status }
@@ -172,7 +202,8 @@ class BackupFolderService {
 
   private async runInitialize(): Promise<void> {
     const isSupported = Boolean(getDirectoryPicker())
-    const lastBackupAt = readStoredLastBackupAt()
+    const { lastBackupAt, unverified } = readStoredState()
+    this.unverified = unverified
     this.update({ isSupported, lastBackupAt })
 
     await this.clearLegacySync()
@@ -223,6 +254,9 @@ class BackupFolderService {
       const handle = await picker({ id: 'todo2-backups', mode: 'readwrite' })
       await backupHandleStore.save(handle)
       this.handle = handle
+      // The unverified file recorded is in the previous folder: never removed from this one.
+      this.unverified = null
+      writeStoredState({ lastBackupAt: this._status.lastBackupAt, unverified: null })
       this.update({
         isSupported: true,
         isConnected: true,
@@ -259,10 +293,8 @@ class BackupFolderService {
         'prompt',
       )
       if (perm !== 'granted') {
-        perm = await withTimeout(
-          requestHandlePermission(handle, 'readwrite').catch((): PermissionState => 'denied'),
-          'denied',
-        )
+        // No timeout: the browser's prompt waits for the person to answer.
+        perm = await requestHandlePermission(handle, 'readwrite').catch((): PermissionState => 'denied')
       }
       if (perm !== 'granted') {
         this.stopTimer()
@@ -280,11 +312,22 @@ class BackupFolderService {
       await writable.write(json)
       await writable.close()
 
+      // Only the newest unverified file is kept: a newer backup replaces it.
+      const previousUnverified = this.unverified
+      if (previousUnverified && previousUnverified.file !== fileName) {
+        await handle.removeEntry(previousUnverified.file).catch((err) => {
+          console.warn('[backup-folder] removing the last unverified backup failed', previousUnverified.file, err)
+        })
+      }
+
       // A file that would not import back is kept (a partly restorable
       // backup beats none), but it is no backup: freshness isn't stamped,
-      // older files aren't pruned, and the next hourly check tries again.
+      // older files aren't pruned, and the next automatic try waits
+      // "Back up every" from this one.
       if (problem) {
         console.warn(`[backup-folder] backup would not import back: ${problem}`)
+        this.unverified = { at: now.toISOString(), file: fileName }
+        writeStoredState({ lastBackupAt: this._status.lastBackupAt, unverified: this.unverified })
         this.update({ error: `Saved, but it would not import back: ${problem}`, isBackingUp: false })
         return false
       }
@@ -292,7 +335,8 @@ class BackupFolderService {
       await this.pruneOldBackups(handle, now)
 
       const iso = now.toISOString()
-      writeStoredLastBackupAt(iso)
+      this.unverified = null
+      writeStoredState({ lastBackupAt: iso, unverified: null })
       this.update({
         needsPermission: false,
         lastBackupAt: iso,
@@ -314,23 +358,27 @@ class BackupFolderService {
     // Settings' "Back up automatically" off: only Back up now writes.
     if (!this.handle || this._status.needsPermission || !useSettingsStore.getState().backupFolderAuto) return
     const intervalMs = backupIntervalMs(useSettingsStore.getState().backupInterval)
-    if (!isDueForBackup(this._status.lastBackupAt, useBackupStatusStore.getState().lastMutationAt, now, intervalMs)) return
+    if (!isDueForBackup(this._status.lastBackupAt, this.unverified?.at ?? null, useBackupStatusStore.getState().lastMutationAt, now, intervalMs)) return
     await this.backupNow(now)
   }
 
   /**
    * Settings' "Keep the last N days": deletes the backup files older than N
    * days, read from their names (a lowered count prunes here, at the next
-   * backup). A file not named like a backup is never touched.
+   * backup), except the newest `KEEP_NEWEST_BACKUPS`, so a backup after a
+   * long gap never leaves only itself. A file not named like a backup is
+   * never touched.
    */
   private async pruneOldBackups(handle: FileSystemDirectoryHandle, now: Date): Promise<void> {
     const cutoff = now.getTime() - useSettingsStore.getState().backupFolderRetention * MS_PER_DAY
-    const stale: string[] = []
+    const backups: { name: string; at: number }[] = []
     for await (const [name, entry] of handle.entries()) {
       if (entry.kind !== 'file') continue
       const at = backupFileTime(name)
-      if (at !== null && at < cutoff) stale.push(name)
+      if (at !== null) backups.push({ name, at })
     }
+    backups.sort((a, b) => b.at - a.at)
+    const stale = backups.slice(KEEP_NEWEST_BACKUPS).filter((b) => b.at < cutoff).map((b) => b.name)
     for (const name of stale) {
       await handle.removeEntry(name).catch((err) => {
         console.warn('[backup-folder] pruning old backup failed', name, err)
@@ -341,7 +389,8 @@ class BackupFolderService {
   async disconnect(): Promise<void> {
     this.stopTimer()
     this.handle = null
-    writeStoredLastBackupAt(null)
+    this.unverified = null
+    writeStoredState({ lastBackupAt: null, unverified: null })
     if (typeof indexedDB !== 'undefined') {
       await backupHandleStore.clear().catch(() => undefined)
     }
@@ -378,6 +427,7 @@ class BackupFolderService {
     this.handle = null
     this.initPromise = null
     this.activeBackup = null
+    this.unverified = null
     this._status = defaultStatus()
     const snapshot = this.status
     for (const listener of [...this.listeners]) listener(snapshot)

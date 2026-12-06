@@ -1,5 +1,5 @@
 /**
- * A task's `modifiedAt` across undo / redo (cr32): **an undo puts back the
+ * A task's `modifiedAt` across undo / redo: **an undo puts back the
  * stamp the task had before the step, a redo the stamp the step wrote** —
  * each only where the task still holds the stamp the other left (nothing
  * touched the task since; a newer stamp stays). The same rule for every

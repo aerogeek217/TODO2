@@ -190,17 +190,6 @@ export function plannerConflicts(task: Pick<PlannerTask, 'dueDate' | 'nextFollow
 }
 
 /**
- * Whether the Planner holds `task` for a window ending on `last`: open, and
- * planned for a day, or with a natural day (due or due for a follow-up on
- * or before that day), or matching the Unplanned filter (`span.joins`;
- * Focus without one).
- */
-export function inPlanner(task: PlannerTask, span: PlannerSpan): boolean {
-  if (task.isCompleted) return false
-  return plannerPlannedDay(task) != null || plannerNaturalDay(task, span) != null || joinsOnItsOwn(task, span)
-}
-
-/**
  * Where `task` sits for the window ending on `span.last`; null when the
  * Planner doesn't show it there (completed, or neither matching the
  * Unplanned filter nor planned nor dated, or planned for a day past the
@@ -686,11 +675,6 @@ export function plannerSnoozeDay(placement: Pick<PlannerPlacement, 'where' | 'da
   const from = plannerPlannedLater(placement) && placement.planned ? placement.planned : placement.day
   const next = addDays(dayOf(from), 1)
   return next.getTime() < tomorrow.getTime() ? tomorrow : next
-}
-
-/** **Snooze**: `plannerSnoozeDay` as a pick — planned for it outright, the task's natural day too. */
-export function plannerSnooze(task: PlannerTask, span: PlannerSpan): PlannerDrop {
-  return plannerDrop(task, span, { kind: 'day', day: plannerSnoozeDay(plannerPlacement(task, span), span.today), pick: true })
 }
 
 /** **Unplan**: the drop rule on the Unplanned tray, for one task — its plan cleared (refused without one). */

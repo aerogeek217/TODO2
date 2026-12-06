@@ -124,10 +124,10 @@ function freshColor(columns: readonly BreakdownColumn[]): string {
 }
 
 /**
- * A Breakdown's **Count columns** (board BC): each a name, a colour, when
+ * A Breakdown's **Count columns**: each a name, a colour, when
  * its count fills solid (Light up when, a Number's rule), whether the
- * follow-up age follows its count and the days it turns yellow past (board
- * V1) and a filter (Graphical / Expression), × to remove it; + Add column, up to
+ * follow-up age follows its count and the days it turns yellow past
+ * and a filter (Graphical / Expression), × to remove it; + Add column, up to
  * `BREAKDOWN_COLUMNS_MAX`. A config without `columns` (a hand-made file)
  * shows the defaults in Settings' ranges (`breakdownColumns`); the first
  * edit writes them all as `columns`.
@@ -236,7 +236,7 @@ function CountColumnsField({ config, patch }: { config: BreakdownConfig; patch: 
 const FILTER_LABEL = 'Split tasks where'
 
 /**
- * A Breakdown's editor (D26 P8, the Number editor's pattern, board X): its
+ * A Breakdown's editor (the Number editor's pattern): its
  * name, the filter it splits — the Graphical / Expression filter Edit list
  * has, with Reads as — and its own fields (its split, style, what it shows
  * and its count columns). A popover under the chart's title, opened by

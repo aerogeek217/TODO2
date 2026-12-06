@@ -46,7 +46,6 @@ The store's edits and the step each commits:
 | `closeTab(tabId)` | `Removed “<tab>”` |
 | `closeCell(cellId)` | `Closed cell`, `Closed cell “<tab>”` or `Closed cell (N tabs)` |
 | `splitCell(cellId, side)`, which returns the new cell's id | `Split cell` |
-| `insertTrack(edge)`, which returns the new cell's id | `Inserted row` or `Inserted column` |
 | `mergeCells(aId, bId)`, `false` unless the two make a rectangle | `Merged cells` |
 | `moveEdge(stretch, delta, opts, undo?)` moving part of a line (a divider's Alt-drag) | `Moved divider` |
 | `patchTabConfig(tabId, kind, patch, description?)` | `Changed “<tab>”`, or the caller's own |
@@ -141,6 +140,7 @@ Outside the mode nothing about a layout or a list is ever unsaved, so nothing as
 - `duplicateLayout(name)` is **Duplicate layout…** in the open layout's tab menu and the picker. The open layout as committed is stored as a new layout, last, and opened.
   - The lists it shows are copied for it in the same transaction, each as saved, with its ranks (`layoutRepository.insertWithListCopies`). The copy's tabs are repointed at the copies, and the list and rank stores reload.
   - The source keeps its own lists.
+  - Every tab and Number of the copy gets a new id (`utils/layout-transfer.withFreshTabIds`), each cell's active tab following, so state held by tab id (prompt picks, collapsed groups, a review) is the copy's own. A layout duplicated by an older build may still share its tab ids with the original.
   - It resolves `null` for a blank name or a failed write, with `Couldn't duplicate layout "<name>".`
 
 ### Rename

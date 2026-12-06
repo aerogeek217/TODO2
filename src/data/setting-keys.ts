@@ -98,7 +98,7 @@ export const SETTING_KEYS = {
   /** How the task rows show their due and follow-up dates: `relative` (`Today`, `Sat`, `11/20`) or `numeric` (`MM/DD`). Absent = `relative`. */
   rowDates: 'rowDates',
   /**
-   * "Cobwebs on stale tasks" (Settings › Appearance, flair P2): a stale row's checkbox
+   * "Cobwebs on stale tasks" (Settings › Appearance): a stale row's checkbox
    * draws a small cobweb. `false` = off; absent (or `true`) = on.
    */
   staleCobwebs: 'staleCobwebs',
@@ -115,7 +115,7 @@ export const SETTING_KEYS = {
    */
   oftenDelayedDogEars: 'oftenDelayedDogEars',
   /**
-   * "Today’s tally" (Settings › Appearance › Theme, flair P3): the top bar
+   * "Today’s tally" (Settings › Appearance › Theme): the top bar
    * scratches a mark for each task completed today. `false` = off; absent (or `true`) = on.
    */
   tallyMarks: 'tallyMarks',
@@ -150,8 +150,8 @@ export const SETTING_KEYS = {
    */
   ambience: 'ambience',
   /**
-   * When this database began logging the history log H3's events (D26:
-   * follow-ups, priority markers, people and tags — `models/todo-event`):
+   * When this database began logging the history log's events for
+   * follow-ups, priority markers, people and tags (`models/todo-event`):
    * an ISO date-time, stamped once by the first launch (or data replace)
    * of a build that logs them, while the row is absent
    * (`settings-store.stampHistoryLogSince`). A replay before it reads those

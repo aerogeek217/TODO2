@@ -21,7 +21,7 @@ export type TokenTint = 'chip' | 'new' | 'due' | 'urgent' | 'important' | 'focus
 export interface TintSpan { start: number; end: number; tint: TokenTint }
 
 /**
- * A priority's tint: its own, named as the marker (cr34 A5) — wherever a
+ * A priority's tint: its own, named as the marker — wherever a
  * priority is typed or shown as a token (Quick Add's text and chips, the
  * notes editor, the top bar's filter field, a filter expression, the Review
  * field's pills).

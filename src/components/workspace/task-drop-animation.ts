@@ -70,7 +70,7 @@ interface TaskDropAnimation {
 }
 
 /**
- * The task row's drop (D25 E4): the lifted row settles back to the row's
+ * The task row's drop: the lifted row settles back to the row's
  * resting look over `--drag-settle-duration` on the spring curve, from
  * whatever pose it has (a drop mid-lift too), and goes where the drop's
  * handlers said (`land`; `settle` unless told) — onto the dragged row (its

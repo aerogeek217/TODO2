@@ -23,7 +23,7 @@ import { registerModuleReset } from './module-reset'
  * that is kept, that kept value is returned again — so memos keyed on it
  * still hit (an input changed that this result doesn't show). Any kept
  * entry's, not only the newest: a memo keeping two input sets its callers
- * ask for in turn has the other set as its newest each time (cr34 G8).
+ * ask for in turn has the other set as its newest each time.
  *
  * `peek`: the kept value for these inputs, without computing (`undefined`
  * when it isn't kept) — for a caller that computes off its render.
@@ -121,7 +121,7 @@ export function sameElements<E>(a: readonly E[], b: readonly E[]): boolean {
  *
  * `slots`: the input sets kept per key — one, or more where callers sharing
  * a key differ by one choice (with one slot they would evict each other on
- * every render, cr34 G8).
+ * every render).
  *
  * `peek`: the kept value for this key and these inputs, without computing;
  * `last`: what this key computed last, with the inputs it was computed from

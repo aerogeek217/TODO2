@@ -9,6 +9,7 @@ import { usePersonStore } from '../../../stores/person-store'
 import { useTagStore } from '../../../stores/tag-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { sharedMemo } from '../../../utils/shared-memo'
+import { plural } from '../../../utils/text'
 import { themeColor } from '../../../utils/theme-color'
 import { taskMapFaceFor, type WidgetFace } from '../../../utils/widget-face'
 import { buildClusterGraph, layoutClusters, type ClusterGraph, type ClusterNode } from '../../../utils/work-clusters'
@@ -49,8 +50,6 @@ function useClusterGraph(): ClusterGraph {
   return graphMemo(base.shown, people, tags, base.ctx.today)
 }
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
-
 /** A cluster's name as shown: its tag's, without the `Project:` naming convention's prefix. */
 function clusterName(name: string): string {
   return name.replace(/^Project:\s*/i, '') || name
@@ -67,7 +66,7 @@ function groupedClusters(graph: ClusterGraph) {
 }
 
 /**
- * Work clusters (task maps B2, 2026-11-18): the open tasks' people and tags
+ * Work clusters (2026-11-18): the open tasks' people and tags
  * (screen-filtered) as bubbles sized by their tasks, a person joined to a
  * tag by the tasks they share and drawn near it, so the teams round each
  * piece of work gather by themselves (`utils/work-clusters`). Each cluster

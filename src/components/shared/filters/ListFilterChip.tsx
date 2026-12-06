@@ -2,16 +2,17 @@ import type { FilterChip } from '../../../utils/filter-chips'
 import { ChevronDownIcon } from '../icons'
 import { RemoveButton } from '../RemoveButton'
 import { useTooltip } from '../use-tooltip'
+import { attrSelector, LIST_FILTER_CHIP_ATTR } from '../../../utils/dom-contract'
 import styles from './ListFilterChips.module.css'
 
-/** The chip `el` is in (`data-testid="list-filter-chip"`). */
+/** The chip `el` is in (`LIST_FILTER_CHIP_ATTR`). */
 function chipOf(el: Element): HTMLElement | null {
-  return el.closest<HTMLElement>('[data-testid="list-filter-chip"]')
+  return el.closest<HTMLElement>(attrSelector(LIST_FILTER_CHIP_ATTR))
 }
 
 /**
  * One list filter chip (`PredicateChips`): two sibling controls in one
- * plate (cr31 F9) — the chip's button (its field name muted, then the
+ * plate — the chip's button (its field name muted, then the
  * value; `aria-haspopup="dialog"`) opens its picker under the chip (a
  * second click closes it), Delete / Backspace on it removes the chip; its ×
  * button removes it too. A press on the plate around them (its padding, the
@@ -42,6 +43,7 @@ export function ListFilterChip({ chip, open, disclosure, rowKey, owner, onPress,
       <span
         className={`${styles.listChip} ${open ? styles.listChipOpen : ''}`}
         data-testid="list-filter-chip"
+        {...{ [LIST_FILTER_CHIP_ATTR]: '' }}
         data-filter-row={rowKey}
         data-chips-owner={owner}
         data-date-field={chip.dateField}

@@ -22,7 +22,7 @@
 }
 
 /* A flat list's separator: a faint hairline from the title's start to the
- * row's rounded corner (D25 B), so the checkboxes' column stays clear. */
+ * row's rounded corner, so the checkboxes' column stays clear. */
 .row::after {
   content: '';
   position: absolute;
@@ -34,7 +34,7 @@
   pointer-events: none;
 }
 
-/* A grouped list (`data-row-group` on each group) has no row hairlines: its groups' space and header rules separate it (D25 A1). */
+/* A grouped list (`data-row-group` on each group) has no row hairlines: its groups' space and header rules separate it. */
 [data-row-group] .row::after {
   content: none;
 }
@@ -114,7 +114,7 @@
   transition: border-color 0.15s, background 0.15s;
 }
 
-/* A 24px target round the 18px box (UX cleanup 5A): 3px each way — into the
+/* A 24px target round the 18px box: 3px each way — into the
  * 5px gaps beside it (the priority gutter's and the title's presses stay
  * theirs) and, Stacked, to the row's top edge. Lines rows draw no checkbox. */
 .checkbox::after {
@@ -154,7 +154,7 @@
   100% { transform: scale(1); }
 }
 
-/* The checkbox and its check (D19): an inline SVG over the box whose stroke
+/* The checkbox and its check: an inline SVG over the box whose stroke
    draws itself (dashoffset 1 → 0, 160 ms) when the box is ticked, with the
    pop; unticked, it is gone at once. */
 .checkWrap {
@@ -183,7 +183,7 @@
   animation: checkPop 0.2s ease;
 }
 
-/* Regular weight (flair P5): the priority's semibold cue stands out against it. */
+/* Regular weight: the priority's semibold cue stands out against it. */
 .title {
   display: block;
   font-size: var(--font-size-task);
@@ -201,7 +201,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* With a checklist, the title is the text then its `2/5` count (cr28): the text gives way first. */
+/* With a checklist, the title is the text then its `2/5` count: the text gives way first. */
 .title.titleWithCount {
   display: flex;
   align-items: center;
@@ -214,7 +214,7 @@
   text-overflow: ellipsis;
 }
 
-/* The strike (D19): a line under the text's middle that sweeps across it
+/* The strike: a line under the text's middle that sweeps across it
    (220 ms) when the task is completed; at once when it loads completed. */
 .titleText {
   background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0 1.5px;
@@ -277,7 +277,7 @@
   background: transparent;
   color: var(--color-text-muted);
   font-family: inherit;
-  /* The row's meta type (D25 B): dates, tags, counts — tabular, muted. */
+  /* The row's meta type: dates, tags, counts — tabular, muted. */
   font-size: var(--font-size-row-meta);
   white-space: nowrap;
   overflow: hidden;
@@ -290,7 +290,7 @@
   color: var(--color-text-secondary);
 }
 
-/* Its picker or popover open (status, people, tags, follow-up, notes — D21):
+/* Its picker or popover open (status, people, tags, follow-up, notes):
  * the open trigger's accent ring and fill, its text in the text accent;
  * focused, the focus ring outside the ring. (The marker gutter marks it on
  * its hit area instead, below.) */
@@ -330,7 +330,7 @@
 }
 
 /*
- * The hover cluster (flair P8): the empty cells of the fields the list has no
+ * The hover cluster: the empty cells of the fields the list has no
  * column for, over the title's end (`right` from the store), on the row's
  * hover fill with a soft edge that fades the title out under it. Shown as
  * the placeholders are, by opacity only; it takes no press while hidden.
@@ -403,7 +403,7 @@
 }
 
 /*
- * Marker gutter (D25 B): the priority menu's trigger before the checkbox —
+ * Marker gutter: the priority menu's trigger before the checkbox —
  * empty at rest, a small
  * flag while the row is hovered or focused or the menu is open. Its hit area
  * reaches into the row's left padding (10px from the row's edge).
@@ -552,7 +552,7 @@
 
 /*
  * Dates: the due part and the follow-up part (each its date's text alone —
- * `Today`, `Sat` or `MM/DD`, D25 D1) side
+ * `Today`, `Sat` or `MM/DD`) side
  * by side, each part its own button with its own width (set inline per
  * tier); a narrow list shows a part as its icon alone, as an absent date's
  * placeholder is.
@@ -712,7 +712,7 @@
   }
 }
 
-/* ── Stacked (a list tab's zoom, D25 C: `TaskRow stacked`) ────────────────── */
+/* ── Stacked (a list tab's zoom: `TaskRow stacked`) ────────────────── */
 
 /*
  * Two lines: the gutter, the checkbox and the title (18px lines, up to two,

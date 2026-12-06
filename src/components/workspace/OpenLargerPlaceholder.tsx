@@ -6,7 +6,7 @@ import styles from './OpenLargerPlaceholder.module.css'
 
 /**
  * What a cell shows in place of its widget while the widget popup shows that
- * tab (Open larger; cr34 H1): **a tab has one live widget at a time**. Two
+ * tab (Open larger): **a tab has one live widget at a time**. Two
  * copies of one tab would share their drag-and-drop ids (a list's rows, a
  * calendar's entries and days) in the page's one `DndContext`, which keeps
  * one node per id — the copy that unmounts takes the ids with it, and a drop

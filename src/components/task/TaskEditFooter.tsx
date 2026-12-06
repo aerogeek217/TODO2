@@ -33,7 +33,7 @@ interface TaskEditFooterCreateProps {
 type TaskEditFooterProps = TaskEditFooterEditProps | TaskEditFooterCreateProps
 
 /**
- * The task editor's footer (task layout B): the follow-up fields
+ * The task editor's footer: the follow-up fields
  * (`Last [date] · Next [date] [1w][2w][1m][3m]`), then edit mode's Mark
  * followed up and Done, or create mode's Cancel and Create task (a draft's
  * Save draft, after its note). Its width is the container the fields' fold

@@ -1,5 +1,5 @@
 /*
- * The Neglect map (D25 board H). The chart is a grid: the y axis's marks
+ * The Neglect map. The chart is a grid: the y axis's marks
  * beside the plot, the x axis's under it, then the no-due-date strip. The
  * plot's dots and guides sit in its `.field`, inset so an edge dot isn't
  * clipped; the y axis and the strip take the same insets, so their marks
@@ -635,7 +635,7 @@
   --dot-size: 16px;
 }
 
-/* ── Faces (D25 R) ─────────────────────────────────────────────────────── */
+/* ── Faces ─────────────────────────────────────────────────────── */
 
 /* What the face is measured on: the cell body's size (the full map may grow past it). */
 .faceHost {

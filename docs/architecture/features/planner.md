@@ -40,7 +40,7 @@ What other operations do with the plan state:
 
 ## Which tasks it holds
 
-The Planner holds the open tasks the [screen filter](screen-filter.md) shows (`useScreenTasks`) that have a plan state, have a natural day, or match its [Unplanned filter](#the-unplanned-filter) (`inPlanner`).
+The Planner holds the open tasks the [screen filter](screen-filter.md) shows (`useScreenTasks`) that have a plan state, have a natural day, or match its [Unplanned filter](#the-unplanned-filter) (`plannerPlacement`).
 
 A task's **natural day** (`utils/planner.plannerNaturalDay`) is the earlier of its next follow-up and its due date, when that date is on or before the window's last day. A date before today counts as today. When both fall on the same day, it is the due date's.
 
@@ -77,7 +77,7 @@ The row shows them in its [tag](planner-widget.md#four-planner-only-things); wha
 - Absent, it is Focus (`plannerUnplannedFilter`: `/focus`), the default of every Planner.
 - Empty, nothing joins: Unplanned stays empty.
 - It decides **Unplanned only**. A task with a date in the window sits on its day, matching or not.
-- The hook evaluates it with a list's matcher (`matchesFilterWithLookups`) over the tasks the screen filter already narrowed, and hands it to the rules in the window (`PlannerJoins`, `window.joins`). Every rule that asks whether a task joins Unplanned reads it: the placement, `inPlanner`, and whether clearing a plan takes a task out of the Planner (`plannerClearLeaves`: Clear vs Remove, Unplan, Clear Delayed plans).
+- The hook evaluates it with a list's matcher (`matchesFilterWithLookups`) over the tasks the screen filter already narrowed, and hands it to the rules in the window (`PlannerJoins`, `window.joins`). Every rule that asks whether a task joins Unplanned reads it: the placement and whether clearing a plan takes a task out of the Planner (`plannerClearLeaves`: Clear vs Remove, Unplan, Clear Delayed plans).
 - It is asked of the task as it would be with no plan state.
 - Outside a Planner (Plan for day › in a task menu, the task layout's Planned cell) there is no tab: the rules read Focus.
 - The layout repair reads it as a list's predicate. One that is no predicate is dropped (Focus again), a fix.
@@ -91,7 +91,7 @@ The window is seven days from today plus a whole number of weeks, never before t
 `stores/planner-store` (`usePlannerStore`) holds each Planner tab's window in memory only. It is never layout config or view state, and it is gone with a reload.
 
 - `windows[key] = { offset }`. `offset` is the days from today to the window's first day: a multiple of 7, 0 or more (`utils/planner.plannerOffset`). No day is picked: a tile's click [scrolls](planner-widget.md#the-strip).
-- `key` is `plannerWindowKey(layoutId, tabId)`: the tab in its layout, or the tab alone with no layout open. Duplicate layout keeps the tabs' ids, so the copy's Planner has a window of its own and starts on this week.
+- `key` is `plannerWindowKey(layoutId, tabId)`: the tab in its layout, or the tab alone with no layout open. A duplicated layout's Planner has a window of its own and starts on this week, even where an older duplicate shares the original's tab ids.
 - `usePlannerWindow(key)` reads that window: this week until it is moved.
 - `shift(key, weeks)` moves it a whole number of weeks, never before this week. `reset(key)` goes back to this week.
 - It is kept in the store, not in the widget, so the widget popup's remount shows the same week ([Open larger](widget-chrome.md)): a tab has one live widget at a time.
@@ -195,7 +195,7 @@ A Planner row dropped on a Calendar widget's day is the calendar's drop, as any 
 - **Snooze** plans the task for the day after the day it sits on — after its planned day, for a row planned later — never earlier than tomorrow. A Delayed row goes to tomorrow. A row in Unplanned offers no Snooze.
 - **Unplan** is the Unplanned drop for one row: its plan cleared.
 
-Both go through the same decision (`plannerSnooze`, `plannerUnplan`). Snooze is a pick: a task landing on its natural day is planned for it. They are a row's [buttons](planner-widget.md#four-planner-only-things) and entries in its [menu](planner-widget.md#menus).
+Both go through the drop rule (`plannerDrop`; Snooze's day is `plannerSnoozeDay`). Snooze is a pick: a task landing on its natural day is planned for it. They are a row's [buttons](planner-widget.md#four-planner-only-things) and entries in its [menu](planner-widget.md#menus).
 
 ### Nothing leaves the Planner silently
 

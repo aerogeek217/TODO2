@@ -188,6 +188,19 @@ describe('a divider drag', () => {
     expect(useWorkspaceStore.getState().saved?.grid.rows[0]?.weight).not.toBeCloseTo(top!.weight!)
   })
 
+  it('a cancelled whole-line drag puts the sizes back as they were, as Esc does: nothing saved', () => {
+    open(grid([[a], [b]]))
+    const before = working().grid.rows.map((t) => t.weight)
+    const stretch = edgeStretches(working())[0]!
+    const { divider } = renderDivider(stretch, '300px 300px')
+    fireEvent.pointerDown(divider, { button: 0, pointerId: 1, clientX: 10, clientY: 300 })
+    fireEvent.pointerMove(divider, { pointerId: 1, clientX: 10, clientY: 360 })
+    fireEvent.pointerCancel(divider, { pointerId: 1, clientX: 10, clientY: 360 })
+    expect(working().grid.rows.map((t) => t.weight)).toEqual(before)
+    expect(useWorkspaceStore.getState().saved?.grid.rows.map((t) => t.weight)).toEqual(before)
+    expect(layoutSteps()).toEqual([])
+  })
+
   it('a cancelled part-line (Alt) drag changes nothing', () => {
     const c = cell('c', [createTab('notes', 'nc')])
     const x = cell('x', [createTab('notes', 'nx')])

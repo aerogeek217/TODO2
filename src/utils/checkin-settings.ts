@@ -91,7 +91,7 @@ function fold(e: FilterExpr): Folded {
  * The check-in filter as it is kept: no people filter (nor its "is not"
  * switch) and no Completed date range (a check-in only takes open tasks, so
  * it would match none), completed tasks off. In an expression each
- * top-level term is read over a person's open tasks (`fold`, cr33 F11):
+ * top-level term is read over a person's open tasks (`fold`):
  * `no person` and the Completed dates fold away where the term's meaning
  * allows (`(#q4 or no person)` is `#q4`; a term then always true goes); a
  * term naming a person (`@Ann`) goes whole, as a people chip does (its
@@ -124,7 +124,7 @@ const isCompletedAtom = (a: FilterAtom) => a.kind === 'date' && a.field === 'com
 /**
  * What `checkinFilterOf` takes out of `predicate`, in words for a fix
  * (`people filter dropped`, `completed date filter dropped`, `show completed
- * dropped`) — an expression's person terms too (cr33 D3); empty when nothing.
+ * dropped`) — an expression's person terms too; empty when nothing.
  */
 export function checkinFilterDrops(predicate: TodoPredicate): string[] {
   const kept = checkinFilterOf(predicate)

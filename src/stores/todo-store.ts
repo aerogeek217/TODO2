@@ -192,8 +192,6 @@ interface TodoState {
    * one undo step with the undo snackbar (`description`).
    */
   setMarkerFlags: (changes: readonly MarkerFlagChange[], description: string) => Promise<void>
-  /** Removes the due date from every task in `ids`. One undo step, with the undo snackbar. */
-  bulkClearDueDate: (ids: number[]) => Promise<void>
   /**
    * "Mark followed up" on every task in `ids`: `lastFollowupAt = now` (or the option's `at`), and
    * `nextFollowupAt` = the option's `next` when given (a date, or `null` =
@@ -805,7 +803,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
         // advance a recurring task, or re-complete with a fresh time).
         redo: guardTasks([id], () => writeCompletion(id, completed, completedAt, step)),
         undo: guardTasks([id], () => writeCompletion(id, todo.isCompleted, todo.completedAt, undoStamps(step))),
-        // Every completion offers its undo (D19: the row may fold out of
+        // Every completion offers its undo (the row may fold out of
         // its list) and the task's status; reopening a task stays quiet.
         showSnackbar: completed,
         ...(completed ? { completed: [id] } : {}),
@@ -903,12 +901,6 @@ export const useTodoStore = create<TodoState>((set, get) => {
 
   setMarkerFlags(changes, description) {
     return writeMarkerFlags(changes, description)
-  },
-
-  async bulkClearDueDate(ids: number[]) {
-    if (ids.length === 0) return
-    const label = ids.length === 1 ? 'Removed the due date' : `Removed ${ids.length} due dates`
-    await bulkUpdateField(ids, 'dueDate', undefined, label, get, set, { showSnackbar: true })
   },
 
   markFollowedUp(ids: number[], options: MarkFollowedUpOptions = {}) {

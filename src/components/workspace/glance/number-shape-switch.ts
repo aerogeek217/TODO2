@@ -9,7 +9,7 @@ import {
 } from '../../../models/number-shapes'
 
 /**
- * The editor's shape switch (D26 P6): a config holds its active shape's
+ * The editor's shape switch: a config holds its active shape's
  * field only, so a switch takes the old shape's field out — kept aside in
  * `stash` while the editor is open, so switching back brings it back — and
  * puts the new one's in: the stashed one, else its default.

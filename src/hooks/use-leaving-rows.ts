@@ -3,7 +3,7 @@ import type { PersistedTodoItem } from '../models'
 import { useTodoStore } from '../stores/todo-store'
 import { prefersReducedMotion } from '../utils/motion'
 
-/** How long a just-completed row stays put before it folds away (D19). */
+/** How long a just-completed row stays put before it folds away. */
 const LEAVE_DELAY_MS = 500
 /** How long the fold takes; the row drops out of the list when it ends. */
 const FOLD_MS = 180
@@ -35,7 +35,7 @@ export type LeavingRows = ReadonlyMap<number, LeavingRow>
 const NONE: LeavingRows = new Map()
 
 /**
- * The completion's "leaving" set (D19): a task this list shows that gets
+ * The completion's "leaving" set: a task this list shows that gets
  * completed stays where it is for `LEAVE_DELAY_MS` (the check draws, the
  * strike sweeps), then folds over `FOLD_MS` before it drops out — the list
  * keeps it (`useBuiltList`'s `leaving`) only where it would otherwise drop

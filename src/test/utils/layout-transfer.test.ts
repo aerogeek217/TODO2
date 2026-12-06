@@ -5,6 +5,7 @@ import {
   incomingListIds,
   incomingPlaced,
   transferListPlan,
+  withFreshTabIds,
   type IncomingTransfer,
 } from '../../utils/layout-transfer'
 import { cell, emptyBody, grid, single, freshNumberTab, numberItem, numbersTab } from '../helpers/layout-builders'
@@ -76,6 +77,30 @@ describe('carriedTabs', () => {
     expect(carriedTabs(source, { kind: 'tab', tabId: 'nope' }, emptyBody(), gen())).toBeNull()
     expect(carriedTabs(source, { kind: 'cell', cellId: 'nope' }, emptyBody(), gen())).toBeNull()
     expect(carriedTabs(single(cell('e')), { kind: 'cell', cellId: 'e' }, emptyBody(), gen())).toBeNull()
+  })
+
+  it('a copy gives every tab and Number a new id, though the target uses none of them; a move keeps them', () => {
+    const r = carriedTabs(source, { kind: 'cell', cellId: 'c1' }, emptyBody(), gen(), true)
+    expect(r?.sourceTabIds).toEqual(['a', 'b'])
+    expect(r?.tabs.map((t) => t.id)).toEqual(['new-1', 'new-2'])
+    expect(r?.activeTabId).toBe('new-2')
+    const from = single(cell('c', [numbersTab('w', [numberItem('n1')])]))
+    expect(carriedTabs(from, { kind: 'tab', tabId: 'w' }, emptyBody(), gen(), true)?.tabs).toEqual([numbersTab('new-1', [numberItem('new-2')])])
+    expect(carriedTabs(from, { kind: 'number', itemId: 'n1' }, emptyBody(), gen(), true)?.tabs).toEqual([numbersTab('new-1', [numberItem('new-2')])])
+    expect(carriedTabs(from, { kind: 'tab', tabId: 'w' }, emptyBody(), gen())?.tabs).toEqual([numbersTab('w', [numberItem('n1')])])
+  })
+})
+
+describe('withFreshTabIds', () => {
+  it('gives every tab and Number a new id; each cell’s active tab follows; tracks and cells keep theirs', () => {
+    const body = grid([[cell('c1', [createTab('notes', 'a'), numbersTab('w', [numberItem('n1'), numberItem('n2')])], { activeTabId: 'w' }), cell('c2', [createTab('notes', 'z')])]], { colIds: ['A', 'B'], rowIds: ['R'] })
+    const fresh = withFreshTabIds(body, gen())
+    expect(fresh.grid).toBe(body.grid)
+    expect(fresh.cells.map((c) => c.id)).toEqual(['c1', 'c2'])
+    expect(fresh.cells[0]?.tabs).toEqual([createTab('notes', 'new-1'), numbersTab('new-2', [numberItem('new-3'), numberItem('new-4')])])
+    expect(fresh.cells[0]?.activeTabId).toBe('new-2')
+    expect(fresh.cells[1]?.tabs.map((t) => t.id)).toEqual(['new-5'])
+    expect(fresh.cells[1]?.activeTabId).toBeUndefined()
   })
 })
 

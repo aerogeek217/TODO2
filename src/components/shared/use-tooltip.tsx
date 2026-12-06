@@ -7,7 +7,7 @@ import { registerModuleReset } from '../../utils/module-reset'
 export const TOOLTIP_DELAY_MS = 400
 
 /**
- * The one tooltip showing (flair P9): `useTooltip`'s and `TooltipHost`'s
+ * The one tooltip showing: `useTooltip`'s and `TooltipHost`'s
  * share it, so a trigger inside another (a chip's ×) never shows two
  * bubbles — the one opening closes the one showing.
  */
@@ -30,7 +30,7 @@ export function releaseTooltipSlot(close: () => void): void {
  * A popover is open (`data-popover-level`, every popover's root) over
  * `anchor`: a tooltip for something behind it (a row resting under the
  * pointer beside Edit list, an Add widget menu) would sit beside the popover
- * the user is working in, so it doesn't open (UX cleanup 1A). A popover
+ * the user is working in, so it doesn't open. A popover
  * counts as over the anchor unless it holds it or comes before the
  * popover that does: popovers portal to the end of `<body>` as they open, so
  * the one opened last — a choice menu from the popup lists' group · sort

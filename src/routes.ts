@@ -7,9 +7,6 @@
 export const ROUTE_WORKSPACE = '/'
 export const ROUTE_SETTINGS = '/settings'
 
-/** Former page routes; each redirects to the workspace. */
-export const LEGACY_ROUTES: readonly string[] = ['/workspace', '/list', '/calendar', '/dashboard']
-
 /**
  * Route state for `/settings`: the mobile Settings page opens on `section`,
  * scrolled to `part` (e.g. Backups, from the phone's storage status sheet).

@@ -1,4 +1,4 @@
-/* The Review widget (item 12; widget feedback 2A, board Review-field): its top
+/* The Review widget: its top
  * line and its filter field (`ReviewFilterField`), its faces (large: the rail
  * beside the card, its footer under the card; medium: the card's
  * essentials over the footer; small: the filter and what is left) and its
@@ -40,7 +40,7 @@
   color: var(--color-text-primary);
 }
 
-/* The prompt row (widget feedback 2A, board Review-field): one filter field, the check-in buttons
+/* The prompt row: one filter field, the check-in buttons
  * after it (people only, desktop), then — in a cell of several widgets — the progress; a filter's
  * error under the field. */
 .fieldRow {
@@ -176,7 +176,7 @@
   color: var(--color-danger-text);
 }
 
-/* The browse ▾ (board option B): 24px in the 28px field's 20px line, -2px each way as the funnel;
+/* The browse ▾: 24px in the 28px field's 20px line, -2px each way as the funnel;
  * on its first line when the field wraps. */
 .browseButton {
   display: inline-flex;
@@ -235,7 +235,7 @@
 
 /* ── Faces ──────────────────────────────────────────────────────────────── */
 
-/* Large: the queue beside the card, the footer under both (board B-Review, task layout B). The queue
+/* Large: the queue beside the card, the footer under both. The queue
  * gives way in a small cell, from 300px down to 220px; the card (its fact band, its two columns)
  * takes the rest, its columns stacking under 600px. */
 .large {

@@ -10,7 +10,7 @@ export const PopoverLevelContext = createContext(0)
 /**
  * On a popover's root: `1` over the page, `2` on another popover or in a
  * dialog. `tokens.css` swaps the popover tokens to their `-2` twins under
- * `[data-popover-level='2']` (D21), so a popover — and anything drawn in its
+ * `[data-popover-level='2']`, so a popover — and anything drawn in its
  * surface, e.g. a caret — reads its level from the CSS.
  */
 export const POPOVER_LEVEL_ATTR = 'data-popover-level'

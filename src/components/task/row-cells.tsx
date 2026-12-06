@@ -58,7 +58,7 @@ function Placeholder({ children }: { children: ReactNode }) {
 // ── Marker gutter ───────────────────────────────────────────────────────────
 
 /**
- * The priority menu's trigger (D25 B): a slim gutter before the checkbox,
+ * The priority menu's trigger: a slim gutter before the checkbox,
  * empty at rest and a small flag while the row is hovered or focused or the
  * menu is open. The priority itself is the ring on the checkbox
  * (`RowCheckbox`, Focus under another ring its halo); the gutter carries
@@ -95,8 +95,8 @@ export function MarkerGutterStatic({ summary }: { summary: MarkerSummary }) {
 }
 
 /**
- * A row's checkbox with its check and its priority ring (D25 B), drawn over
- * the box: the check draws itself when the task is completed (D19); the ring
+ * A row's checkbox with its check and its priority ring, drawn over
+ * the box: the check draws itself when the task is completed; the ring
  * hides the box's own border while it shows. An often delayed task's box
  * folds its bottom-right corner while unchecked: the ring's own fold, else
  * `DogEar`'s outline in place of the border.
@@ -104,7 +104,7 @@ export function MarkerGutterStatic({ summary }: { summary: MarkerSummary }) {
 export function RowCheckbox({ summary, checked, cobweb = false, dogEar = false, className, ...input }: {
   summary: MarkerSummary
   checked: boolean
-  /** A stale task's cobweb in the box (flair P2; the row passes stale && the setting). */
+  /** A stale task's cobweb in the box (the row passes stale && the setting). */
   cobweb?: boolean
   /** An often delayed task's dog-ear (the row passes often delayed && the setting). */
   dogEar?: boolean
@@ -311,7 +311,7 @@ export function DatesCell({
   onToggleFollowup: (e: MouseEvent) => void
   onClearFollowup: () => void
   /**
-   * In the row's hover cluster (flair P8): only the parts the list doesn't
+   * In the row's hover cluster: only the parts the list doesn't
    * use, as icons. Else the parts it does use, in its dates column.
    */
   inCluster?: boolean

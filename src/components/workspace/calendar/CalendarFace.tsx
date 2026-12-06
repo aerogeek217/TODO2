@@ -55,7 +55,7 @@ function WeekFaceDay({ day, weekday, entries, ctx, onOpen }: {
 }
 
 /**
- * The calendar's small and medium faces (D25 R), over this week under the
+ * The calendar's small and medium faces, over this week under the
  * screen filter. Small: today's count (of the tab's date types) and a
  * seven-day strip of the days' ticks (`shared/DayTicks`, the Planner
  * strip's: a solid tick per due date and follow-up, a hollow one per plan).

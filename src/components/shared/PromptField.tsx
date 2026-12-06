@@ -65,7 +65,7 @@ const NO_REFS: RefObject<HTMLElement | null>[] = []
  * then); ↑ / ↓ move it (wrapping), Enter toggles it, Tab with a query typed
  * adds it (never removes) and keeps the focus in the field. Tab / Shift+Tab
  * with no query move on as usual, and the option list closes behind the
- * focus (cr34 U10): it is open only while the focus is in the field.
+ * focus: it is open only while the focus is in the field.
  *
  * The options come in as props: the field itself reads no store and never
  * the database (its callers read cached Zustand stores only — it is mounted

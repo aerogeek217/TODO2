@@ -16,8 +16,8 @@ import { useReviewTaskMenu } from './review-task-menu'
 import styles from './Review.module.css'
 
 /**
- * A review's queue rail (D26, board BL — the Review widget's): at its top
- * the sort (item 7: `Sort: Queue order ▾` — Queue order, Due, Next
+ * A review's queue rail (the Review widget's): at its top
+ * the sort (`Sort: Queue order ▾` — Queue order, Due, Next
  * follow-up, Last follow-up, Priority, Title; the session's, which the
  * widget keeps as view state), which stays put, then a row per task
  * in the order shown, **on two lines**: its mark (✓ followed up today, item
@@ -27,7 +27,7 @@ import styles from './Review.module.css'
  * rows' colours (a follow-up today or late yellow, a due date soon or late
  * magenta). The current row has the accent's tint and a 2px accent edge on
  * its left; a row followed up today dims its title. A click on a row jumps to it; with
- * `onOpenTask` (the Review widget, widget feedback item 13) a double-click
+ * `onOpenTask` (the Review widget) a double-click
  * opens the task in its editor; a right-click opens the task menu for that
  * task (`review-task-menu`); ← / → on a row go Back / Skip. A row's
  * box is a checkbox (`onToggleComplete`) that completes its task
@@ -167,7 +167,7 @@ export function ReviewRail({ todoById, followedUpToday, className, label = 'Revi
   )
 }
 
-/** The rail's sort (item 7): `Sort: <name> ▾`, a menu of the sorts (radio rows). */
+/** The rail's sort: `Sort: <name> ▾`, a menu of the sorts (radio rows). */
 function ReviewSortControl({ sort, onSort }: { sort: ReviewSort; onSort: (sort: ReviewSort) => void }) {
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)

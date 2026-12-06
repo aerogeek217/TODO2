@@ -40,7 +40,7 @@ export function LitAtField({ value, onChange, label, max = NUMBER_LIT_AT_MAX }: 
 }
 
 /**
- * Light up when (D18): Never / Above / Below and, but for Never, the
+ * Light up when: Never / Above / Below and, but for Never, the
  * threshold (and its unit) — a Number's, a Breakdown count column's.
  * Picking Never drops the threshold; Above / Below keep it, else 0.
  */

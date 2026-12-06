@@ -3,7 +3,7 @@ import { goalBound, type NumberGoal, type NumberOldestBy } from '../../models/nu
 import { daysUntil, type WeekStart } from '../../utils/effective-date'
 
 /**
- * A Number's shapes' statistics (D26 P6, board Y), over the ids its filter
+ * A Number's shapes' statistics, over the ids its filter
  * keeps (`number-count.numberIds`): a share of a second filter's tasks, the
  * age of its stalest task, its count against a goal. Pure.
  */
@@ -137,7 +137,7 @@ export function goalProgress(count: number, goal: NumberGoal, today: Date, weekS
   }
   // What the count must reach to be on pace: the pace by the end of today —
   // but on the week's first day, where the week stood when it began (0), so a
-  // week doesn't open behind before anything could count (cr34, answer 15).
+  // week doesn't open behind before anything could count.
   const due = pace == null ? null : weekDaysGone(today, weekStartsOn) === 1 ? 0 : pace
   const state: GoalState = count >= target ? 'met' : due != null && count >= due ? 'onPace' : 'behind'
   return { way, target, fraction, pace, paceFraction, state, lit: state === 'behind' }

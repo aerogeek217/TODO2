@@ -8,7 +8,7 @@ import { FILTER_HISTORY_EVENT_TYPES } from '../../utils/trend-window'
 import { eventsByTask, taskAsOf, taskFieldReplay } from './task-history'
 
 /**
- * Any filter's history (D26 P7, the history log H3): how many tasks it
+ * Any filter's history (the history log): how many tasks it
  * kept at the end of each of some days, each task replayed to that day
  * (`task-history.taskFieldReplay`: its state, due date, status, follow-ups,
  * priority flags, people and tags then) and the filter evaluated with that
@@ -40,7 +40,7 @@ export interface ReplayedTask {
  * Every task replayed to the end of each of some days (`replayTasks`): what
  * any filter's history over those tasks and days counts from. The replay
  * reads no filter, so every Number on screen counts from one of these
- * (`countReplayed`) instead of replaying every task itself (cr34 M12).
+ * (`countReplayed`) instead of replaying every task itself.
  */
 export interface TaskReplays {
   /** The days (local midnights, oldest first). */
@@ -131,8 +131,8 @@ export function filterHistory(
  *
  * - `state` (open / done), `due`, `status`, `completed`, `created` — exact
  *   for as long as the log has run;
- * - `followup`, `lastFollowup`, `markers`, `people`, `tags` — the history log
- *   H3's: exact from the `historyLogSince` day on;
+ * - `followup`, `lastFollowup`, `markers`, `people`, `tags` — exact
+ *   from the `historyLogSince` day on;
  * - `text`, `modified` — never logged —, `planned` — logged since
  *   `planLogSince`, but not replayed here — and `delays` (`often delayed`,
  *   which reads today's often delayed tasks): always read as they are now.
@@ -152,7 +152,7 @@ const DATE_FIELD_READS: Record<DateField, HistoryField> = {
   modified: 'modified',
 }
 
-/** The fields exact only from the history log H3's start. */
+/** The fields exact only from the `historyLogSince` day on. */
 const H3_FIELDS: ReadonlySet<HistoryField> = new Set(['followup', 'lastFollowup', 'markers', 'people', 'tags'])
 /** The fields a filter's history reads as they are now (`planned` is logged, but not replayed here). */
 const UNLOGGED_FIELDS: ReadonlySet<HistoryField> = new Set(['text', 'modified', 'planned', 'delays'])
@@ -201,7 +201,7 @@ export interface HistoryExactness {
 /**
  * Whether `filter`'s history over a window starting `firstDay` is exact: it
  * reads only fields the log held for the whole window — the history log
- * H3's fields only when `historyLogSince` is on or before `firstDay` (a day's
+ * fields of `H3_FIELDS` only when `historyLogSince` is on or before `firstDay` (a day's
  * count needs every change after its end, so the log may begin during the
  * first day), never text or the modified date. A sparkline that isn't
  * says so in its tooltip.
@@ -229,7 +229,7 @@ export interface HistoryExactFrom {
 /**
  * Day by day, `historyExactness`: a day's count is exact when the filter
  * reads only what the log held from that day's end on — the history log
- * H3's fields from the `historyLogSince` day on, never text or the
+ * fields of `H3_FIELDS` from the `historyLogSince` day on, never text or the
  * modified date (`from` is then `days.length`). Created vs completed draws
  * the days before `from` dimmed or dashed.
  */

@@ -165,10 +165,10 @@ function SnapGuide({ axis, line, tracks }: { axis: GridAxis; line: number; track
 
 /**
  * The gutter between the cells on either side of a stretch of grid line, as
- * a resize handle (D26 P2). A line parts at its "+" crossings, so each piece
+ * a resize handle. A line parts at its "+" crossings, so each piece
  * between them is a divider of its own (`edgeStretches`). **A plain drag
- * moves the whole line** it lies on, across the crossings (layout edit mode
- * E4, decision B: `dividerMoveStretch`) — its two tracks share their size
+ * moves the whole line** it lies on, across the crossings
+ * (`dividerMoveStretch`) — its two tracks share their size
  * anew, live, saved once at the end as view state (the mode's draft while
  * the mode is on); **Alt + drag moves only its own piece** (Alt can change
  * mid-drag), which leaves the line: a new line and track — or onto another
@@ -247,15 +247,16 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
   // Its pointer's moves and release, wherever they go (listened to from the press).
   const pointer = useDragPointer()
 
-  // Esc mid-drag: the table back as it was when the drag started.
-  useEscapeCancel(dragging, () => {
+  // Esc mid-drag, or a cancelled pointer: the table back as it was when the drag started.
+  const cancelDrag = () => {
     const drag = stopDrag()
     if (!drag) return
     const store = useWorkspaceStore.getState()
     void store.copyTrackSizes(drag.layout, [stretch.axis], { live: true })
     showResizePreview(null, handle)
     void store.endResize()
-  })
+  }
+  useEscapeCancel(dragging, cancelDrag)
 
   // After a key press moved it: keep the focus on it (remounted or moved).
   useLayoutEffect(() => {
@@ -313,6 +314,10 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
 
   const onPointerUp = (e: PointerEvent) => {
     if (dragRef.current?.pointerId !== e.pointerId) return
+    if (e.type === 'pointercancel') {
+      cancelDrag()
+      return
+    }
     if (rafRef.current != null) {
       cancelAnimationFrame(rafRef.current)
       flush()
@@ -322,7 +327,7 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
     const store = useWorkspaceStore.getState()
     // The live frames' sizes saved first (a structural move put them back to the start).
     void store.endResize()
-    if (drag.structural && e.type === 'pointerup') void store.moveEdge(drag.moved, drag.delta, drag.opts)
+    if (drag.structural) void store.moveEdge(drag.moved, drag.delta, drag.opts)
     // In the same event: the move's table replaces the preview's in one render.
     showResizePreview(null, handle)
   }
@@ -399,7 +404,7 @@ export function WorkspaceDivider({ stretch, beforeId, afterId, label, value, sty
 
   /**
    * The fit rows beside it lose the height a drag gave them and fit their
-   * content again. One beside a weighted row: only this line moves (J14) —
+   * content again. One beside a weighted row: only this line moves —
    * the row is drawn fitting (at once, to measure its height), then the
    * weighted row across the line takes the difference, re-weighted so the
    * other rows keep their sizes (`withRowDrawnAt`), saved once as view state.

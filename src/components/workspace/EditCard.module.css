@@ -1,4 +1,4 @@
-/* The layout edit mode's cards and slots (E3, `EditCard`). A card's
+/* The layout edit mode's cards and slots (`EditCard`). A card's
  * surface lies under its content (z 0; the content dims and takes no
  * presses, so a press anywhere lands on the surface), its chrome — the
  * label, the ⋯ and the corner — over it (z 2), the selected card's toolbar
@@ -83,7 +83,7 @@
   text-overflow: ellipsis;
 }
 
-/* ── A blueprint (round two, concept A): the card named over its hidden body ── */
+/* ── A blueprint: the card named over its hidden body ── */
 
 .blueprint {
   position: absolute;

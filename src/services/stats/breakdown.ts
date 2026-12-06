@@ -6,10 +6,10 @@ import { keepsNoneRow, restrictedRows, rowExcludes, type RowRestrictions } from 
 import { idsByDate, type StatsContext } from './stats-context'
 
 /**
- * A Breakdown's rows (D26 P8): the tasks its filter keeps (already
+ * A Breakdown's rows: the tasks its filter keeps (already
  * composed with the top bar's filter: the caller passes them), split by
  * people, tags, status, priority, due date or age. Each row has its tasks,
- * the ones each count column keeps (board BC: the caller passes the ids
+ * the ones each count column keeps (the caller passes the ids
  * each column's filter keeps among the chart's tasks) and its oldest task
  * by a date. People and tags narrow by the `@` /
  * `#` picks (`RowRestrictions`), as a list grouped by them does. Pure.
@@ -47,7 +47,7 @@ export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
 
 /**
  * The first due row's name once it holds a completed task (a chart whose
- * filter lets them through, cr34 G6): the row is the due dates before
+ * filter lets them through): the row is the due dates before
  * today, and a completed task with one isn't overdue, so it is named by its
  * dates alone. While every task in it is open it stays `Overdue`.
  */
@@ -106,7 +106,7 @@ export interface BreakdownRow {
    * its tasks has (`rowExcludes`: a task that has one counts under those
    * rows alone). Absent: the row holds every task that has its person
    * (tag). The row's Review filter says the same (`services/review`
-   * `breakdownRowTerm`), so its count and its review agree (cr34 G4).
+   * `breakdownRowTerm`), so its count and its review agree.
    */
   excludes?: readonly number[]
   /** How many of its open tasks are overdue (the bar's late part). */
@@ -118,7 +118,7 @@ export interface BreakdownRow {
   /** The median age of its tasks that have the date, days. */
   medianDays: number | null
   /**
-   * Its **follow-up age** (board V1, a count column's `age`): the oldest of
+   * Its **follow-up age** (a count column's `age`): the oldest of
    * its open tasks by last follow-up (never followed up: since created) —
    * `oldestBy: 'lastFollowup'`'s measure, over open tasks only, also while
    * the Breakdown's filter lets completed ones through —, with the median

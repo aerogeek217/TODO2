@@ -466,19 +466,41 @@ class Parser {
       this.span({ start: t.start, end: delayed?.end ?? t.end }, 'date')
       return { kind: 'oftenDelayed' }
     }
-    if (w === 'no') return this.noTerm(t)
-    if (w === 'any') return this.anyTerm(t)
+    if (w === 'no') return this.termOrPhrase(t, () => this.noTerm(t))
+    if (w === 'any') return this.termOrPhrase(t, () => this.anyTerm(t))
     if (w === 'never') {
-      const followed = this.peek()
-      if (lower(followed) !== 'followed' || !followed) fail(t.start, t.end, 'never what?', 'never followed: never followed up')
-      this.next()
-      this.span({ start: t.start, end: followed.end }, 'followup')
-      return { kind: 'date', field: 'lastFollowup', match: { match: 'unset' } }
+      return this.termOrPhrase(t, () => {
+        const followed = this.peek()
+        if (lower(followed) !== 'followed' || !followed) fail(t.start, t.end, 'never what?', 'never followed: never followed up')
+        this.next()
+        this.span({ start: t.start, end: followed.end }, 'followup')
+        return { kind: 'date', field: 'lastFollowup', match: { match: 'unset' } }
+      })
     }
     const field = DATE_WORDS.get(w)
     if (field === 'completed' && this.opts.searchForms) return this.completedOrDone(t)
-    if (field) return this.dateTerm(t, field)
+    if (field) return this.termOrPhrase(t, () => this.dateTerm(t, field))
     return this.phrase(t)
+  }
+
+  /**
+   * A keyword's term (`read`), but in the search box's forms, when a plain
+   * word follows the keyword and the term doesn't read, the words are text,
+   * as the box searched them (`no reply from bob`, `planned outage`).
+   */
+  private termOrPhrase(t: Lex, read: () => Node): Node {
+    const after = this.peek()
+    if (!this.opts.searchForms || after?.kind !== 'word' || KEYWORDS.has(after.value.toLowerCase())) return read()
+    const pos = this.pos
+    const spans = this.spans.length
+    try {
+      return read()
+    } catch (e) {
+      if (!(e instanceof ParseFailure)) throw e
+      this.pos = pos
+      this.spans.length = spans
+      return this.phrase(t)
+    }
   }
 
   /**
@@ -659,7 +681,7 @@ class Parser {
 
   /**
    * A range that ends before it starts keeps nothing, so it is an error, not
-   * a filter (cr34 F9): `created mon..fri` on a Thursday (each the last one:
+   * a filter: `created mon..fri` on a Thursday (each the last one:
    * Monday, then the Friday before it), `due +7d..-3d`. Told where both ends
    * are days of one sort — two dates, or two days from today — which no later
    * day changes; a date against a day from today, or a week / month anchor,

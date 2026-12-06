@@ -82,6 +82,17 @@ describe('runAppStartup', () => {
     expect(steps).toEqual(['database', 'tasks', '(stores)'])
   })
 
+  it('rejects when the database fails to open, reading nothing after it', async () => {
+    const work = spyLaunchWork()
+    const load = vi.spyOn(useSettingsStore.getState(), 'load')
+    vi.spyOn(db, 'open').mockRejectedValue(new Error('QuotaExceededError'))
+
+    await expect(runAppStartup()).rejects.toThrow('QuotaExceededError')
+    expect(load).not.toHaveBeenCalled()
+    expect(work.people).not.toHaveBeenCalled()
+    expect(work.backups).not.toHaveBeenCalled()
+  })
+
   it('makes no list: a launch on data without lists writes none', async () => {
     spyLaunchWork()
     await db.listDefinitions.clear()

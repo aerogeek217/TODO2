@@ -14,8 +14,8 @@ import { prioritySortRank } from '../utils/markers'
 import type { UrgentDueWithinDays } from '../utils/urgency'
 
 /**
- * A review's queue and stepping (D26), the Review widget's
- * alike: the rail's sort (item 7) and a new queue put in with the place
+ * A review's queue and stepping, the Review widget's
+ * alike: the rail's sort and a new queue put in with the place
  * kept (a deleted task, a live queue's change). Pure parts
  * first; then the writers over a session (`review-session`).
  */
@@ -161,7 +161,7 @@ function currentReviewOrderEnv(): ReviewOrderEnv {
 type SessionLike = { getState: () => Pick<ReviewSession, keyof ReviewSessionData | 'place'> }
 
 /**
- * Sorts the rail by `sort` (item 7): the order taken now from the tasks as
+ * Sorts the rail by `sort`: the order taken now from the tasks as
  * they are (it doesn't move while the review edits them), the current task
  * staying current.
  */

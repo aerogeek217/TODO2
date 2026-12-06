@@ -56,11 +56,10 @@ type DetectArgs = Parameters<CollisionDetection>[0]
  * collide:
  * - a calendar day scrolled out of its scroller still has a rect — over
  *   whatever lies beyond the scroller (the list a row is dragged in). A hit
- *   counts only where no ancestor that clips its overflow cuts the point off
- *   (cr31 W1);
+ *   counts only where no ancestor that clips its overflow cuts the point off;
  * - a calendar day in a cell behind a modal (the widget popup, Open larger)
  *   lies under the rows dragged in that modal. A hit under a modal never
- *   counts (`underModal`, cr34 N1): the modal's own droppables, and those of
+ *   counts (`underModal`): the modal's own droppables, and those of
  *   a popover opened from it, come after its backdrop in the page and do.
  */
 function withinVisible(detect: CollisionDetection): CollisionDetection {

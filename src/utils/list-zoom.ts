@@ -10,7 +10,7 @@ import { describeSubtaskCount, type SubtaskCount } from './subtasks'
 import type { UrgentDueWithinDays } from './urgency'
 
 /**
- * A list tab's zoom (D25 C + I1; `models/workspace-layout.ListZoom`): the
+ * A list tab's zoom (`models/workspace-layout.ListZoom`): the
  * step between levels, the Settings default and what the compact levels
  * draw for a task.
  *

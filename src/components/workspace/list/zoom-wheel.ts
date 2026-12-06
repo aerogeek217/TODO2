@@ -8,7 +8,7 @@ const ZOOM_WHEEL_IDLE_MS = 300
 const WHEEL_LINE_PX = 16
 
 /**
- * Ctrl + wheel over `el` (a list's body) steps its zoom (D25 I1): up / a
+ * Ctrl + wheel over `el` (a list's body) steps its zoom: up / a
  * pinch out zooms in (towards Stacked), down zooms out. The event's default
  * — the browser's page zoom — is prevented, so the page never scales. The
  * travel is gathered until it makes a step (`ZOOM_WHEEL_STEP_PX`), one level

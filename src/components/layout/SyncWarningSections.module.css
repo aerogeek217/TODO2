@@ -115,7 +115,6 @@
 
 .primary,
 .secondary,
-.warningFill,
 .ghost {
   display: inline-flex;
   align-items: center;
@@ -149,15 +148,6 @@
   background: var(--color-tint-12);
 }
 
-.warningFill {
-  background: var(--color-warning-bg-strong);
-  color: var(--color-text-primary);
-}
-
-.warningFill:hover:not(:disabled) {
-  background: var(--color-warning-ring);
-}
-
 .ghost {
   background: transparent;
   color: var(--color-text-secondary);
@@ -170,7 +160,6 @@
 
 .primary:disabled,
 .secondary:disabled,
-.warningFill:disabled,
 .ghost:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -184,7 +173,6 @@
 
 .sheet .primary,
 .sheet .secondary,
-.sheet .warningFill,
 .sheet .ghost {
   height: 44px;
   font-size: var(--font-size-body);

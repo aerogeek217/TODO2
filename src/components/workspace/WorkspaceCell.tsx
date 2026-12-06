@@ -19,17 +19,17 @@ export interface WorkspaceCellProps {
   columnTrackIds?: readonly string[]
   /** Some column track it covers is collapsed: its ⋯ offers Expand column instead. */
   columnCollapsed?: boolean
-  /** It lies in a row track that fits its content (`isFitTrack`): the widget shows its small face (D25 R). */
+  /** It lies in a row track that fits its content (`isFitTrack`): the widget shows its small face. */
   fitRow?: boolean
   style?: CSSProperties
 }
 
 /**
  * An empty cell (a split's new cell, a close with no taker, a lone widget
- * removed). Outside the layout edit mode (E4: what's inside a cell changes
+ * removed). Outside the layout edit mode (what's inside a cell changes
  * in place) a quiet placeholder — "Add a widget" and the kinds by group,
  * each added as its tab (`AddWidgetButtons`), and an **Edit layout** link
- * that opens the mode with this cell selected. In the mode (E3) a slot
+ * that opens the mode with this cell selected. In the mode a slot
  * (`EditSlot`): dashed, named by the rulers (`B4`), a click its kinds (or
  * the armed card moved here), a drop target, and a close × (Close cell).
  */

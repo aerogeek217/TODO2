@@ -62,7 +62,7 @@ export function useExpressionField({ predicate, onChange, inputRef, allowPeople 
   const statuses = useStatusStore((s) => s.statuses)
   const names = useMemo(() => expressionNamesOf({ people, tags, statuses }), [people, tags, statuses])
   // The ids the filter names win over a namesake (two people called Alex) —
-  // after the one picked from the popup (cr34 F10: a pick's text is the name alone).
+  // after the one picked from the popup (a pick's text is the name alone).
   const named = useMemo(() => namedIds(predicate.expression), [predicate.expression])
   const [picked, setPicked] = useState<PickedIds>(NO_PICKS)
   const resolver = useMemo(() => expressionResolver(people, tags, statuses, named, picked), [people, tags, statuses, named, picked])
@@ -120,8 +120,8 @@ export function useExpressionField({ predicate, onChange, inputRef, allowPeople 
     }
     const current = predicateRef.current
     // The same filter, or one that prints the same (`today` for a 0-day
-    // offset, cr33 F4) naming the same people, tags and statuses (two that
-    // share a name print alike, cr34 F10): nothing to write, so a focus and a
+    // offset) naming the same people, tags and statuses (two that
+    // share a name print alike): nothing to write, so a focus and a
     // blur change nothing.
     const same = p.showCompleted === current.showCompleted && (expressionsEqual(p.expression, current.expression)
       || (printExpression(p.expression, false, names) === printExpression(current.expression, false, names)
@@ -142,7 +142,7 @@ export function useExpressionField({ predicate, onChange, inputRef, allowPeople 
 
   // A change from elsewhere (an undo, a Revert) landed while a write waited
   // out its pause: the field shows the change, so the write it would undo
-  // goes (cr33 U13).
+  // goes.
   useLayoutEffect(() => {
     if (adopted === 0) return
     if (pending.current) clearTimeout(pending.current)
@@ -247,7 +247,7 @@ export function useExpressionField({ predicate, onChange, inputRef, allowPeople 
 
   // A text that doesn't read is dropped when the field goes. The first press
   // that would close its editor is held, saying so; the next one goes
-  // through (the popover rule, ARCHITECTURE › Dismissing a popover; cr33 U5).
+  // through (the popover rule, ARCHITECTURE › Dismissing a popover).
   const [heldFor, setHeldFor] = useState<string | null>(null)
   const unreadable = !parse.ok && text !== stored
   const closeHeld = unreadable && heldFor === text

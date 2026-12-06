@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { AppendCandidate, AppendChoice } from '../../services/append-import'
 import { defaultAppendChoices } from '../../services/append-import'
 import { Dialog, DialogActions, DialogBody } from '../shared/Dialog'
+import { plural } from '../../utils/text'
 import styles from './TaskArchiveDialogs.module.css'
 
 interface AppendImportDialogProps {
@@ -11,10 +12,6 @@ interface AppendImportDialogProps {
   error: string | null
   onConfirm: (choices: Map<string, AppendChoice>) => void
   onCancel: () => void
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
 function matchLabel(c: AppendCandidate): string {

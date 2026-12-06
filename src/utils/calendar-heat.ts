@@ -2,7 +2,7 @@ import type { CalendarDateType, CalendarDateTypes } from '../models/workspace-la
 import { startOfDay } from './date'
 
 /**
- * The calendar's heat map (D18): with titles off, a month day is tinted by
+ * The calendar's heat map: with titles off, a month day is tinted by
  * how many entries it holds on four fixed steps — fixed, not per-month
  * quantiles, so a quiet month looks quiet — and a past day whose tasks are
  * still open shows its number in their colour. The entries are the bars the

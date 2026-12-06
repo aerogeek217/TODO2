@@ -8,12 +8,12 @@ import { useTodoStore } from '../stores/todo-store'
 import { useUIStore } from '../stores/ui-store'
 import { useUndoStore, type UndoGroupToken } from '../stores/undo-store'
 import { formatDateNumeric } from '../utils/date'
-import { collapseWhitespace, shortTitle as short } from '../utils/text'
+import { collapseWhitespace, plural, shortTitle as short } from '../utils/text'
 import { compareSubtasks } from '../utils/subtasks'
 import { SUBTASK_TITLE_MAX } from '../models/subtask'
 
 /**
- * Converting both ways between a task and a subtask (cr28, T3).
+ * Converting both ways between a task and a subtask.
  *
  * - **Make subtask of…**: a task becomes one line of another task's
  *   checklist, keeping only its title and done state; its own subtasks move
@@ -25,8 +25,6 @@ import { SUBTASK_TITLE_MAX } from '../models/subtask'
  *   every new task gets (Settings' default status and next follow-up). One
  *   undo step takes both back.
  */
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
  * What making task `todoId` a subtask drops — each as a short phrase for

@@ -26,7 +26,7 @@ export interface IncomingTransfer {
   sourceName: string
   /** The source's tab ids it carries (a Number's own id, for one Number): removed from the source on Done (a move). */
   sourceTabIds: readonly string[]
-  /** The tabs as they land: the source's, each given an id new to the target where its own is taken there. */
+  /** The tabs as they land: the source's, each given an id new to the target where its own is taken there — every one, for a copy. */
   tabs: readonly LayoutTab[]
   /** A whole cell's active tab, among `tabs`. */
   activeTabId?: string
@@ -41,17 +41,20 @@ export interface IncomingTransfer {
  * widget of one; a cell's, in order, with its active tab), with ids
  * `target` doesn't use (`genId`, the target's generator, for each one taken)
  * — a Numbers widget's items' ids too; one id is renamed the same wherever
- * it stands — `null` when it isn't there or has no tabs.
+ * it stands — `null` when it isn't there or has no tabs. A copy (`copy`)
+ * renames every id, so session state kept by tab id stays the source's.
  */
 export function carriedTabs(
   source: LayoutBody,
   what: TransferWhat,
   target: LayoutBody,
   genId: IdGen,
+  copy = false,
 ): { sourceTabIds: string[]; tabs: LayoutTab[]; activeTabId?: string } | null {
   let picked: LayoutTab[]
   let active: string | undefined
   const taken = layoutIds(target)
+  if (copy) for (const id of layoutIds(source)) taken.add(id)
   if (what.kind === 'number') {
     const found = findNumberItem(source, what.itemId)
     if (!found) return null
@@ -75,6 +78,21 @@ export function carriedTabs(
   const { tabs, given } = renamedTabs(picked, taken, genId)
   const activeTabId = active != null ? given.get(active) ?? active : undefined
   return { sourceTabIds: picked.map((t) => t.id), tabs, ...(activeTabId != null ? { activeTabId } : {}) }
+}
+
+/**
+ * `body` with every tab and every Number given a new id (`genId`, which
+ * never returns one of `body`'s), each cell's active tab following
+ * (Duplicate layout): session state kept by tab id is then the copy's own.
+ */
+export function withFreshTabIds(body: LayoutBody, genId: IdGen): LayoutBody {
+  const taken = layoutIds(body)
+  const cells = body.cells.map((cell) => {
+    const { tabs, given } = renamedTabs(cell.tabs, taken, genId)
+    const activeTabId = cell.activeTabId != null ? given.get(cell.activeTabId) ?? cell.activeTabId : undefined
+    return { ...cell, tabs, ...(activeTabId != null ? { activeTabId } : {}) }
+  })
+  return { grid: body.grid, cells }
 }
 
 /**

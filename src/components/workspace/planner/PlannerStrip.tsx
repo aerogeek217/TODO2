@@ -72,7 +72,7 @@ export function WeekArrow({ direction, disabled, onShift, compact = false }: {
  * its date and count, over its ticks. The strip is drawn only where every
  * tile has room for its ticks (`plannerStripFits`); else, in a Planner with
  * no top line, it is the slim range row — the arrows around the range in
- * words (`showTiles` false). In the portrait layout (board R1) the arrows
+ * words (`showTiles` false). In the portrait layout the arrows
  * move to the top line when it shows (`arrows` false), and a line under
  * each tile marks the days whose groups show in the day list (`inView`,
  * `data-in-view`).

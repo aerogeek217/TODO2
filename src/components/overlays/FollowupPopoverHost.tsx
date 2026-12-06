@@ -28,8 +28,7 @@ function OpenFollowupPopover({ request }: { request: FollowupPopoverRequest }) {
   const todo = useTodoStore((s) => s.todos.find((t) => t.id === todoId))
   // A row in a multi-selection edits the selection (`useBulkActions`): the
   // popover starts from what the selected tasks share, or mixed — as the bulk
-  // bar's does —, so a date equal to this task's is still set on the others
-  // (cr31 T11).
+  // bar's does —, so a date equal to this task's is still set on the others.
   const selectedIds = useUIStore((s) => s.selectedTodoIds)
   const todos = useTodoStore((s) => s.todos)
   const current = useMemo(() => {

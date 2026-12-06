@@ -1,5 +1,5 @@
 /*
- * A dragged task row, lifted (D25 E4): it sits on the row it was picked up
+ * A dragged task row, lifted: it sits on the row it was picked up
  * from (no padding or border, so the ghost row lines up with it), and on grab
  * it grows a little and takes the drag shadow, on the spring curve — no tilt.
  * The drop's settle back to rest is scripted (`task-drop-animation.ts`). The

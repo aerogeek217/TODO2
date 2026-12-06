@@ -69,7 +69,7 @@ const NO_BUILT: BuiltList = {
  * `runtimeFilterValue` undefined on a list with a prompt = nothing picked
  * yet; an empty array = no narrowing.
  *
- * `leaving` (D19, `useLeavingRows`): tasks just completed that this list
+ * `leaving` (`useLeavingRows`): tasks just completed that this list
  * showed. Where the list would drop one now, it is built as it was just
  * before the completion (open, its `modifiedAt` unmoved — a Modified sort or
  * clause keeps it too), so its row keeps its place until it has folded

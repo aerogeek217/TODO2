@@ -4,8 +4,8 @@ import { lineAt, lineStarts, selectionLines, type LineRange, type TextChange } f
 import { notesPopupField } from './notes-nlp'
 
 /**
- * Tab / ⇧Tab indent and outdent **list lines** in the notes editors (cr28,
- * design T6): a bullet (`- ` `* ` `• `), a box (`[ ] ` `- [x] `) or a
+ * Tab / ⇧Tab indent and outdent **list lines** in the notes editors:
+ * a bullet (`- ` `* ` `• `), a box (`[ ] ` `- [x] `) or a
  * numbered item (`1. ` `1) `), two spaces per level, every line the
  * selection touches at once (the caret's line for an empty selection) —
  * and only when every one of them is a list line. Anywhere else Tab keeps

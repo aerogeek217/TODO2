@@ -47,6 +47,7 @@ import { DATA_TABLE_NAMES, type DataTableArrays, type DataTableName, type DataTa
 import { isValidCssColor } from '../utils/css'
 import { parseColorSettingKey } from '../models/theme-colors'
 import { isRecord } from '../utils/is-record'
+import { plural } from '../utils/text'
 
 // --- Field helpers ---
 
@@ -223,7 +224,7 @@ function isOptStatusEmoji(v: unknown): boolean {
   return v === undefined || v === null || typeof v === 'string'
 }
 
-/** A status's emoji as stored (J17): one emoji, else none. */
+/** A status's emoji as stored: one emoji, else none. */
 function statusEmoji(v: unknown): string | undefined {
   return isEmoji(v) ? v : undefined
 }
@@ -878,8 +879,6 @@ interface RowFixer {
   label?: (row: Raw) => string
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
 /**
  * Per-table import rules, for every table of the registry (`tables.ts`).
  * A `fixer` marks a table whose valid rows can still carry a malformed part
@@ -1020,7 +1019,7 @@ interface ValidateImportOptions {
  * **repaired** (`ImportTableRules.repairs`: its bad parts dropped or reset
  * by the same repair the database read and the audit use, `pickLayout`) and
  * stored in the repaired shape — one bad field of one layout would otherwise
- * make every backup and the sync file unreadable (cr34 H2). Every other bad
+ * make every backup and the sync file unreadable. Every other bad
  * row fails it; the error message lists all failing rows (the first
  * `MAX_REPORTED_ROW_ERRORS`, then a count).
  */

@@ -16,7 +16,7 @@ import { formatDateShort } from '../../../utils/date'
 import { DialogFrame } from '../../shared/Dialog'
 import { SettingRow } from './SettingRow'
 import { useStackedLayer } from './settings-layer'
-import { plural } from './plural'
+import { plural } from '../../../utils/text'
 import styles from './sections.module.css'
 
 const RETENTION_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [

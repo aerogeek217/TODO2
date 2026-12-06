@@ -69,7 +69,7 @@ interface StackedDetailsProps {
 }
 
 /**
- * A stacked row's second line (D25 C), under the title: due · follow-up,
+ * A stacked row's second line, under the title: due · follow-up,
  * each after the calendar's bar (`DateBar`, date styling 2026-11-17; a
  * repeating task's due date the repeat glyph after it) · the checklist's pie and count · people · tags, at
  * the row's meta size. Each part opens its picker as the Rows cells do; an

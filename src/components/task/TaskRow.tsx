@@ -39,7 +39,7 @@ interface TaskRowProps {
   /** The drag overlay's copy of the row: no triggers or pickers, no hover sync. */
   ghost?: boolean
   /**
-   * Stacked (a list tab's zoom, D25 C): the title on its own line (up to
+   * Stacked (a list tab's zoom): the title on its own line (up to
    * two), the details on a line under it — no columns.
    */
   stacked?: boolean
@@ -66,7 +66,7 @@ const NO_PEOPLE: Person[] = []
  * Shift+F10 / the context-menu key under the focused cell (there is no ⋯
  * button); the whole row is the drag source (its list wraps it).
  *
- * `stacked` (D25 C) lays it out on two lines instead: the gutter, the
+ * `stacked` lays it out on two lines instead: the gutter, the
  * checkbox and the title (wrapping to two lines), then under the title
  * `StackedDetails` — due · follow-up · checklist · people · tags; no notes
  * or status cell (the editor and the task menu keep them).
@@ -84,7 +84,7 @@ export const TaskRow = memo(function TaskRow({
   // column change (the tracks go straight to its style, the avatar / tag fit is the cells' own).
   const hasPeople = useTaskRowColumn((c) => c.people > 0)
   const hasTags = useTaskRowColumn((c) => c.tags > 0)
-  // The fields the list uses (flair P8): the rest have no column and show in the hover cluster.
+  // The fields the list uses: the rest have no column and show in the hover cluster.
   const used = useTaskRowColumn((c) => c.used)
   const anyUnused = !used.notes || !used.people || !used.tags || !used.due || !used.followup || !used.status
   const [showStatusMenu, setShowStatusMenu] = useState(false)
@@ -105,7 +105,7 @@ export const TaskRow = memo(function TaskRow({
   const markersRef = useRef<HTMLButtonElement>(null)
   useTaskRowTracks(rowRef, !stacked)
   const tagsRef = useRef<HTMLButtonElement>(null)
-  // The checklist's `2/5` after the title (cr28): the row re-renders when the task's checklist changes.
+  // The checklist's `2/5` after the title: the row re-renders when the task's checklist changes.
   const subtasks = useSubtaskStore((s) => s.byTodo.get(todo.id))
   const count = subtasks && subtasks.length > 0 ? subtaskCount(subtasks) : null
   // No checklist on an open task: the add mark stands where the count would be (shown on hover), and anchors the popover.
@@ -161,7 +161,7 @@ export const TaskRow = memo(function TaskRow({
   const priorityCues = useSettingsStore((s) => s.priorityCues)
   const urgentRange = useSettingsStore((s) => s.urgentDueWithinDays)
   const cue = rowCue(todo, priorityCues, today, urgentRange)
-  // The priority: the ring on the checkbox, named by the marker gutter (D25 B).
+  // The priority: the ring on the checkbox, named by the marker gutter.
   const markers = markerSummary(todo, today, urgentRange)
   const people = assignedPeople ?? NO_PEOPLE
   // Stale (untouched for the Settings threshold): the row faded until hovered; the title tooltip says when it was last edited.
@@ -482,7 +482,7 @@ export const TaskRow = memo(function TaskRow({
 })
 
 /**
- * A desktop row's hover cluster (flair P8): the empty cells of the fields its
+ * A desktop row's hover cluster: the empty cells of the fields its
  * list has no column for, over the title's end just left of the remaining
  * details (`useTaskRowClusterEnd`); shown with the placeholders — row hover,
  * focus, an open picker — by opacity only, so nothing moves. It leads with

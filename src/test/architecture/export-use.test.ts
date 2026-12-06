@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { exportUses, type ExportUse } from './export-graph'
-import { TEST_SEAMS } from './test-seams'
+import { TEST_ONLY, TEST_SEAMS } from './test-seams'
 
 /**
  * Every export of the app (`src/`, outside `src/test/`) is imported by
  * another of its files — the app's own, `scripts/` or a root config — or is
  * a test seam listed in `test-seams.ts` (only tests import it). An export
  * nothing imports is dead weight: un-export it (it stays a local) or delete
- * it. Imports are read from the source (`export-graph.ts`): static, type,
+ * it. A seam its own module doesn't use either is used by nothing in the
+ * app: it is listed in `TEST_ONLY`, with why, or deleted. Imports are read from the source (`export-graph.ts`): static, type,
  * dynamic, `typeof import()`, re-exports and `export *` barrels.
  */
 
@@ -15,7 +16,9 @@ const key = (e: Pick<ExportUse, 'file' | 'name'>) => `${e.file.replace(/^src\//,
 
 describe('the app’s exports', () => {
   const uses = exportUses()
-  const seams = new Set(Object.entries(TEST_SEAMS).flatMap(([file, names]) => names.map((name) => `${file} ${name}`)))
+  const seamList = Object.entries(TEST_SEAMS).flatMap(([file, names]) => names.map((name) => `${file} ${name}`))
+  const testOnly = new Map(Object.entries(TEST_ONLY).flatMap(([file, reasons]) => Object.entries(reasons).map(([name, why]) => [`${file} ${name}`, why] as const)))
+  const seams = new Set([...seamList, ...testOnly.keys()])
 
   it('are each imported somewhere in the app, or listed as a test seam', () => {
     const unused = uses.filter((e) => e.app.length === 0 && !seams.has(key(e)))
@@ -34,6 +37,19 @@ describe('the app’s exports', () => {
     expect(stale).toEqual([])
   })
 
+  it('lists a seam nothing in the app uses, not even its own module, in TEST_ONLY with why — and only those', () => {
+    const byKey = new Map(uses.map((e) => [key(e), e]))
+    const misplaced = [
+      ...seamList.filter((k) => byKey.get(k)?.usedInModule === false).map((k) => `${k} (nothing in the app uses it: delete it, or move it to TEST_ONLY with why)`),
+      ...[...testOnly].flatMap(([k, why]) => [
+        ...(byKey.get(k)?.usedInModule ? [`${k} (its module uses it: list it in TEST_SEAMS)`] : []),
+        ...(seamList.includes(k) ? [`${k} (in both lists)`] : []),
+        ...(why.trim() === '' ? [`${k} (no reason given)`] : []),
+      ]),
+    ]
+    expect(misplaced).toEqual([])
+  })
+
   it('finds the imports it is meant to (a check of the reader itself)', () => {
     const find = (file: string, name: string) => uses.find((e) => e.file === file && e.name === name)
     // Through the `models/index.ts` barrel (`import type { … } from '../models'`).
@@ -44,5 +60,8 @@ describe('the app’s exports', () => {
     expect(find('src/views/SettingsPage.tsx', 'SettingsPage')?.app).toContain('src/App.tsx')
     // A test seam: tests only.
     expect(find('src/utils/module-reset.ts', 'resetModuleState')?.tests.length).toBeGreaterThan(0)
+    // Its own module's use: a seam it reads, a test hook it doesn't.
+    expect(find('src/components/layout/TopBarFilterField.tsx', 'TOP_BAR_FILTER_PLACEHOLDER')?.usedInModule).toBe(true)
+    expect(find('src/utils/module-reset.ts', 'resetModuleState')?.usedInModule).toBe(false)
   })
 })

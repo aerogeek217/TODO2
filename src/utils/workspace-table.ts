@@ -3,7 +3,7 @@ import { spanOf } from './workspace-grid'
 import { cellMinHeightPx, cellMinWidthPx, FIT_ROW_PX, isFitTrack } from './workspace-rows'
 
 /**
- * How the layout's table sizes its tracks (D26 P2), for the view's CSS grid
+ * How the layout's table sizes its tracks, for the view's CSS grid
  * and for the drop ghost, which predicts the sizes a drop's result will
  * take from the sizes measured when the drag started. Pure.
  *
@@ -103,7 +103,7 @@ type MeasuredMins = Readonly<Record<string, number>>
  * fits at (`FIT_TRACK_NOMINAL_PX`: its content is never lower), as a
  * divider's clamp counts it from the row as drawn — counted as nothing, a
  * weighted row under the same cell was held taller than the divider beside
- * it could make it, and other lines moved instead (cr34 W7).
+ * it could make it, and other lines moved instead.
  */
 function settledPx(sizing: TrackSizing, axis: GridAxis): number | null {
   switch (sizing.kind) {
@@ -125,7 +125,7 @@ function settledPx(sizing: TrackSizing, axis: GridAxis): number | null {
  * cells already hold it above its share takes none. So tracks drawn by
  * their weights at sizes that give every cell its minimum are never held
  * above those sizes: weights set from the sizes as drawn draw the same
- * table (`workspace-layout-ops.drawnByWeight`, cr34 W7).
+ * table (`workspace-layout-ops.drawnByWeight`).
  */
 export function trackMinimums(body: LayoutBody, axis: GridAxis, gap: number, measured?: MeasuredMins): number[] {
   const sizings = trackSizings(body, axis)

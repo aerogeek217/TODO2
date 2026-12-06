@@ -219,7 +219,7 @@ function LayoutTabView({ layout, active, focusable, onActivate, onOpenMenu, onFo
         e.stopPropagation()
       }}
     >
-      {/* Its icon (J1: the layout glyph until one is picked; none for No icon), in the hue while open. */}
+      {/* Its icon (the layout glyph until one is picked; none for No icon), in the hue while open. */}
       {icon.kind !== 'none' && <span className={styles.tabIcon} data-layout-tab-icon=""><AppIcon icon={icon} size={12} /></span>}
       <span className={styles.tabName}>{layout.name}</span>
     </div>

@@ -32,7 +32,7 @@ export function countListTabs(
   return n
 }
 
-/** The list a Number follows (D26 P6, `show: 'list'`), else `undefined`. */
+/** The list a Number follows (`show: 'list'`), else `undefined`. */
 function followedListId(item: NumberItem): number | undefined {
   return item.show === 'list' ? item.list?.listDefinitionId : undefined
 }

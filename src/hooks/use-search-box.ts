@@ -27,7 +27,7 @@ interface SearchBoxOptions {
 }
 
 /**
- * A search box over the screen filter (D16): typed tokens become the tray's
+ * A search box over the screen filter: typed tokens become the tray's
  * chips as each completes — a space after it, ⏎, a pick in the `@ # ! /`
  * popup (`filter-store.applySearchTokens`) — and the words left are the text
  * search, written to the store (`searchText`). Backspace in the empty box
@@ -51,7 +51,7 @@ export function useSearchBox({ inputRef, debounce = true }: SearchBoxOptions) {
   const [shownStoreText, setShownStoreText] = useState(storeText)
   /** `@` / `#` / `!` tokens Esc kept as words, as typed. */
   const [kept, setKept] = useState<readonly string[]>([])
-  /** Picked from the popup: which of two that share a name a name means (cr34 F10). Read as a pick's change is (`commit`), so a ref; `picked` for the render's own read. */
+  /** Picked from the popup: which of two that share a name a name means. Read as a pick's change is (`commit`), so a ref; `picked` for the render's own read. */
   const [picked, setPicked] = useState<PickedIds>(NO_PICKS)
   const pickedRef = useRef<PickedIds>(NO_PICKS)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)

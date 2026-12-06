@@ -86,7 +86,7 @@
   background: var(--color-tint-8);
 }
 
-/* `61 of 109` (D15): red, as a chip is on while it shows. */
+/* `61 of 109`: red, as a chip is on while it shows. */
 .shownPill {
   display: inline-flex;
   align-items: center;
@@ -166,7 +166,7 @@
   min-height: 0;
 }
 
-/* A layout with a hue (D19), as on desktop: every cell header takes 7 % of
+/* A layout with a hue, as on desktop: every cell header takes 7 % of
    it, and a tab's label steps up to the secondary text. */
 .scroll:not([data-layout-hue='none']) {
   --cell-header-tint: color-mix(in srgb, var(--layout-hue) 7%, transparent);
@@ -440,7 +440,7 @@
 
 
 /* A second section's heading in a sheet. */
-/* A glance cell (a glance widget, or any at its small face, D25 R): a slim
+/* A glance cell (a glance widget, or any at its small face): a slim
    header — its tabs keep their touch target (`.touch::after`), so the tab
    sheet's long-press is still there — and a body as short as its face. */
 .cellCompact {
@@ -453,7 +453,7 @@
   width: 36px;
 }
 
-/* A collapsed cell of one widget (D26 AA1): its widget top line, the rest cut off. */
+/* A collapsed cell of one widget: its widget top line, the rest cut off. */
 .cellCollapsed .cellBody {
   height: auto;
   min-height: 0;

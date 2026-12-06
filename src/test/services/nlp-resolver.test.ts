@@ -111,12 +111,6 @@ describe('nlp-resolver', () => {
     expect(result.personIds).toEqual([3])
     expect(result.problems).toEqual([expect.objectContaining({ kind: 'unknown', raw: '/Backend' })])
   })
-
-  it('textWithoutCommands drops the commands but keeps @ and # tokens', () => {
-    const result = resolveInput(parseInput('Call @Mike /urgent about #q4 /due fri /urgnt'), people)
-    expect(result.title).toBe('Call about /urgnt')
-    expect(result.textWithoutCommands).toBe('Call @Mike about #q4 /urgnt')
-  })
 })
 
 describe('nlp-resolver — !status', () => {
@@ -150,14 +144,8 @@ describe('nlp-resolver — !status', () => {
     const result = resolveInput(parseInput('fix it !typo now'), people, statuses)
     expect(result.statusId).toBeUndefined()
     expect(result.title).toBe('fix it !typo now')
-    expect(result.textWithoutCommands).toBe('fix it !typo now')
     expect(result.unmatchedStatuses).toEqual(['typo'])
     expect(result.problems).toEqual([{ kind: 'unmatched', status: 'typo', raw: '!typo', start: 7, end: 12 }])
-  })
-
-  it('textWithoutCommands drops a matched status (the editor field carries it)', () => {
-    const result = resolveInput(parseInput('Call @Mike !doing #q4'), people, statuses)
-    expect(result.textWithoutCommands).toBe('Call @Mike #q4')
   })
 
   it('a repeat stays in the title; the first ! counts even when it matches nothing', () => {

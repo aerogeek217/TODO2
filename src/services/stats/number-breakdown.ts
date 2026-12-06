@@ -22,7 +22,7 @@ export interface BreakdownEntry {
 }
 
 /**
- * A Number's tasks (`ids`, in its order) broken down (D25 R, its large face):
+ * A Number's tasks (`ids`, in its order) broken down (its large face):
  * by their people or their tags, an entry per person / tag holding any, by
  * count descending, ties by name; a task with several counts for each — the
  * tasks with nobody (`Unassigned`) / no tag (`No tag`) last, when there are

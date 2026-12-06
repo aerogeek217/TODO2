@@ -23,7 +23,7 @@
 }
 
 /* With a caret the panel only fades: a slide would move it away from its
- * `position: fixed` caret, which stays at the anchor (cr33 U2). */
+ * `position: fixed` caret, which stays at the anchor. */
 .popover:has(> [data-popover-caret]) {
   animation-name: fadeIn;
 }
@@ -76,7 +76,7 @@
   box-shadow: inset 0 0 0 1px var(--color-border), var(--focus-ring);
 }
 
-/* Its menu open: the open trigger's ring (D21). */
+/* Its menu open: the open trigger's ring. */
 .typeOpen,
 .typeOpen:hover {
   box-shadow: var(--trigger-open-ring);

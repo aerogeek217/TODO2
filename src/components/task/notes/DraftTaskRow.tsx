@@ -209,7 +209,7 @@ export function DraftTaskRow({ row, lookups, onChange, onCheck, onEdit, onRemove
     sortOrder: row.key,
     isCompleted: checked,
   }), [draft, today, defaultFollowup, row.key, checked])
-  // Its priority: the ring on the checkbox, named by the marker gutter (D25 B).
+  // Its priority: the ring on the checkbox, named by the marker gutter.
   const urgentRange = useSettingsStore((s) => s.urgentDueWithinDays)
   const markers = markerSummary(todo, today, urgentRange)
 

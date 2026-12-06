@@ -1,6 +1,6 @@
 /**
  * How the top bar's `@` / `#` picks narrow a split by people or tags (a
- * Breakdown's rows, D26 P8), as they narrow a list grouped by People or Tag
+ * Breakdown's rows), as they narrow a list grouped by People or Tag
  * (`build-list.groupRestrictions`, `list-sections`).
  */
 
@@ -28,8 +28,8 @@ export function restrictedRows(ids: readonly number[], restrictions: RowRestrict
 }
 
 /**
- * The people (tags) a task of row `id` has none of under `restrictions`
- * (cr34 G4): the ones every restriction picks, while `id` isn't one of them
+ * The people (tags) a task of row `id` has none of under `restrictions`:
+ * the ones every restriction picks, while `id` isn't one of them
  * — a task that has one of those counts under them alone (`restrictedRows`),
  * so a row any restriction picks, but not every one, holds only the tasks
  * that have none. Empty: the row holds every task that has `id` (no

@@ -12,7 +12,7 @@ import styles from './PlannerWidget.module.css'
 
 /**
  * The Planner's Unplanned filter **read back in words** under the Unplanned
- * heading (board E): the funnel, then the filter as a list's filter line
+ * heading: the funnel, then the filter as a list's filter line
  * reads it (`wholeExpression` → `ExpressionWords`: `/focus, or #errands`,
  * fading with `+N more`, the exact text in the tooltip) — or `Nothing joins
  * on its own` for an empty one. A click opens the Planner settings

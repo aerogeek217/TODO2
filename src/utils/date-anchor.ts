@@ -83,7 +83,7 @@ export function rollingDayLabel(token: RelativeDateToken): string {
 export type DateAnchorSide = 'from' | 'to'
 
 /**
- * How a range's ends are entered (the date panel's Show row, cr25 P8):
+ * How a range's ends are entered (the date panel's Show row):
  * `calendar` — each end a calendar date (`{ kind: 'fixed' }`); `relative` —
  * each end typed as an interval from today (`offset`: `+2w`, `-1m`, `+3d`)
  * or a rolling day (`relative` token). Not stored: it is read from the ends
@@ -95,7 +95,7 @@ export type DateEntryMode = 'calendar' | 'relative'
 export const RELATIVE_END_HINT = 'Type +2w, -1m, +3d or today, or pick a rolling day'
 
 /**
- * A Relative end as its field shows it (typed intervals, board R1): an offset
+ * A Relative end as its field shows it (typed intervals): an offset
  * signed and compact in the unit it was stored in (`+2w`, `-1m`, `-30d`), a
  * day offset of 0 and the `today` token as `today`, any other rolling day by
  * its words (`end of week`, `yesterday`), a saved mix's calendar date as

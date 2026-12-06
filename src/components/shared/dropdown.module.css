@@ -1,5 +1,5 @@
 /* A glass dropdown: its own blurred fill, the popovers' ring and shadow
- * (`--shadow-dropdown`, D21). */
+ * (`--shadow-dropdown`). */
 .menu {
   position: absolute;
   top: 100%;

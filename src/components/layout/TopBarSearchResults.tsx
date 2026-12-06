@@ -11,7 +11,7 @@ import { oneTaskMenuHandlers } from '../task/one-task-menu'
 import styles from './TopBar.module.css'
 
 /**
- * The top bar's search results (cr31 A7 moved them out of `TopBar`, which
+ * The top bar's search results (apart from `TopBar`, which
  * keeps the box, its state and the lookups): the dropdown's groups by the
  * field each task matched on, its rows (a complete box, the title, a
  * snippet, the pills) and a row's context menu.

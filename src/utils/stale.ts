@@ -5,7 +5,7 @@ import { formatDateWith } from './date'
 /**
  * Stale tasks: open tasks nobody has changed for the Settings threshold
  * ("Stale after N days", Settings › Tasks › Rules). A
- * stale row is drawn faded (D17); its title tooltip says when it was last
+ * stale row is drawn faded; its title tooltip says when it was last
  * edited. Reads `modifiedAt`, which any edit moves — a reorder or a bulk
  * edit too (accepted: no separate stamp).
  */

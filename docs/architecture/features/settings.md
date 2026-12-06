@@ -93,7 +93,7 @@ These drive the backup folder (`services/backup-folder`, [startup and data repla
 
 - `backupFolderAuto`: "Back up automatically". Off, only Back up now writes, and a folder waiting for access shows no warning. Stored `false` only while off; absent = on.
 - `backupInterval`: "Back up every", `<n>h` (1–720) or `<n>d` (1–365) (`utils/backup-folder-settings`); absent = `1d`. The last backup's age, with changes after it, at which the next is due: the folder writes it (Back up automatically), else **Backup due** shows. Its control is a number and hours / days, in the Backup folder section where folders work and in Import / Export where they don't (a phone, Firefox, Safari). Remind me later snoozes Backup due for one interval.
-- `backupFolderRetention`: "Keep the last", how many days of backup files the folder keeps: a whole number 1–365 as text; absent = 14. A lowered count prunes at the next backup.
+- `backupFolderRetention`: "Keep the last", how many days of backup files the folder keeps (and always the newest 5): a whole number 1–365 as text; absent = 14. A lowered count prunes at the next backup.
 
 The section's rows are **Folder** (its ⓘ says what goes there; its status is the folder's last backup, or that none is chosen; browsers show TODO2 a folder's name, not its path), **Back up automatically**, **Back up every** and **Keep the last** — all four whether or not a folder is chosen.
 

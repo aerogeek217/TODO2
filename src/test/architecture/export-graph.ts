@@ -55,6 +55,8 @@ interface ModuleInfo {
   stars: string[]
   /** What this file imports: [module, name] pairs (`*` = every export). */
   uses: Array<[string, string]>
+  /** Its own exports it refers to besides declaring them (`selfReferences`). */
+  selfUsed: Set<string>
 }
 
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -103,7 +105,7 @@ function memberReads(scope: ts.Node, ns: string, skip?: ts.Node): Set<string> | 
 function parse(file: string, files: ReadonlySet<string>): ModuleInfo {
   const text = fs.readFileSync(file, 'utf8')
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-  const info: ModuleInfo = { file, local: new Set(), named: new Map(), stars: [], uses: [] }
+  const info: ModuleInfo = { file, local: new Set(), named: new Map(), stars: [], uses: [], selfUsed: new Set() }
   const take = (spec: string, name: string) => {
     const mod = resolveSpec(file, spec, files)
     if (mod) info.uses.push([mod, name])
@@ -162,7 +164,29 @@ function parse(file: string, files: ReadonlySet<string>): ModuleInfo {
     ts.forEachChild(n, visit)
   }
   visit(sf)
+  info.selfUsed = selfReferences(sf, info.local)
   return info
+}
+
+/**
+ * Which of `names` the file refers to besides declaring them: an identifier
+ * that is no declaration's or member's own name (`x` in `const x`, `a.x`,
+ * `{ x: 1 }`, `export { x }`) — a shorthand `{ x }` is a reference. Read
+ * by name, not by scope: a local that shadows an export counts for it, so
+ * the check errs on "used".
+ */
+function selfReferences(sf: ts.SourceFile, names: ReadonlySet<string>): Set<string> {
+  const used = new Set<string>()
+  const visit = (n: ts.Node): void => {
+    if (ts.isIdentifier(n) && names.has(n.text)) {
+      const parent = n.parent
+      const ownName = (parent as { name?: ts.Node }).name === n || (parent as { propertyName?: ts.Node }).propertyName === n
+      if (!ownName || ts.isShorthandPropertyAssignment(parent)) used.add(n.text)
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return used
 }
 
 function leftmost(q: ts.QualifiedName): ts.Identifier {
@@ -196,6 +220,8 @@ export interface ExportUse {
   app: string[]
   /** Importers among the tests. */
   tests: string[]
+  /** Its own module refers to it besides declaring it. */
+  usedInModule: boolean
 }
 
 /** Every export of every app module, with who imports it. */
@@ -243,6 +269,14 @@ export function exportUses(): ExportUse[] {
     // A named re-export uses its source's export.
     for (const [m, src] of info.named.values()) resolveUse(m, src, info.file)
   }
+  /** A barrel's re-export counts as used where its source module uses it, or another app file imports it there. */
+  const reExportUsed = (info: ModuleInfo, name: string): boolean => {
+    const source = info.named.get(name)
+    if (!source) return false
+    const [mod, src] = source
+    if (src === '*' || mods.get(mod)?.selfUsed.has(src)) return true
+    return [...(importers.get(mod)?.get(src) ?? [])].some((f) => f !== info.file && f !== mod && !isTestFile(f))
+  }
   const out: ExportUse[] = []
   for (const info of mods.values()) {
     if (!isAppFile(info.file)) continue
@@ -253,6 +287,7 @@ export function exportUses(): ExportUse[] {
         name,
         app: by.filter((f) => !isTestFile(f)).map(rel).sort(),
         tests: by.filter(isTestFile).map(rel).sort(),
+        usedInModule: info.selfUsed.has(name) || reExportUsed(info, name),
       })
     }
   }

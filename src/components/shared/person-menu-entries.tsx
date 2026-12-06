@@ -9,8 +9,8 @@ import { AtIcon, HashIcon, PencilIcon, ReviewIcon, TrashIcon } from './icons'
 import type { MenuEntry, MenuItemEntry } from './MenuPopover'
 
 /**
- * The one source of a person's (and a tag's) Review item (D26; widget
- * feedback 2B): the person menu (`EntityMenu` — a row's avatar, a picker's
+ * The one source of a person's (and a tag's) Review item:
+ * the person menu (`EntityMenu` — a row's avatar, a picker's
  * person, a People group header) and the top bar's People filter footer
  * build it here, so it reads alike everywhere: **Review with X**; a tag's
  * **Review #tag tasks**; several people's **Review N people’s tasks** —

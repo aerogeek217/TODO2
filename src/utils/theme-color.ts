@@ -2,7 +2,7 @@ import type { HueName } from '../models/workspace-layout'
 import { presetHueOf } from './layout-hue'
 
 /**
- * A stored colour drawn as text in either theme (J21; no schema step). A
+ * A stored colour drawn as text in either theme (no schema step). A
  * Number's or a count column's colour is one hex, picked in the dark theme
  * (the swatches insert the dark hues, `HUE_PRESET_HEX`), so drawn as it is it
  * fails contrast on the light surfaces. What to draw instead, as CSS:

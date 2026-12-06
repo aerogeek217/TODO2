@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 /**
  * The screen filter's field's placeholder (the top bar's, the phone filter
  * sheet's, the task dialog's filter bar's): `Filter…`, and while `cycling`
- * (the empty field has the focus) the token examples in turn (D16), so the
+ * (the empty field has the focus) the token examples in turn, so the
  * grammar can be found.
  */
 const FILTER_PLACEHOLDERS = ['Filter…', 'Filter… @person', 'Filter… #tag', 'Filter… !status', 'Filter… overdue', 'Filter… due fri'] as const

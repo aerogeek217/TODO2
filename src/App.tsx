@@ -23,7 +23,7 @@ import { useOftenDelayedSync } from './hooks/use-often-delayed'
 import { useStatusStore } from './stores/status-store'
 import { useShortcutLabel } from './hooks/use-shortcut-label'
 import { createValueStore, type ValueStore } from './utils/value-store'
-import { LEGACY_ROUTES, ROUTE_SETTINGS, ROUTE_WORKSPACE } from './routes'
+import { ROUTE_SETTINGS, ROUTE_WORKSPACE } from './routes'
 
 import { createCommands, searchDynamicCommands } from './services/command-registry'
 import { currentTaskDialogEnv, screenTaskCount } from './services/task-dialog'
@@ -200,6 +200,7 @@ export function AppQuickAddBar() {
       quickAddOpen: false,
       quickAddDraft: {
         rawTitle: submitted.rawTitle,
+        personIds: submitted.resolved.personIds,
         ...(existing?.defaults
           ? { defaults: withoutRemoved(existing.defaults, submitted.removedPreset) }
           : {}),
@@ -387,7 +388,7 @@ function AppShell() {
         <h2>Failed to start TODO2</h2>
         <p>The database could not be opened. This can happen in private browsing mode, if storage is full, or if the database is corrupted.</p>
         <code>{initError}</code>
-        <p>Try reloading the page, or clearing site data in your browser settings.</p>
+        <p>Try reloading the page. Clearing site data would delete your tasks and the backups kept in this browser.</p>
       </div>
     )
   }
@@ -406,9 +407,6 @@ function AppShell() {
                 <WorkspacePage />
               </ErrorBoundary>
             } />
-            {LEGACY_ROUTES.map((path) => (
-              <Route key={path} path={path} element={<Navigate to={ROUTE_WORKSPACE} replace />} />
-            ))}
             <Route path={ROUTE_SETTINGS} element={<SettingsRoute />} />
             <Route path="*" element={<Navigate to={ROUTE_WORKSPACE} replace />} />
           </Routes>
@@ -435,7 +433,7 @@ function AppShell() {
       <AppQuickAddBar />
       <RecentTaskPill />
       <UndoSnackbar />
-      {/* Every `data-tooltip` hover text, as the app's tooltip (flair P9). */}
+      {/* Every `data-tooltip` hover text, as the app's tooltip. */}
       <TooltipHost />
       {isMobile && <FilterSheet />}
       {isMobile && <BottomTabBar />}

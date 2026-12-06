@@ -97,7 +97,7 @@ export function withoutRemoved(fd: FilterDefaults, removed: RemovedDefaults | nu
  * post any runtime-filter merge. An expression seeds from its top-level
  * terms that are chips (`topLevelPredicate`): which side of an `or` a new task should meet is ambiguous.
  * Its people and tags are those of every top-level "is" term (`topLevelIdPicks`),
- * so `@a and @b` — one chip and a term beside it — seeds both (cr33 F12).
+ * so `@a and @b` — one chip and a term beside it — seeds both.
  */
 export function predicateToFilterDefaults(predicate: TodoPredicate): FilterDefaults {
   const fd = getFilterDefaults(predicateToCriteria(topLevelPredicate(predicate)))

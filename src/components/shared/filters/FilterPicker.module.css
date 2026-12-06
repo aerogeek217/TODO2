@@ -12,7 +12,7 @@
  * also gets us the Y-axis flip the prior `useRightEdgeFlip` lacked, so
  * panels near the dialog's bottom flip up instead of clipping inside the
  * body's `overflow: auto`. */
-/* The popover surface (D21): never darker than what it opens over; the ring
+/* The popover surface: never darker than what it opens over; the ring
  * is inside `--shadow-dropdown`. */
 .dropdownPanel {
   min-width: 180px;
@@ -33,7 +33,7 @@
 }
 
 /* With a caret the panel only fades: a slide would move it away from its
- * `position: fixed` caret, which stays at the anchor (cr33 U2). */
+ * `position: fixed` caret, which stays at the anchor. */
 .dropdownPanel:has(> [data-popover-caret]) {
   animation-name: fadeIn;
 }

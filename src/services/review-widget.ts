@@ -5,7 +5,7 @@ import { readingOrder } from '../utils/workspace-grid'
 import { showTab } from './workspace-tabs'
 
 /**
- * What the Review buttons elsewhere (widget feedback 2B, `services/review-jump`)
+ * What the Review buttons elsewhere (`services/review-jump`)
  * write into a Review widget (2A): its filter — temporary, kept per tab in
  * memory (`list-widget-store.reviewFilters`), never saved — and which widget
  * of the open layout a jump sets.

@@ -17,7 +17,7 @@ interface StatusState {
 
   load: () => Promise<void>
   ensureLoaded: () => Promise<void>
-  /** `emoji`: an emoji drawn instead of the glyph (J17), with its Show as. */
+  /** `emoji`: an emoji drawn instead of the glyph, with its Show as. */
   add: (name: string, color?: string, icon?: StatusIconKey, emoji?: Pick<Status, 'emoji' | 'emojiShow'>) => Promise<number>
   update: (status: Status) => Promise<void>
   remove: (id: number) => Promise<void>

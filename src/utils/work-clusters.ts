@@ -3,7 +3,7 @@ import { daysUntil } from './effective-date'
 import { neglectJitter } from './neglect-map'
 
 /**
- * Work clusters (task maps B2, 2026-11-18): people and tags as bubbles sized
+ * Work clusters (2026-11-18): people and tags as bubbles sized
  * by their open tasks, a person joined to a tag by the tasks they share.
  * Clusters are found on that graph by weighted label propagation (every
  * step in a fixed order: the same data gives the same clusters), and each

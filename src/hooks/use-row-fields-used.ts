@@ -8,7 +8,7 @@ import { rowFieldsUsed } from '../utils/row-fields-used'
 import { sameRowFields, type RowFieldsUsed } from '../utils/task-row-columns'
 
 /**
- * The row fields a list's tasks use (flair P8), for its `TaskRowGrid`: the
+ * The row fields a list's tasks use, for its `TaskRowGrid`: the
  * same object while the set is unchanged, so the grid's columns don't
  * re-lay out on every store change.
  */

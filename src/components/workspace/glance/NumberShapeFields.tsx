@@ -29,7 +29,7 @@ import { RemoveButton } from '../../shared/RemoveButton'
 import styles from './NumberEditor.module.css'
 
 /**
- * Edit number's shape fields (D26 P6, boards X and Y): the Show picker and
+ * Edit number's shape fields: the Show picker and
  * each shape's own fields — Share of…'s second filter, Oldest's date, a
  * goal, a group's counts, the list followed. The editor shows only the
  * active shape's. Each writes through `patch` (layout config).

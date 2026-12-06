@@ -12,7 +12,7 @@ import type { StatusUpdateEntry, StatusUpdateFields } from './status-updates/Sta
 import type { ChecklistItem } from './subtasks/SubtaskChecklist'
 
 /**
- * The task editor's two sections over a task's own rows (cr31 A7 moved them
+ * The task editor's two sections over a task's own rows (kept
  * out of `TaskEditPopup`): in edit mode (`todoId`) each change is written at
  * once through its store — its own undo step, after the notes typed so far
  * (`flushNotes`) —; in create mode the rows are kept here (a local key each)
@@ -112,7 +112,7 @@ interface EditorSubtasks {
   setDone: (id: number, done: boolean) => void
   remove: (id: number) => void
   move: (id: number, toIndex: number) => void
-  /** Notes → this task's subtasks: stored at once, or pending with the rest. Stable for the notes editor's keymap (cr31 N6). */
+  /** Notes → this task's subtasks: stored at once, or pending with the rest. Stable for the notes editor's keymap. */
   noteTarget: NoteSubtaskTarget
   /** The checklist's commit of a line still being typed (create mode; edit mode: none). */
   commitRef: RefObject<(() => void) | null> | undefined

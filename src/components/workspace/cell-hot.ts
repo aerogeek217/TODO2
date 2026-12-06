@@ -5,7 +5,7 @@ import { trackHot } from '../../utils/hot-attr'
  * what its hover-only controls show by — the controls slot's Open larger and ⋯
  * (`WidgetTopLine`), a strip's × and + (`CellTabStrip`). An attribute the cell keeps from its own `:hover` and
  * `:focus-within`, not those pseudo-classes in the stylesheets:
- * `utils/hot-attr` says why (cr34 H5).
+ * `utils/hot-attr` says why.
  */
 export const CELL_HOT_ATTR = 'data-cell-hot'
 

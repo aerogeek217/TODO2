@@ -3,8 +3,8 @@ import { AppIcon } from '../shared/AppIcon'
 
 /**
  * A widget tab's icon wherever the tab is named — the strip, the `+N` menu,
- * the drag ghost, the widget popup (items 11, 14): its picked icon,
- * else its kind's glyph (J1); nothing (no wrapper either) for No icon.
+ * the drag ghost, the widget popup: its picked icon,
+ * else its kind's glyph; nothing (no wrapper either) for No icon.
  */
 export function TabIcon({ tab, size = 12, className }: { tab: Pick<LayoutTab, 'icon'> | LayoutTab; size?: number; className?: string }) {
   const icon = tabStripIcon(tab)

@@ -105,7 +105,7 @@ export function openBeside(tabId: string, open: () => void): void {
 }
 
 /**
- * Opens a Number's editor (Edit number…, D26 P5; `itemId` the Number's own
+ * Opens a Number's editor (Edit number…; `itemId` the Number's own
  * id): its widget shown as Edit list shows its list's (`showTab`), then the
  * popover beside the Number.
  */
@@ -158,7 +158,7 @@ export function useListOwnerLayoutId(): number | undefined {
  * Adds a widget tab of `kind` at `target` (a list tab with its list).
  * Returns the new tab's id. No editor opens: every kind draws something by
  * default — a new Number's empty filter counts every open task, a chart
- * (D26 P8; `seed` its preset's config) splits them —, and its editor is in
+ * (`seed` its preset's config) splits them —, and its editor is in
  * its ⋯ menu.
  */
 export function useAddWidget() {
@@ -180,7 +180,7 @@ export function addKindAt(kind: WidgetKind, target: LayoutDropTarget, add: typeo
 }
 
 /**
- * A new widget of `kind` at `target` from the layout edit mode (E3: the
+ * A new widget of `kind` at `target` from the layout edit mode (the
  * tray's chips, dragged or clicked; a slot's kinds): a List with a new
  * blank list of the open layout, a Breakdown a Custom one. No editor opens.
  */
@@ -210,7 +210,7 @@ function paletteTargetCell(layout: LayoutBody, focused: Element | null): string 
 }
 
 /**
- * Add widget as tab › `kind` (layout edit mode E4: the ⋯, an empty cell's
+ * Add widget as tab › `kind` (the ⋯, an empty cell's
  * picker, the palette's Add Widget ›): a new widget of `kind` as a tab of
  * cell `cellId`, made its active one — a List with a new blank list of the
  * open layout (`createListAndTab`), a Breakdown from `preset` (default
@@ -229,7 +229,7 @@ export function addTabToCell(cellId: string, kind: WidgetKind, preset?: Breakdow
 }
 
 /**
- * The palette's Add Widget › `kind` (J18; layout edit mode E4): the widget
+ * The palette's Add Widget › `kind`: the widget
  * added as a tab of the cell last used (`paletteTargetCell`), with no Where
  * step (`addTabToCell`; a Breakdown a Custom one); in an empty layout it is
  * added as its tiles add it.

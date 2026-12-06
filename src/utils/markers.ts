@@ -68,7 +68,7 @@ export function markerSummary(
 }
 
 /**
- * How a task's checkbox draws its priority (D25 B), the same at every zoom:
+ * How a task's checkbox draws its priority, the same at every zoom:
  * Urgent and Important are outlines — one ring, or a split ring for both
  * (top-right urgent, bottom-left important), urgent only by its due date
  * dashed —, and Focus is never an outline but a glow around the box, with
