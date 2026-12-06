@@ -67,6 +67,12 @@ describe('Numbers share one history replay', () => {
     expect(vi.mocked(countReplayed)).toHaveBeenCalledTimes(4)
   })
 
+  it('a count Number and a Share Number replay the tasks once between them, on one list of days', () => {
+    show([numberTab('a', 'open'), numberTab('s', 'overdue', { show: 'share' })])
+    expect(lines()).toHaveLength(2)
+    expect(vi.mocked(replayTasks)).toHaveBeenCalledTimes(1)
+  })
+
   it('the same Numbers read again from the database (equal filters, new objects) compute nothing', () => {
     const first = show(TABS)
     const before = lines()

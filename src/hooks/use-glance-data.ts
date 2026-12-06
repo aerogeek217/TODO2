@@ -316,7 +316,8 @@ export interface NumberHistory {
   exactness: HistoryExactness
 }
 
-const historyDaysMemo = sharedMemo(function historyDays(todayMs: number) {
+/** The history's days: one list for every Number's line, so all of them hit the one `historyReplayMemo`. */
+export const historyDaysMemo = sharedMemo(function historyDays(todayMs: number) {
   return numberHistoryDays(new Date(todayMs))
 })
 
