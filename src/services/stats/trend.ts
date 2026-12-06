@@ -1,7 +1,7 @@
 import type { PersistedTodoItem, TodoEvent } from '../../models'
 import type { TrendRange } from '../../models/glance-widgets'
 import type { StatsContext } from './stats-context'
-import { eventsByTask, taskAsOf, taskFieldReplay, taskReplay, type DatedEvent, type TaskFields } from './task-history'
+import { completionsNotReopened, eventsByTask, taskAsOf, taskFieldReplay, taskReplay, type TaskFields } from './task-history'
 import { addDays } from '../../utils/calendar-grid'
 import { daysUntil } from '../../utils/effective-date'
 import type { FilterCriteria } from '../../utils/filter-criteria'
@@ -136,17 +136,10 @@ export function computeTrend(
     }
 
     // Created, and completions not undone by a later reopen.
-    const pending: DatedEvent[] = []
     for (const e of states) {
-      if (e.type === 'created') {
-        if (e.day >= 0 && e.day < dayCount && member(e.day)) daily[e.day]?.createdIds.push(task.id)
-      } else if (e.type === 'completed') {
-        pending.push(e)
-      } else {
-        pending.pop()
-      }
+      if (e.type === 'created' && e.day >= 0 && e.day < dayCount && member(e.day)) daily[e.day]?.createdIds.push(task.id)
     }
-    for (const e of pending) {
+    for (const e of completionsNotReopened(states)) {
       if (e.day >= 0 && e.day < dayCount && member(e.day)) daily[e.day]?.completedIds.push(task.id)
     }
 

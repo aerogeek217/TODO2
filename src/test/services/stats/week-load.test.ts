@@ -331,6 +331,15 @@ describe('the usual week', () => {
     expect(usual.perWeek).toBe(0)
     expect(usual.weekdayShares[0]).toBe(1)
   })
+
+  it('a completion later reopened does not count, as in Created vs completed', () => {
+    const reopened = task({ id: 1 })
+    const kept = task({ id: 2, isCompleted: true, completedAt: nov(18, 10) })
+    const events = [ev(1, 'completed', nov(16, 10)), ev(1, 'reopened', nov(16, 11)), ev(2, 'completed', nov(18, 10))]
+    const { usual } = run([reopened, kept], { events })
+    expect(usual.weekdayShares[0]).toBe(0)
+    expect(usual.weekdayShares[2]).toBe(1)
+  })
 })
 
 describe('before the logs reach back', () => {

@@ -108,6 +108,20 @@ export function eventsByTask(
   return out
 }
 
+/**
+ * A task's `completed` events among `events` (oldest first) that no later
+ * `reopened` takes back: each reopen undoes the latest completion still
+ * standing. Created vs completed and the week load's usual week count these.
+ */
+export function completionsNotReopened(events: readonly DatedEvent[]): DatedEvent[] {
+  const kept: DatedEvent[] = []
+  for (const e of events) {
+    if (e.type === 'completed') kept.push(e)
+    else if (e.type === 'reopened') kept.pop()
+  }
+  return kept
+}
+
 /** A task at a day's end. */
 interface TaskAtDayEnd {
   state: TaskState

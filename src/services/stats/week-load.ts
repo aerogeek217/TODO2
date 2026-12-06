@@ -4,7 +4,7 @@ import { startOfDay } from '../../utils/date'
 import { daysUntil, type WeekStart } from '../../utils/effective-date'
 import { computeNextDueDate } from '../../utils/recurrence'
 import { WEEK_LOAD_PAST_WEEKS } from '../../utils/trend-window'
-import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type TaskFields } from './task-history'
+import { completionsNotReopened, eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type TaskFields } from './task-history'
 
 /**
  * The week load: how the dates that put tasks on each day — due, follow-up,
@@ -41,7 +41,7 @@ import { eventsByTask, taskFieldReplayAt, type DatedEvent, type TaskEvents, type
  *
  * **The usual week.** The median number of completions per week over the
  * `WEEK_LOAD_PAST_WEEKS` full weeks before this one, and each weekday's
- * share of those weeks' completions.
+ * share of those weeks' completions; a completion later reopened is none.
  */
 
 /** The kinds of date, in the order a day's boxes stack. */
@@ -196,6 +196,8 @@ interface TaskTimeline {
   times: readonly number[]
   /** Completions, a repeating task's advances included. */
   completions: readonly number[]
+  /** The same without a completion a later reopen took back (`completionsNotReopened`): what the usual week counts. */
+  lastingCompletions: readonly number[]
   /**
    * The follow-ups (`followedUpsOf`): when each was recorded (`time`), and
    * when it says it happened (`on`: the earlier of that and the date it set,
@@ -250,10 +252,14 @@ function timelineOf(
   origin: Date,
 ): TaskTimeline {
   const completions: number[] = []
+  const lastingCompletions: number[] = []
+  const lasting = new Set(completionsNotReopened(events))
   const plans: { time: number; day: number | null }[] = []
   for (const e of events) {
-    if (e.type === 'completed' || isRepeatAdvance(task, e)) completions.push(e.time)
-    else if (e.type === 'planned') plans.push({ time: e.time, day: daysUntil(dateOf(e.toValue), origin) })
+    if (e.type === 'completed' || isRepeatAdvance(task, e)) {
+      completions.push(e.time)
+      if (e.type !== 'completed' || lasting.has(e)) lastingCompletions.push(e.time)
+    } else if (e.type === 'planned') plans.push({ time: e.time, day: daysUntil(dateOf(e.toValue), origin) })
   }
   const { followedUps, undone } = followedUpsOf(events)
   // A follow-up taken back, and its taking back, are no moments of change (when nothing else was written then).
@@ -265,6 +271,7 @@ function timelineOf(
     const at = new Date(task.completedAt ?? task.modifiedAt).getTime()
     if (!Number.isNaN(at)) {
       completions.push(at)
+      lastingCompletions.push(at)
       times.add(at)
     }
   }
@@ -272,6 +279,7 @@ function timelineOf(
     fieldsAt,
     times: [...times].sort((a, b) => a - b),
     completions,
+    lastingCompletions,
     followedUps,
     plans,
     statusDays: (statusUpdates ?? []).flatMap((u) => {
@@ -448,7 +456,7 @@ export function computeWeekLoad(input: WeekLoadInput): WeekLoad {
   for (const task of tasks) {
     // Days gone by and today: replayed.
     const { landings, timeline } = taskLandings(task, byTask.get(task.id), input.statusUpdates.get(task.id), frame)
-    for (const c of timeline.completions) {
+    for (const c of timeline.lastingCompletions) {
       const day = daysUntil(new Date(c), origin)
       if (day != null) completionDays.push(day)
     }
