@@ -239,7 +239,6 @@ In the code:
 - `layoutRepository.getAll` and `get` return `ReadLayout`s, `{ layout, fixes }`. Each row goes through the `layouts` picker (`rowFixes` / `sanitizeRow`, that is `pickLayoutBody`).
 - A part this build can't use (an unknown widget kind, a bad id, size or setting) is dropped or reset in memory and named in `fixes`. The stored row is untouched.
 - A layout may come out with no cells. It is never dropped.
-- A calendar stored without `plan` in its date types reads `plan: true` (`withCalendarPlans`). That is not a fix.
 - A repaired layout (`ReadLayout.fixes` not empty) opens without the bad parts, and its id goes into `workspace-store.repairedIds`. The snackbar says `Repaired layout "<name>" — <fixes>. Your next change to it keeps the repair.`, and the repair is logged too.
 
 Nothing writes the repair back on open:
@@ -255,7 +254,7 @@ The Calendar widget (`components/workspace/calendar/`) shows the screen filter's
 
 ### Date types
 
-Its toolbar's toggles are its `config.dateTypes`: **Due**, **Follow-up** and **Plans** (`CALENDAR_DATE_TYPES`), layout config. Due and Follow-up draw their `DateBar`; Plans draws the hollow bar, a 3×13px bar outlined in the secondary text color — the Planner's plan mark. All may be off: the note `No date types shown`, and the days take no drop. A calendar stored without `plan` reads `plan: true` ([Reading a stored layout](#reading-a-stored-layout)).
+Its toolbar's toggles are its `config.dateTypes`: **Due**, **Follow-up** and **Plans** (`CALENDAR_DATE_TYPES`), layout config. Due and Follow-up draw their `DateBar`; Plans draws the hollow bar, a 3×13px bar outlined in the secondary text color — the Planner's plan mark. All may be off: the note `No date types shown`, and the days take no drop.
 
 ### Entries
 

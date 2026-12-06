@@ -3,6 +3,7 @@ import { upgradeV88 } from './upgrades/v88'
 import { upgradeV89 } from './upgrades/v89'
 import { upgradeV90 } from './upgrades/v90'
 import { upgradeV91 } from './upgrades/v91'
+import { upgradeV92 } from './upgrades/v92'
 
 /**
  * Permanent schema-upgrade pipeline.
@@ -87,6 +88,8 @@ export const SCHEMA_UPGRADES: ReadonlyMap<number, SchemaUpgrade> = new Map<numbe
   [90, upgradeV90],
   // No two layouts share a tab id: a layout duplicated by an older build gets new ids for the ones an earlier layout holds.
   [91, upgradeV91],
+  // Every calendar stores whether it shows plans: one saved before calendars showed them gets `plan: true`.
+  [92, upgradeV92],
 ])
 
 /**

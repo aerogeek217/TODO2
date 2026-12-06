@@ -140,33 +140,9 @@ function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
 }
 
-/** A calendar's stored date types: due and follow-up booleans; `plan` a boolean, or absent (stored before calendars showed plans). */
-function isCalendarDateTypes(v: unknown): v is { due: boolean; followup: boolean; plan?: boolean } {
-  return isRecord(v) && typeof v.due === 'boolean' && typeof v.followup === 'boolean' && (v.plan === undefined || typeof v.plan === 'boolean')
-}
-
-/** Stored date types as read: a calendar stored without `plan` shows plans. */
-function readCalendarDateTypes(v: { due: boolean; followup: boolean; plan?: boolean }): CalendarDateTypes {
-  return { due: v.due, followup: v.followup, plan: v.plan !== false }
-}
-
-/** A calendar tab stored without `plan` in its date types. */
-function lacksPlan(tab: LayoutTab): boolean {
-  return tab.kind === 'calendar' && typeof (tab.config.dateTypes as Partial<CalendarDateTypes>).plan !== 'boolean'
-}
-
-/**
- * `body` with every calendar stored without `plan` reading `plan: true` —
- * what the database read does to a row `checkLayoutBody` passes (the
- * repair, `pickLayoutBody`, reads it so too). The same object when no
- * calendar lacks it.
- */
-export function withCalendarPlans<B extends { cells: LayoutCell[] }>(body: B): B {
-  if (!body.cells.some((cell) => cell.tabs.some(lacksPlan))) return body
-  const read = (tab: LayoutTab): LayoutTab => (tab.kind === 'calendar' && lacksPlan(tab)
-    ? { ...tab, config: { ...tab.config, dateTypes: readCalendarDateTypes(tab.config.dateTypes) } }
-    : tab)
-  return { ...body, cells: body.cells.map((cell) => (cell.tabs.some(lacksPlan) ? { ...cell, tabs: cell.tabs.map(read) } : cell)) }
+/** A calendar's stored date types: due, follow-up and plan, each a boolean. */
+function isCalendarDateTypes(v: unknown): v is CalendarDateTypes {
+  return isRecord(v) && typeof v.due === 'boolean' && typeof v.followup === 'boolean' && typeof v.plan === 'boolean'
 }
 
 /** A Neglect map's `colourBy` as stored: a known kind; tags with a list of ids. */
@@ -762,7 +738,7 @@ export function pickLayoutBody(body: RawLayoutBody): PickedLayoutBody {
         const types = config.dateTypes
         const typesOk = isCalendarDateTypes(types)
         if (!typesOk) fix('settings')
-        const dateTypes = typesOk ? readCalendarDateTypes(types) : { ...DEFAULT_CALENDAR_DATE_TYPES }
+        const dateTypes = typesOk ? { due: types.due, followup: types.followup, plan: types.plan } : { ...DEFAULT_CALENDAR_DATE_TYPES }
         const calendar: CalendarTab = { id, kind: 'calendar', config: { dateTypes } }
         if (view) {
           const viewState: CalendarTabViewState = {}

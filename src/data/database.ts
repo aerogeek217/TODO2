@@ -22,7 +22,7 @@ export interface SettingRow {
  * `db.verno === CURRENT_DB_VERSION` after open, so a `this.version(N+1)`
  * without raising this constant fails the suite.
  */
-export const CURRENT_DB_VERSION = 91
+export const CURRENT_DB_VERSION = 92
 
 /**
  * Lowest database version this build reads. A browser database whose
@@ -266,6 +266,9 @@ export class Todo2Database extends Dexie {
 
     // v91: no two layouts share a tab id — a layout duplicated by an older build gets new ones (no store changes).
     this.version(91).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 91))
+
+    // v92: every calendar stores whether it shows plans — one saved before calendars showed them gets plan: true (no store changes).
+    this.version(92).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 92))
 
     // The next schema step N goes here, after the last:
     //

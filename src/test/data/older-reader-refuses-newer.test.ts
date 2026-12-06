@@ -60,6 +60,19 @@ const CASES = [
       settings: [],
     },
   },
+  {
+    readerVersion: 91,
+    newerVersion: 92,
+    what: 'v91 reading v92 (every calendar stores its plans)',
+    filePayload: {
+      layouts: [{
+        id: 1, name: 'Week', sortOrder: 0, createdAt: '2026-12-06T09:00:00.000Z', modifiedAt: '2026-12-06T09:00:00.000Z',
+        grid: { columns: [{ id: 'c1', weight: 1000 }], rows: [{ id: 'r1', weight: 1000 }] },
+        cells: [{ id: 'k', area: { col: 0, row: 0, colSpan: 1, rowSpan: 1 }, tabs: [{ id: 'cal', kind: 'calendar', config: { dateTypes: { due: true, followup: true, plan: false } } }] }],
+      }],
+      settings: [],
+    },
+  },
 ] as const
 
 async function loadAtVersion(readerVersion: number) {
