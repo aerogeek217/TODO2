@@ -1,5 +1,6 @@
 import type { DateAnchor, DateMatch } from '../models/filter-predicate'
 import type { DateField } from '../models/app-view'
+import { formatDateShort } from './date'
 import { rollingDayLabel } from './date-anchor'
 import { unitWord } from './interval'
 
@@ -25,14 +26,14 @@ function unitLabel(n: number, unit: 'w' | 'm' | 'y'): string {
 }
 
 /**
- * One endpoint in words: `Oct 15`, `today`, `end of week`, `in 3 days`, `2
+ * One endpoint in words: `Oct 15` (`Oct 15, 2027` in another year), `today`, `end of week`, `in 3 days`, `2
  * days ago`, `in 2 weeks`, `1 month ago` — one day either way as its name
  * (`yesterday`, `tomorrow`), as the tokens read.
  */
 export function describeAnchor(anchor: DateAnchor): string {
   switch (anchor.kind) {
     case 'fixed':
-      return new Date(anchor.iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      return formatDateShort(new Date(anchor.iso))
     case 'relative':
       return rollingDayLabel(anchor.token)
     case 'offset':
