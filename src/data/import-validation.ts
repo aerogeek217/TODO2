@@ -47,6 +47,7 @@ import { DATA_TABLE_NAMES, type DataTableArrays, type DataTableName, type DataTa
 import { isValidCssColor } from '../utils/css'
 import { parseColorSettingKey } from '../models/theme-colors'
 import { isRecord } from '../utils/is-record'
+import { plural } from '../utils/text'
 
 // --- Field helpers ---
 
@@ -877,8 +878,6 @@ interface RowFixer {
   /** How the warning names a row; default its title or name. Empty = the fixes alone. */
   label?: (row: Raw) => string
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
  * Per-table import rules, for every table of the registry (`tables.ts`).

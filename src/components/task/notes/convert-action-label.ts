@@ -1,7 +1,4 @@
-/** `2 tasks` / `1 task`. */
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`
-}
+import { plural } from '../../../utils/text'
 
 /**
  * What confirming the preview does, in the words of its button: `Create 2 tasks`,

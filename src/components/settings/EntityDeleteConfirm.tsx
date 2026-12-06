@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { usePersonStore } from '../../stores/person-store'
 import { useTagStore } from '../../stores/tag-store'
 import { ConfirmDialog } from '../shared/Dialog'
-import { plural } from './sections/plural'
+import { plural } from '../../utils/text'
 
 /**
  * "Delete person": names the person and how many tasks they're assigned to

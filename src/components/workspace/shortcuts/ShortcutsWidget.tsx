@@ -14,6 +14,7 @@ import { useCellRoomStore } from '../../../stores/cell-room-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { WALL_TONE_NAMES, WALL_TONES, wallCountsText } from '../../../utils/list-wall'
 import { boardLines, boardMinHeight, boardTileFit, boardTileRoom, shortcutLists, shortcutsSource, type BoardHead } from '../../../utils/shortcuts'
+import { plural } from '../../../utils/text'
 import { shortcutsFaceFor, shortcutsShape, type ShortcutsShape } from '../../../utils/widget-face'
 import { AppIcon } from '../../shared/AppIcon'
 import { BadgeCapsule } from '../../shared/BadgeCapsule'
@@ -34,8 +35,6 @@ const BOARD_NAME = 'List board'
 
 const dragIdOf = (key: string) => `shortcut-${key}`
 const keyOf = (dragId: string | number) => String(dragId).slice('shortcut-'.length)
-
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /** What the squares mean: under each tile's tooltip. */
 const BOARD_LEGEND: readonly TooltipLegendItem[] = WALL_TONES.map((t) => ({

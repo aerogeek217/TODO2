@@ -10,7 +10,7 @@ import { useTodoStore } from '../../../stores/todo-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { getFilterDefaults } from '../../../utils/filter-defaults'
 import { startOfToday } from '../../../utils/date'
-import { shortTitle } from '../../../utils/text'
+import { plural, shortTitle } from '../../../utils/text'
 import {
   applyTextChanges,
   convertCandidates,
@@ -29,7 +29,7 @@ import { noteSubtaskDrafts, type NoteSubtaskTarget } from '../../../services/not
 import { QuickAddBar, type QuickAddDraft } from '../QuickAddBar'
 import { ConfirmDialog } from '../../shared/Dialog'
 import type { TaskEditPopupProps } from '../TaskEditPopup'
-import { convertActionLabel, plural } from './convert-action-label'
+import { convertActionLabel } from './convert-action-label'
 import { NotesConvertPreview, type PreviewRow } from './NotesConvertPreview'
 
 /**

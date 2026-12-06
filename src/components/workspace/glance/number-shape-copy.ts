@@ -9,7 +9,8 @@ import { signed } from './glance-copy'
  * task's age, a goal's standing. Pure, so the copy is testable on its own.
  */
 
-const plural = (n: number, one: string, many = `${one}s`) => (Math.abs(n) === 1 ? one : many)
+/** The word alone, by `n`'s size: the number is drawn on its own, signed. */
+const unitWord = (n: number, one: string, many = `${one}s`) => (Math.abs(n) === 1 ? one : many)
 
 /** `20 of 109`. */
 export function shareOfLabel(part: number, whole: number): string {
@@ -24,7 +25,7 @@ export function percentLabel(percent: number | null): string {
 /** A share's change in points: `+4 pts vs yesterday`, `No change vs last Wed`. */
 export function shareDeltaLabel(delta: number, against: Exclude<NumberCompare, 'none'>, today?: Date): string {
   const then = against === 'lastWeek' && today ? `last ${formatDateWith(today, { weekday: 'short' })}` : 'yesterday'
-  return delta === 0 ? `No change vs ${then}` : `${signed(delta)} ${plural(delta, 'pt')} vs ${then}`
+  return delta === 0 ? `No change vs ${then}` : `${signed(delta)} ${unitWord(delta, 'pt')} vs ${then}`
 }
 
 /**
@@ -34,7 +35,7 @@ export function shareDeltaLabel(delta: number, against: Exclude<NumberCompare, '
  */
 export function oldestAge(days: number, by: NumberOldestBy): { figure: string; caption: string } {
   const n = Math.abs(days)
-  const d = plural(n, 'day')
+  const d = unitWord(n, 'day')
   switch (by) {
     case 'lastFollowup': return { figure: String(days), caption: `${d} since last follow-up` }
     case 'created': return { figure: String(days), caption: `${d} old` }
@@ -53,9 +54,9 @@ export function oldestAge(days: number, by: NumberOldestBy): { figure: string; c
  */
 export function oldestFoot(count: number, median: number | null, by?: NumberOldestBy): string {
   if (median == null) return String(count)
-  if (by !== 'deadline') return `${count} · median ${median} ${plural(median, 'day')}`
+  if (by !== 'deadline') return `${count} · median ${median} ${unitWord(median, 'day')}`
   const n = Math.abs(median)
-  const words = median === 0 ? 'due today' : median > 0 ? `${n} ${plural(n, 'day')} overdue` : `due in ${n} ${plural(n, 'day')}`
+  const words = median === 0 ? 'due today' : median > 0 ? `${n} ${unitWord(n, 'day')} overdue` : `due in ${n} ${unitWord(n, 'day')}`
   return `${count} · median ${words}`
 }
 

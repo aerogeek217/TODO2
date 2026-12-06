@@ -4,6 +4,7 @@ import type { EditorView } from '@codemirror/view'
 import { listKindChange, listKindOf, type ListKind } from '../../../services/note-lines'
 import { indentSelection } from './notes-indent'
 import { useTooltip } from '../../shared/use-tooltip'
+import { plural } from '../../../utils/text'
 import styles from './NotesToolbar.module.css'
 
 /** The toolbar's Convert button: the bullet lines in scope and what to do with them. */
@@ -27,10 +28,6 @@ interface NotesToolbarProps {
   copying?: boolean
   /** The Convert button. Hidden when omitted. */
   convert?: NotesConvertControl
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`
 }
 
 /** The button's tooltip (label + muted second line) and accessible name. */

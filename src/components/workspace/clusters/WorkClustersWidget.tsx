@@ -9,6 +9,7 @@ import { usePersonStore } from '../../../stores/person-store'
 import { useTagStore } from '../../../stores/tag-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { sharedMemo } from '../../../utils/shared-memo'
+import { plural } from '../../../utils/text'
 import { themeColor } from '../../../utils/theme-color'
 import { taskMapFaceFor, type WidgetFace } from '../../../utils/widget-face'
 import { buildClusterGraph, layoutClusters, type ClusterGraph, type ClusterNode } from '../../../utils/work-clusters'
@@ -48,8 +49,6 @@ function useClusterGraph(): ClusterGraph {
   const tags = useTagStore((s) => s.assignedTagsMap)
   return graphMemo(base.shown, people, tags, base.ctx.today)
 }
-
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /** A cluster's name as shown: its tag's, without the `Project:` naming convention's prefix. */
 function clusterName(name: string): string {
