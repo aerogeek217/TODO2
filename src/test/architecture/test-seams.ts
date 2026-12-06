@@ -8,6 +8,9 @@
  * longer is one (the app imports it now, no test does, or it is gone), so
  * the list stays exact: add a seam deliberately, drop it when it goes.
  *
+ * A seam is used by the app in its own module; one nothing in the app uses
+ * at all goes in `TEST_ONLY` instead, with why.
+ *
  * By file under `src/`, names sorted.
  */
 export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
@@ -42,7 +45,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'components/workspace/workspace-drag.ts': ['DROP_FAILED_NOTICE'],
   'data/audit.ts': ['MAX_SAMPLES_PER_ISSUE'],
   'data/backup-scheduler.ts': ['AUTO_BACKUP_FAILED_WARNING', 'BACKUP_BYTES_KEPT', 'BACKUPS_KEPT'],
-  'data/database.ts': ['DatabaseTooNewError', 'DatabaseTooOldError', 'FLOOR_STORES', 'parseDexieStoreSpec', 'StoreSchemaSpec'],
+  'data/database.ts': ['DatabaseTooNewError', 'DatabaseTooOldError', 'FLOOR_STORES', 'StoreSchemaSpec'],
   'data/import-pipeline.ts': ['prepareImport'],
   'data/import-validation.ts': ['IMPORT_TABLES'],
   'data/layout-repository.ts': ['storedListRefs'],
@@ -96,7 +99,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
     'AGE_BUCKET_LABELS', 'ageDays', 'BreakdownEntity', 'BreakdownOptions', 'breakdownRow', 'DUE_PAST_LABEL', 'isLiveSort', 'OldestTask',
     'PRIORITY_GROUP_LABELS',
   ],
-  'services/stats/filter-history.ts': ['filterHistory', 'filterHistoryFields', 'FilterHistoryOptions', 'HistoryExactFrom', 'ReplayedTask'],
+  'services/stats/filter-history.ts': ['filterHistoryFields', 'FilterHistoryOptions', 'HistoryExactFrom', 'ReplayedTask'],
   'services/stats/number-count.ts': ['numberOrderField'],
   'services/stats/often-delayed.ts': ['taskDelays'],
   'services/stats/number-shapes.ts': ['oldestDate', 'percentOf', 'weekDaysGone'],
@@ -115,7 +118,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'stores/ui-store.ts': [
     'ConfirmPrompt', 'readLastSettingsSection', 'resolveSettingsTarget', 'SETTINGS_PART_SECTION', 'SETTINGS_SECTION_KEY',
   ],
-  'stores/workspace-store.ts': ['isLayoutEditStep', 'settleLayoutWrites'],
+  'stores/workspace-store.ts': ['settleLayoutWrites'],
   'utils/bucket-by-date.ts': ['dateBucketBoundaries'],
   'utils/calendar-heat.ts': ['HeatEntry', 'heatStep'],
   'utils/date-anchor.ts': ['convertAnchor'],
@@ -126,14 +129,13 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/dom-contract.ts': ['WIDGET_POPUP_ATTR'],
   'utils/filter-chips.ts': ['orValue'],
   'utils/filter-expression/index.ts': ['clausesToExpression'],
-  'utils/filter-match.ts': ['matchesComposedFilter', 'matchesDateMatch'],
+  'utils/filter-match.ts': ['matchesDateMatch'],
   'utils/filter-negation.ts': ['toggleExcluded'],
   'utils/filter-row-order.ts': ['rowId', 'RowRef'],
   'utils/filter.ts': ['TodoNameSources'],
   'utils/followup.ts': ['lastFollowupLine'],
   'utils/list-copy.ts': ['copiedListParts'],
   'utils/list-order.ts': ['placeInOrder', 'rankBetween'],
-  'utils/module-reset.ts': ['hasModuleWorkToSettle', 'resetModuleState', 'settleModuleWork'],
   'utils/neglect-labels.ts': [
     'NEGLECT_LABEL_GAP_PX', 'NEGLECT_LABEL_HEIGHT_PX', 'NEGLECT_LABEL_MAX_PX', 'NEGLECT_LABEL_MIN_PX', 'NEGLECT_LABEL_WORK_MAX',
   ],
@@ -155,9 +157,9 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/tags.ts': ['TAG_MAX_LEN'],
   'utils/tally.ts': ['TALLY_GROUP_PITCH_PX', 'TALLY_GROUP_WIDTH_PX'],
   'utils/task-dnd/collision.ts': ['clippedAt'],
-  'utils/task-dnd/index.ts': ['resolveCalendarDropType', 'TaskDropKind'],
+  'utils/task-dnd/index.ts': ['resolveCalendarDropType'],
   'utils/task-grouping.ts': ['getGroupKey', 'getGroupLabel'],
-  'utils/task-row-columns.ts': ['DATES_TIERS', 'DEFAULT_DETAILS_WIDTH', 'defaultDetailsWidth', 'REPEAT_DATE_PART'],
+  'utils/task-row-columns.ts': ['DATES_TIERS', 'DEFAULT_DETAILS_WIDTH', 'defaultDetailsWidth'],
   'utils/theme-color.ts': ['UPGRADE_COLOR_TOKENS'],
   'utils/urgency.ts': ['dueDatePhrase'],
   'utils/widget-face.ts': [
@@ -166,10 +168,35 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   ],
   'utils/word-diff.ts': ['WORD_DIFF_MAX_CELLS'],
   'utils/workspace-drop.ts': ['cellRectIn', 'dropLabel', 'fitRowHeights'],
-  'utils/workspace-grid.ts': ['cellAtTrack', 'isNormalized', 'lineCrossings', 'mergeTracks'],
+  'utils/workspace-grid.ts': ['cellAtTrack', 'mergeTracks'],
   'utils/workspace-layout-ops.ts': ['EDGE_SNAP_PX', 'edgeSnap', 'extractTab', 'insertTrack'],
   'utils/workspace-layout-queries.ts': ['layoutStructureKey', 'TabLocation'],
   'utils/workspace-layout-sizes.ts': ['GRID_AXES'],
   'utils/workspace-rows.ts': ['GLANCE_CELL_MIN_WIDTH_PX', 'GLANCE_ROW_MIN_PX', 'isFitHeightKind', 'isGlanceKind'],
   'utils/workspace-table.ts': ['solveTracks', 'TABLE_HEADER_PX', 'trackMinimums'],
+}
+
+/**
+ * The exports nothing in the app uses — not even their own module — kept
+ * for the tests alone, each with why. `export-use.test.ts` fails on any
+ * other such export, so the seams above cannot shelter dead code.
+ *
+ * By file under `src/`, names sorted.
+ */
+export const TEST_ONLY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'data/database.ts': { parseDexieStoreSpec: 'test oracle: reads a store spec for the schema-parity test' },
+  'services/stats/filter-history.ts': { filterHistory: 'test helper: replayTasks and countReplayed in one call, what the history tests drive' },
+  'stores/workspace-store.ts': { isLayoutEditStep: 'test hook: reads the store’s private edit runs (`helpers/layout-steps`)' },
+  'utils/filter-match.ts': { matchesComposedFilter: 'test oracle: the screen filter composed over criteria, checked against the evaluator' },
+  'utils/module-reset.ts': {
+    hasModuleWorkToSettle: 'test hook: whether a test left writes to settle (`setup.ts`)',
+    resetModuleState: 'test hook: the reset before each test (`setup.ts`)',
+    settleModuleWork: 'test hook: the settle after each test (`setup.ts`)',
+  },
+  'utils/task-dnd/index.ts': { TaskDropKind: 'the type the drop tests give their drop data' },
+  'utils/task-row-columns.ts': { REPEAT_DATE_PART: 'pins a repeating due part’s natural width; nothing in the app reads it' },
+  'utils/workspace-grid.ts': {
+    isNormalized: 'test oracle: the layout-op tests check each result is normalized',
+    lineCrossings: 'test oracle: the layout-op fuzz test’s crossing handles',
+  },
 }
