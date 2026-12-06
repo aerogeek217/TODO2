@@ -29,8 +29,8 @@ import { getByTooltip, makeTodo } from '../../helpers'
  * ⋯ menu where there is no top line. Weeks start on Monday; now is
  * Wednesday Nov 25, 2026, 14:00 — this week Nov 23 – 29.
  *
- * The data: 4 completions (no dates) every one of the 8 weeks before this
- * one — the usual week is 4. Last week: one due date done, one moved on its
+ * The data: 4 due dates kept in each of the 7 weeks before last week, and
+ * one last week — the usual week (the median) is 4. Last week: one due date done, one moved on its
  * day to Dec 1. This week: Monday's due date late, Tuesday's done, Friday's
  * due date, Thursday's follow-up and Saturday's plan ahead. Next week: the
  * moved due date and a plan.
@@ -51,12 +51,13 @@ const task = (o: Partial<PersistedTodoItem> & { id: number }) => makeTodo({ crea
 function data(): { tasks: PersistedTodoItem[]; events: TodoEvent[] } {
   const tasks: PersistedTodoItem[] = []
   const events: TodoEvent[] = []
-  // The usual week: 4 completions in each of the 8 weeks before this one (Sep 28 – Nov 22), Mondays and Tuesdays.
+  // The usual week: 4 due dates kept in each of the 7 weeks before last week (Sep 28 – Nov 15), Mondays and Tuesdays; last week's one leaves the median at 4.
   let id = 100
-  for (let w = 0; w < 8; w++) {
+  for (let w = 0; w < 7; w++) {
     for (let i = 0; i < 4; i++) {
-      const at = new Date(2026, 8, 28 + w * 7 + (i % 2), 10)
-      tasks.push(task({ id: ++id, isCompleted: true, completedAt: at }))
+      const due = new Date(2026, 8, 28 + w * 7 + (i % 2))
+      const at = new Date(due.getFullYear(), due.getMonth(), due.getDate(), 10)
+      tasks.push(task({ id: ++id, dueDate: due, isCompleted: true, completedAt: at }))
       events.push(ev(id, 'completed', at))
     }
   }
@@ -259,11 +260,12 @@ describe('the popover', () => {
   })
 
   it('reads the usual week whole: a half rounds up, the words agree with the shown number', () => {
-    // A ninth completion in one week: weeks of 4, 4, 4, 4, 5, 5, 5, 5 → median 4.5, shown as 5.
+    // A fifth date kept in four of the weeks: 4, 4, 4, 5, 5, 5, 5 and last week's 1 → median 4.5, shown as 5.
     const { tasks, events } = data()
-    for (const w of [4, 5, 6, 7]) {
-      const at = new Date(2026, 8, 28 + w * 7 + 3, 10)
-      tasks.push(task({ id: 900 + w, isCompleted: true, completedAt: at }))
+    for (const w of [3, 4, 5, 6]) {
+      const due = new Date(2026, 8, 28 + w * 7 + 3)
+      const at = new Date(due.getFullYear(), due.getMonth(), due.getDate(), 10)
+      tasks.push(task({ id: 900 + w, dueDate: due, isCompleted: true, completedAt: at }))
       events.push(ev(900 + w, 'completed', at))
     }
     useTodoStore.setState({ todos: tasks })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PersistedTodoItem, TodoEvent, TodoEventType } from '../../../models'
 import { computeMetricHistory } from '../../fixtures/v77-metrics'
-import { eventsByTask, taskReplay } from '../../../services/stats/task-history'
+import { eventsByTask, taskReplay, withoutUndone } from '../../../services/stats/task-history'
 import { HISTORY_EVENT_TYPES } from '../../fixtures/v77-metrics'
 import { makeTodo } from '../../helpers'
 
@@ -43,6 +43,50 @@ describe('taskReplay', () => {
     const at = taskReplay(t, events.get(1), today)
     expect(at(-2).due).toEqual(day(-3))
     expect(at(-1).due).toEqual(day(4))
+  })
+})
+
+describe('withoutUndone', () => {
+  const at = (n: number) => day(-3, 9 + n)
+  const change = (type: TodoEventType, n: number, fromValue: string | null, toValue: string | null, undo = false): TodoEvent =>
+    ({ id: ++seq, todoId: 1, type, fromValue, toValue, timestamp: at(n).toISOString(), ...(undo ? { undo: true as const } : {}) })
+  const read = (events: TodoEvent[]) => eventsByTask(events, new Set([1]), [...HISTORY_EVENT_TYPES, 'planned'], today).get(1)!
+  const A = day(1).toISOString()
+  const B = day(2).toISOString()
+
+  it('with no undo among them: the same object', () => {
+    const events = read([change('deadline', 0, A, B), change('deadline', 1, B, A)])
+    expect(withoutUndone(events)).toBe(events)
+  })
+
+  it('leaves an undo out with the change it reverses, from every list; the rest stays in order', () => {
+    const events = read([
+      change('deadline', 0, null, A),
+      change('deadline', 1, A, B),
+      change('deadline', 2, B, A, true),
+      change('completed', 3, null, null),
+      change('reopened', 4, null, null, true),
+    ])
+    const out = withoutUndone(events)
+    expect(out.all.map((e) => [e.type, e.toValue])).toEqual([['deadline', A]])
+    expect(out.deadlines).toHaveLength(1)
+    expect(out.states).toHaveLength(0)
+  })
+
+  it('pairs field by field: another field’s change in between is no obstacle', () => {
+    const events = read([change('planned', 0, null, A), change('deadline', 1, null, B), change('planned', 2, A, null, true)])
+    expect(withoutUndone(events).all.map((e) => e.type)).toEqual(['deadline'])
+  })
+
+  it('an undo that is not the reverse of its field’s last standing change stays, with everything else', () => {
+    const events = read([change('planned', 0, null, A), change('planned', 1, A, B), change('planned', 2, A, null, true)])
+    expect(withoutUndone(events)).toBe(events)
+  })
+
+  it('a redo stands; undone again, it goes with that undo', () => {
+    const steps = [change('planned', 0, null, A), change('planned', 1, A, null, true), change('planned', 2, null, A)]
+    expect(withoutUndone(read(steps)).all.map((e) => e.time)).toEqual([at(2).getTime()])
+    expect(withoutUndone(read([...steps, change('planned', 3, A, null, true)])).all).toEqual([])
   })
 })
 

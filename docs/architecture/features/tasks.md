@@ -166,6 +166,7 @@ There is one take and one put-back for every way a task goes or comes back.
   - Each step keeps its `StampChanges`: each task's stamp before → after.
   - Its undo writes them inverted and its redo as they are, as a guarded `Stamp`: only where the task still holds the stamp the other left. A task touched since keeps its newer one.
   - That holds in the database (in the write's transaction) and the store alike (`stampAfter`).
+  - An undo's write marks its field events `undo` (`isUndoStamp`), for the [week load](week-load.md#undo).
 - The same rule holds for every undoable task write:
   - a field edit (`patchTodo`'s `stamp`), a completion (`writeCompletion`) and a recurring advance;
   - `bulkSetCompleted`, whose undo restores every task it wrote, a no-op completion's too;

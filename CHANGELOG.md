@@ -20,6 +20,24 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-06, second deployment
+
+Data version 91. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
+### Changed
+
+- Week load: the usual week is now the number of dates you usually keep in a week (the median over the last 8 full
+  weeks), the same unit as the load beside it. It was the number of tasks completed, which counted tasks with no date
+  and missed every follow-up kept.
+
+### Fixed
+
+- Week load and Often delayed: a planned day, a due date or a completion taken back with Undo no longer counts as a
+  slip. An undo made before this update still counts until it is 8 weeks old.
+- A layout duplicated before this update no longer shares its selection, collapsed groups and review with the layout
+  it was copied from.
+
 ## 2026-12-06
 
 ### Fixed

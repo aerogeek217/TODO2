@@ -93,6 +93,64 @@ describe('undo / redo log the reversing change', () => {
   })
 })
 
+describe('an undo marks the events it writes; the change and its redo are ordinary', () => {
+  /** The task's events of `types` as `[type, undo]`, oldest first. */
+  const marks = async (todoId: number, ...types: TodoEvent['type'][]) =>
+    (await db.todoEvents.where('todoId').equals(todoId).sortBy('id'))
+      .filter((e) => types.includes(e.type))
+      .map((e) => [e.type, e.undo === true])
+
+  it('a planned day (the Planner’s write, which stamps nothing)', async () => {
+    const id = await addTask('Quote')
+    await useTodoStore.getState().setPlans([{ id, plan: { day: new Date(2026, 10, 27) } }])
+    await undo()
+    await redo()
+    await undo()
+    expect(await marks(id, 'planned')).toEqual([['planned', false], ['planned', true], ['planned', false], ['planned', true]])
+    // Stored only on an undo's event: an ordinary one has no `undo` key.
+    const rows = await db.todoEvents.where('todoId').equals(id).filter((e) => e.type === 'planned').sortBy('id')
+    expect(rows.map((e) => 'undo' in e)).toEqual([false, true, false, true])
+  })
+
+  it('a due date edited (the editor, a row’s picker)', async () => {
+    const id = await addTask('Quote')
+    await useTodoStore.getState().update(id, { dueDate: new Date(2026, 10, 27) })
+    await undo()
+    await redo()
+    expect(await marks(id, 'deadline')).toEqual([['deadline', false], ['deadline', true], ['deadline', false]])
+  })
+
+  it('a completion, one task and several', async () => {
+    const a = await addTask('A')
+    const b = await addTask('B')
+    await useTodoStore.getState().toggleComplete(a)
+    await undo()
+    await redo()
+    expect(await marks(a, 'completed', 'reopened')).toEqual([['completed', false], ['reopened', true], ['completed', false]])
+    await useTodoStore.getState().bulkSetCompleted([b], true)
+    await undo()
+    expect(await marks(b, 'completed', 'reopened')).toEqual([['completed', false], ['reopened', true]])
+  })
+
+  it('a follow-up marked, and a flag set in bulk', async () => {
+    const id = await addTask('Quote')
+    await useTodoStore.getState().markFollowedUp([id])
+    await undo()
+    expect(await marks(id, 'followedUp')).toEqual([['followedUp', false], ['followedUp', true]])
+    await useTodoStore.getState().bulkSetFocus([id], true)
+    await undo()
+    expect(await marks(id, 'marker')).toEqual([['marker', false], ['marker', true]])
+  })
+
+  it('a repeating task’s round: the due date goes back marked', async () => {
+    const id = await addTask('Weekly')
+    await useTodoStore.getState().update(id, { dueDate: new Date(2026, 10, 27), recurrenceRule: { every: { count: 1, unit: 'w' } } })
+    await useTodoStore.getState().toggleComplete(id)
+    await undo()
+    expect(await marks(id, 'deadline')).toEqual([['deadline', false], ['deadline', false], ['deadline', true]])
+  })
+})
+
 describe('copies log their people and tags as created with them', () => {
   it('Duplicate', async () => {
     const id = await addTask('Quote')

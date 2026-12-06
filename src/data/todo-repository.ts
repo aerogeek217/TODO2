@@ -7,7 +7,7 @@ import { assignmentEvents, encodeDateValue } from './todo-event-repository'
 import { resolveCompletedAt } from '../utils/completed-at'
 import { newTodoUid } from '../utils/todo-uid'
 import { withOrphanedRuleDropped } from '../utils/todo-changes'
-import { stampAfter, type Stamp } from '../utils/task-stamps'
+import { isUndoStamp, stampAfter, type Stamp } from '../utils/task-stamps'
 
 /**
  * `completedAt` bookkeeping for a write that may touch `isCompleted`:
@@ -49,6 +49,7 @@ function pickMarkers(changes: Partial<TodoItem>): Pick<TodoItem, 'urgent' | 'imp
  * `historyLogSince` — `nextFollowupAt`, `lastFollowupAt` and the priority
  * flags; since `planLogSince`, the planned day `doDate`; `models/todo-event`
  * has the encodings). Idempotent — an unchanged value emits nothing.
+ * `undo`: the write is an Undo's, and each event says so (`TodoEvent.undo`).
  *
  * `prior == null` means the row didn't exist (insert path) — only the
  * `isCompleted` axis matters there because the dedicated `created` event
@@ -59,13 +60,15 @@ function buildFieldChangeEvents(
   prior: PersistedTodoItem | undefined,
   next: Partial<TodoItem>,
   timestamp: string,
+  undo: boolean,
 ): Omit<TodoEvent, 'id'>[] {
   const out: Omit<TodoEvent, 'id'>[] = []
+  const mark: Pick<TodoEvent, 'undo'> = undo ? { undo: true } : {}
   const dateField = (key: 'dueDate' | 'nextFollowupAt' | 'lastFollowupAt' | 'doDate', type: TodoEventType) => {
     if (!(key in next)) return
     const from = encodeDateValue(prior?.[key])
     const to = encodeDateValue(next[key] ?? null)
-    if (from !== to) out.push({ todoId, type, fromValue: from, toValue: to, timestamp })
+    if (from !== to) out.push({ todoId, type, fromValue: from, toValue: to, timestamp, ...mark })
   }
   dateField('dueDate', 'deadline')
   dateField('nextFollowupAt', 'followup')
@@ -74,13 +77,13 @@ function buildFieldChangeEvents(
   if ('urgent' in next || 'important' in next || 'focus' in next) {
     const from = encodeMarkerFlags(prior ?? {})
     const to = encodeMarkerFlags({ ...prior, ...pickMarkers(next) })
-    if (from !== to) out.push({ todoId, type: 'marker', fromValue: from, toValue: to, timestamp })
+    if (from !== to) out.push({ todoId, type: 'marker', fromValue: from, toValue: to, timestamp, ...mark })
   }
   if ('statusId' in next) {
     const from = prior?.statusId ?? null
     const to = next.statusId ?? null
     if (from !== to) {
-      out.push({ todoId, type: 'status', fromValue: from, toValue: to, timestamp })
+      out.push({ todoId, type: 'status', fromValue: from, toValue: to, timestamp, ...mark })
     }
   }
   if ('isCompleted' in next) {
@@ -93,6 +96,7 @@ function buildFieldChangeEvents(
         fromValue: null,
         toValue: null,
         timestamp,
+        ...mark,
       })
     }
   }
@@ -251,7 +255,7 @@ export const todoRepository = {
       if (!prior) return
       const modifiedAt = stampAfter(stamp, id, prior.modifiedAt)
       await db.todos.update(id, withCompletedAt(prior, { isCompleted: completed, completedAt, modifiedAt }, now))
-      const events = buildFieldChangeEvents(id, prior, { isCompleted: completed }, now.toISOString())
+      const events = buildFieldChangeEvents(id, prior, { isCompleted: completed }, now.toISOString(), isUndoStamp(stamp))
       if (events.length > 0) await db.todoEvents.bulkAdd(events as TodoEvent[])
     })
   },
@@ -286,7 +290,8 @@ export const todoRepository = {
    * caller's timestamp, so its copy matches — on every task; an undo / redo's
    * `StampChanges` — a step's stamps put back, each only where the task
    * still holds the one the other left (events and a completion time then
-   * take the time of the write).
+   * take the time of the write). An undo's write marks its events
+   * (`TodoEvent.undo`).
    */
   async bulkUpdate(mutations: Array<{ todoId: number; changes: Partial<TodoItem> }>, stamp: Stamp = new Date()): Promise<void> {
     if (mutations.length === 0) return
@@ -301,7 +306,7 @@ export const todoRepository = {
         // A rule left without a due date to advance from goes (the stores mirror it).
         const cleaned = withCompletedAt(prior, withOrphanedRuleDropped(merged, changes), now)
         await db.todos.update(todoId, { ...cleaned, modifiedAt: stampAfter(stamp, todoId, prior.modifiedAt) })
-        events.push(...buildFieldChangeEvents(todoId, prior, cleaned, ts))
+        events.push(...buildFieldChangeEvents(todoId, prior, cleaned, ts, isUndoStamp(stamp)))
       }
       if (events.length > 0) await db.todoEvents.bulkAdd(events as TodoEvent[])
     })

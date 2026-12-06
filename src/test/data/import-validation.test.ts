@@ -1174,6 +1174,18 @@ describe('validateImportData — Date revival', () => {
     }
   })
 
+  it('keeps an event’s undo mark only when it is true, and refuses one that is no boolean', () => {
+    const ev = (undo?: unknown) => ({ id: 1, todoId: 1, type: 'planned', fromValue: iso, toValue: null, timestamp: iso, ...(undo !== undefined ? { undo } : {}) })
+    const picked = (undo?: unknown) => {
+      const result = validateImportData({ settings: [], todos: [makeTodo()], todoEvents: [ev(undo)] })
+      return result.ok ? result.data.todoEvents[0] : null
+    }
+    expect(picked(true)).toMatchObject({ undo: true })
+    expect(picked(false)).not.toHaveProperty('undo')
+    expect(picked()).not.toHaveProperty('undo')
+    for (const bad of [1, 'true', null]) expect(picked(bad), JSON.stringify(bad)).toBeNull()
+  })
+
   it('leaves todoEvents.timestamp a string', () => {
     const result = validateImportData({
       settings: [],
