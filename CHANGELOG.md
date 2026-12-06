@@ -24,6 +24,38 @@ History before 2026-11-19 is in the git log.
 
 - A note's link whose text ends in a backslash exports to Markdown as a working link; the backslash no longer
   escapes the bracket that closes the link's text.
+- Editing a task in the editor changes only that task when it isn't one of the rows you have selected. When it is,
+  the change to the other selected tasks and the editor's own are one undo step.
+- After Quick Add → Details, the people and tags you named show only as chips, so unchecking one keeps it off the
+  task, and the person you picked from two with the same name is the one assigned.
+- The workspace's Notes widget shows its messages again, such as a copy that failed or lines that changed while
+  converting.
+- When the browser's database can't be opened, the app shows "Failed to start TODO2" with the error instead of an
+  empty workspace, and no longer suggests clearing site data, which would delete your tasks and in-browser backups.
+- A folder backup that fails its self-check waits your "Back up every" interval before trying again, instead of
+  writing a new full file every 15 minutes, and only the newest such file is kept.
+- Folder backup cleanup always keeps your five newest backups, however old, so coming back after a long break no
+  longer leaves just one.
+- Back up now waits for you to answer the browser's folder permission prompt, however long you take, instead of
+  treating a slow answer as a refusal.
+- Data integrity's Clean Up checks the data again before deleting anything. An import, restore or append clears an
+  old audit report, and if the data changed since the audit, nothing is cleaned and the new report is shown.
+- Duplicating a layout, or copying a widget to another layout, gives the copy its own collapsed groups, prompt
+  picks and Review filter instead of sharing them with the original. Layouts duplicated earlier still share them.
+- When Move / Copy to layout can't save, a list widget you removed while placing comes back with Undo, its list
+  still there.
+- A tab's menu offers Copy tasks and Collapse / Expand all groups only for the tab on screen, so it never copies a
+  list as it looked earlier.
+- A divider drag that the browser interrupts puts the cells back to the sizes they had before the drag.
+- The top bar's filter searches for ordinary text that starts with a filter word, such as "no reply from bob",
+  "planned outage" or "due diligence", instead of showing an error.
+- The usual week in the Planner's week load no longer counts a task that was checked off and then unchecked, so it
+  agrees with Created vs completed.
+- A Share Number and a count Number on screen together share one history calculation instead of redoing each
+  other's.
+- A filter chip with a fixed date in another year shows the year, such as "on or before Oct 31, 2027".
+- A check-in reply whose Status starts with its own date, such as "(3/4) modules done", keeps that date; only the
+  date the email printed is removed.
 
 ## 2026-12-05 (second deployment)
 
