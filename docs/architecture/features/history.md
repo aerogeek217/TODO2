@@ -42,7 +42,7 @@ Undo shows on a row's hover and keyboard focus, and always on the newest row whe
 
 - **A row can be undone alone** when it made no task, every task in it still exists, and no later change touched any of its fields for that task (a person or tag: the same one; a change since undone does not count). What it puts back must still exist (a status, a person, a tag), and a reopened task it would complete must not repeat (completing would move it to its next date).
 - `services/history.undoHistoryRow(row)` writes each change back to its old value (`historyUndoWrites`) through the writers the bulk bar and the menus use: `bulkSetCompleted`, `bulkSetDeadline` / `bulkSetFollowup` / `bulkSetLastFollowup`, `setPlans`, `bulkSetStatus`, `setMarkerFlags`, and the people and tag stores' bulk assign and unassign.
-- It is **one undo step**, `Undid: <row name>`, run through `undo-store.runGroup`, with the undo bar. It is an ordinary change: its events are logged without the `undo` mark, so it appears as a new row, and Ctrl+Z takes it back (that undo is marked, and hides with it).
+- It is **one undo step**, `Undid: <row name>`, run through `undo-store.runGroup`, with the undo bar. Its events are then marked `undo` (`todoEventRepository.markUndo`), as a Ctrl+Z's are, so each pairs with the change it took back and the row leaves the list; the week load reads the change as never made. Ctrl+Z puts the change back as a change made then, a row of its own.
 - History stays open after an Undo; the focus stays in it.
 
 ## The undo bar and the New notice

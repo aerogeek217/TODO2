@@ -9,8 +9,10 @@ import { eventsByTask, withoutUndone } from './stats/task-history'
  * `services/history` reads the log and the stores and writes an Undo.
  *
  * - **Hidden:** an event an Undo wrote and the change it took back
- *   (`task-history.withoutUndone`, the week load's rule), and `scheduled`
- *   events (history only). A row whose tasks are all gone is skipped.
+ *   (`task-history.withoutUndone`, the week load's rule; a person or tag
+ *   added and removed the same way, which that rule leaves alone), and
+ *   `scheduled` events (history only). A row whose tasks are all gone is
+ *   skipped.
  * - **Named** by its kind, the first of {@link HISTORY_KIND_ORDER} among its
  *   events, with the task's title, or a count for several tasks.
  * - **Undoable alone** when it made no task, every task in it still exists,
@@ -58,7 +60,9 @@ export interface HistoryLookups {
 /**
  * The ids of the events an Undo wrote and of the changes they took back,
  * among `taskEvents` (every event of the tasks concerned):
- * `task-history.withoutUndone` per task.
+ * `task-history.withoutUndone` per task; and, for a person or tag, an
+ * Undo's event with the latest change of that person or tag on the task
+ * still standing, when one added and the other removed.
  */
 function undoneEventIds(taskEvents: readonly TodoEvent[]): Set<number> {
   const byTask = eventsByTask(taskEvents, new Set(taskEvents.map((e) => e.todoId)), TODO_EVENT_TYPES, new Date())
@@ -68,6 +72,19 @@ function undoneEventIds(taskEvents: readonly TodoEvent[]): Set<number> {
     if (kept === events) continue
     const keptIds = new Set(kept.all.map((e) => e.id))
     for (const e of events.all) if (!keptIds.has(e.id)) hidden.add(e.id)
+  }
+  const standing = new Map<string, TodoEvent[]>()
+  const inOrder = taskEvents.filter((e) => e.type === 'person' || e.type === 'tag').sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+  for (const e of inOrder) {
+    const key = `${e.todoId}|${fieldOf(e)}`
+    const stack = standing.get(key) ?? []
+    standing.set(key, stack)
+    const last = stack.at(-1)
+    if (e.undo && last && (last.toValue == null) !== (e.toValue == null)) {
+      stack.pop()
+      if (last.id != null) hidden.add(last.id)
+      if (e.id != null) hidden.add(e.id)
+    } else stack.push(e)
   }
   return hidden
 }

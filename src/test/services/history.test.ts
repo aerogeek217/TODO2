@@ -4,6 +4,7 @@ import { todoEventRepository } from '../../data/todo-event-repository'
 import type { TodoEvent } from '../../models'
 import { buildHistoryRows, historyDayLabel, historyUndoWrites, type HistoryLookups } from '../../services/history-rows'
 import { loadHistory, undoHistoryRow } from '../../services/history'
+import { useTagStore } from '../../stores/tag-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { resetDb } from '../helpers'
@@ -130,7 +131,7 @@ describe('todoEventRepository.newestBefore', () => {
 })
 
 describe('loadHistory and undoHistoryRow', () => {
-  it('undoes an older row alone, as a change of its own that Ctrl+Z takes back', async () => {
+  it('undoes an older row alone: the row leaves the list, and Ctrl+Z puts the change back', async () => {
     const id = await addTask('Approve budget')
     await tick()
     const due = new Date(2026, 11, 9)
@@ -155,26 +156,44 @@ describe('loadHistory and undoHistoryRow', () => {
     expect(useUndoStore.getState().snackbar?.description).toBe('Undid: Due none → 12/09 · Approve budget')
     const logged = (await db.todoEvents.where('todoId').equals(id).toArray()).filter((e) => e.type === 'deadline')
     expect(logged.at(-1)).toMatchObject({ fromValue: due.toISOString(), toValue: null })
-    expect(logged.at(-1)?.undo).toBeUndefined()
+    // Marked as an Undo's, so it pairs with the change it took back.
+    expect(logged.at(-1)?.undo).toBe(true)
 
     const after = await loadHistory(50)
     expect(after.rows.map((r) => r.name)).toEqual([
-      'Due 12/09 → none · Approve budget',
       'Completed “Approve budget”',
-      'Due none → 12/09 · Approve budget',
       'Added “Approve budget”',
     ])
-    expect(after.rows[2]?.undoable).toBe(false)
 
     await tick()
     await useUndoStore.getState().undo()
     expect(task()?.dueDate?.getTime()).toBe(due.getTime())
     const back = await loadHistory(50)
+    // The change is back, made now: a row of its own, newest.
     expect(back.rows.map((r) => [r.name, r.undoable])).toEqual([
-      ['Completed “Approve budget”', true],
       ['Due none → 12/09 · Approve budget', true],
+      ['Completed “Approve budget”', true],
       ['Added “Approve budget”', false],
     ])
+  })
+
+  it('undoing a tag’s row takes the tag off and the row out of the list', async () => {
+    const id = await addTask('Approve budget')
+    await tick()
+    const tagId = await useTagStore.getState().add('docs')
+    await useTagStore.getState().bulkAssignTag([id], tagId)
+    await tick()
+    useUndoStore.getState().clear()
+
+    const { rows } = await loadHistory(50)
+    expect(rows.map((r) => r.name)).toEqual(['#docs added · Approve budget', 'Added “Approve budget”'])
+    const tagRow = rows[0]
+    if (!tagRow) throw new Error('no row')
+    expect(tagRow.undoable).toBe(true)
+
+    await undoHistoryRow(tagRow)
+    expect(useTagStore.getState().assignedTagsMap.get(id) ?? []).toEqual([])
+    expect((await loadHistory(50)).rows.map((r) => r.name)).toEqual(['Added “Approve budget”'])
   })
 
   it('pages: the newest rows and whether there are more', async () => {

@@ -20,6 +20,13 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-07
+
+### Changed
+
+- History: Undo on a row now takes the row out of the list, as Ctrl+Z does, instead of adding a row for the change
+  back.
+
 ## 2026-12-06, third deployment
 
 Data version 92. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

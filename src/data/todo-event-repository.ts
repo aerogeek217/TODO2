@@ -46,6 +46,21 @@ export const todoEventRepository = {
     return db.todoEvents.where('todoId').anyOf([...todoIds]).toArray()
   },
 
+  /** The newest event's id; 0 while the log is empty. */
+  async newestId(): Promise<number> {
+    return (await db.todoEvents.orderBy(':id').last())?.id ?? 0
+  },
+
+  /**
+   * Marks as an Undo's (`TodoEvent.undo`) every event of `todoIds` written
+   * after the event `afterId`: what History's Undo of a row just logged, so
+   * each pairs with the change it took back and the two leave the list.
+   */
+  async markUndo(todoIds: readonly number[], afterId: number): Promise<void> {
+    if (todoIds.length === 0) return
+    await db.todoEvents.where('todoId').anyOf([...todoIds]).filter((e) => (e.id ?? 0) > afterId).modify({ undo: true })
+  },
+
   /**
    * Each of `todoIds`' latest `completed` event before `before` (one indexed
    * read on `todoId`): for a task a window first sees reopened, when it was

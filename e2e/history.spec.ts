@@ -3,8 +3,8 @@ import { seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
  * History in the top bar: a due date changed and a task completed are its
- * two newest rows; Undo on the older one puts the due date back, as a change
- * of its own that History lists as a new row.
+ * two newest rows; Undo on the older one puts the due date back, and the row
+ * leaves the list.
  */
 
 const SEED: WorkspaceSeed = {
@@ -58,7 +58,9 @@ test('History lists a due date and a completion; Undo on the older row puts the 
   await rows.nth(1).hover()
   await rows.nth(1).getByRole('button', { name: /^Undo:/ }).click()
   await expect.poll(() => hasDue(page)).toBe(false)
-  await expect(rows.nth(0)).toContainText('Due 12/09 → none · Approve training budget requests')
+  // The undone change leaves the list, and nothing is added for the change back.
+  await expect(history.getByText('Due none → 12/09')).toHaveCount(0)
+  await expect(rows.nth(0)).toContainText('Completed “Reply to the internal transfer request”')
   await expect(history).toBeVisible()
 })
 
