@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { TopBar } from '../../../components/layout/TopBar'
 import { useTodoStore } from '../../../stores/todo-store'
@@ -72,7 +72,8 @@ describe('History in the top bar', () => {
     ])
 
     fireEvent.click(within(popover).getByRole('button', { name: 'Undo: Due none → 12/09 · Approve budget' }))
-    await within(popover).findByText('Due 12/09 → none · Approve budget')
+    // The undone change leaves the list; nothing is added for the change back.
+    await waitFor(() => expect(names()).toEqual(['Completed “Approve budget”', 'Added “Approve budget”']))
     expect(useTodoStore.getState().todos.find((t) => t.id === id)?.dueDate).toBeUndefined()
     expect(useUndoStore.getState().snackbar?.description).toBe('Undid: Due none → 12/09 · Approve budget')
     expect(useUIStore.getState().historyOpen).toBe(true)

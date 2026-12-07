@@ -90,14 +90,18 @@ async function runWrite(write: HistoryUndoWrite, description: string): Promise<v
 
 /**
  * Undoes `row` on its own: writes each of its changes back to the value it
- * had before, as an ordinary change — one undo step (`historyUndoName`) with
- * the undo bar, logged like any change, its events not marked `undo` (it is
- * a change of its own, not an Undo of the stack). Ctrl+Z takes it back.
+ * had before — one undo step (`historyUndoName`) with the undo bar. The
+ * events those writes log are then marked `undo`, as a Ctrl+Z's are, so each
+ * pairs with the change it took back: the row leaves History (and the week
+ * load reads the change as never made). Ctrl+Z puts the change back, as a
+ * change made then.
  */
 export function undoHistoryRow(row: HistoryRow): Promise<void> {
   const name = historyUndoName(row)
   const writes = historyUndoWrites(row)
   return useUndoStore.getState().runGroup(name, async () => {
+    const before = await todoEventRepository.newestId()
     for (const write of writes) await runWrite(write, name)
+    await todoEventRepository.markUndo(row.todoIds, before)
   })
 }

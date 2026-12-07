@@ -35,9 +35,10 @@
  *     carries the meaning).
  *
  * `undo`: set on the events an Undo's write logs for a task's fields (a redo
- * logs ordinary ones; the assignment events carry none). Such an event takes
- * back the change it reverses, so a reader may leave the two out together
- * (the week load does: `services/stats/week-load`).
+ * logs ordinary ones; a Ctrl+Z's assignment events carry none), and on every
+ * event History's Undo of a row logs, a person's or tag's too. Such an event
+ * takes back the change it reverses, so a reader may leave the two out
+ * together (the week load and History do).
  */
 export type TodoEventType =
   | 'created'
