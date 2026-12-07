@@ -56,7 +56,7 @@ export async function loadHistory(limit: number): Promise<{ rows: HistoryRow[]; 
 }
 
 /** The undo step's name for undoing `row` (the undo bar shows it). */
-export function historyUndoName(row: Pick<HistoryRow, 'name'>): string {
+function historyUndoName(row: Pick<HistoryRow, 'name'>): string {
   return `Undid: ${row.name}`
 }
 

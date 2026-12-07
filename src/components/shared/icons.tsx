@@ -281,6 +281,11 @@ export function UndoIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M5.5 3L2.5 6l3 3" /><path d="M2.5 6h7a4 4 0 0 1 0 8H7" /></Svg>
 }
 
+/** History: the Reset arrow with clock hands (the top bar's History). */
+export function HistoryIcon({ size = 16 }: { size?: number }) {
+  return <Svg size={size}><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7" /><path d="M8 5.4V8l1.9 1.2" /></Svg>
+}
+
 /** Reset: an arrow round a circle, back to its start (the Planner's Reset plan). */
 export function ResetIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7" /></Svg>

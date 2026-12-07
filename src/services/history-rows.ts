@@ -22,10 +22,10 @@ import { eventsByTask, withoutUndone } from './stats/task-history'
  */
 
 /** A row's kind: the type of event it is named by. */
-export type HistoryKind = Exclude<TodoEventType, 'scheduled'>
+type HistoryKind = Exclude<TodoEventType, 'scheduled'>
 
 /** The order a row's kind is picked by: a completion that also set the status is a completion. */
-export const HISTORY_KIND_ORDER: readonly HistoryKind[] = [
+const HISTORY_KIND_ORDER: readonly HistoryKind[] = [
   'completed', 'reopened', 'created', 'deadline', 'followup', 'followedUp', 'planned', 'status', 'marker', 'person', 'tag',
 ]
 
@@ -60,7 +60,7 @@ export interface HistoryLookups {
  * among `taskEvents` (every event of the tasks concerned):
  * `task-history.withoutUndone` per task.
  */
-export function undoneEventIds(taskEvents: readonly TodoEvent[]): Set<number> {
+function undoneEventIds(taskEvents: readonly TodoEvent[]): Set<number> {
   const byTask = eventsByTask(taskEvents, new Set(taskEvents.map((e) => e.todoId)), TODO_EVENT_TYPES, new Date())
   const hidden = new Set<number>()
   for (const events of byTask.values()) {

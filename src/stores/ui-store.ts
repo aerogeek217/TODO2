@@ -338,6 +338,8 @@ interface UIState {
    * the route, so opening it never triggers the unsaved-layout prompt.
    */
   settingsOpen: boolean
+  /** The top bar's History popover (desktop): the undo bar and the New notice open under it while it is. */
+  historyOpen: boolean
   /**
    * The section the Settings modal shows: the last one shown, across reloads
    * (`SETTINGS_SECTION_KEY`; Appearance the first time). An explicit target
@@ -423,6 +425,8 @@ interface UIState {
   closeQuickAdd: () => void
   showRecentlyCreated: (todoId: number) => void
   clearRecentlyCreated: () => void
+  /** Opens or closes History (`historyOpen`). */
+  setHistoryOpen: (open: boolean) => void
   /** Opens Settings, on `target` (a section, or a part of one) when given. */
   openSettings: (target?: SettingsTarget) => void
   /** Closes Settings — every close (Esc, ×, the backdrop, the phone width) comes here. */
@@ -480,6 +484,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   quickAddDraft: null,
   recentlyCreated: null,
   settingsOpen: false,
+  historyOpen: false,
   settingsSection: readLastSettingsSection(),
   settingsPart: null,
   checkinDialog: null,
@@ -698,6 +703,10 @@ export const useUIStore = create<UIState>((set, get) => ({
   clearRecentlyCreated() {
     if (get().recentlyCreated === null) return
     set({ recentlyCreated: null })
+  },
+
+  setHistoryOpen(open) {
+    if (get().historyOpen !== open) set({ historyOpen: open })
   },
 
   openSettings(target) {
