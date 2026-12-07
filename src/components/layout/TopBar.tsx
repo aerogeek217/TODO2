@@ -23,6 +23,7 @@ import { tabAcross } from '../../utils/focusables'
 import { AmbienceSky } from '../ambience/AmbienceSky'
 import { TallyMarks } from './TallyMarks'
 import { LayoutEditBar } from './LayoutEditBar'
+import { HistoryButton } from './HistoryButton'
 
 /**
  * The most layouts shown as tabs: more than a bar can hold anyway, so past
@@ -148,6 +149,7 @@ function RestingTopBar() {
 
         <div ref={rightRef} className={styles.right} data-fold-part={FOLD_PART.spring}>
           <StoragePill />
+          <HistoryButton barRef={barRef} className={styles.gear} openClassName={styles.gearOpen} />
           <button
             type="button"
             className={`${styles.gear} ${settingsOpen ? styles.gearOpen : ''}`}

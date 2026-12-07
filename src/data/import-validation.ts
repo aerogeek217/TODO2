@@ -59,16 +59,16 @@ function isStr(v: unknown, maxLen: number): v is string {
  * The length limit for notes (a task's and the workspace note): none beyond
  * the file-size cap. Nothing limits them where they are written (the notes
  * editor takes any paste; a check-in reply can replace a task's notes), and a
- * lower limit here made every export, backup and sync file holding a longer
- * note fail to import.
+ * lower limit here made every export and backup holding a longer note fail
+ * to import.
  */
 const NOTES_MAX_CHARS = Number.POSITIVE_INFINITY
 
 /**
  * The length limit for person / tag / status / list names: none beyond the
  * file-size cap. The editors take any length and `@name` / `#tag` create
- * names from Quick Add and notes, so a lower limit here made every export,
- * backup and sync file holding a longer name fail to import. A name must
+ * names from Quick Add and notes, so a lower limit here made every export
+ * and backup holding a longer name fail to import. A name must
  * still be a non-empty string.
  */
 const NAME_MAX_CHARS = Number.POSITIVE_INFINITY
@@ -77,8 +77,8 @@ const NAME_MAX_CHARS = Number.POSITIVE_INFINITY
  * The length limit for task titles: none beyond the file-size cap. Most
  * title inputs stop at 500 characters, but converting a note line can make
  * a longer title (a line whose tokens fill the parser's 500-character window
- * keeps the whole line), and a lower limit here made every export, backup
- * and sync file holding one fail to import. A title must still be a
+ * keeps the whole line), and a lower limit here made every export and
+ * backup holding one fail to import. A title must still be a
  * non-empty string.
  */
 const TITLE_MAX_CHARS = Number.POSITIVE_INFINITY
@@ -423,6 +423,13 @@ function checkSetting(v: unknown): CheckResult {
     const n = Number(v.value)
     return Number.isFinite(n) ? true : `value (${v.key} must be numeric)`
   }
+  if (v.key === SETTING_KEYS.completionStatus) {
+    const value = v.value as string
+    const n = Number(value)
+    return value === '' || value === 'none' || (Number.isInteger(n) && n > 0)
+      ? true
+      : 'value (completionStatus must be none or a status id)'
+  }
   if (v.key === SETTING_KEYS.completedRetentionDays) {
     const n = Number(v.value)
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? true : 'value (retention days out of range)'
@@ -483,7 +490,7 @@ function checkSetting(v: unknown): CheckResult {
     return range !== undefined && range !== 'off' || v.value === 'off' ? true : 'value (a tab badge range must be off, overdue or a day count 0–365)'
   }
   if (v.key === SETTING_KEYS.priorityCues) {
-    return parsePriorityCues(v.value) !== undefined ? true : 'value (priorityCues must give each priority its glow and semibold)'
+    return parsePriorityCues(v.value) !== undefined ? true : 'value (priorityCues must give each priority its semibold, and nothing else)'
   }
   if (v.key === SETTING_KEYS.staleAfterDays) {
     return parseStaleAfterDays(v.value as string) !== undefined
@@ -1021,7 +1028,7 @@ interface ValidateImportOptions {
  * **repaired** (`ImportTableRules.repairs`: its bad parts dropped or reset
  * by the same repair the database read and the audit use, `pickLayout`) and
  * stored in the repaired shape — one bad field of one layout would otherwise
- * make every backup and the sync file unreadable. Every other bad
+ * make every backup unreadable. Every other bad
  * row fails it; the error message lists all failing rows (the first
  * `MAX_REPORTED_ROW_ERRORS`, then a count).
  */

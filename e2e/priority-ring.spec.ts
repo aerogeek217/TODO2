@@ -64,7 +64,7 @@ async function ringContrasts(widget: Locator): Promise<Record<string, number>> {
 test.describe('the priority ring and the row spine (D25 B)', () => {
   test.use({ viewport: { width: 1100, height: 800 } })
 
-  test('Urgent and Important are rings on the checkbox — solid, dashed for urgent by date, split for both —, Focus a tight glow, never a ring', async ({ page }) => {
+  test('Urgent and Important are rings on the checkbox — solid, dashed for urgent by date, split for both —, Focus a thin ring outside the box under a tight glow', async ({ page }) => {
     const widget = await seedTaskList(page, { tasks: TASKS })
     await expect(row(widget, 'Plain')).toBeVisible()
     await expect(ringOf(widget, 'Plain')).toHaveCount(0)
@@ -79,7 +79,7 @@ test.describe('the priority ring and the row spine (D25 B)', () => {
       const cs = getComputedStyle(el)
       return { dash: cs.strokeDasharray, width: cs.strokeWidth }
     })
-    expect(dashed).toEqual({ dash: '2px, 1.5px', width: '2px' })
+    expect(dashed).toEqual({ dash: '2px, 1.5px', width: '1.5px' })
     const solid = await ringOf(widget, 'Urgent').locator('rect').evaluate((el) => getComputedStyle(el).strokeDasharray)
     expect(solid).toBe('none')
 
@@ -93,7 +93,7 @@ test.describe('the priority ring and the row spine (D25 B)', () => {
     expect(fit.dw).toBeLessThan(0.5)
     expect(fit.border).toBe('rgba(0, 0, 0, 0)')
 
-    // Focus: a glow the box's shape around it, with a ring or alone (the box keeping its own border), tight: 4px blur.
+    // Focus: a 1px ring the box's shape just outside it and a glow, with a priority ring or alone (the box keeping its own border), tight: 4px blur.
     for (const title of ['Focus', 'Focus and urgent']) {
       const glow = await row(widget, title).locator('[data-row-cell="checkbox"]').evaluate((box) => {
         const g = box.parentElement!.querySelector<HTMLElement>('[data-focus-glow]')!
@@ -103,7 +103,7 @@ test.describe('the priority ring and the row spine (D25 B)', () => {
       })
       expect(glow.dx).toBeLessThan(0.5)
       expect(glow.dw).toBeLessThan(0.5)
-      expect(glow.shadow).toMatch(/ 0px 0px 4px 1px$/)
+      expect(glow.shadow).toMatch(/ 0px 0px 0px 1px, .* 0px 0px 4px 1px$/)
       if (title === 'Focus') expect(glow.border).not.toBe('rgba(0, 0, 0, 0)')
     }
     await expect(row(widget, 'Urgent').locator('[data-focus-glow]')).toHaveCount(0)

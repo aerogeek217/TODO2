@@ -306,7 +306,7 @@ describe('task bulk writes', () => {
   it('undoing a priority-flags write puts back only the flags it changed (cr31 L2)', async () => {
     const id = await oneTask()
     await useTodoStore.getState().setMarkerFlags([{ todoId: id, urgent: true }], 'Move to Do')
-    // Focus set with no undo step of its own (a sync-file load).
+    // Focus set with no undo step of its own (a write straight to the database).
     await todoRepository.update(id, { focus: true })
     await useTodoStore.getState().loadAll()
     await useUndoStore.getState().undo()

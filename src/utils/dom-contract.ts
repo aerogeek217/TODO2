@@ -39,6 +39,12 @@ export const REVIEW_UPDATE_ATTR = 'data-review-update'
 export const PROMPT_ROW_ATTR = 'data-prompt-row'
 /** A list widget section (a group): its key. */
 export const LIST_SECTION_ATTR = 'data-list-section'
+/** The top bar's History button: the undo bar and the New notice open under it (`overlays/ConfirmationStack`). */
+export const HISTORY_BUTTON_ATTR = 'data-history-button'
+/** The History popover: while it is open the undo bar and the New notice open under it. */
+export const HISTORY_POPOVER_ATTR = 'data-history-popover'
+/** The undo bar and the New notice's box: a press there is not outside History. */
+export const CONFIRM_STACK_ATTR = 'data-confirm-stack'
 /** An area where a click keeps the row selection (the bulk bar, the snackbar, the row grid). */
 export const KEEPS_SELECTION_ATTR = 'data-keeps-selection'
 /**

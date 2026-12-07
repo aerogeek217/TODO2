@@ -117,7 +117,7 @@ function buildSeed(): Seed {
       { key: 'removeConvertedLines', value: 'true' },
       { key: 'tabBadgeDue', value: 'overdue' },
       { key: 'tabBadgeFollowup', value: '7' },
-      { key: 'priorityCues', value: JSON.stringify({ focus: { glow: true, semibold: false }, urgent: { glow: false, semibold: false }, important: { glow: true, semibold: true } }) },
+      { key: 'priorityCues', value: JSON.stringify({ focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }) },
       { key: 'urgentDueWithinDays', value: 'off' },
       { key: 'checkinTaskFilter', value: formatCheckinFilterSetting({ ...emptyPredicate(), expression: CHECKIN_EXPRESSION }) },
       { key: 'newListSort', value: 'deadline' },
@@ -142,6 +142,7 @@ function buildSeed(): Seed {
       { key: 'ambience', value: JSON.stringify({ enabled: false, place: { lat: 41.88, lon: -87.63 }, sky: 'subtle', motion: 60, seasons: false }) },
       { key: 'themeMode', value: 'dark' },
       { key: 'defaultStatusId', value: '2' },
+      { key: 'completionStatus', value: 'none' },
       { key: 'completedRetentionDays', value: '30' },
       { key: 'color.dark.accent', value: '#4f8cff' },
       { key: 'color.light.accent', value: '#1a5fd0' },
@@ -389,7 +390,7 @@ describe('export → import accepts every text length the app can store', () => 
   it('a task note and the workspace note far longer than a typical paste', async () => {
     // Notes have no length limit in the editor (and a check-in reply can
     // replace a note with up to its 2 MB cap), so an export holding them must
-    // import: a cap here made every backup and the sync file unloadable.
+    // import: a cap here made every backup unloadable.
     const long = 'x'.repeat(3_000_000)
     await db.todos.add(makeTodo({ id: 1, notes: long }))
     await db.notes.add({ id: 1, content: long, createdAt: new Date(), modifiedAt: new Date() })

@@ -422,6 +422,17 @@ describe('validateImportData', () => {
     expect(result.warnings).toEqual(['Ignored 1 unrecognized setting: quickStatusId'])
   })
 
+  it('keeps a completionStatus row of none, a status id or empty; refuses any other value', () => {
+    for (const value of ['none', '7', '']) {
+      const result = validateImportData(validData({ settings: [{ key: 'completionStatus', value }] }))
+      if (!result.ok) throw new Error(result.error)
+      expect(result.data.settings).toEqual([{ key: 'completionStatus', value }])
+    }
+    for (const value of ['keep', '-1', '2.5']) {
+      expect(validateImportData(validData({ settings: [{ key: 'completionStatus', value }] })).ok).toBe(false)
+    }
+  })
+
   // Tags have no cap: a maxTags row (a setting of older builds) is an unknown key now.
   it('drops a maxTags row in a current file as an unrecognized setting', () => {
     const result = validateImportData(validData({
@@ -1022,28 +1033,6 @@ describe('validateImportData', () => {
       expect(delegate?.markers).toEqual([{ values: ['urgent'] }, { values: ['important'], not: true }])
       expect(odd).toMatchObject({ statusIds: [2], markers: null })
       expect(result.warnings).toEqual(['Fixed 1 list: "Odd" (priority filter dropped)'])
-    })
-
-    it('reads a list\'s or groups (stored before v75) into its expression; a malformed one is dropped with a warning', () => {
-      const group = { personIds: [1], statusIds: null, searchText: '', dates: {}, markers: [{ values: ['focus'] }], tags: null }
-      const result = validateImportData(validData({
-        listDefinitions: [
-          list(1, 'Hot or mine', { tags: [2], orGroups: [group] }),
-          list(2, 'Odd', { orGroups: [group, 'x', { ...group, personIds: 'ann', markers: null }] }),
-          list(3, 'Not a list', { orGroups: { 0: group } }),
-          list(4, 'Too many', { orGroups: Array.from({ length: 31 }, () => group) }),
-        ],
-      }))
-      if (!result.ok) throw new Error(result.error)
-      const [kept, odd, notList, many] = result.data.listDefinitions.map((d) => d.membership.kind === 'custom' ? d.membership.predicate : null)
-      const groupTerm = { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'person', id: 1 }] }
-      expect(kept?.expression).toEqual({ kind: 'and', items: [{ kind: 'tag', id: 2 }, groupTerm] })
-      expect(odd?.expression).toEqual(groupTerm)
-      expect(notList?.expression).toBeUndefined()
-      expect(many?.expression?.kind === 'and' ? many.expression.items : []).toHaveLength(30)
-      expect(result.warnings).toEqual([
-        'Fixed 3 lists: "Odd" (people filter dropped, 2 or groups dropped); "Not a list" (or groups dropped); "Too many" (or groups capped)',
-      ])
     })
 
     it('still rejects a predicate missing its core shape', () => {

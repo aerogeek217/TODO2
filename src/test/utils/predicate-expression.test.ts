@@ -114,18 +114,16 @@ describe('reading a stored expression', () => {
     expect(predicate.expression).toEqual({ kind: 'or', items: [{ kind: 'date', field: 'deadline', match: range }, { kind: 'date', field: 'deadline', match: { match: 'unset' } }] })
   })
 
-  it('folds clauses and or groups beside it into it', () => {
+  it('folds clauses beside it into it', () => {
     const { predicate } = pickPredicate({
       ...emptyPredicate(),
       personIds: [1],
-      orGroups: [{ ...emptyPredicate(), statusIds: [2], tags: [1] }],
       expression: { kind: 'priority', value: 'focus' },
     })
     expect(predicate.personIds).toBeNull()
-    expect('orGroups' in predicate).toBe(false)
     expect(predicate.expression).toEqual({
       kind: 'and',
-      items: [{ kind: 'person', id: 1 }, { kind: 'or', items: [{ kind: 'tag', id: 1 }, { kind: 'status', id: 2 }] }, { kind: 'priority', value: 'focus' }],
+      items: [{ kind: 'person', id: 1 }, { kind: 'priority', value: 'focus' }],
     })
   })
 })

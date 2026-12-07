@@ -238,8 +238,7 @@ test('the offline file requests nothing but itself through its main flows', asyn
   test.setTimeout(120_000)
   const requests = watchRequests(context)
   const violations = await watchCsp(page)
-  // No File System Access pickers here (the sync file has its own test
-  // below): the export falls back to a download, the import to the file input.
+  // No File System Access pickers here: the export falls back to a download, the import to the file input.
   await page.addInitScript(() => {
     for (const name of ['showOpenFilePicker', 'showSaveFilePicker']) {
       delete (Window.prototype as unknown as Record<string, unknown>)[name]

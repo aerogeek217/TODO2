@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useLayoutEffect, useMemo, memo, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useRef, useState, useCallback, useLayoutEffect, useMemo, memo, type MouseEvent, type ReactNode } from 'react'
 import { type PersistedTodoItem, type Person, type Tag } from '../../models'
 import { useTodoStore } from '../../stores/todo-store'
 import { useUIStore } from '../../stores/ui-store'
@@ -6,7 +6,7 @@ import { useStatusStore } from '../../stores/status-store'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useInlineEdit } from '../../hooks/use-inline-edit'
 import { useToday } from '../../hooks/use-today'
-import { rowCue } from '../../utils/priority-cues'
+import { rowSemibold } from '../../utils/priority-cues'
 import { markerSummary } from '../../utils/markers'
 import { isStale, staleTooltipLine } from '../../utils/stale'
 import { oftenDelayedLine } from '../../utils/often-delayed'
@@ -160,7 +160,7 @@ export const TaskRow = memo(function TaskRow({
   const today = useToday()
   const priorityCues = useSettingsStore((s) => s.priorityCues)
   const urgentRange = useSettingsStore((s) => s.urgentDueWithinDays)
-  const cue = rowCue(todo, priorityCues, today, urgentRange)
+  const semibold = rowSemibold(todo, priorityCues, today, urgentRange)
   // The priority: the ring on the checkbox, named by the marker gutter.
   const markers = markerSummary(todo, today, urgentRange)
   const people = assignedPeople ?? NO_PEOPLE
@@ -210,7 +210,6 @@ export const TaskRow = memo(function TaskRow({
   return (
     <div
       ref={rowRef}
-      style={cue.glow ? ({ '--row-glow': cue.glow } as CSSProperties) : undefined}
       className={`${styles.row} ${stacked ? styles.rowStacked : ''} ${todo.isCompleted ? styles.completed : ''} ${pickerOpen ? styles.rowDropdownOpen : ''}`}
       {...{ [TODO_ID_ATTR]: todo.id }}
       data-ghosted={ghost ? '' : undefined}
@@ -269,7 +268,7 @@ export const TaskRow = memo(function TaskRow({
         />
       ) : (
         <span
-          className={`${styles.title} ${cue.semibold ? styles.titleSemibold : ''} ${todo.isCompleted ? styles.completedTitle : ''} ${(count || canAddSubtasks || tag) && !stacked ? styles.titleWithCount : ''} ${tag && !stacked ? styles.titleWithTag : ''}`}
+          className={`${styles.title} ${semibold ? styles.titleSemibold : ''} ${todo.isCompleted ? styles.completedTitle : ''} ${(count || canAddSubtasks || tag) && !stacked ? styles.titleWithCount : ''} ${tag && !stacked ? styles.titleWithTag : ''}`}
           data-task-title={todo.title}
           {...titleTipProps}
           onPointerEnter={onTitlePointerEnter}

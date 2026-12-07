@@ -2,9 +2,10 @@
  * RecentTaskPill — transient floating affordance for the just-created task.
  *
  * Surfaces immediately after `useUIStore.showRecentlyCreated(id)` fires from
- * a creation path (QuickAddBar submit, TaskEditPopup create save). Anchors
- * to the same top-center position the QuickAddBar uses so it visually
- * replaces the dialog the user just dismissed. Lives for ~5 s, then fades;
+ * a creation path (QuickAddBar submit, TaskEditPopup create save). On
+ * desktop it opens under the top bar's History button, above the undo bar
+ * when both are up (`ConfirmationStack`); elsewhere at the top center
+ * (Quick Add's place; a phone's top). Lives for ~5 s, then fades;
  * hover pauses the fade so the user can decide. Within that window the user
  * can:
  *   • interact with the inline `<TaskRow>` exactly as on any other surface
@@ -21,7 +22,7 @@
  * pill shows only when no list on screen shows the task, on a phone, and
  * under reduced motion.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useUIStore } from '../../stores/ui-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { usePersonStore } from '../../stores/person-store'
@@ -32,6 +33,7 @@ import { prefersReducedMotion } from '../../utils/motion'
 import { findFlightRow, flyTaskHome, NOT_A_FLIGHT_TARGET_ATTR } from './task-fly'
 import { DialogCloseButton } from '../shared/DialogCloseButton'
 import styles from './RecentTaskPill.module.css'
+import { ConfirmAnchoredContext } from './confirm-anchor'
 
 export function RecentTaskPill() {
   const recent = useUIStore((s) => s.recentlyCreated)
@@ -45,6 +47,7 @@ function RecentTaskPillBody({ todoId }: { todoId: number }) {
   const clearRecent = useUIStore((s) => s.clearRecentlyCreated)
   const openEdit = useUIStore((s) => s.openEditPopup)
   const isMobile = useIsMobile()
+  const anchored = useContext(ConfirmAnchoredContext)
 
   // Once, before the first paint: fly to a row on screen instead of showing the pill.
   const decided = useRef(false)
@@ -73,7 +76,7 @@ function RecentTaskPillBody({ todoId }: { todoId: number }) {
 
   return (
     <div
-      className={styles.pill}
+      className={`${styles.pill} ${anchored ? styles.anchored : ''}`}
       {...{ [NOT_A_FLIGHT_TARGET_ATTR]: '' }}
       role="status"
       aria-live="polite"

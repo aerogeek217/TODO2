@@ -16,15 +16,14 @@ const DATES_OPTIONS: ReadonlyArray<{ dates: RowDates; label: string }> = [
 /** The sample checkbox beside each priority's name, px. */
 const CUE_RING_SIZE = 16
 
-/** What each priority adds to a task's row, beside its ring on the checkbox (each name shows its ring). */
+/** Which priorities make a task's title semibold, beside its ring on the checkbox (each name shows its ring). */
 function PriorityCuesSetting() {
   const cues = useSettingsStore((s) => s.priorityCues)
   const setCues = useSettingsStore((s) => s.setPriorityCues)
   return (
-    <SettingRow label="Priority cues" help="Beside the ring on each task's checkbox. Several glows blend along the row." column>
+    <SettingRow label="Priority cues" help="A semibold title for each priority switched on, beside the ring on the task's checkbox." column>
       <div className={styles.cueGrid}>
         <span />
-        <span className={styles.cueHead}>Glow</span>
         <span className={styles.cueHead}>Semibold</span>
         {MARKER_KEYS.map((key) => (
           <Fragment key={key}>
@@ -38,8 +37,7 @@ function PriorityCuesSetting() {
               </span>
               {MARKER_LABELS[key]}
             </span>
-            <SettingSwitch label={`${MARKER_LABELS[key]} glow`} on={cues[key].glow} onFlip={() => void setCues({ ...cues, [key]: { ...cues[key], glow: !cues[key].glow } })} />
-            <SettingSwitch label={`${MARKER_LABELS[key]} semibold`} on={cues[key].semibold} onFlip={() => void setCues({ ...cues, [key]: { ...cues[key], semibold: !cues[key].semibold } })} />
+            <SettingSwitch label={`${MARKER_LABELS[key]} semibold`} on={cues[key].semibold} onFlip={() => void setCues({ ...cues, [key]: { semibold: !cues[key].semibold } })} />
           </Fragment>
         ))}
       </div>

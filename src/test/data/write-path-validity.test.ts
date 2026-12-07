@@ -17,7 +17,7 @@ import { addTask } from '../add-task'
 /**
  * Every path that writes subtask or status-update rows writes rows import
  * accepts: after it, a full export imports back (cr31 data H1 / S3-1(b)).
- * One bad row would make every export, backup and the sync file unimportable.
+ * One bad row would make every export and backup unimportable.
  */
 
 const LONG = 'x'.repeat(SUBTASK_TITLE_MAX + 100)

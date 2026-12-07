@@ -356,9 +356,9 @@
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
   --color-marker-focus: var(--color-accent);
-  /* The fill inside a lone Urgent / Important ring. */
-  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
-  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
+  /* The tint inside an Urgent / Important ring. */
+  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 14%, transparent);
+  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 12%, transparent);
   /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
@@ -367,8 +367,6 @@
   --color-marker-important-bg: var(--color-followup-bg);
   --color-marker-focus-bg: var(--color-accent-bg-medium);
   --color-marker-focus-text: var(--color-accent-text);
-  /* A priority's row glow (`utils/priority-cues`). */
-  --priority-glow-strength: 11%;
 
   /* Layout hues (a layout's `hue`): its active tab, cell headers and
      focus ring. Each ≥ 3:1 on every surface. */
@@ -408,7 +406,7 @@
   --color-warning: #f5a623;
   /* All is well: the storage pill's dot while nothing about backups needs you. */
   --color-success: var(--hue-green);
-  /* Sync status (storage pill, its popover, the launch question): amber =
+  /* Storage status (storage pill, its popover, the launch question): amber =
      waiting for you, red = something failed. Mixed from warning / danger so
      theme colour overrides carry over; text keeps 4.5:1. */
   --color-warning-text: var(--color-warning);
@@ -662,9 +660,9 @@
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
   --color-marker-focus: var(--color-accent);
-  /* The fill inside a lone Urgent / Important ring. */
-  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 10%, transparent);
-  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 8%, transparent);
+  /* The tint inside an Urgent / Important ring. */
+  --color-marker-urgent-fill: color-mix(in srgb, var(--color-marker-urgent) 14%, transparent);
+  --color-marker-important-fill: color-mix(in srgb, var(--color-marker-important) 12%, transparent);
   /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
   --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
   /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
@@ -673,9 +671,6 @@
   --color-marker-important-bg: var(--color-followup-bg);
   --color-marker-focus-bg: var(--color-accent-bg-medium);
   --color-marker-focus-text: var(--color-accent-text);
-  /* Stronger than the dark theme's 11 %: on a light surface a tint shows
-     less, and at 7 % it didn't show at all. As visible as dark's. */
-  --priority-glow-strength: 12%;
 
   /* Layout hues: the light twins, each ≥ 3:1 on every light surface. */
   --hue-teal: #2f9a8f;

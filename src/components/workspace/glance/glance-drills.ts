@@ -164,6 +164,11 @@ export function neglectZoneDrill(zone: NeglectZone, todoIds: readonly number[], 
   return { title: spec.title, glyph: 'stale', description: spec.describe(days), source: { kind: 'todos', todoIds } }
 }
 
+/** The tasks selected on a Neglect map (a lasso's, or dots picked one by one), as the bulk bar's count opens them. */
+export function neglectSelectionDrill(todoIds: readonly number[]): GlanceDrill {
+  return { title: 'Selected on the map', glyph: 'stale', description: 'The tasks selected on the Neglect map.', source: { kind: 'todos', todoIds: [...todoIds] } }
+}
+
 // ── The task maps (2026-11-18) ──────────────────────────────────────────────
 
 /** A Work clusters cluster's tasks: each task of its people and tags, once. */

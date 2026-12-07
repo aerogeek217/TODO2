@@ -20,7 +20,6 @@ import {
   type RelativeDateToken,
   type TodoPredicate,
 } from '../models/filter-predicate'
-import { hasFilterClause, normalizeClauses } from '../utils/filter-clauses'
 import { EXPRESSION_DEPTH_MAX, EXPRESSION_NODES_MAX, type FilterExpr } from '../models/filter-expression'
 import { expressionDepth, expressionSize, normalizeExpression, wholeExpression } from '../utils/filter-expression'
 import { withExpression } from '../utils/predicate-expression'
@@ -40,12 +39,7 @@ import { isRecord } from '../utils/is-record'
  *   import can warn and the audit can report. An "is not" switch this build
  *   can't read drops the filter it switched (which way it filtered is
  *   unknown, so the filter goes rather than turning round); an unknown
- *   switch is dropped. Or groups (stored before v75, which made each filter
- *   with them an expression) are read the same way (their own clauses,
- *   their own fixes) and folded into the expression; a malformed or group —
- *   or `orGroups` that isn't an array — is dropped, and or groups past
- *   `OR_GROUPS_READ_MAX` go. The
- *   core fields fall back to their defaults when malformed (only reachable
+ *   switch is dropped. The core fields fall back to their defaults when malformed (only reachable
  *   for rows already in the database: import rejects those), so a bad stored
  *   predicate can't crash the lists showing it.
  */
@@ -207,7 +201,7 @@ interface PickedPredicate {
 }
 
 /**
- * The narrowing clauses of a stored predicate (or of an old or group), rebuilt from
+ * The narrowing clauses of a stored predicate, rebuilt from
  * their known keys (see the module comment for what is dropped and
  * reported). Optional fields (`markers`, `tags`) stay absent when absent;
  * a malformed text filter or date filters map is reset to no filter —
@@ -262,59 +256,14 @@ function pickClauses(v: Obj, fixes: PredicateFix[], reportReset: boolean): Filte
   return withNormalizedNegation(clauses)
 }
 
-/** Most or groups read from a predicate stored before v75 (what a v74 build held). */
-const OR_GROUPS_READ_MAX = 30
-
-/**
- * The or groups of a predicate stored before v75 (absent since: v75 made
- * them an expression; a file or draft past the pipeline has none): `undefined` when absent (or `null`); an array of
- * records, each read with `pickClauses` (its fixes reported once each) into
- * its stored form (`normalizeClauses`). An `orGroups` that isn't an array is
- * dropped (`or groups dropped`); an item that isn't a record, or whose every
- * clause was malformed, is dropped (`or group dropped` / `N or groups dropped`);
- * an or group with no clause filters nothing and goes silently; or groups past
- * `OR_GROUPS_READ_MAX` go (`or groups capped`, not read).
- */
-function pickOrGroups(raw: unknown, fixes: PredicateFix[]): FilterClauses[] | undefined {
-  if (raw === undefined || raw === null) return undefined
-  if (!Array.isArray(raw)) {
-    fixes.push('or groups dropped')
-    return undefined
-  }
-  const orGroups: FilterClauses[] = []
-  const clauseFixes = new Set<PredicateFix>()
-  let dropped = 0
-  let capped = false
-  for (const item of raw as unknown[]) {
-    if (orGroups.length >= OR_GROUPS_READ_MAX) {
-      capped = true
-      break
-    }
-    if (!isRecord(item)) {
-      dropped++
-      continue
-    }
-    const own: PredicateFix[] = []
-    const clauses = normalizeClauses(pickClauses(item, own, true))
-    for (const fix of own) clauseFixes.add(fix)
-    if (hasFilterClause(clauses)) orGroups.push(clauses)
-    else if (own.length > 0) dropped++
-  }
-  fixes.push(...clauseFixes)
-  if (dropped > 0) fixes.push(dropped === 1 ? 'or group dropped' : `${dropped} or groups dropped`)
-  if (capped) fixes.push('or groups capped')
-  return orGroups
-}
-
 /**
  * Rebuilds a stored predicate from its known keys (unknown keys go): its
  * clauses (`pickClauses`), Show completed and its expression
  * (`readExpression`). A required field that is missing gets its default.
- * An expression, or old or groups, make the whole filter an expression
- * (`wholeExpression`): the clauses fold into it — unless the whole would be
- * past the expression caps, when the expression (and the or groups) are
- * dropped with a fix and the clauses stay clauses. See the module comment
- * for what is dropped and reported.
+ * An expression makes the whole filter an expression (`wholeExpression`):
+ * the clauses fold into it — unless the whole would be past the expression
+ * caps, when the expression is dropped with a fix and the clauses stay
+ * clauses. See the module comment for what is dropped and reported.
  */
 export function pickPredicate(raw: unknown): PickedPredicate {
   const fixes: PredicateFix[] = []
@@ -326,18 +275,16 @@ export function pickPredicate(raw: unknown): PickedPredicate {
   if (typeof v.showCompleted === 'boolean') showCompleted = v.showCompleted
   else if (isRecord(raw)) fixes.push('show completed reset')
   const predicate: TodoPredicate = { showCompleted, ...clauses }
-  const orGroups = pickOrGroups(v.orGroups, fixes) ?? []
   const expression = readExpression(v.expression, fixes)
-  if (expression || orGroups.length > 0) {
-    const whole = wholeExpression({ ...predicate, ...(expression ? { expression } : {}) }, orGroups)
+  if (expression) {
+    const whole = wholeExpression({ ...predicate, expression })
     // The clauses folded in can take the whole past the caps a stored
     // expression is read within (`readExpression`): written so, the next read
     // dropped it and the filter kept every task, unreported. The
-    // expression (and the or groups) go on this read instead, reported, and
-    // the clauses stay as they are — what is stored reads back the same.
+    // expression goes on this read instead, reported, and the clauses stay
+    // as they are — what is stored reads back the same.
     if (whole && (expressionSize(whole) > EXPRESSION_NODES_MAX || expressionDepth(whole) > EXPRESSION_DEPTH_MAX)) {
-      if (expression) fixes.push('expression dropped')
-      if (orGroups.length > 0) fixes.push('or groups dropped')
+      fixes.push('expression dropped')
       return { predicate, fixes }
     }
     return { predicate: withExpression(predicate, whole), fixes }
@@ -444,8 +391,7 @@ const NEGATABLE_WORDS: Record<NegatableField, string> = {
 }
 
 /**
- * Reads the stored "is not" switches into `predicate.negate` (a predicate's
- * clauses or an or group's). A switch is
+ * Reads the stored "is not" switches into `predicate.negate`. A switch is
  * `true`; `false`, `null` or absent = "is". Any other value on a known field
  * drops that field's filter (it can't tell which way the field filtered); a
  * `negate` that isn't an object drops every id filter that is set; an unknown

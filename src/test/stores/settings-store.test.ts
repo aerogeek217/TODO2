@@ -574,7 +574,7 @@ describe('useSettingsStore', () => {
     await useSettingsStore.getState().setTabBadges({ due: 7, followup: 'off' })
     expect(useUndoStore.getState().undoStack).toHaveLength(1)
 
-    const cues = { focus: { glow: true, semibold: true }, urgent: { glow: false, semibold: false }, important: { glow: false, semibold: false } }
+    const cues = { focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }
     await useSettingsStore.getState().setPriorityCues(cues)
     expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual(['Changed the tab badges', 'Changed the priority cues'])
 
@@ -612,7 +612,7 @@ describe('useSettingsStore', () => {
     useUndoStore.getState().clear()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(settingsRepository, 'put').mockRejectedValue(new Error('disk full'))
-    await useSettingsStore.getState().setPriorityCues({ ...DEFAULT_PRIORITY_CUES, focus: { glow: true, semibold: false } })
+    await useSettingsStore.getState().setPriorityCues({ ...DEFAULT_PRIORITY_CUES, focus: { semibold: true } })
     expect(useSettingsStore.getState().priorityCues).toEqual(DEFAULT_PRIORITY_CUES)
     expect(useUndoStore.getState().undoStack).toHaveLength(0)
     expect(useUndoStore.getState().snackbar).toMatchObject({ description: 'Couldn’t save the priority cues.', notice: true })

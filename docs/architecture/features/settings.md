@@ -36,9 +36,9 @@ The setters validate (an invalid value is ignored) and write through their entry
 
 Settings takes no Ctrl+Z, so a setting's undo step comes with the undo snackbar.
 
-- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setOftenDelayedDogEars`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setOftenDelayedAfter`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
+- **With an undo step:** `setDefaultStatusId(id, options?)`, `setCompletionStatus(value, options?)`, `setCompletedRetentionDays`, `setWeekStartsOn`, `setFollowupDefaultInterval`, `setFollowupQuickIntervals`, `setAutoFollowup`, `setRemoveConvertedLines`, `setStaleCobwebs`, `setStaleFade`, `setOftenDelayedDogEars`, `setTallyMarks`, `setBackupFolderAuto`, `setBackupFolderRetention`, `setShowWidgetNames`, `setUrgentDueWithinDays`, `setNewListSort(sort, direction?)`, `setNewListGroup`, `setPurgePromptIntervalDays`, `setStaleAfterDays`, `setOftenDelayedAfter`, `setTabBadges`, `setPriorityCues`, `setListZoom`, `setRowDates` and `setAmbience`.
 - **Without one:** `setColor(theme, key, value)`, `resetColor(theme, key)`, `resetColors(theme?)`, `setThemeMode`, `setCheckinTaskFilter`, `setShortcut(id, chord)`, `resetShortcut`, `resetAllShortcuts`, `setPurgePromptLastAt(at)` and `stampHistoryLogSince`.
-- `setDefaultStatusId` with `{ record: false }` records none: a status delete that clears the default status records its own.
+- `setDefaultStatusId` and `setCompletionStatus` with `{ record: false }` record none: a status delete that clears them records its own.
 
 ## The settings
 
@@ -56,6 +56,7 @@ Each is a store field. Its row has the field's name unless one is given.
 ### New tasks and follow-ups
 
 - `defaultStatusId`: new tasks' status.
+- `completionStatus`: Status on completion, the status a task gets when completed ([tasks](tasks.md#completing)): `null` = No change, `'none'` = No status, else a status id. Stored `none` or the id; absent = No change. Deleting its status puts it back to No change within the delete's undo step (`setCompletionStatus(null, { record: false })`), as it does the default status. A completion treats any id with no status behind it as No change.
 - `seededAssignedStatusId`: read only here. The status seed writes it, and the status store removes it when the seeded status is deleted.
 - `followupDefaultInterval`: a `FollowupInterval`, stored compact (`1m`, `2w`, `10d`), default 1 month.
 - `followupQuickIntervals`: the quick follow-up intervals ([status updates](status-updates-and-subtasks.md)).
@@ -79,7 +80,7 @@ What each does to a row or a list is in [lists](lists.md).
 - `tallyMarks`: Today’s tally, the top bar's `TallyMarks`. Stored `false` only while off; absent = on.
 - `showWidgetNames`: Show widget names (Appearance › Theme), read by `WidgetNameLine`. Stored `true` only while on; absent = off.
 - `tabBadges`: its rows are `tabBadgeDue` and `tabBadgeFollowup`, both written in one transaction.
-- `priorityCues`.
+- `priorityCues`: one JSON row, each priority's `semibold` (`{ focus: { semibold }, urgent: …, important: … }`, Appearance › Task rows › Priority cues). A value that isn't exactly that reads as the defaults, Important alone on; a file holding one is refused by the import.
 - `listZoom`: the default list zoom, `auto` / `stacked` / `rows` / `lines` (`utils/list-zoom`). Its row is `rowDensity`. The default `auto` is the absent row and is never stored; a picked `rows` is stored. Its undo step reads `Default list zoom: Lines`.
 - `rowDates`: `relative` / `numeric`, default relative (`utils/row-dates`).
 - `newListSort` and `newListSortDirection` are one entry, both rows in one transaction.

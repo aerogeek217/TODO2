@@ -3,6 +3,7 @@ import { upgradeV88 } from './upgrades/v88'
 import { upgradeV89 } from './upgrades/v89'
 import { upgradeV90 } from './upgrades/v90'
 import { upgradeV91 } from './upgrades/v91'
+import { upgradeV92 } from './upgrades/v92'
 
 /**
  * Permanent schema-upgrade pipeline.
@@ -14,8 +15,8 @@ import { upgradeV91 } from './upgrades/v91'
  *   1. **IndexedDB upgrade** — `this.version(N)...upgrade(tx => applySchemaUpgradeInTx(tx, N))`
  *      in `data/database.ts`, for the live database.
  *   2. **Import** — `upgradeDataSet(data, fileVersion, CURRENT_DB_VERSION)` from
- *      `data/import-pipeline.ts` `prepareImport`, for every export / backup /
- *      sync file whose `__schemaVersion` is ≥ `OLDEST_SUPPORTED_DB_VERSION`.
+ *      `data/import-pipeline.ts` `prepareImport`, for every export and
+ *      backup whose `__schemaVersion` is ≥ `OLDEST_SUPPORTED_DB_VERSION`.
  *
  * so a file written by any build at or above the floor imports into any later
  * build. This is permanent infrastructure: entries are never removed while
@@ -87,6 +88,8 @@ export const SCHEMA_UPGRADES: ReadonlyMap<number, SchemaUpgrade> = new Map<numbe
   [90, upgradeV90],
   // No two layouts share a tab id: a layout duplicated by an older build gets new ids for the ones an earlier layout holds.
   [91, upgradeV91],
+  // Every calendar stores whether it shows plans: one saved before calendars showed them gets `plan: true`. The `priorityCues` setting keeps each priority's `semibold` and drops its `glow`. (The step's third part, backups of a retired kind made manual, is `database.ts`'s alone: this registry skips `backups`.)
+  [92, upgradeV92],
 ])
 
 /**

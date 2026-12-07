@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { db } from '../../data/database'
 import { backupRepository } from '../../data/backup-repository'
 import { makeTodo } from '../helpers'
+import type { BackupTrigger } from '../../models'
+
+/** Stores `data` as a backup made by `trigger`, as it is. */
+const storeBackup = async (data: string, trigger: BackupTrigger) =>
+  (await db.backups.add({ createdAt: new Date().toISOString(), trigger, sizeBytes: new Blob([data]).size, data })) as number
 
 beforeEach(async () => {
   await db.delete()
@@ -101,19 +106,6 @@ describe('backupRepository', () => {
     })
   })
 
-  describe('createSnapshotFromJson', () => {
-    it('createSnapshotFromJson_storesRawTextVerbatim_evenIfUnreadable', async () => {
-      const listener = vi.fn()
-      const unsubscribe = backupRepository.onSnapshotWarning(listener)
-      const id = await backupRepository.createSnapshotFromJson('{ not json', 'pre-destructive')
-      const backup = await db.backups.get(id)
-      expect(backup?.data).toBe('{ not json')
-      expect(backup?.trigger).toBe('pre-destructive')
-      expect(listener).not.toHaveBeenCalled()
-      unsubscribe()
-    })
-  })
-
   describe('listSnapshots', () => {
     it('listSnapshots_noBackups_returnsEmptyArray', async () => {
       const list = await backupRepository.listSnapshots()
@@ -210,25 +202,24 @@ describe('backupRepository', () => {
     it('past the byte limit the oldest go, newest first by stored size; the newest stays however large', async () => {
       const text = (n: number, size: number) => `{"n":${n},"pad":"${'x'.repeat(size)}"}`
       const ids: number[] = []
-      for (let n = 0; n < 5; n++) ids.push(await backupRepository.createSnapshotFromJson(text(n, 1000), 'sync-file'))
-      const other = await backupRepository.createSnapshotFromJson(text(9, 1000), 'auto')
+      for (let n = 0; n < 5; n++) ids.push(await storeBackup(text(n, 1000), 'manual'))
+      const other = await storeBackup(text(9, 1000), 'auto')
       // Each is ~1 KB: 3 fit in 3.5 KB.
-      expect(await backupRepository.pruneSnapshots('sync-file', 10, 3500)).toBe(2)
+      expect(await backupRepository.pruneSnapshots('manual', 10, 3500)).toBe(2)
       const left = (await backupRepository.listSnapshots()).map((b) => b.id).sort((a, b) => a - b)
       expect(left).toEqual([...ids.slice(2), other].sort((a, b) => a - b))
 
       // The count still applies within the budget.
-      expect(await backupRepository.pruneSnapshots('sync-file', 2, 1_000_000)).toBe(1)
+      expect(await backupRepository.pruneSnapshots('manual', 2, 1_000_000)).toBe(1)
 
       // A newest backup larger than the limit is kept, alone.
-      const big = await backupRepository.createSnapshotFromJson(text(7, 5000), 'sync-file')
-      expect(await backupRepository.pruneSnapshots('sync-file', 10, 3500)).toBe(2)
-      expect((await backupRepository.listSnapshots()).filter((b) => b.trigger === 'sync-file').map((b) => b.id)).toEqual([big])
+      const big = await storeBackup(text(7, 5000), 'manual')
+      expect(await backupRepository.pruneSnapshots('manual', 10, 3500)).toBe(2)
+      expect((await backupRepository.listSnapshots()).filter((b) => b.trigger === 'manual').map((b) => b.id)).toEqual([big])
     })
 
-    it('prunes only the given kind: manual and sync-file backups outlive any number of others', async () => {
+    it('prunes only the given kind: a manual backup outlives any number of others', async () => {
       const manual = await backupRepository.createSnapshot('manual')
-      const file = await backupRepository.createSnapshotFromJson('{"raw":1}', 'sync-file')
       for (let i = 0; i < 4; i++) {
         await backupRepository.createSnapshot('auto')
         await backupRepository.createSnapshot('pre-destructive')
@@ -236,8 +227,8 @@ describe('backupRepository', () => {
       await backupRepository.pruneSnapshots('auto', 1)
       await backupRepository.pruneSnapshots('pre-destructive', 1)
       const list = await backupRepository.listSnapshots()
-      expect(list.map((b) => b.trigger).sort()).toEqual(['auto', 'manual', 'pre-destructive', 'sync-file'])
-      expect(list.map((b) => b.id)).toEqual(expect.arrayContaining([manual, file]))
+      expect(list.map((b) => b.trigger).sort()).toEqual(['auto', 'manual', 'pre-destructive'])
+      expect(list.map((b) => b.id)).toContain(manual)
     })
   })
 

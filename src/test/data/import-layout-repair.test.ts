@@ -11,7 +11,7 @@ import { cell, numberItem, numbersTab, single } from '../helpers/layout-builders
 
 /**
  * One layout row the check rejects no longer takes the whole file with it
- * (cr34 H2, answer 20): an export, a backup and the sync file holding it
+ * (cr34 H2, answer 20): an export and a backup holding it
  * import with that layout repaired — as the database read and the audit
  * repair it — and the repaired shape is what is written.
  */

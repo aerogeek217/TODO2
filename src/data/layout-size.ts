@@ -12,12 +12,11 @@ import { LAYOUT_PART_LIMIT } from './layout-shape'
  * 100,000 rows a table. The part limit a layout keeps (`LAYOUT_PART_LIMIT`)
  * is applied last, by the layout repair, to the current shape only.
  *
- * Counted on the raw row, by the keys that hold a layout's parts in every
- * shape a layout has had: the table (`grid.columns`, `grid.rows`, `cells`,
- * each cell's `tabs`), the columns → rows → cells and the `top` / `bottom`
- * bands before it, a retired Dashboard tab's part lists (`tiles`,
- * `listTiles`, `sections`), each of which became a cell, and a Numbers
- * widget's Numbers (`config.items`).
+ * Counted on the raw row, by the keys that hold a layout's parts: the table
+ * (`grid.columns`, `grid.rows`, `cells`, each cell's `tabs`) and a Numbers
+ * widget's Numbers (`config.items`). The check runs after the version check,
+ * so a file below the schema floor, whose layouts had other shapes, never
+ * reaches it.
  */
 
 /**
@@ -37,57 +36,23 @@ export const LAYOUT_FILE_PART_LIMIT = 10 * LAYOUT_PART_LIMIT
  */
 export const LAYOUT_FILE_WORK_LIMIT = LAYOUT_FILE_PART_LIMIT ** 2
 
-/** The keys whose list holds layout parts, in every schema version's shape. */
-const PART_LIST_KEYS = ['columns', 'rows', 'cells', 'tabs'] as const
-/** The keys whose object holds such lists: the table's grid (v78 on), the bands (before it). */
-const PART_HOLDER_KEYS = ['grid', 'top', 'bottom'] as const
 /**
- * A retired Dashboard tab's part lists, in its config — v77 made each entry
- * a widget in a cell of its own —, with how many entries a Dashboard
- * without the list had (its defaults) and the most v77 reads of one (the
- * tiles and sections it knows; any number of list tiles).
- */
-const DASHBOARD_LISTS = [
-  { key: 'tiles', absent: 5, most: 8 },
-  { key: 'listTiles', absent: 0, most: Number.POSITIVE_INFINITY },
-  { key: 'sections', absent: 5, most: 9 },
-] as const
-
-/** The cells a Dashboard tab becomes in v77: its part lists' entries, as v77 reads them. */
-function dashboardParts(tab: Record<string, unknown>): number {
-  const config = isRecord(tab.config) ? tab.config : {}
-  let parts = 0
-  for (const { key, absent, most } of DASHBOARD_LISTS) {
-    const list: unknown = config[key]
-    parts += Array.isArray(list) ? Math.min(list.length, most) : absent
-  }
-  return parts
-}
-
-/**
- * How many parts a raw layout row holds: every entry of a track list, a
- * cell list and a tab strip at any depth (a list under a key that holds
- * parts, found through the keys that hold them — a tab's settings are not
- * walked), plus the cells a Dashboard tab becomes. One pass, no recursion.
+ * How many parts a raw layout row holds: its column and row tracks
+ * (`grid.columns`, `grid.rows`), its cells, each cell's tabs and each
+ * Numbers widget's Numbers. A list that isn't an array counts nothing.
  */
 export function layoutPartCount(row: unknown): number {
-  let count = 0
-  const stack: unknown[] = [row]
-  while (stack.length > 0) {
-    const node = stack.pop()
-    if (!isRecord(node)) continue
-    for (const key of PART_HOLDER_KEYS) {
-      if (isRecord(node[key])) stack.push(node[key])
+  if (!isRecord(row)) return 0
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v as unknown[] : [])
+  const grid = isRecord(row.grid) ? row.grid : {}
+  let count = list(grid.columns).length + list(grid.rows).length
+  for (const cell of list(row.cells)) {
+    count++
+    if (!isRecord(cell)) continue
+    for (const tab of list(cell.tabs)) {
+      count++
+      if (isRecord(tab) && tab.kind === 'numbers' && isRecord(tab.config)) count += list(tab.config.items).length
     }
-    for (const key of PART_LIST_KEYS) {
-      const list: unknown = node[key]
-      if (!Array.isArray(list)) continue
-      count += list.length
-      for (const part of list as unknown[]) stack.push(part)
-    }
-    if (node.kind === 'dashboard') count += dashboardParts(node)
-    // A Numbers widget's Numbers (v90 on): each a part.
-    if (node.kind === 'numbers' && isRecord(node.config) && Array.isArray(node.config.items)) count += node.config.items.length
   }
   return count
 }

@@ -1,7 +1,7 @@
 // Undoing a create and redoing it puts the task back as it was when the
 // undo ran — its people, tags, list ranks and row — not as it was created:
 // changes made after the create without an undo step of their own (a manual
-// order move, a sync-file load) survive the round trip, as for a delete. A
+// order move, a write straight to the database) survive the round trip, as for a delete. A
 // delete's redo likewise captures afresh for the next undo (cr31 stores L3,
 // L4: every path runs through `todo-store`'s one take / put-back).
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -32,8 +32,8 @@ beforeEach(async () => {
 })
 
 /**
- * Changes task `id` the way a write with no undo step does (a sync-file
- * load): a person, a tag and a title in the database, read back by the
+ * Changes task `id` the way a write with no undo step does (a write
+ * straight to the database): a person, a tag and a title in the database, read back by the
  * stores; plus a manual-order rank in list 7.
  */
 async function changeWithoutUndo(id: number) {

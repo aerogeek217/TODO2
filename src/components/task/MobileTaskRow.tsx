@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import type { PersistedTodoItem, Person, Tag } from '../../models'
 import { useUIStore } from '../../stores/ui-store'
 import { useSettingsStore } from '../../stores/settings-store'
@@ -13,7 +13,7 @@ import { rowSummaryText } from '../../utils/list-zoom'
 import { markerSummary, priorityRing } from '../../utils/markers'
 import { oftenDelayedLine } from '../../utils/often-delayed'
 import { statusNotesPreview } from '../../utils/notes-preview'
-import { rowCue } from '../../utils/priority-cues'
+import { rowSemibold } from '../../utils/priority-cues'
 import { dueLevel, dueState, followupLevel, followupState } from '../../utils/row-date-state'
 import { isStale } from '../../utils/stale'
 import { subtaskCount, type SubtaskCount } from '../../utils/subtasks'
@@ -100,7 +100,7 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
   const priorityCues = useSettingsStore((s) => s.priorityCues)
   const staleAfterDays = useSettingsStore((s) => s.staleAfterDays)
   const markers = markerSummary(todo, today, urgentRange)
-  const cue = rowCue(todo, priorityCues, today, urgentRange)
+  const semibold = rowSemibold(todo, priorityCues, today, urgentRange)
   const stale = isStale(todo, today, staleAfterDays)
   const staleCobwebs = useSettingsStore((s) => s.staleCobwebs)
   const staleFade = useSettingsStore((s) => s.staleFade)
@@ -137,7 +137,6 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
   return (
     <div
       ref={rowRef}
-      style={cue.glow ? ({ '--row-glow': cue.glow } as CSSProperties) : undefined}
       className={`${styles.row} ${todo.isCompleted ? styles.completed : ''}`}
       {...{ [TODO_ID_ATTR]: todo.id }}
       data-stale={stale || undefined}
@@ -202,7 +201,7 @@ export const MobileTaskRow = memo(function MobileTaskRow({ todo, assignedPeople,
         <button
           ref={titleRef}
           type="button"
-          className={`${styles.title} ${cue.semibold ? styles.titleSemibold : ''} ${todo.isCompleted ? styles.completedTitle : ''}`}
+          className={`${styles.title} ${semibold ? styles.titleSemibold : ''} ${todo.isCompleted ? styles.completedTitle : ''}`}
           data-task-title={todo.title}
           // What the details line says, in words (an attribute, so no text search finds it twice).
           aria-description={described || undefined}

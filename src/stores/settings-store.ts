@@ -94,6 +94,20 @@ export type { RowDates } from '../utils/row-dates'
 
 export type { ThemeColors, ThemeName } from '../models/theme-colors'
 
+/**
+ * "Status on completion": `null` = no change, `'none'` = the status cleared,
+ * else the id of the status a completed task gets. Stored as `none` or the id
+ * (`SETTING_KEYS.completionStatus`); absent = no change.
+ */
+type CompletionStatus = number | 'none' | null
+
+/** A stored "Status on completion" read back; anything unreadable is no change. */
+export function parseCompletionStatus(value: string): CompletionStatus {
+  if (value === 'none') return 'none'
+  const id = Number(value)
+  return value !== '' && Number.isInteger(id) && id > 0 ? id : null
+}
+
 /** The colours the user set per theme (their `color.<theme>.<key>` rows exist); the rest fall through to `tokens.css`. */
 type CustomizedColors = Readonly<Record<ThemeName, readonly (keyof ThemeColors)[]>>
 
@@ -104,6 +118,8 @@ interface SettingsData {
   customizedColors: CustomizedColors
   themeMode: ThemeMode
   defaultStatusId: number | null
+  /** "Status on completion": what a completed task's status becomes ({@link CompletionStatus}). No change by default. */
+  completionStatus: CompletionStatus
   seededAssignedStatusId: number | null
   completedRetentionDays: number | null // null = keep forever
   weekStartsOn: WeekStart
@@ -205,6 +221,8 @@ interface SettingsState extends SettingsData {
   setThemeMode: (mode: ThemeMode) => Promise<void>
   /** `options.record: false` — no undo step (a status delete records its own). */
   setDefaultStatusId: (id: number | null, options?: Pick<SettingWriteOptions, 'record'>) => Promise<void>
+  /** "Status on completion" (anything but `null`, `'none'` or a whole id is ignored); `options.record: false` as `setDefaultStatusId`'s. */
+  setCompletionStatus: (value: CompletionStatus, options?: Pick<SettingWriteOptions, 'record'>) => Promise<void>
   setCompletedRetentionDays: (days: number | null) => Promise<void>
   setWeekStartsOn: (day: WeekStart) => Promise<void>
   setFollowupDefaultInterval: (interval: FollowupInterval) => Promise<void>
@@ -490,6 +508,16 @@ export const SETTINGS = {
     label: 'the default status',
     failure: 'Couldn’t save the default status.',
     undo: ({ defaultStatusId: id }) => (id == null ? 'No default status' : 'Changed the default status'),
+  }),
+  completionStatus: setting(['completionStatus'], {
+    read: (rows) => ({ completionStatus: rowOr(rows, K.completionStatus, null, parseCompletionStatus) }),
+    // Stored only when it changes something: absent = no change.
+    rows: ({ completionStatus: v }) => ({ [K.completionStatus]: v == null ? null : String(v) }),
+    label: 'the status on completion',
+    failure: 'Couldn’t save the status on completion.',
+    undo: ({ completionStatus: v }) => (v == null
+      ? 'Completing a task keeps its status'
+      : v === 'none' ? 'Completing a task clears its status' : 'Changed the status on completion'),
   }),
   seededAssignedStatusId: stored(['seededAssignedStatusId'], (rows) => ({
     seededAssignedStatusId: rowOr(rows, K.seededAssignedStatusId, null, (v) => (v ? Number(v) : null)),
@@ -816,6 +844,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async setDefaultStatusId(id, options) {
     await SETTINGS.defaultStatusId.write({ defaultStatusId: id }, options)
+  },
+
+  async setCompletionStatus(value, options) {
+    if (value != null && value !== 'none' && !(Number.isInteger(value) && value > 0)) return
+    await SETTINGS.completionStatus.write({ completionStatus: value }, options)
   },
 
   async setWeekStartsOn(day) {

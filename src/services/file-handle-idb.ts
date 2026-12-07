@@ -3,10 +3,7 @@ import { registerModuleReset } from '../utils/module-reset'
 const DB_NAME = 'todo2-meta'
 const STORE_NAME = 'handles'
 const BACKUP_FOLDER_KEY = 'todo2-backup-folder'
-const LEGACY_SYNC_KEY = 'todo2-primary'
-const LEGACY_SYNC_KEY_OLD = 'primary'
 const DIR_KEY = 'todo2-last-directory'
-const LEGACY_DIR_KEY = 'last-directory'
 
 let cachedDB: IDBDatabase | null = null
 
@@ -91,22 +88,10 @@ async function clearBackupFolderHandle(): Promise<void> {
   })
 }
 
-async function clearLegacySyncHandle(): Promise<void> {
-  const db = await openMetaDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite')
-    const store = tx.objectStore(STORE_NAME)
-    store.delete(LEGACY_SYNC_KEY)
-    store.delete(LEGACY_SYNC_KEY_OLD)
-    settleOnDone(tx, resolve, reject)
-  })
-}
-
 export const backupHandleStore = {
   save: saveBackupFolderHandle,
   load: loadBackupFolderHandle,
   clear: clearBackupFolderHandle,
-  clearLegacySync: clearLegacySyncHandle,
 }
 
 export async function saveLastPickerHandle(handle: FileSystemHandle): Promise<void> {
@@ -120,17 +105,5 @@ export async function saveLastPickerHandle(handle: FileSystemHandle): Promise<vo
 
 export async function loadLastPickerHandle(): Promise<FileSystemHandle | null> {
   const db = await openMetaDB()
-  const current = await readStoredHandle<FileSystemHandle>(db, DIR_KEY)
-  if (current) return current
-  const legacy = await readStoredHandle<FileSystemHandle>(db, LEGACY_DIR_KEY)
-  if (legacy) {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
-      store.put(legacy, DIR_KEY)
-      store.delete(LEGACY_DIR_KEY)
-      settleOnDone(tx, resolve, reject)
-    })
-  }
-  return legacy
+  return readStoredHandle<FileSystemHandle>(db, DIR_KEY)
 }

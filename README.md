@@ -55,7 +55,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 - **One filter for the whole screen**: type `@priya #launch due fri` (or `planned this week`) in the top bar, and pause it with a click
 - **Check-ins**: copy a status request for each person from their open tasks into your own message, then paste the reply back in
 - A **command palette** (`Ctrl` + `K`) and editable keyboard shortcuts
-- **Repeating tasks** on any interval (`2w`, `3m`), **undo** for nearly everything, dark and light themes, and a phone layout
+- **Repeating tasks** on any interval (`2w`, `3m`), **undo** for nearly everything, a **History** of task changes with Undo on each, dark and light themes, and a phone layout
 
 ## Get started
 

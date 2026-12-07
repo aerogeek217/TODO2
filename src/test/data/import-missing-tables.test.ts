@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import fixture from '../fixtures/v87-export.json'
 import { db, CURRENT_DB_VERSION } from '../../data/database'
-import { backupRepository } from '../../data/backup-repository'
 import { prepareImportText } from '../../data/import-pipeline'
 import { DATA_TABLE_NAMES } from '../../data/tables'
 import { useFileOpsStore } from '../../stores/file-ops-store'
@@ -76,7 +75,7 @@ describe.each(FILES)('%s', (_label, text, taskCount) => {
   })
 
   it('Settings › Backups restores a backup holding it', async () => {
-    const id = await backupRepository.createSnapshotFromJson(text, 'manual')
+    const id = (await db.backups.add({ createdAt: new Date().toISOString(), trigger: 'manual', sizeBytes: text.length, data: text })) as number
     expect(await restoreBackup(id)).toMatchObject({ status: 'done' })
     expect(await db.todos.count()).toBe(taskCount)
     expect(await db.todos.get(99)).toBeUndefined()

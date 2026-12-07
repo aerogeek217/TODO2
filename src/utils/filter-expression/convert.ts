@@ -203,30 +203,17 @@ export function expressionToClauses(e: FilterExpr | null | undefined): FilterCla
   return rest.length === 0 ? clauses : null
 }
 
-/** An or group as one term: any of its clauses. Null when it has none. */
-function orGroupTerm(group: FilterClauses): FilterExpr | null {
-  const e = clausesToExpression(group)
-  if (!e) return null
-  return e.kind === 'and' ? { kind: 'or', items: e.items } : e
-}
-
 /**
- * Everything `p` narrows by as one expression — its own clauses, each or
- * group (a stored predicate from before v75, read defensively) as an `or`
- * of its clauses, and its expression, ANDed — or null when it narrows by
- * nothing. Show completed is not part of it.
+ * Everything `p` narrows by as one expression — its own clauses and its
+ * expression, ANDed — or null when it narrows by nothing. Show completed is
+ * not part of it.
  */
 export function wholeExpression(
   p: Pick<TodoPredicate, 'personIds' | 'statusIds' | 'tags' | 'searchText' | 'dates' | 'markers' | 'negate' | 'expression'>,
-  orGroups: readonly FilterClauses[] = [],
 ): FilterExpr | null {
   const terms: FilterExpr[] = []
   const own = clausesToExpression(p)
   if (own) terms.push(own)
-  for (const group of orGroups) {
-    const t = orGroupTerm(group)
-    if (t) terms.push(t)
-  }
   if (p.expression) terms.push(p.expression)
   if (terms.length === 0) return null
   return normalizeExpression(terms.length === 1 && terms[0] ? terms[0] : { kind: 'and', items: terms })

@@ -31,8 +31,8 @@ styles/tokens.css       → design tokens (dark / light via `[data-theme]`, the 
                           the one focus ring, the view transitions, the one reduced-motion rule
 views/                  → WorkspacePage (`/`), SettingsPage (phone)
 components/
-├── layout/             → the top bar and its screen-filter tray, the layout edit bar, the storage pill,
-│                         the phone's sync button and bottom tab bar
+├── layout/             → the top bar and its screen-filter tray, History, the layout edit bar, the storage pill,
+│                         the phone's storage button and bottom tab bar
 ├── workspace/          → the layout's table of cells, cell chrome, the layout edit mode, the widget popup, and the
 │                         widgets: list/, calendar/, glance/, neglect/, clusters/, planner/, review/, shortcuts/ (the List board), NotesWidget
 ├── task/               → task rows (desktop and phone), Quick Add, the task menu, the task editor,
@@ -60,7 +60,7 @@ utils/                  → pure helpers: dates, filters and expressions, groupi
 
 ## Data Flow
 
-1. **Startup.** `App.tsx` first checks the database's version: too old or too new shows a dialog and nothing is read or written. Then `services/app-startup.runAppStartup` loads settings, reads backup freshness (`useBackupStatusStore`), requests persistent storage (`navigator.storage.persist`), loads people / statuses / tags, and starts in-browser automatic snapshots (`backupScheduler`). Once it resolves, `App.tsx` starts the optional one-way folder backups (`backupFolderService`), which never hold launch up and silently clear what the retired two-way sync left behind. Completed tasks past retention are never purged silently: the storage pill shows a notice. Detail: [startup-and-data-replaces](architecture/features/startup-and-data-replaces.md)
+1. **Startup.** `App.tsx` first checks the database's version: too old or too new shows a dialog and nothing is read or written. Then `services/app-startup.runAppStartup` loads settings, reads backup freshness (`useBackupStatusStore`), requests persistent storage (`navigator.storage.persist`), loads people / statuses / tags, and starts in-browser automatic snapshots (`backupScheduler`). Once it resolves, `App.tsx` starts the optional one-way folder backups (`backupFolderService`), which never hold launch up. Completed tasks past retention are never purged silently: the storage pill shows a notice. Detail: [startup-and-data-replaces](architecture/features/startup-and-data-replaces.md)
 2. **Normal use.** UI → Zustand stores → repositories → Dexie. Every task write stamps the task's `modifiedAt`; an undo puts back the stamp from before the step and a redo the step's own. One write stamps nothing: a task's plan state (its planned day), wherever it is set. Local mutations also notify backup freshness tracking (`onLocalDataMutated`, throttled). Destructive operations back up first (`takeSafetySnapshot`). Detail: [tasks](architecture/features/tasks.md), [planner](architecture/features/planner.md)
 3. **Data replaces.** A Settings import, a backup restore, the audit's cleanup and the append import all go through `services/replace-data.replaceData`: note saves held → safety snapshot → layout writes in flight settled → the write → the stores reload → `onDataReplaced` listeners. A file is read through the import pipeline first, and one below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`) is refused. Detail: [startup-and-data-replaces](architecture/features/startup-and-data-replaces.md), [import-and-export](architecture/features/import-and-export.md)
 4. **Workspace.** A layout is one table: grid tracks across and down, and cells that each cover a rectangle of tracks and hold a strip of widget tabs. Edit mode changes the grid; what is inside a cell changes in place. Outside the mode every layout edit is written at once as one undo step, so a layout has no Save. The layout edit mode holds a draft that only Done writes. Detail: [workspace-layout](architecture/features/workspace-layout.md), [layout-autosave](architecture/features/layout-autosave.md), [layout-edit-mode](architecture/features/layout-edit-mode.md), [widget-chrome](architecture/features/widget-chrome.md)
@@ -99,6 +99,7 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | Planner widget | [planner-widget](architecture/features/planner-widget.md) | the Planner's faces, its rows, drag feedback, menus |
 | Week load | [week-load](architecture/features/week-load.md) | where a date lands and what became of it, the usual week, the Planner's meter and its popover |
 | List board | [list-board](architecture/features/list-board.md) | a tile per list — picked from any layout, or this layout's —, squares and titles, its faces, Which lists, adding, removing and reordering, the list in the popup |
+| History | [history](architecture/features/history.md) | the top bar's History button and popover, rows from the stored log, Undo on a row, the undo bar and the New notice under the button |
 | Ambience | [ambience](architecture/features/ambience.md) | the sky, the seasons, the settings |
 | Popovers and editors | [popovers-and-editors](architecture/features/popovers-and-editors.md) | what a dismissal keeps, the editor-leave rule and everything that asks it |
 
@@ -113,7 +114,7 @@ Two layers, picked by what's being verified (setup, fixtures and helpers: [archi
 
 **Diagnosis vs. regression.** The Chrome DevTools MCP server (`mcp__chrome-devtools__*`) is a *spike* tool — drive an interaction live in real Chromium, then codify the regression in Playwright. See CLAUDE.md "Tools — Chrome DevTools MCP".
 
-**Manual-testing seed.** `npm run seed:dev` writes a realistic export in the current schema to `dev-data/seed-v91.json` (gitignored) for Settings → Import / Export → Import JSON.
+**Manual-testing seed.** `npm run seed:dev` writes a realistic export in the current schema to `dev-data/seed-v92.json` (gitignored) for Settings → Import / Export → Import JSON.
 
 ## Detail References
 

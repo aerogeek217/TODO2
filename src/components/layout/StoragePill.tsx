@@ -18,7 +18,7 @@ import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } 
 /**
  * Top bar indicator showing browser-local storage and backup status:
  * a quiet dot when healthy (`Local only` or `Folder backup`), or a labelled
- * pill when action is due or an alert is present (`Backup due`, `Sync replaced`,
+ * pill when action is due or an alert is present (`Backup due`,
  * `Backup warning`, `Backup error`, or `N old completed`).
  */
 export function StoragePill() {

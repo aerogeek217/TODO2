@@ -24,6 +24,29 @@ export const todoEventRepository = {
   },
 
   /**
+   * The newest events written before `before` (an ISO timestamp; `null`:
+   * from the newest), newest first, by the `timestamp` index: at least
+   * `limit` of them when the log holds that many, and every event at the
+   * timestamp of the last one, so a write's events are never split (History
+   * pages through the log with it).
+   */
+  async newestBefore(before: string | null, limit: number): Promise<TodoEvent[]> {
+    const range = before == null ? db.todoEvents.orderBy('timestamp') : db.todoEvents.where('timestamp').below(before)
+    const page = await range.reverse().limit(limit).toArray()
+    const last = page.at(-1)
+    if (!last || page.length < limit) return page
+    const rest = await db.todoEvents.where('timestamp').equals(last.timestamp).toArray()
+    const seen = new Set(page.map((e) => e.id))
+    return [...page, ...rest.filter((e) => !seen.has(e.id))]
+  },
+
+  /** Every event of `todoIds` (one indexed read on `todoId`). */
+  async forTodos(todoIds: readonly number[]): Promise<TodoEvent[]> {
+    if (todoIds.length === 0) return []
+    return db.todoEvents.where('todoId').anyOf([...todoIds]).toArray()
+  },
+
+  /**
    * Each of `todoIds`' latest `completed` event before `before` (one indexed
    * read on `todoId`): for a task a window first sees reopened, when it was
    * done (`trend-events-store`).

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  breakdownDrill, neglectZoneDrill,
+  breakdownDrill, neglectSelectionDrill, neglectZoneDrill,
   trendBucketDrill, trendTotalDrill,
 } from '../../../components/workspace/glance/glance-drills'
 
@@ -46,6 +46,12 @@ describe('the task dialog service builds no glance payload', () => {
       glyph: 'stale',
       description: 'Open tasks due or to follow up soon or late and not changed in 14 days or more.',
       source: { kind: 'todos', todoIds: [2, 1] },
+    })
+    expect(neglectSelectionDrill([3, 5])).toEqual({
+      title: 'Selected on the map',
+      glyph: 'stale',
+      description: 'The tasks selected on the Neglect map.',
+      source: { kind: 'todos', todoIds: [3, 5] },
     })
   })
 })

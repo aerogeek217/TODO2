@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { checkPredicateShape, pickPredicate, PREDICATE_ID_LIST_MAX, PREDICATE_SEARCH_TEXT_MAX } from '../../data/predicate-shape'
-import { EXPRESSION_DEPTH_MAX, EXPRESSION_NODES_MAX, MARKER_CLAUSES_MAX, emptyFilterClauses, emptyPredicate } from '../../models'
+import { EXPRESSION_DEPTH_MAX, EXPRESSION_NODES_MAX, MARKER_CLAUSES_MAX, emptyPredicate } from '../../models'
 import { prepareImport } from '../../data/import-pipeline'
 import { SCHEMA_VERSION_KEY } from '../../data/file-version'
 import { CURRENT_DB_VERSION } from '../../data/database'
@@ -242,60 +242,6 @@ describe('pickPredicate', () => {
     expect(pickPredicate(5).predicate).toEqual(required)
   })
 
-  describe('or groups stored before v75', () => {
-    const hot = { ...emptyFilterClauses(), markers: [{ values: ['focus'] }] }
-    const two = { ...emptyFilterClauses(), markers: [{ values: ['focus'] }], tags: [9] }
-    const withGroups = (orGroups: unknown) => ({ ...emptyPredicate(), statusIds: [1], orGroups })
-    const twoTerm = { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'tag', id: 9 }] }
-
-    it('reads an absent or null orGroups as none, with no fix and no key', () => {
-      for (const orGroups of [undefined, null]) {
-        const picked = pickPredicate(withGroups(orGroups))
-        expect(picked).toEqual({ predicate: { ...emptyPredicate(), statusIds: [1] }, fixes: [] })
-        expect('orGroups' in picked.predicate).toBe(false)
-      }
-    })
-
-    it('folds them into an expression with the clauses beside them, each group an or of its clauses', () => {
-      const picked = pickPredicate(withGroups([hot, two]))
-      expect(picked.fixes).toEqual([])
-      expect('orGroups' in picked.predicate).toBe(false)
-      expect(picked.predicate.statusIds).toBeNull()
-      expect(picked.predicate.expression).toEqual({ kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'priority', value: 'focus' }, twoTerm] })
-    })
-
-    it.each([['an object', { 0: hot }], ['a string', 'hot'], ['a number', 1]])('drops an orGroups that is %s, keeping the rest', (_name, bad) => {
-      expect(pickPredicate(withGroups(bad))).toEqual({ predicate: { ...emptyPredicate(), statusIds: [1] }, fixes: ['or groups dropped'] })
-    })
-
-    it.each([['null', null], ['a number', 3], ['an array', [hot]], ['a string', 'hot']])('drops an or group that is %s, keeping the others', (_name, bad) => {
-      const picked = pickPredicate(withGroups([bad, two]))
-      expect(picked.fixes).toEqual(['or group dropped'])
-      expect(picked.predicate.expression).toEqual({ kind: 'and', items: [{ kind: 'status', id: 1 }, twoTerm] })
-    })
-
-    it('drops a malformed clause inside one with its own fix; one left with no clause goes too', () => {
-      const { predicate, fixes } = pickPredicate(withGroups([
-        { ...emptyFilterClauses(), personIds: 'x' },
-        { ...emptyFilterClauses(), personIds: 'x', tags: [2], searchText: 'a' },
-      ]))
-      expect(predicate.expression).toEqual({ kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'or', items: [{ kind: 'tag', id: 2 }, { kind: 'text', text: 'a' }] }] })
-      expect(fixes).toEqual(['people filter dropped', 'or group dropped'])
-    })
-
-    it('drops one that filters nothing silently', () => {
-      const picked = pickPredicate(withGroups([emptyFilterClauses(), { ...emptyFilterClauses(), personIds: [], negate: { personIds: true } }]))
-      expect(picked).toEqual({ predicate: { ...emptyPredicate(), statusIds: [1] }, fixes: [] })
-    })
-
-    it('reads at most 30 of them', () => {
-      const groups = Array.from({ length: 31 }, (_, i) => ({ ...emptyFilterClauses(), tags: [i + 1], searchText: 'a' }))
-      const { predicate, fixes } = pickPredicate(withGroups(groups))
-      expect(fixes).toEqual(['or groups capped'])
-      expect(predicate.expression?.kind === 'and' ? predicate.expression.items : []).toHaveLength(31)
-    })
-  })
-
   it('keeps several Priority conditions as chips (Graphical repeats Priority, ANDed)', () => {
     const p = { ...emptyPredicate(), markers: [{ values: ['urgent' as const] }, { values: ['important' as const], not: true as const }] }
     expect(pickPredicate(p)).toEqual({ predicate: p, fixes: [] })
@@ -378,14 +324,6 @@ describe('chips beside an expression that fold into one past the caps (cr34 S3)'
     expect(again.predicate).toEqual(first.predicate)
   })
 
-  it('old or groups that take the fold past the caps go the same way', () => {
-    const groups = Array.from({ length: 3 }, (_, g) => ({ ...emptyFilterClauses(), tags: Array.from({ length: 900 }, (_, i) => g * 1000 + i + 1) }))
-    const picked = pickPredicate({ ...emptyPredicate(), statusIds: [1], orGroups: groups })
-    expect(picked.fixes).toEqual(['or groups dropped'])
-    expect(picked.predicate).toEqual({ ...emptyPredicate(), statusIds: [1] })
-    expect(pickPredicate(picked.predicate).fixes).toEqual([])
-  })
-
   it('an import of a file holding one warns, and the list it stores is one the next read leaves alone', () => {
     const file = {
       [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION,
@@ -421,7 +359,7 @@ describe('checkPredicateShape', () => {
   it('does not check what pickPredicate sanitises', () => {
     expect(checkPredicateShape({
       ...emptyPredicate(), personIds: 5, tags: 'x', markers: 'warm', searchText: 'x'.repeat(10_000),
-      dates: { scheduled: 1, deadline: { match: 'between' } }, orGroups: 'x',
+      dates: { scheduled: 1, deadline: { match: 'between' } },
     })).toBe(true)
   })
 })

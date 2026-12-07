@@ -142,15 +142,6 @@ describe('a Breakdown in a stored layout (D26 P8)', () => {
     expect(checkLayoutBody(row)).toMatch(/^cells\[0\]\.tabs\[0\]\.config\.columns\.0\.filter/)
   })
 
-  it('the lens switch v81 removed is dropped quietly, whatever it holds (no fix)', () => {
-    for (const ignoreLens of [true, 'yes']) {
-      const row = layoutRow({ id: 't', kind: 'breakdown', config: full, viewState: { ignoreLens, sorts: { tags: { by: 'open' } } } })
-      expect(checkLayoutBody(row)).toBe(true)
-      expect(rowFixes('layouts', row)).toEqual([])
-      expect(tabOf(row)).toEqual({ id: 't', kind: 'breakdown', config: full, viewState: { sorts: { tags: { by: 'open' } } } })
-    }
-  })
-
   it('its tab reads its name, Breakdown while blank', () => {
     expect(kindTabTitle(createTab('breakdown', 'b', { breakdown: { name: 'Waiting on' } }))).toBe('Waiting on')
     expect(kindTabTitle(createTab('breakdown', 'b', { breakdown: { name: '  ' } }))).toBe('Breakdown')

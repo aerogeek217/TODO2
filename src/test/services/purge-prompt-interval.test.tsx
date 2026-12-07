@@ -63,7 +63,7 @@ describe('nextPurgePromptDay', () => {
   })
 })
 
-describe('the purge check (launch, and after a sync-file load)', () => {
+describe('the purge check (launch, and after a full import)', () => {
   it('finds the expired tasks while the prompt never showed, or showed the interval ago', async () => {
     expect(await expiredCompletedUids()).toEqual(new Set([expiredUid]))
     useSettingsStore.setState({ purgePromptLastAt: daysAgo(7) })
@@ -134,7 +134,7 @@ describe('PurgeNoticeHost — the notice counts, the dialog opens on Review…, 
     expect(usePurgeNoticeStore.getState()).toMatchObject({ uids: null, count: 0, reviewing: false })
     // Nothing deleted.
     expect(await db.todos.count()).toBe(1)
-    // Answered this session: a later sync-file load doesn't offer it again.
+    // Answered this session: a later full import doesn't offer it again.
     offerPurgeNotice(new Set([expiredUid]))
     expect(usePurgeNoticeStore.getState().uids).toBeNull()
   })

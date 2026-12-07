@@ -245,17 +245,19 @@ export const todoRepository = {
    * Completes / reopens a task, keeping `completedAt` in step (set on
    * completion, cleared on reopen). `completedAt` overrides the completion
    * time — undo passes the original one back when it re-completes a task.
-   * `stamp` sets `modifiedAt` as `bulkUpdate`'s does.
+   * `stamp` sets `modifiedAt` as `bulkUpdate`'s does. `status`: a status
+   * written with it (Status on completion; `statusId: undefined` clears it),
+   * with its `status` event.
    */
-  async complete(id: number, completed: boolean, completedAt?: Date, stamp: Stamp = new Date()): Promise<void> {
+  async complete(id: number, completed: boolean, completedAt?: Date, stamp: Stamp = new Date(), status?: Pick<TodoItem, 'statusId'>): Promise<void> {
     const now = stamp instanceof Date ? stamp : new Date()
     await db.transaction('rw', [db.todos, db.todoEvents], async () => {
       const prior = await db.todos.get(id) as PersistedTodoItem | undefined
       // Deleted meanwhile: no row to change, and no event (as `bulkUpdate`).
       if (!prior) return
       const modifiedAt = stampAfter(stamp, id, prior.modifiedAt)
-      await db.todos.update(id, withCompletedAt(prior, { isCompleted: completed, completedAt, modifiedAt }, now))
-      const events = buildFieldChangeEvents(id, prior, { isCompleted: completed }, now.toISOString(), isUndoStamp(stamp))
+      await db.todos.update(id, withCompletedAt(prior, { isCompleted: completed, completedAt, modifiedAt, ...status }, now))
+      const events = buildFieldChangeEvents(id, prior, { isCompleted: completed, ...status }, now.toISOString(), isUndoStamp(stamp))
       if (events.length > 0) await db.todoEvents.bulkAdd(events as TodoEvent[])
     })
   },

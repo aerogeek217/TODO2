@@ -66,10 +66,10 @@ The desktop rows are quiet.
 
 | Priority | Drawn as |
 |----------|----------|
-| Urgent or Important | an outline: a 2px ring in the marker's color with a faint fill |
-| Urgent + Important | a split ring: top-right urgent, bottom-left important |
-| Urgent only by its due date | the ring finely dashed |
-| Focus | never an outline: a tight glow in the Focus color around the box (4px blur at 18px), with a ring or around the box's own plain border |
+| Urgent or Important | an outline: a thin ring in the marker's color with a light tint inside |
+| Urgent + Important | a split ring: top-right urgent, bottom-left important, over a tint that fades from the one into the other |
+| Urgent only by its due date | the ring finely dashed, with no tint of its own |
+| Focus | a thin solid ring just outside the box under a tight glow, both in the Focus color (4px blur at 18px), with a priority's ring or around the box's own plain border |
 | A completed row | none |
 
 - The phone row draws the same.
@@ -77,11 +77,11 @@ The desktop rows are quiet.
 
 ### Priority cues
 
-**A priority adds what Settings › Tasks › Priority cues says beside its ring** (`utils/priority-cues`): a glow from the row's left edge, several blending along the row, and a semibold title.
+**A priority can make the title semibold beside its ring**, as Settings › Appearance › Task rows › Priority cues says (`utils/priority-cues.rowSemibold`): one switch per priority. The row itself is never tinted.
 
-- By default Urgent glows, Important glows and is semibold, and Focus adds nothing.
-- Urgent only by its due date glows less.
-- Completed rows have none.
+- By default only Important is semibold.
+- Urgent only by its due date counts as Urgent.
+- A completed row's title is never semibold.
 
 ### Stale tasks
 

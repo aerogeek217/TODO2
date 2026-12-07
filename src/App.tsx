@@ -12,6 +12,7 @@ import { BulkConfirmDialog } from './components/overlays/BulkConfirmDialog'
 import { QuickAddBar, type QuickAddDraft, type QuickAddPreset } from './components/task/QuickAddBar'
 import { RecentTaskPill } from './components/overlays/RecentTaskPill'
 import { UndoSnackbar } from './components/overlays/UndoSnackbar'
+import { ConfirmationStack } from './components/overlays/ConfirmationStack'
 import { TooltipHost } from './components/shared/TooltipHost'
 import { ConfirmPromptHost } from './components/overlays/ConfirmPromptHost'
 import { FollowupPopoverHost } from './components/overlays/FollowupPopoverHost'
@@ -431,8 +432,11 @@ function AppShell() {
       <PurgeNoticeHost />
       <OftenDelayedHost />
       <AppQuickAddBar />
-      <RecentTaskPill />
-      <UndoSnackbar />
+      {/* Under the History button on desktop: the New notice on top, the undo bar under it. */}
+      <ConfirmationStack>
+        <RecentTaskPill />
+        <UndoSnackbar />
+      </ConfirmationStack>
       {/* Every `data-tooltip` hover text, as the app's tooltip. */}
       <TooltipHost />
       {isMobile && <FilterSheet />}

@@ -109,13 +109,13 @@ describe('TooltipHost', () => {
     const page = (text: string) => (
       <>
         <TooltipHost />
-        <button type="button" data-tooltip={text}>Sync</button>
+        <button type="button" data-tooltip={text}>Storage</button>
       </>
     )
-    const { rerender } = render(page('Syncing to todo2.json'))
-    pointer('pointerOver', screen.getByRole('button', { name: 'Sync' }))
+    const { rerender } = render(page('Backing up to Backups'))
+    pointer('pointerOver', screen.getByRole('button', { name: 'Storage' }))
     act(() => { vi.advanceTimersByTime(TOOLTIP_DELAY_MS) })
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Syncing to todo2.json')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Backing up to Backups')
     rerender(page('Local only'))
     await act(async () => { await Promise.resolve() })
     expect(screen.getByRole('tooltip')).toHaveTextContent('Local only')

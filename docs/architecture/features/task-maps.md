@@ -47,7 +47,7 @@ A zone is reviewed from its list: its word, or the list's `Show all N`, opens it
 ### Dots
 
 - A dot opens the editor. It takes a press 24px round, though drawn at 9px (an `::after`); where two overlap, the dot on top takes it.
-- A drag on empty plot lassoes dots into the widget selection, which the bulk bar acts on.
+- A drag on empty plot lassoes dots into the widget selection, which the bulk bar acts on. The bar's count (`4 selected`) is a button here: it opens the selected tasks in the task dialog (`glance-drills.neglectSelectionDrill`), whose Review takes the open tasks it lists.
 
 ### Config
 

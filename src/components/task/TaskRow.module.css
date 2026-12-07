@@ -5,8 +5,6 @@
  * moves on hover.
  */
 .row {
-  /* The priority glow (`utils/priority-cues`); hover and the other fills paint over it. */
-  background: var(--row-glow);
   display: grid;
   column-gap: 5px;
   align-items: center;

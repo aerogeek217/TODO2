@@ -101,6 +101,45 @@
   cursor: default;
 }
 
+/* Under the History button (`ConfirmationStack`): in the stack's column, kept inside the window. */
+.pill.anchored {
+  position: static;
+  width: min(720px, 100%);
+  animation-name: appearLingerFadeAnchored;
+}
+
+@keyframes appearLingerFadeAnchored {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  4%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill.anchored {
+    animation: appearLingerStillAnchored 5500ms forwards !important;
+  }
+}
+
+@keyframes appearLingerStillAnchored {
+  0%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 640px) {
   .pill {
     top: 16px;

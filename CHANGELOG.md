@@ -20,6 +20,36 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-06, third deployment
+
+Data version 92. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
+### Added
+
+- Neglect map: after a box is dragged over dots, the count in the bar under the map (`4 selected`) opens those tasks
+  as a list, with Review in its footer.
+- Settings › Tasks › New tasks: Status on completion gives a task a status when you complete it, or clears its
+  status (No change by default). Undo takes back the status with the completion.
+- History: a button in the top bar, before the gear, lists the changes made to tasks by day, newest first:
+  completions, new tasks, due and follow-up dates, plans, status, priority, people and tags, back to when the app
+  began keeping them. Undo on a row takes back that change on its own, as a new change that Ctrl+Z can take back; a
+  row whose field has changed again since has no Undo. A click on a row opens its task.
+
+### Changed
+
+- Task rows: the priority ring on a checkbox is thinner, with a light tint of its color inside. Urgent and Important
+  together fade into each other across the box, and Focus is a thin ring just outside the box under its glow.
+- Settings › Backups: backups kept from the old file sync now appear as manual backups.
+- The undo bar and the New notice now open under the History button in the top bar, the New notice on top when both
+  show, instead of at the bottom and the top of the window. A completion's status menu opens below its chip. The
+  phone keeps them where they were.
+
+### Removed
+
+- Task rows: a priority no longer tints its row with a glow from the left edge, and Settings › Appearance › Task rows
+  › Priority cues no longer has the three glow switches. The semibold switches stay as they were.
+
 ## 2026-12-06, second deployment
 
 Data version 91. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

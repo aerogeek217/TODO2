@@ -124,6 +124,8 @@ test.describe('Lists I pick', () => {
     await page.keyboard.press('Escape')
     await expect(popup).toHaveCount(0)
 
+    // The last Add's undo bar hangs under the History button, over the board's first tiles: gone before the drag.
+    await expect(page.locator('[data-snackbar-live]').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0, { timeout: 15_000 })
     // A drag puts Clients first: one undo step, and no popup opens.
     await drag(page, await pointIn(clients, 0.5, 0.1), await pointIn(tile(page, 'Errands'), 0.5, 0.1))
     await expect.poll(() => tileNames(page)).toEqual(['Clients', 'Errands'])

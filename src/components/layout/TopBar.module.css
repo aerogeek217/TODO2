@@ -2,7 +2,7 @@
  * picker) on the left; the screen-filter tray (the funnel, the field with
  * the filter's pills, the Filter button, the counter) in the middle,
  * centred at rest by the centring gap before it; the storage pill,
- * the Settings gear and New task on the right.
+ * History, the Settings gear and New task on the right.
  * It never wraps; when it runs out of room (measured) the field narrows,
  * then the layout tabs fold into the picker, then the field narrows
  * further. The filtered-tasks panel changes none of that. */
@@ -354,7 +354,7 @@
   z-index: var(--z-dropdown);
 }
 
-/* ═══ Right zone: storage pill + Settings ═══ */
+/* ═══ Right zone: storage pill + History + Settings (History takes the gear's shape) ═══ */
 
 .right {
   display: flex;

@@ -9,27 +9,19 @@ const CHECK_EVERY_MS = 60 * 60 * 1000
 
 /**
  * How many backups of each kind are kept. Each kind is pruned on its own, so
- * automatic and pre-destructive snapshots never push out a manual backup or
- * a sync file's copy (`sync-file`, `sync-file-original`: kept from when the
- * app synced to a file, still listed and restorable, no longer written).
+ * automatic and pre-destructive snapshots never push out a manual backup.
  */
 export const BACKUPS_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 10,
   'pre-destructive': 10,
   manual: 10,
-  // The sync file's text can be as large as the import cap (50 MB).
-  'sync-file': 5,
-  // A file at an older schema version: the only copy of what that build
-  // wrote (one per text — see below); one per schema upgrade of the file,
-  // so the newest five reach back several releases.
-  'sync-file-original': 5,
 }
 
 const MB = 1024 * 1024
 
 /**
  * The most bytes the backups of each kind may hold together (their stored
- * sizes) — about 200 MB in all, so backups alone don't fill the browser's
+ * sizes) — 120 MB in all, so backups alone don't fill the browser's
  * storage: past it, the oldest of that kind go, as past `BACKUPS_KEPT`. The
  * newest of a kind is always kept, however large (it may be the one just
  * taken before a destructive operation).
@@ -38,8 +30,6 @@ export const BACKUP_BYTES_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 40 * MB,
   'pre-destructive': 40 * MB,
   manual: 40 * MB,
-  'sync-file': 40 * MB,
-  'sync-file-original': 40 * MB,
 }
 
 /** Shown when an automatic backup can't be stored (e.g. browser storage is full). */

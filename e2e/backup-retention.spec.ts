@@ -7,7 +7,7 @@ import { readStore, writeStores } from './fixtures/db'
  * Backup retention: an automatic backup is taken at startup when the last
  * one is a day old (or there is none), each kind of backup keeps its own
  * newest few — so automatic and pre-op snapshots never push out a manual
- * backup or a sync file's backup — and an automatic backup that can't be
+ * backup — and an automatic backup that can't be
  * stored shows a warning instead of failing silently.
  */
 
@@ -30,22 +30,22 @@ async function replaceBackups(page: Page, rows: BackupRow[]) {
   await writeStores(page, { clear: ['backups'], add: { backups: rows } })
 }
 
-test('a startup backup is taken, and manual and sync-file backups outlive full pools of automatic and pre-op ones @smoke', async ({ page }) => {
+test('a startup backup is taken, and manual backups outlive full pools of automatic and pre-op ones @smoke', async ({ page }) => {
   await page.goto('/')
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
   // A fresh browser has no automatic backup, so startup takes one.
   await expect.poll(async () => countByTrigger(await dbBackups(page)).auto ?? 0).toBe(1)
   const snapshot = (await dbBackups(page))[0]!.data
 
-  // Twelve automatic and twelve pre-op backups, all older than the manual
-  // backup and the sync file's backup: under one shared pool of ten, those
-  // two would be the first to go. The sync file's backup is from below the
-  // schema floor (v86): it is listed and kept like any other backup.
+  // Twelve automatic and twelve pre-op backups, all newer than the two
+  // manual backups: under one shared pool of ten, those two would be the
+  // first to go. The newer manual backup is from below the schema floor
+  // (v86): it is listed and kept like any other backup.
   const at = (daysAgo: number, minutes = 0) => new Date(Date.now() - daysAgo * DAY + minutes * 60_000).toISOString()
   const row = (trigger: string, createdAt: string, data = snapshot): BackupRow => ({ trigger, createdAt, sizeBytes: data.length, data })
   await replaceBackups(page, [
     row('manual', at(30)),
-    row('sync-file', at(29), '{"__schemaVersion":86,"todos":[],"savedAt":"2026-09-14T10:00:00.000Z"}'),
+    row('manual', at(29), '{"__schemaVersion":86,"todos":[],"savedAt":"2026-09-14T10:00:00.000Z"}'),
     ...Array.from({ length: 12 }, (_, i) => row('auto', at(3, i))),
     ...Array.from({ length: 12 }, (_, i) => row('pre-destructive', at(3, i))),
   ])
@@ -55,7 +55,7 @@ test('a startup backup is taken, and manual and sync-file backups outlive full p
   await page.reload()
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
   await expect.poll(async () => countByTrigger(await dbBackups(page)))
-    .toEqual({ manual: 1, 'sync-file': 1, auto: 10, 'pre-destructive': 12 })
+    .toEqual({ manual: 2, auto: 10, 'pre-destructive': 12 })
   const newestAuto = (await dbBackups(page)).filter((b) => b.trigger === 'auto').map((b) => b.createdAt).sort().at(-1)!
   expect(Date.now() - Date.parse(newestAuto)).toBeLessThan(DAY)
 
@@ -63,23 +63,25 @@ test('a startup backup is taken, and manual and sync-file backups outlive full p
   // snapshot and keeps the newest ten of those; the manual backup stays.
   const settings = await gotoSettingsDeepLink(page)
   await openSettings(page, 'Backups')
-  const syncBackup = settings.locator('[data-trigger="sync-file"]')
-  await expect(syncBackup).toContainText('sync file')
+  // Newest first: the below-floor backup, then the current one.
+  const manuals = settings.locator('[data-trigger="manual"]')
+  await expect(manuals).toHaveCount(2)
+  const oldBackup = manuals.nth(0)
+  await expect(oldBackup).toContainText('manual')
 
   // Restoring the below-floor backup is refused before anything is replaced:
   // no pre-op snapshot, the backups unchanged.
-  await syncBackup.getByRole('button', { name: 'Restore' }).click()
-  await syncBackup.getByRole('button', { name: 'Confirm' }).click()
+  await oldBackup.getByRole('button', { name: 'Restore' }).click()
+  await oldBackup.getByRole('button', { name: 'Confirm' }).click()
   await expect(settings.getByRole('alert')).toContainText('Restore failed: This file was saved by an older version of TODO2 (schema v86)')
-  expect(countByTrigger(await dbBackups(page))).toEqual({ manual: 1, 'sync-file': 1, auto: 10, 'pre-destructive': 12 })
+  expect(countByTrigger(await dbBackups(page))).toEqual({ manual: 2, auto: 10, 'pre-destructive': 12 })
 
-  const manual = settings.locator('[data-trigger="manual"]')
+  const manual = manuals.nth(1)
   await manual.getByRole('button', { name: 'Restore' }).click()
   await manual.getByRole('button', { name: 'Confirm' }).click()
   await expect(settings.getByText('Restored successfully! The data it replaced was backed up first.')).toBeVisible()
-  expect(countByTrigger(await dbBackups(page))).toEqual({ manual: 1, 'sync-file': 1, auto: 10, 'pre-destructive': 10 })
-  await expect(settings.locator('[data-trigger="manual"]')).toHaveCount(1)
-  await expect(settings.locator('[data-trigger="sync-file"]')).toHaveCount(1)
+  expect(countByTrigger(await dbBackups(page))).toEqual({ manual: 2, auto: 10, 'pre-destructive': 10 })
+  await expect(settings.locator('[data-trigger="manual"]')).toHaveCount(2)
 })
 
 test('an automatic or manual backup that cannot be stored warns instead of failing silently @smoke', async ({ page }) => {

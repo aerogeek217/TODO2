@@ -27,7 +27,7 @@ export function nameKey(name: string): string {
 /**
  * The name a created entity is stored under: trimmed — unless that leaves
  * nothing, since an empty name is one no import accepts (every later
- * export, backup and the sync file would then be refused).
+ * export and backup would then be refused).
  */
 function storedName(name: string): string {
   return name.trim() || name

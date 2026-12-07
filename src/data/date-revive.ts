@@ -2,7 +2,7 @@
  * Date revival for rows that crossed a JSON boundary.
  *
  * `JSON.stringify` writes a `Date` as an ISO string and `JSON.parse` never
- * turns it back, so every export / backup / sync file carries its Date fields
+ * turns it back, so every export and backup carries its Date fields
  * as strings. Rows must be revived before they reach Dexie: IndexedDB orders
  * string keys after every Date key (so `dueDate` range queries miss them) and
  * call sites such as `dueDate.getTime()` throw on strings.

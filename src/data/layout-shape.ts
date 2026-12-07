@@ -140,33 +140,9 @@ function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
 }
 
-/** A calendar's stored date types: due and follow-up booleans; `plan` a boolean, or absent (stored before calendars showed plans). */
-function isCalendarDateTypes(v: unknown): v is { due: boolean; followup: boolean; plan?: boolean } {
-  return isRecord(v) && typeof v.due === 'boolean' && typeof v.followup === 'boolean' && (v.plan === undefined || typeof v.plan === 'boolean')
-}
-
-/** Stored date types as read: a calendar stored without `plan` shows plans. */
-function readCalendarDateTypes(v: { due: boolean; followup: boolean; plan?: boolean }): CalendarDateTypes {
-  return { due: v.due, followup: v.followup, plan: v.plan !== false }
-}
-
-/** A calendar tab stored without `plan` in its date types. */
-function lacksPlan(tab: LayoutTab): boolean {
-  return tab.kind === 'calendar' && typeof (tab.config.dateTypes as Partial<CalendarDateTypes>).plan !== 'boolean'
-}
-
-/**
- * `body` with every calendar stored without `plan` reading `plan: true` —
- * what the database read does to a row `checkLayoutBody` passes (the
- * repair, `pickLayoutBody`, reads it so too). The same object when no
- * calendar lacks it.
- */
-export function withCalendarPlans<B extends { cells: LayoutCell[] }>(body: B): B {
-  if (!body.cells.some((cell) => cell.tabs.some(lacksPlan))) return body
-  const read = (tab: LayoutTab): LayoutTab => (tab.kind === 'calendar' && lacksPlan(tab)
-    ? { ...tab, config: { ...tab.config, dateTypes: readCalendarDateTypes(tab.config.dateTypes) } }
-    : tab)
-  return { ...body, cells: body.cells.map((cell) => (cell.tabs.some(lacksPlan) ? { ...cell, tabs: cell.tabs.map(read) } : cell)) }
+/** A calendar's stored date types: due, follow-up and plan, each a boolean. */
+function isCalendarDateTypes(v: unknown): v is CalendarDateTypes {
+  return isRecord(v) && typeof v.due === 'boolean' && typeof v.followup === 'boolean' && typeof v.plan === 'boolean'
 }
 
 /** A Neglect map's `colourBy` as stored: a known kind; tags with a list of ids. */
@@ -206,18 +182,6 @@ function pickNeglectConfig(config: Obj): { config: NeglectTabConfig; fixed: bool
     }
   }
   return { config: { colourBy, ...hidden }, fixed }
-}
-
-/**
- * A tab's stored view state without the lens switch (`ignoreLens`) lenses
- * had: v81 removed it from the data, and one a file still holds is dropped
- * quietly — never a repair (lenses are gone, so it has nothing to say).
- */
-function withoutLensSwitch(view: Obj): Obj {
-  if (!('ignoreLens' in view)) return view
-  const { ignoreLens: _i, ...rest } = view
-  void _i
-  return rest
 }
 
 /** The kinds whose tabs show task rows: they keep a details width (`TaskRowsViewState`). */
@@ -741,7 +705,7 @@ export function pickLayoutBody(body: RawLayoutBody): PickedLayoutBody {
     if (isRecord(tab.config)) config = tab.config
     else fix('settings')
     let view: Obj | undefined
-    if (isRecord(tab.viewState)) view = withoutLensSwitch(tab.viewState)
+    if (isRecord(tab.viewState)) view = tab.viewState
     else if (tab.viewState !== undefined) fix('settings')
     /** The task rows' view state (`detailsWidth`), or none; a bad width is dropped. */
     const rowsView = (): TaskRowsViewState | undefined => {
@@ -774,7 +738,7 @@ export function pickLayoutBody(body: RawLayoutBody): PickedLayoutBody {
         const types = config.dateTypes
         const typesOk = isCalendarDateTypes(types)
         if (!typesOk) fix('settings')
-        const dateTypes = typesOk ? readCalendarDateTypes(types) : { ...DEFAULT_CALENDAR_DATE_TYPES }
+        const dateTypes = typesOk ? { due: types.due, followup: types.followup, plan: types.plan } : { ...DEFAULT_CALENDAR_DATE_TYPES }
         const calendar: CalendarTab = { id, kind: 'calendar', config: { dateTypes } }
         if (view) {
           const viewState: CalendarTabViewState = {}

@@ -15,7 +15,7 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
-**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open. Android's own `contextmenu` for the same press opens nothing more. A tap in the menu keeps its click.
+**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open; Android's own `contextmenu` for that press opens nothing more. A tap in the menu keeps its click.
 
 ## Backup freshness tracking
 
@@ -50,6 +50,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 - A recurring task advances instead (`advanceRecurring`). The advance clears the task's planned day (`doDate`), since the next occurrence isn't planned, and its undo puts it back. The advance keeps its own snackbar.
 - `bulkSetCompleted` writes the completions and the recurring advances in one `bulkUpdate` transaction, each advance clearing its planned day likewise. Its undo is one transaction too. A failed write rolls back and re-reads the tasks (`loadAll`).
 - The optimistic completion state mirrors the repository's `completedAt` rule (`resolveCompletedAt`).
+- **Status on completion** (Settings' `completionStatus`): each task completed gets that status, or loses its own, in the completion's write (`completionStatusWrite`), logged as `status`. No change, a deleted status, a task holding it already, a reopen and a recurring advance write none. Undo puts back the old status, redo the step's.
 
 ### Bulk fields and flags
 
@@ -92,7 +93,7 @@ There is one take and one put-back for every way a task goes or comes back.
   - It reads the task's people and tags and its dependent rows (`stores/task-dependents.captureDependents`: list ranks, status updates, subtasks).
   - It deletes them (`todoRepository.bulkDelete`, which returns the events) and drops them from the stores (`forgetDependents`, the assignment maps' entries too).
 - `putBackTasks` restores rows, joins and events in one transaction (`restoreManyWithAssignments`), reloads the assignment caches and restores the dependent rows (`restoreDependents`).
-- So a change made after a create, or between an undo and a redo, without an undo step of its own (a manual-order move) survives the round trip.
+- So a change made meanwhile without an undo step of its own (a manual-order move) survives the round trip.
 - The redo of an undone create puts the task back with its `created` event, so Created vs completed and a Number's history read the same ([Glance widgets](glance-widgets.md#history-log)).
 - A new kind of task-owned row is one edit in `task-dependents`, and one in `data/tables.TASK_CHILD_TABLE_NAMES`, which `bulkDelete` walks.
 
@@ -110,7 +111,7 @@ There is one take and one put-back for every way a task goes or comes back.
 
 - It deletes only the given ids still completed **in the database**, re-read after the backup gate (`takeSafetySnapshot`).
 - It is called only after the purge dialog or Settings' cleanup confirms ([the purge notice](startup-and-data-replaces.md#the-purge-notice)). Expiry is keyed on `completedAt`.
-- It only deletes and forgets. There is no undo.
+- It only deletes and forgets: no undo.
 
 ### The set of tasks
 
@@ -118,7 +119,7 @@ There is one take and one put-back for every way a task goes or comes back.
 
 - It is bumped on every mutation that changes the id-set: `addMany`, `duplicate`, `remove`, `bulkRemove`, their undo and redo, `purgeCompleted` and a load.
 - It is **not** bumped on field edits: `update`, `toggleComplete`, the `bulkSet*` writes.
-- Surfaces that only care about membership use `${todos.length}:${todosVersion}` as an O(1) cache key. `useEntityAssignmentsForLoadedTodos` (the workspace) does: it subscribes to the count and `todosVersion` separately, to gate the effect that loads the assignment joins.
+- Surfaces that only care about membership use `${todos.length}:${todosVersion}` as an O(1) cache key, as `useEntityAssignmentsForLoadedTodos` does to gate loading the assignment joins.
 
 ## The repository
 
@@ -135,9 +136,7 @@ There is one take and one put-back for every way a task goes or comes back.
 
 - `update(id, changes)` writes only the given fields. A field set to `undefined` is removed. A missing row is left alone: nothing is recreated.
 - It is the single-row `bulkUpdate`, a batched transaction that also skips missing rows.
-- `update(id, changes, stamp?)`, `complete(id, completed, completedAt?, stamp?)` and `bulkUpdate(mutations, stamp?)` set `modifiedAt` by a `utils/task-stamps.Stamp`, as [the stamp](#the-modifiedat-stamp) describes.
-  - A `Date` is the caller's now, so the store's copy matches, and the events carry the same time.
-  - An undo or redo passes its `StampChanges`. The events then take the write's time.
+- `update(id, changes, stamp?)`, `complete(id, completed, completedAt?, stamp?, status?)` and `bulkUpdate(mutations, stamp?)` set `modifiedAt` by a `utils/task-stamps.Stamp`, as [the stamp](#the-modifiedat-stamp) describes. Their events carry a `Date` stamp's time, else the write's.
 
 **The recurrence-orphan invariant.** `update` and `bulkUpdate(mutations)` merge the change against the existing row and run `utils/todo-changes.withOrphanedRuleDropped`. When the merged row has a `recurrenceRule` but no `dueDate`, and the write doesn't set the rule itself, the rule is dropped before the write. So every caller converges on `TaskEditPopup`'s silent clear. The todo store mirrors it in memory.
 
@@ -156,7 +155,7 @@ There is one take and one put-back for every way a task goes or comes back.
 ### Reads
 
 - `existingIds(ids)` gives the ids among them that exist, keys only. It is the undo guard's read.
-- `getByIds(ids)` / `getByUids(uids)` are database reads for the purge notice and `purgeCompleted`, which must not depend on what the store has loaded.
+- `getByIds(ids)` / `getByUids(uids)` are database reads for the purge notice and `purgeCompleted`, independent of what the store has loaded.
 
 ## The `modifiedAt` stamp
 
@@ -202,7 +201,7 @@ An entry may carry a merge key (`UndoEntry.mergeKey`).
 - There is one shared queue, so groups never overlap.
 - `fn` gets the group's token. When it settles (resolved or thrown) with the group still open, the group ends as one entry named `description` (a string, or a function read then), with the snackbar.
 - `undo()` / `redo()` pressed while a `runGroup` group is open or queued wait for it (`groupsSettled`). So they take back or redo the whole compound step, never a part of it.
-- An unrelated undoable write landing inside a group's window is merged into it. That is accepted: groups take milliseconds.
+- An unrelated undoable write landing inside a group's window is merged into it (accepted: groups take milliseconds).
 
 Under it are the group calls:
 
@@ -225,15 +224,17 @@ A completion's snackbar offers the completed tasks' status, before Undo (`Snackb
 
 - A completion's step carries the ids it completed (`UndoEntry.completed`): `toggleComplete`'s and `bulkSetCompleted`'s, not a recurring task's advance. A group keeps them only when it is a completion (`runGroup(…, completes)`: a completion whose checklists start over); any other group (a check-in reply) offers no status.
 - The chip names the tasks' status, or reads `Status` when they have none or not the same one. Nothing shows when no status exists or none of the tasks is left.
-- A click opens the status menu (`StatusMenuPopover`) above it, and the snackbar's timer is held until it closes (`holdSnackbar`; let go, the timer starts again).
+- A click opens the status menu (`StatusMenuPopover`) under it (above it on a phone), and the snackbar's timer is held until it closes (`holdSnackbar`; let go, the timer starts again).
 - A pick sets the status on every task the step completed through `undo.extendStep(entry, …)`: what it pushes joins the completion as one step, under the completion's name, and the snackbar goes on showing it. So Undo takes back the completion and the status together. A step that is no longer the newest takes no pick.
-- On a phone the snackbar's buttons take a line of their own, at touch size, below the message, so it stays on the screen.
+- On a phone its buttons take their own line, at touch size, below the message.
 
 ### The snackbar and notices
 
-- The snackbar's state auto-dismisses. A timer ends only the snackbar it was started for: `snackbarTimerId` must still be its own. So a replaced timer, or one left from before the store was reset, clears nothing.
+On desktop the snackbar opens under the top bar's History button ([history](history.md#the-undo-bar-and-the-new-notice)).
+
+- The snackbar auto-dismisses. A timer ends only its own snackbar (`snackbarTimerId`): a replaced timer, or one from before a store reset, clears nothing.
 - An entry pushed with an `action` (`{ label, run }`: the checklist's Complete task) shows it as a button beside Undo. Taken, it is its own step.
-- An entry's optional `detail` is the snackbar's second line, shown for `NOTICE_SNACKBAR_MS`. It is passed through `undoable(…, detail)`: the checklist's last check passes one.
+- An entry's `detail` is the snackbar's second line, shown for `NOTICE_SNACKBAR_MS` (`undoable(…, detail)`: the checklist's last check passes one).
 - `notify(description)` shows a notice, with no Undo and for `NOTICE_SNACKBAR_MS`, without touching the stacks.
 - `notify(description, { action?, onEnd? })` (`NoticeOptions`) is a notice with an offer, such as Cancel's Restore in the [layout edit mode](layout-edit-mode.md), and what follows its end without the offer taken. That end is a timeout, a dismissal, or another snackbar replacing it: a push, a group's end, another notice.
 - `clear()` (a data replace) runs no `onEnd`.

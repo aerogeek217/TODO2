@@ -37,38 +37,6 @@ describe('file-handle-idb writes when the transaction aborts', () => {
   })
 })
 
-describe('file-handle-idb legacy sync handle helpers', () => {
-  it('clears legacy todo2-primary and primary handles', async () => {
-    await backupHandleStore.clear()
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open('todo2-meta', 1)
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('handles', 'readwrite')
-      tx.objectStore('handles').put({ kind: 'file', name: 'legacy-sync.json' }, 'todo2-primary')
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
-    db.close()
-
-    await backupHandleStore.clearLegacySync()
-    const after = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open('todo2-meta', 1)
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
-    const left = await new Promise<unknown>((resolve, reject) => {
-      const req = after.transaction('handles', 'readonly').objectStore('handles').get('todo2-primary')
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
-    after.close()
-    expect(left).toBeUndefined()
-  })
-})
-
 // An open the browser holds up (another connection in the way) fires
 // `blocked` and may never fire anything else: it must reject, never hang.
 describe('file-handle-idb when the open is blocked', () => {
