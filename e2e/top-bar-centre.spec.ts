@@ -4,7 +4,7 @@ import { filterField, filterPills } from './fixtures/filters'
 
 /**
  * The top bar in three groups: the layout tabs on the left, the filter tray
- * in the middle, the storage pill, the gear and New task on the right. At
+ * in the middle, the storage pill, History, the gear and New task on the right. At
  * rest (no chip, no counter) the tray is centred in the bar, at least 20px
  * clear of both neighbours; a chip or the counter grows it rightwards — the
  * field never moves under the user — until it would reach the right zone. Short of room it sits as near
@@ -127,7 +127,8 @@ test('typing @name in the field filters without sliding the field under the care
 })
 
 test('with six layout tabs the group is off centre, still clear of them', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+  // Wide enough for six tabs beside the tray and the right zone (storage pill, History, the gear, New task).
+  await page.setViewportSize({ width: 1480, height: 900 })
   await seedWorkspace(page, withSpareLayouts(SEED, 4))
   const g = await settled(page)
   expect(g.fold).toBe('none')
