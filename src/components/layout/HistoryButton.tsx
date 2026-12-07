@@ -29,8 +29,8 @@ const confirmStackRef: RefObject<HTMLElement | null> = {
  */
 export function HistoryButton({ barRef, className, openClassName }: {
   barRef: RefObject<HTMLElement | null>
-  className: string
-  openClassName: string
+  className: string | undefined
+  openClassName: string | undefined
 }) {
   const open = useUIStore((s) => s.historyOpen)
   const barShown = useUndoStore((s) => s.snackbar != null)
@@ -42,7 +42,7 @@ export function HistoryButton({ barRef, className, openClassName }: {
       <button
         ref={triggerRef}
         type="button"
-        className={`${className} ${open || barShown ? openClassName : ''}`}
+        className={`${className ?? ''} ${open || barShown ? openClassName ?? '' : ''}`}
         onClick={() => {
           setRect(anchorRect(triggerRef.current, barRef.current))
           useUIStore.getState().setHistoryOpen(!open)
