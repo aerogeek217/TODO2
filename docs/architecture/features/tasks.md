@@ -224,15 +224,17 @@ A completion's snackbar offers the completed tasks' status, before Undo (`Snackb
 
 - A completion's step carries the ids it completed (`UndoEntry.completed`): `toggleComplete`'s and `bulkSetCompleted`'s, not a recurring task's advance. A group keeps them only when it is a completion (`runGroup(…, completes)`: a completion whose checklists start over); any other group (a check-in reply) offers no status.
 - The chip names the tasks' status, or reads `Status` when they have none or not the same one. Nothing shows when no status exists or none of the tasks is left.
-- A click opens the status menu (`StatusMenuPopover`) above it, and the snackbar's timer is held until it closes (`holdSnackbar`; let go, the timer starts again).
+- A click opens the status menu (`StatusMenuPopover`) under it (above it on a phone), and the snackbar's timer is held until it closes (`holdSnackbar`; let go, the timer starts again).
 - A pick sets the status on every task the step completed through `undo.extendStep(entry, …)`: what it pushes joins the completion as one step, under the completion's name, and the snackbar goes on showing it. So Undo takes back the completion and the status together. A step that is no longer the newest takes no pick.
-- On a phone the snackbar's buttons take their own line below the message, at touch size, so it stays on the screen.
+- On a phone its buttons take their own line, at touch size, below the message.
 
 ### The snackbar and notices
 
-- The snackbar's state auto-dismisses. A timer ends only the snackbar it was started for: `snackbarTimerId` must still be its own. So a replaced timer, or one left from before the store was reset, clears nothing.
+On desktop the snackbar opens under the top bar's History button ([history](history.md#the-undo-bar-and-the-new-notice)).
+
+- The snackbar auto-dismisses. A timer ends only its own snackbar (`snackbarTimerId`): a replaced timer, or one from before a store reset, clears nothing.
 - An entry pushed with an `action` (`{ label, run }`: the checklist's Complete task) shows it as a button beside Undo. Taken, it is its own step.
-- An entry's optional `detail` is the snackbar's second line, shown for `NOTICE_SNACKBAR_MS`. It is passed through `undoable(…, detail)`: the checklist's last check passes one.
+- An entry's `detail` is the snackbar's second line, shown for `NOTICE_SNACKBAR_MS` (`undoable(…, detail)`: the checklist's last check passes one).
 - `notify(description)` shows a notice, with no Undo and for `NOTICE_SNACKBAR_MS`, without touching the stacks.
 - `notify(description, { action?, onEnd? })` (`NoticeOptions`) is a notice with an offer, such as Cancel's Restore in the [layout edit mode](layout-edit-mode.md), and what follows its end without the offer taken. That end is a timeout, a dismissal, or another snackbar replacing it: a push, a group's end, another notice.
 - `clear()` (a data replace) runs no `onEnd`.
