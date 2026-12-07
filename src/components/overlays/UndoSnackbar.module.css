@@ -114,6 +114,24 @@
   filter: brightness(1.1);
 }
 
+/* Under the History button (`ConfirmationStack`): in the stack's column, dropping in from the top bar. */
+.anchored {
+  position: static;
+  transform: none;
+  animation: dropIn var(--transition-spring) both;
+}
+
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;

@@ -61,3 +61,69 @@ test('History lists a due date and a completion; Undo on the older row puts the 
   await expect(rows.nth(0)).toContainText('Due 12/09 → none · Approve training budget requests')
   await expect(history).toBeVisible()
 })
+
+const undoBar = (page: Page) => page.locator('[data-snackbar-live] > div')
+const newNotice = (page: Page) => page.locator('[data-no-flight]')
+const transferRow = (page: Page) => page.locator('[data-list-widget="list"] [data-todo-id]').filter({ hasText: 'internal transfer' })
+
+test('the undo bar opens under the History button, its right edge on the button’s; the status menu opens below the chip', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await seedWorkspace(page, { ...SEED, statuses: ['Waiting'] })
+  await transferRow(page).getByRole('checkbox', { name: 'Mark complete' }).click()
+  await expect(undoBar(page)).toBeVisible()
+  const button = page.getByRole('button', { name: 'History' })
+  await expect(button).toHaveClass(/gearOpen/)
+  const b = (await button.boundingBox())!
+  const bar = (await page.locator('header').first().boundingBox())!
+  await expect.poll(async () => {
+    const s = (await undoBar(page).boundingBox())!
+    return [Math.round(s.x + s.width - (b.x + b.width)), Math.round(s.y - (bar.y + bar.height))]
+  }).toEqual([0, 6])
+  const chip = page.locator('[data-snackbar-status]')
+  await chip.click()
+  const menu = page.getByRole('menu', { name: 'Status' })
+  await expect(menu).toBeVisible()
+  const c = (await chip.boundingBox())!
+  expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(c.y + c.height - 1)
+})
+
+test('both at once: the New notice on top, the undo bar under it, both under the button', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // Under reduced motion a new task shows its notice rather than flying to its row.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await seedWorkspace(page, SEED)
+  await page.getByRole('button', { name: 'New task' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Quick add task' })
+  await dialog.getByPlaceholder('New task…').fill('Book a room for the team offsite')
+  await page.keyboard.press('Enter')
+  await expect(newNotice(page)).toBeVisible()
+  await transferRow(page).getByRole('checkbox', { name: 'Mark complete' }).click()
+  await expect(undoBar(page)).toBeVisible()
+  const b = (await page.getByRole('button', { name: 'History' }).boundingBox())!
+  const n = (await newNotice(page).boundingBox())!
+  const s = (await undoBar(page).boundingBox())!
+  expect(n.y).toBeGreaterThan(b.y + b.height)
+  expect(s.y).toBeGreaterThanOrEqual(n.y + n.height)
+  expect(Math.round(n.x + n.width)).toBe(Math.round(b.x + b.width))
+  expect(Math.round(s.x + s.width)).toBe(Math.round(b.x + b.width))
+})
+
+test('while History is open the undo bar opens under it, and a press on the bar leaves History open', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await seedWorkspace(page, SEED)
+  await setDue(page)
+  await page.getByRole('button', { name: 'History' }).click()
+  const history = page.getByRole('dialog', { name: 'History' })
+  const row = history.locator('[data-history-row]').first()
+  await expect(row).toContainText('Due none → 12/09')
+  await row.getByRole('button', { name: /^Undo:/ }).click()
+  await expect(undoBar(page)).toBeVisible()
+  await expect.poll(async () => {
+    const h = (await history.boundingBox())!
+    const s = (await undoBar(page).boundingBox())!
+    return Math.round(s.y - (h.y + h.height))
+  }).toBe(6)
+  await undoBar(page).getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(() => hasDue(page)).toBe(true)
+  await expect(history).toBeVisible()
+})

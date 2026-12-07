@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { openSettings, seedWorkspace, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 
 /**
- * A completion's snackbar offers the task's status before Undo: the menu
- * opens above the chip, inside the window; a pick sets it, and Undo takes
- * back both. On a phone the buttons take a second line, all on the screen.
+ * A completion's snackbar offers the task's status before Undo: on desktop
+ * the bar hangs under the top bar's History button and the menu opens below
+ * the chip, inside the window; a pick sets it, and Undo takes back both. On
+ * a phone the buttons take a second line, all on the screen.
  */
 
 const layouts: WorkspaceSeed['layouts'] = [
@@ -31,7 +32,7 @@ async function stored(page: Page): Promise<{ done: boolean; status: boolean }> {
   }, '/src/stores/todo-store.ts')
 }
 
-test('a completion’s snackbar sets the status, above the chip; Undo takes back both', async ({ page }) => {
+test('a completion’s snackbar sets the status, below the chip; Undo takes back both', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await seedWorkspace(page, SEED)
   await row(page).getByRole('checkbox', { name: 'Mark complete' }).click()
@@ -41,7 +42,8 @@ test('a completion’s snackbar sets the status, above the chip; Undo takes back
   await expect(menu).toBeVisible()
   const m = (await menu.boundingBox())!
   const c = (await chip(page).boundingBox())!
-  expect(m.y + m.height).toBeLessThanOrEqual(c.y + 1)
+  expect(m.y).toBeGreaterThanOrEqual(c.y + c.height - 1)
+  expect(m.y + m.height).toBeLessThanOrEqual(720)
   await menu.getByRole('menuitemradio', { name: 'Waiting' }).click()
   await expect(menu).toBeHidden()
   await expect(chip(page)).toHaveText('Waiting')

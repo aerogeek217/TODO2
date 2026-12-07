@@ -1,0 +1,24 @@
+/* The undo bar and the New notice (`ConfirmationStack`). Under the History
+ * button (desktop): one column hanging from its right edge, the New notice
+ * on top, the undo bar under it. The column itself takes no presses; its
+ * parts do. Without the button the box is no box: each keeps its own place. */
+
+.stack {
+  position: fixed;
+  left: 8px;
+  z-index: var(--z-dialog);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.stack > * {
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.loose {
+  display: contents;
+}

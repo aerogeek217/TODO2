@@ -9,13 +9,12 @@ import { useUIStore } from '../../stores/ui-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { attrSelector, CONFIRM_STACK_ATTR, HISTORY_BUTTON_ATTR, HISTORY_POPOVER_ATTR } from '../../utils/dom-contract'
 import { CheckIcon, HistoryIcon, PencilIcon, PlusIcon } from '../shared/icons'
+import { UNDER_TOP_BAR_GAP_PX } from '../overlays/confirm-anchor'
 import { PopoverRoot } from '../shared/PopoverRoot'
 import { StatusMark } from '../shared/StatusMark'
 import { usePopoverFocus } from '../shared/use-popover-focus'
 import styles from './HistoryButton.module.css'
 
-/** The gap between the top bar's bottom edge and what opens under the button, px. */
-const UNDER_TOP_BAR_GAP_PX = 6
 
 /** The undo bar and the New notice (`overlays/ConfirmationStack`): a press there is not outside History. */
 const confirmStackRef: RefObject<HTMLElement | null> = {
