@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-06, third deployment
+
+Data version 92. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
 ### Added
 
 - Neglect map: after a box is dragged over dots, the count in the bar under the map (`4 selected`) opens those tasks
