@@ -1,13 +1,18 @@
-/* A task item on a map (both drawings): its words are the task's title, its
- * square the app's own, after the words. */
+/* A task item on a map (every drawing): drawn as a task row draws a task.
+ * Its square, the app's own (`RowCheckbox`, 18px, its 24px target), stands at
+ * the start of the line where a plain item has its bullet; the title follows
+ * it 5px on, as a task row's (`TASK_ROW.gap`). The title keeps the map's text
+ * size, so it sits in its part's column of words. */
 
-/* The square sits on the words' first line (18px), as a task row's. */
+/* The square takes the bullet's column: 18px wide, overlapping the column's end by 1px, so with the line's 6px gap
+ * the title starts 5px after the box (a task row's gap) and level with a plain item's words. The column is
+ * `--map-lead` wide (MapCanvas / MapOutline: 17px wherever a task item is drawn, else a plain item's 14px). */
 .square {
-  flex: 0 0 auto;
+  flex: 0 0 18px;
   display: inline-flex;
   align-items: center;
   height: 18px;
-  margin-left: 2px;
+  margin-right: calc(var(--map-lead, 17px) - 18px);
 }
 
 /* The words open the task: a pointer, not a caret. */
@@ -15,9 +20,32 @@
   cursor: pointer;
 }
 
-/* Done: the task row's completed look — its completed color, struck through. */
+/* Done: a task row's completed title color (`TaskRow.module.css` `.completedTitle`). */
 .taskWords.done {
   color: var(--color-text-completed);
+}
+
+/* The line through a title, as a task row draws it (`TaskRow.module.css` `.titleText`): under the text's middle
+ * (58%), 1.5px, sweeping across it (220 ms) when the task is completed; on each line of a wrapped title. */
+.taskText {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0 1.5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.done .taskText {
+  background-size: 100% 1.5px;
+  transition: background-size 220ms ease-out;
+}
+
+/* A field (the Outline's line, a canvas line being typed in) has no inline text to draw under: the browser's line
+ * through, as thick. */
+textarea.taskWords.done {
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
+}
+
+/* A done task's line: a completed task row's fade (`TaskRow.module.css` `.row.completed`). */
+[data-map-task-done] {
+  opacity: 0.4;
 }

@@ -9,8 +9,9 @@ import { startOfDay } from '../../utils/date'
 import { columnsOf, gridGroups, type GridRow } from '../../utils/maps/map-grid'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { ChevronDownIcon, PlusIcon, TrashIcon } from '../shared/icons'
-import { Chevron, KindButton, NotesButton, TaskSquare, Words } from './CanvasNodes'
+import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { countUnder } from './canvas-shape'
+import { taskLineProps } from './map-task'
 import {
   BOX_ATTR,
   CHILD_ATTR,
@@ -463,13 +464,13 @@ function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
           className={cls}
           style={{ paddingLeft: 4 + depth * 18 }}
           {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }}
+          {...taskLineProps(tasks.get(node.id))}
           data-canvas-item={node.id}
         >
           {hasChildren && <Chevron node={node} has />}
           {step !== undefined && <span className={canvasStyles.step} data-canvas-step="">{step}</span>}
-          <KindButton node={node} dot={!hasChildren} />
+          <Lead node={node} dot={!hasChildren} />
           <Words node={node} placeholder="Item" label="Item" />
-          <TaskSquare node={node} />
           {node.folded && hasChildren && <span className={canvasStyles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
           <NotesButton node={node} />
         </div>

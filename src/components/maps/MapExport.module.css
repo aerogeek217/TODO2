@@ -156,27 +156,15 @@
   opacity: 0.7;
 }
 
-/* A task's square, still: open, or filled with the accent when done. */
+/* The bullet's column: with a task in the outline, 17px on every line, as the outline drawing's (its square fits it). */
+.printOutline:has([data-map-task-square]) .printLead {
+  width: 17px;
+}
+
+/* A task's square, still, in the bullet's column: the app's own, as the outline drawing shows it. */
 .printBox {
   align-self: center;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid var(--color-text-muted);
-  border-radius: var(--radius-checkbox);
-}
-
-.printBoxDone {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-text-on-accent);
-}
-
-.printDone {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
 }
 
 .printRef {

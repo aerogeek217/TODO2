@@ -44,3 +44,21 @@
 .words {
   white-space: nowrap;
 }
+
+/* A task item's due date, as a task row draws it (`TaskRow.module.css` `.due[data-due-soon]`, `.duePast` and
+ * `[data-date-level='late']`): the deadline color inside the "due soon" range; past, bold over the late tint. */
+.task[data-date-level] {
+  opacity: 1;
+}
+
+.mark[data-date-level='soon'],
+.mark[data-date-level='soon']:hover {
+  color: var(--color-deadline);
+}
+
+.mark[data-date-level='late'],
+.mark[data-date-level='late']:hover {
+  color: var(--color-deadline);
+  font-weight: 700;
+  background-color: var(--date-tint-due);
+}

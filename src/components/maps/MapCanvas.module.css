@@ -258,6 +258,18 @@
   height: 18px;
 }
 
+/* The bullet's column at the start of an item's line (a plain item's dot or type icon, the + line's +): a task item's
+ * square stands there instead (`MapTaskItem.module.css`). Where a task item is drawn the column is 17px for every line
+ * of its part, note or strip, so the square fits it and every line's words start at one x. */
+.lead {
+  flex-basis: var(--map-lead, 14px);
+}
+
+.top:has([data-map-task-square]),
+.unsorted:has([data-map-task-square]) {
+  --map-lead: 17px;
+}
+
 /* A type button's target is 20px wide, reaching into the gaps beside it: the words never move. */
 button.kind {
   position: relative;

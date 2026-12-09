@@ -20,6 +20,8 @@ export interface MapTask {
   done: boolean
   /** The task has been read: the square works (before, it is drawn unchecked and still). */
   live: boolean
+  /** The task's due date: its date mark is colored as a task row colors it. */
+  dueDate?: Date
 }
 
 /**
@@ -30,7 +32,7 @@ export interface MapTask {
 export function mapTaskOf(node: MapNode, tasks: ReadonlyMap<number, PersistedTodoItem>, loaded: boolean): MapTask | null {
   if (node.taskId === undefined) return null
   const task = tasks.get(node.taskId)
-  if (task) return { id: task.id, title: task.title, done: task.isCompleted, live: true }
+  if (task) return { id: task.id, title: task.title, done: task.isCompleted, live: true, dueDate: task.dueDate }
   return loaded ? null : { id: node.taskId, title: node.text, done: false, live: false }
 }
 
@@ -81,4 +83,15 @@ export function useMarkUntilInput(marked: boolean): void {
 export function taskWordsClass(task: MapTask | null): string {
   if (!task) return ''
   return `${styles.taskWords} ${task.done ? styles.done : ''}`
+}
+
+/** The class of a task title's text inside its words: the line through it, drawn as a task row's title text. */
+export const TASK_TEXT_CLASS = styles.taskText
+
+/** The attribute a done task item's line carries: the line takes a completed task row's fade. */
+const TASK_DONE_ATTR = 'data-map-task-done'
+
+/** The props a line takes for its task item: the done fade (nothing on a plain item or an open task). */
+export function taskLineProps(task: MapTask | null | undefined): Record<string, string | undefined> {
+  return { [TASK_DONE_ATTR]: task?.done ? '' : undefined }
 }

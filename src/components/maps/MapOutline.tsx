@@ -44,7 +44,7 @@ import { MapKindPicker } from './MapKindPicker'
 import { itemMenuEntries, kindEntries } from './map-item-menu'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
-import { mapTaskOf, openTask, taskItemKey, taskWordsClass, useMarkUntilInput, type MapTask } from './map-task'
+import { mapTaskOf, openTask, taskItemKey, taskLineProps, taskWordsClass, useMarkUntilInput, type MapTask } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
@@ -728,7 +728,8 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
   const fieldRef = useRef<HTMLTextAreaElement | null>(null)
   const heading = depth === 0 && section === 'placed' && node.role === 'part'
   const strong = heading || (hasChildren && depth > 0)
-  const showKind = kind !== undefined || (node.role === 'item' && !hasChildren)
+  // A task item's square stands in the bullet's column, its type's icon (if any) after it; a plain item shows its type or its dot there.
+  const showKind = kind !== undefined || (task === null && node.role === 'item' && !hasChildren)
   // The field grows with its words (a long item wraps), and again when its width changes (references
   // after the words, the fonts loading).
   useLayoutEffect(() => {
@@ -761,6 +762,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
       data-depth={depth}
       data-map-task={task ? task.id : undefined}
       data-map-marked={marked ? '' : undefined}
+      {...taskLineProps(task)}
       onMouseDown={(e) => {
         // A press on the line past its words puts the caret at their end.
         if (e.target !== e.currentTarget || e.button !== 0 || !fieldRef.current) return
@@ -790,10 +792,11 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         )}
       </span>
       {row.step !== undefined && <span className={styles.step} data-outline-step="">{row.step}</span>}
+      {task && <MapTaskSquare task={task} />}
       {showKind && (
         <button
           type="button"
-          className={`${styles.iconButton} ${styles.kind}`}
+          className={`${styles.iconButton} ${styles.kind} ${task ? '' : styles.lead}`}
           style={kind ? { color: kind.color } : undefined}
           tabIndex={-1}
           aria-label={`Type: ${kind?.name ?? 'none'}`}
@@ -821,8 +824,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
-      {task && <MapTaskSquare task={task} />}
-      {dates && <MapDateMark nodeId={node.id} dates={dates} task={task !== null} onOpen={onOpenDates} />}
+      {dates && <MapDateMark nodeId={node.id} dates={dates} task={task} onOpen={onOpenDates} />}
       {node.folded && hasChildren && <span className={styles.count} data-outline-count="">{row.descendants}</span>}
       {notes && (
         <button

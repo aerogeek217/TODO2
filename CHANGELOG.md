@@ -55,7 +55,7 @@ History before 2026-11-19 is in the git log.
   columns of your own (the + at the end of the header row), typed in like a spreadsheet (click a cell and type,
   Enter or F2 to edit, arrows and Tab to move). Back to a list, the columns are kept.
 - Any map item can be a task: Make a task opens Quick Add on its words, and Add tasks brings existing tasks onto
-  the map, found by a filter typed as in the top bar. A task item shows its title and checkbox, checking it off checks off the task,
+  the map, found by a filter typed as in the top bar. A task item is drawn as a task row is: its checkbox at the start of the line where a plain item has its dot, done tasks faded and struck through, its due date colored as in Tasks; checking it off checks off the task,
   and a click opens the task. Its notes open in the task's own notes popover, with its Status line. A task deleted in Tasks leaves the item on the map with the same words.
 - Collapse all for walking through a map on a shared screen; Copy as text, Save picture (a light PNG) and Print / Save
   as PDF from a map's tab.

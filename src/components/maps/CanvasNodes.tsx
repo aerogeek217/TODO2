@@ -19,7 +19,7 @@ import {
   WORDS_ATTR,
   useCanvas,
 } from './canvas-context'
-import { openTask, taskWordsClass } from './map-task'
+import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { CanvasTimeline } from './CanvasTimeline'
@@ -62,7 +62,7 @@ export function Words({ node, placeholder, label }: { node: MapNode; placeholder
   if (!typing) {
     return (
       <span className={`${styles.words} ${taskWordsClass(task)}`} {...{ [WORDS_ATTR]: node.id }}>
-        {task ? task.title : node.text === '' ? <span className={styles.placeholder}>{placeholder}</span> : node.text}
+        {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : node.text === '' ? <span className={styles.placeholder}>{placeholder}</span> : node.text}
       </span>
     )
   }
@@ -107,15 +107,18 @@ export function Chevron({ node, has }: { node: MapNode; has: boolean }) {
   )
 }
 
-/** The kind glyph (a button that opens the kind picker); a plain item without a kind shows a dot. */
-export function KindButton({ node, dot }: { node: MapNode; dot: boolean }) {
+/**
+ * The kind glyph (a button that opens the kind picker); a plain item without a kind shows a dot. `lead`: it stands
+ * at the start of an item's line, in the bullet's column (`--map-lead` wide), where a task item has its square.
+ */
+export function KindButton({ node, dot, lead = false }: { node: MapNode; dot: boolean; lead?: boolean }) {
   const { kinds, api } = useCanvas()
   const kind = kindOf(kinds, node)
   if (!kind && !dot) return null
   return (
     <button
       type="button"
-      className={`${styles.iconButton} ${styles.kind}`}
+      className={`${styles.iconButton} ${styles.kind} ${lead ? styles.lead : ''}`}
       style={kind ? { color: kind.color } : undefined}
       tabIndex={-1}
       aria-label={`Type: ${kind?.name ?? 'none'}`}
@@ -130,11 +133,20 @@ export function KindButton({ node, dot }: { node: MapNode; dot: boolean }) {
   )
 }
 
-/** A task item's square, after its words. */
-export function TaskSquare({ node }: { node: MapNode }) {
+/**
+ * What starts an item's line, before its words: a task item's square in the bullet's column, then its type's icon
+ * when it has a type; a plain item's type icon, or its dot (`dot`), in that column.
+ */
+export function Lead({ node, dot }: { node: MapNode; dot: boolean }) {
   const { tasks } = useCanvas()
   const task = tasks.get(node.id)
-  return task ? <MapTaskSquare task={task} /> : null
+  if (!task) return <KindButton node={node} dot={dot} lead />
+  return (
+    <>
+      <MapTaskSquare task={task} />
+      <KindButton node={node} dot={false} />
+    </>
+  )
 }
 
 /**
@@ -151,7 +163,7 @@ function DateMark({ node }: { node: MapNode }) {
     <MapDateMark
       nodeId={node.id}
       dates={when}
-      task={task !== undefined}
+      task={task ?? null}
       onOpen={() => {
         if (!task) api.openDates(node.id)
         else if (task.live) openTask(task.id)
@@ -180,15 +192,14 @@ export function NotesButton({ node }: { node: MapNode }) {
 }
 
 /**
- * A node's words with what follows them on their line (a task's square, the
- * date mark): one run that wraps, so the date drops under the words when
- * there is no room beside them, and words break only whole.
+ * A node's words with what follows them on their line (the date mark): one
+ * run that wraps, so the date drops under the words when there is no room
+ * beside them, and words break only whole.
  */
 function Run({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
   return (
     <span className={styles.run} {...{ [RUN_ATTR]: node.id }}>
       <Words node={node} placeholder={placeholder} label={label} />
-      <TaskSquare node={node} />
       <DateMark node={node} />
     </span>
   )
@@ -279,7 +290,7 @@ function AddLine({ node }: { node: MapNode }) {
       onMouseDown={keepFocus}
       onClick={() => api.addItem(node.id)}
     >
-      <span className={`${styles.iconButton} ${styles.kind}`} aria-hidden="true"><PlusIcon size={12} /></span>
+      <span className={`${styles.iconButton} ${styles.kind} ${styles.lead}`} aria-hidden="true"><PlusIcon size={12} /></span>
       <span className={styles.placeholder}>Item</span>
     </button>
   )
@@ -293,10 +304,10 @@ function CanvasItem({ node, step }: { node: MapNode; step?: number }) {
   const cls = [styles.item, editing?.id === node.id ? styles.editing : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
   return (
     <>
-      <div className={cls} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }} data-canvas-item={node.id}>
+      <div className={cls} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }} {...taskLineProps(tasks.get(node.id))} data-canvas-item={node.id}>
         {has && <Chevron node={node} has />}
         {step !== undefined && <span className={styles.step} data-canvas-step="">{step}</span>}
-        <KindButton node={node} dot={!has} />
+        <Lead node={node} dot={!has} />
         <Run node={node} placeholder="Item" label="Item" />
         {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
         <NotesButton node={node} />
@@ -329,9 +340,9 @@ function CanvasNote({ node }: { node: MapNode }) {
       data-canvas-note={node.id}
       data-selected={selection.has(node.id) ? '' : undefined}
     >
-      <div className={styles.noteLine}>
+      <div className={styles.noteLine} {...taskLineProps(tasks.get(node.id))}>
         {has && <Chevron node={node} has />}
-        <KindButton node={node} dot={false} />
+        <Lead node={node} dot={false} />
         <Run node={node} placeholder="Note" label="Note" />
         {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
         <NotesButton node={node} />
@@ -396,9 +407,10 @@ export function UnsortedLine({ node, depth = 0 }: { node: MapNode; depth?: numbe
         className={cls}
         style={depth > 0 ? { marginLeft: depth * 18 } : undefined}
         {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [UNSORTED_ROW_ATTR]: depth === 0 ? node.id : undefined, [TASK_ATTR]: tasks.get(node.id)?.id }}
+        {...taskLineProps(tasks.get(node.id))}
       >
         {has && <Chevron node={node} has />}
-        <KindButton node={node} dot={!has} />
+        <Lead node={node} dot={!has} />
         <Run node={node} placeholder="Item" label="Item in Unsorted" />
         {node.folded && has && <span className={styles.count}>{countUnder(kids, node.id)}</span>}
         <NotesButton node={node} />

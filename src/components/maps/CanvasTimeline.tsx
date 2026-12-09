@@ -11,7 +11,7 @@ import { CalendarIcon } from '../shared/CommandIcons'
 import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
-import { taskWordsClass } from './map-task'
+import { TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
 import { GRAB_ATTR, NODE_ATTR, TIMELINE_ATTR, TIMELINE_LIT_ATTR, TIMELINE_ROW_ATTR, TOP_ATTR, useCanvas } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
@@ -175,7 +175,7 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
   )
 }
 
-/** One dated item: its type, number, words and task square, and its bar or diamond (dragged by `grip`; a task's: look-only). */
+/** One dated item: its number, its task square or its type (a task's type after its square), its words, and its bar or diamond (dragged by `grip`; a task's: look-only). */
 function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: MarkGrip }) {
   const { map, kinds, tasks } = useCanvas()
   const { node: item } = row
@@ -199,11 +199,14 @@ function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: 
       onPointerEnter={(e) => light(e, true)}
       onPointerLeave={(e) => light(e, false)}
     >
-      <span className={styles.timelineLabel}>
+      <span className={styles.timelineLabel} {...taskLineProps(task)}>
         {row.step !== undefined && <span className={styles.step}>{row.step}</span>}
-        <span className={styles.kind} style={kind ? { color: kind.color } : undefined}>
-          {kind ? <MapKindMark kind={kind} /> : <span className={styles.dot} />}
-        </span>
+        {task && <MapTaskSquare task={task} />}
+        {(kind || !task) && (
+          <span className={`${styles.kind} ${task ? '' : styles.lead}`} style={kind ? { color: kind.color } : undefined}>
+            {kind ? <MapKindMark kind={kind} /> : <span className={styles.dot} />}
+          </span>
+        )}
         <button
           type="button"
           tabIndex={-1}
@@ -211,9 +214,8 @@ function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: 
           data-tooltip={task ? task.title : item.text || undefined}
           onClick={() => useMapDialogsStore.getState().revealNode(map.id, item.id, true)}
         >
-          {task ? task.title : item.text || 'Item'}
+          {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : item.text || 'Item'}
         </button>
-        {task && <MapTaskSquare task={task} />}
       </span>
       <span className={styles.timelineTrack}>
         {task

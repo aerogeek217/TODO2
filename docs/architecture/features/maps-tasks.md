@@ -4,7 +4,11 @@ How an item of a map is a task: what it reads from the task side, the sync that 
 
 ## A task item
 
-An item with `taskId` is that task, drawn by both drawings with the task's title and its open or done square, nothing more (`components/maps/map-task`).
+An item with `taskId` is that task, drawn by both drawings with the task's title and its open or done square, nothing more (`components/maps/map-task`). No status, people, tags or badges show on a map.
+
+- **Drawn as a task row.** The square stands at the start of the line, where a plain item has its dot: a step number first in a numbered part, then the square, then the type's icon if the item has a type, then the words; the end of the line holds only what a plain item's does (the date mark, the notes glyph). This holds on the Canvas (an item in a part, a loose note, a grid row's Item cell, a timeline row, an Unsorted line), in the Outline, in Save picture and in the print outline. The square is 18px with a 24px target, the title 5px after it; the bullet's column is 17px on every line of a part, note, strip or outline holding a task item (else 14px), so plain and task items' words start at one x and a wrapped title hangs under its first line (`MapTaskItem.module.css`, `--map-lead`). The title keeps the map's text size.
+- **Done** is a completed task row's look: the line at 40% opacity, the title in the completed color with the row's 1.5px line through it, sweeping across (a field, the Outline's, draws the browser's line through instead).
+- **Its date mark** is colored by the task's due date as a task row's is (`utils/row-date-state`): the deadline color inside Settings' "due soon" range, bold over the late tint once past.
 
 - **What is read from the task side.** `useTaskIndex` reads `todo-store`'s `todos` and `loaded`; the title and done state are the task's, read as they are drawn. Until the tasks are read, an item draws its own words with its square unchecked and still. A done task stays on the map checked and struck through.
 - **The square** is the app's `RowCheckbox` (`MapTaskSquare`) calling `toggleComplete(id)` for that task alone, so the workspace's selection never widens it. **A click on the words** opens the task details popup (`ui-store.openEditPopup`); its words are not typed in place. On a task line Space ticks it, F2 or Ctrl+Enter opens it, Enter adds a line below and Backspace joins nothing.

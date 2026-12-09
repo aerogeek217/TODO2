@@ -87,6 +87,17 @@
   height: 18px;
 }
 
+/* The bullet's column (a plain item's dot or type icon): a task item's square stands there instead
+ * (`MapTaskItem.module.css`). With a task item in the outline the column is 17px on every line, so the square fits it
+ * and every line's words start at one x. */
+.lead {
+  flex-basis: var(--map-lead, 14px);
+}
+
+.outline:has([data-map-task-square]) {
+  --map-lead: 17px;
+}
+
 .dot {
   width: 4px;
   height: 4px;
