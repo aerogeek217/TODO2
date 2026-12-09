@@ -574,14 +574,14 @@ test('the bar’s Color shows the note’s color; a refused line’s notice goes
   await expect(page.getByText('A line can’t end on a timeline.')).toHaveCount(0)
 })
 
-test('a task item’s notes open in the app’s own notes popover; a plain item’s in the map’s', async ({ page }) => {
+test('a task item’s details open in the app’s own notes popover; a plain item’s in the map’s', async ({ page }) => {
   await openCanvas(page, (ids) => [part('P', 200, 200, 0), item('t1', 'P', 0, { taskId: ids['Book the venue'] }), item('p1', 'P', 1)], { tasks: ['Book the venue'] })
   await page.locator('[data-canvas-item="t1"]').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: /notes/i }).click()
+  await page.getByRole('menuitem', { name: /details/i }).click()
   await expect(page.getByRole('dialog', { name: 'Status and notes' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Status and notes' })).toHaveCount(0)
   await page.locator('[data-canvas-item="p1"]').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: /notes/i }).click()
+  await page.getByRole('menuitem', { name: /details/i }).click()
   await expect(page.locator('[data-map-notes]')).toBeVisible()
 })
