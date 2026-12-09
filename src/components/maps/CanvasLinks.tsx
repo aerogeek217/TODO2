@@ -13,6 +13,8 @@ export const LINK_LABEL_ATTR = 'data-map-link-label'
 const LINK_MID_ATTR = 'data-map-link-mid'
 const END_ATTR = 'data-link-end'
 const CANDIDATE_ATTR = 'data-link-candidate'
+/** On a top-level thing while the pointer is on one of its handles (or its items'): it stays pointed at, its + line shown. */
+const HANDLE_POINTED_ATTR = 'data-handle-pointed'
 /** Marks the selected line's two end grips (`from`, `to`): dragged onto a node or its handle, the end moves there. */
 const GRIP_ATTR = 'data-map-link-grip'
 export { HANDLE_ATTR }
@@ -106,6 +108,11 @@ export const CanvasLinks = memo(function CanvasLinks({
     const pool = handlesRef.current
     if (!world || pool.length === 0) return
     const { zoom: z, picking: pick, selectedNode: sel } = latest.current
+    // The thing whose handle the pointer is on keeps its pointed look (its + line, so its frame keeps its size)
+    // though the pointer has left it for the handle: set before the handles are placed against its frame.
+    const handleTop = onHandle.current && !pick ? nodeElement(world, stripRef.current, onHandle.current.node)?.closest(`[${TOP_ATTR}]`) ?? null : null
+    for (const el of world.querySelectorAll(`[${HANDLE_POINTED_ATTR}]`)) if (el !== handleTop) el.removeAttribute(HANDLE_POINTED_ATTR)
+    handleTop?.setAttribute(HANDLE_POINTED_ATTR, '')
     /** Each node to show, with the side lit and (while a line is made from it) the one side shown. */
     const shown: { id: string; lit: MapLinkSide | null; only?: MapLinkSide }[] = []
     if (pick) {

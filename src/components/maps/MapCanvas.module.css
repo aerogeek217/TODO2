@@ -45,8 +45,10 @@
   transition: left var(--transition-fast), top var(--transition-fast);
 }
 
-/* Pointed at or selected, it is over its neighbors: its + line, ring and handles may reach into the gap below it. */
-.top:hover {
+/* Pointed at (or one of its handles is) or selected, it is over its neighbors: its + line, ring and handles may
+ * reach into the gap below it. */
+.top:hover,
+.top[data-handle-pointed] {
   z-index: 4;
 }
 
@@ -428,6 +430,7 @@ button.kind::after {
 }
 
 .top:hover > .box > .addLine,
+.top[data-handle-pointed] > .box > .addLine,
 .box.selected > .addLine {
   display: flex;
 }
