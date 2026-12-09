@@ -46,7 +46,7 @@ export function MapLinkLabelPopover({ mapId, linkId, findAnchor, onClose }: {
   }, [mapId, linkId])
 
   return (
-    <AnchoredPicker anchorRef={anchorRef} onClose={onClose} closeOnEscape dialogLabel={link?.arrow ? 'Arrow label' : 'Link label'}>
+    <AnchoredPicker anchorRef={anchorRef} onClose={onClose} closeOnEscape dialogLabel={link?.arrow ? 'Arrow label' : 'Line label'}>
       <div className={styles.popover} data-map-link-label-popover="">
         <div className={styles.body}>
         <label className={styles.label} htmlFor={id}>Label</label>

@@ -439,7 +439,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   /** A new top-level node at `at` (a part or a note), its words ready to type. */
   const newAt = useCallback((at: MapPoint, role: 'part' | 'item') => {
     const made: { id: string | null } = { id: null }
-    store().edit(role === 'part' ? 'Added part' : 'Added note', (doc) => {
+    store().edit(role === 'part' ? 'Added box' : 'Added note', (doc) => {
       const out = addNode(doc, { parentId: null, role, at: { x: Math.round(at.x), y: Math.round(at.y) } })
       made.id = out.id
       return out.doc
@@ -751,7 +751,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
 
   // ── Lines ──────────────────────────────────────────────────────────────
 
-  /** Link to… / Arrow to… from node `from`: by pointing, or (the menu opened by keyboard) by name. */
+  /** Connect to… / Arrow to… from node `from`: by pointing, or (the menu opened by keyboard) by name. */
   const startLink = (from: string, arrow: boolean, byKey: boolean) => {
     if (!byKey) {
       setLinking({ from, arrow })
@@ -766,9 +766,9 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const sayRefused = (refused: Exclude<LinkCheck, 'ok'>, from: string, to: string) => {
     const name = (id: string) => quoted(nodeOf(id)?.text ?? '')
     const notify = useUndoStore.getState().notify
-    if (refused === 'linked') notify(`${name(from)} and ${name(to)} are already linked.`)
+    if (refused === 'linked') notify(`${name(from)} and ${name(to)} are already connected.`)
     else if (refused === 'timeline') notify('A line can’t end on a timeline.')
-    else if (refused === 'inside') notify('A line can’t join a part to what is inside it.')
+    else if (refused === 'inside') notify('A line can’t join a box to what is inside it.')
   }
 
   /** Makes the line (one step) and leaves it selected, its bar at hand; says why when there is none. */
@@ -891,7 +891,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       lineStart.current = null
       setLinking(null)
     }
-    // Let go of a dragged line: on a node (on a handle: kept to that side), the line is made as Link to… makes it
+    // Let go of a dragged line: on a node (on a handle: kept to that side), the line is made as Connect to… makes it
     // (Shift: an arrow), or the moved end goes there; anywhere else, nothing.
     const onUp = (e: PointerEvent) => {
       if (!dragLine.current || e.button !== 0) return
@@ -1452,7 +1452,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       return
     }
     if (tool === 'line') {
-      // Line: the node pressed (on a handle: that side) is the line's first end; then Link to…'s pointing mode takes the other.
+      // Line: the node pressed (on a handle: that side) is the line's first end; then Connect to…'s pointing mode takes the other.
       e.preventDefault()
       setMenu(null)
       setTool('select')
@@ -1915,7 +1915,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     const notes = top.placed.filter((n) => shownSelection.has(n.id) && n.role === 'item')
     if (notes.length === 0) return
     const made: { id: string | null } = { id: null }
-    store().edit(`Grouped ${plural(notes.length, 'note')} into a part`, (doc) => {
+    store().edit(`Grouped ${plural(notes.length, 'note')} into a box`, (doc) => {
       const out = groupIntoPart(doc, notes.map((n) => n.id))
       made.id = out.id
       return out.doc
@@ -1929,7 +1929,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     const typed = typedSelection()
     const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
     return [
-      ...(hasNotes ? [{ kind: 'item', label: 'Group into a part', onSelect: groupSelection } satisfies MenuEntry] : []),
+      ...(hasNotes ? [{ kind: 'item', label: 'Group into a box', onSelect: groupSelection } satisfies MenuEntry] : []),
       ...(typed.length > 0
         ? [
           { kind: 'item', label: 'Type', children: kindEntries(typed, null, kinds), childrenWidth: 200 } satisfies MenuEntry,
@@ -1976,38 +1976,38 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   }
 
   /**
-   * Node `node`'s menu (`byKey`: Link to… names the other end in a picker,
+   * Node `node`'s menu (`byKey`: Connect to… names the other end in a picker,
    * as Shift+F10's menu does); `collapse` adds Collapse / Expand before
    * Remove for a node with children, as its chevron does (the palette's).
    */
   /**
-   * A timeline's menu: Shows › (a check row per top-level part, then Loose
-   * notes when the map has any; each toggle one step) and Remove (the object
+   * A timeline's menu: Boxes shown › (a check row per top-level box, then
+   * Notes when the map has any; each toggle one step) and Remove (the object
    * alone; the items stay as they are). Its name is typed in place.
    */
   const timelineEntries = (node: MapNode, collapse = false): MenuEntry[] => {
     const shows = showsOf(node)
     return [
-      { kind: 'item', label: 'Shows', children: shows, childrenWidth: 240 },
+      { kind: 'item', label: 'Boxes shown', children: shows, childrenWidth: 240 },
       ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
       { kind: 'separator' },
       { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
     ]
   }
 
-  /** Timeline `id`'s Shows › rows (its bar's Shows menu). */
+  /** Timeline `id`'s Boxes shown › rows (its bar's Boxes shown menu). */
   const showsEntries = (id: string): MenuEntry[] => {
     const node = map.nodes.find((n) => n.id === id)
     return node ? showsOf(node) : []
   }
 
-  /** A check row per top-level part, then Loose notes when the map has any; each toggle one step. */
+  /** A check row per top-level box, then Notes when the map has any; each toggle one step. */
   const showsOf = (node: MapNode): MenuEntry[] => {
     const { parts, loose } = timelineChoices(map, node)
     const shows: MenuEntry[] = [
       ...parts.map(({ node: part, on }): MenuEntry => ({
         kind: 'item',
-        label: part.text.trim() || 'Part',
+        label: part.text.trim() || 'Box',
         checkbox: true,
         checked: on,
         keepOpen: true,
@@ -2015,7 +2015,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       })),
       ...(loose ? [{ kind: 'item', label: LOOSE_NOTES, checkbox: true, checked: loose.on, keepOpen: true, onSelect: () => { store().setTimelineShown(node.id, 'loose', !loose.on) } } satisfies MenuEntry] : []),
     ]
-    return shows.length > 0 ? shows : [{ kind: 'item', label: 'No parts yet', disabled: true }]
+    return shows.length > 0 ? shows : [{ kind: 'item', label: 'No boxes yet', disabled: true }]
   }
 
   /**
@@ -2036,7 +2036,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
    */
   const makeLooseNote = (node: MapNode) => {
     const w = clampNodeWidth(sizeOf(node.id).w)
-    store().edit(`Made ${quoted(node.text)} an item`, (d) => setNodeWidth(setNodeRole(d, node.id, 'item'), node.id, w))
+    store().edit(`Made ${quoted(node.text)} a note`, (d) => setNodeWidth(setNodeRole(d, node.id, 'item'), node.id, w))
     // Once it is drawn, settled and its glide over: into view if it is not.
     window.setTimeout(() => intoView(node.id), 400)
   }
@@ -2066,7 +2066,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
       addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
     }, openDates, showsAsChoice(node), openNodeColor).map((entry) => (
-      entry.kind === 'item' && entry.label === 'Make a loose item' && isCanvasTop(node.id) ? { ...entry, onSelect: () => makeLooseNote(node) } : entry
+      entry.kind === 'item' && entry.label === 'Make it a note' && isCanvasTop(node.id) ? { ...entry, onSelect: () => makeLooseNote(node) } : entry
     ))
     if (!collapse || !kids.has(node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
@@ -2078,7 +2078,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   /**
    * The palette's commands from the canvas: the selection's menu (several
    * selected), else the current item's — the one that had the caret, or the
-   * one node selected — then New Part, New Note and New Unsorted Item.
+   * one node selected — then New Box, New Note and New Unsorted Item.
    */
   const paletteEntries = (cur: MapCurrentItem | null): MapPaletteEntry[] => {
     const out: MapPaletteEntry[] = []
@@ -2096,7 +2096,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       if (node) out.push(...menuToPalette(itemEntries(node, true, true), `item-${node.id}`, caretId !== null ? () => edit(node.id) : toPage))
     }
     out.push(
-      { id: 'new-part', name: 'New Part', run: () => newInView('part') },
+      { id: 'new-part', name: 'New Box', run: () => newInView('part') },
       { id: 'new-note', name: 'New Note', run: () => newInView('item') },
       { id: 'new-timeline', name: 'New Timeline', run: () => newTimelineAt(freePlaceInView(NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
       { id: 'new-unsorted', name: 'New Unsorted Item', run: openNewItem },
@@ -2144,7 +2144,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
    * The selection's bar: a visible place for what its menu holds (no action
    * of its own). One part: Type, Color, Dates, Link, More…; one note: Type,
    * Color, Dates, Link, Make a task, More… (a task note: no Dates, no Make a
-   * task — they are its task's); several: Type, Color, Group into a part,
+   * task — they are its task's); several: Type, Color, Group into a box,
    * Remove, More…; a timeline: Shows, Remove. More… opens the menu a
    * right-click would, at the bar.
    */
@@ -2187,7 +2187,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       return {
         label: 'Timeline',
         items: [
-          { id: 'shows', label: 'Shows', popup: 'menu', expanded: menu?.kind === 'shows', icon: <ShowsGlyph />, onPress: (b) => setMenu({ kind: 'shows', id: only.id, x: below(b).left, y: below(b).bottom + 4 }) },
+          { id: 'shows', label: 'Boxes shown', popup: 'menu', expanded: menu?.kind === 'shows', icon: <ShowsGlyph />, onPress: (b) => setMenu({ kind: 'shows', id: only.id, x: below(b).left, y: below(b).bottom + 4 }) },
           { ...removeItem, divided: true },
         ],
       }
@@ -2196,12 +2196,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       const isTask = taskByNode.has(only.id)
       const isNote = only.role === 'item'
       return {
-        label: isNote ? 'Note' : 'Part',
+        label: isNote ? 'Note' : 'Box',
         items: [
           typeItem,
           colorItem,
           ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(only.id) } satisfies ActionBarItem] : []),
-          { id: 'link', label: 'Link to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
+          { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
           ...(isNote && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, only.id) } satisfies ActionBarItem] : []),
           moreItem,
         ],
@@ -2212,7 +2212,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       label: 'Selection',
       items: [
         ...(typed.length > 0 ? [typeItem, colorItem] : []),
-        ...(hasNotes ? [{ id: 'group', label: 'Group into a part', icon: <GroupGlyph />, onPress: () => barApi.group() } satisfies ActionBarItem] : []),
+        ...(hasNotes ? [{ id: 'group', label: 'Group into a box', icon: <GroupGlyph />, onPress: () => barApi.group() } satisfies ActionBarItem] : []),
         removeItem,
         moreItem,
       ],
@@ -2249,7 +2249,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
    * part in a part, a grid row's Item cell, an Unsorted line (never a part,
    * note or timeline on the canvas itself, which have the selection's bar) —
    * in its top-level thing's selection-bar slot, or beside the Unsorted strip:
-   * Type · Dates… · Link to… · Make a task · More…, leaving out what does
+   * Type · Dates… · Connect to… · Make a task · More…, leaving out what does
    * not apply as the menu does. Each does what its menu entry does.
    */
   const itemBarItems = (node: MapNode): ActionBarItem[] => {
@@ -2266,7 +2266,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         onPress: (b) => setKindFor({ ids: [node.id], anchor: b, fromBar: true, back: node.id }),
       },
       ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(node.id, { item: node.id }) } satisfies ActionBarItem] : []),
-      { id: 'link', label: 'Link to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(node.id, false, byKey) },
+      { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(node.id, false, byKey) },
       ...(node.role === 'item' && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id) } satisfies ActionBarItem] : []),
       {
         id: 'more',
@@ -2363,7 +2363,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
               style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'timeline' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
               data-canvas-tool-ghost={toolDrag.tool}
             >
-              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Part' : toolDrag.tool === 'note' ? 'Note' : 'Timeline'}</span>
+              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Box' : toolDrag.tool === 'note' ? 'Note' : 'Timeline'}</span>
             </div>
           )}
           {marquee && (
@@ -2439,7 +2439,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
             gap={itemBarTop === UNSORTED_KEY ? 8 : CLEAR_OF_HANDLES}
             beside={itemBarTop === UNSORTED_KEY}
             attr={ITEM_BAR_ATTR}
-            label={itemBar.node.role === 'part' ? 'Part' : 'Item'}
+            label={itemBar.node.role === 'part' ? 'Box' : 'Item'}
             items={itemBar.items}
             onEscape={() => edit(itemBar.node.id)}
             onLeave={() => setItemBarHold(null)}
@@ -2474,7 +2474,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         <MenuPopover
           point={{ x: menu.x, y: menu.y }}
           width={200}
-          label={menuLine.arrow ? 'Arrow' : 'Link'}
+          label={menuLine.arrow ? 'Arrow' : 'Line'}
           entries={linkMenuEntries(menuLine, lineActions(menuLine.id))}
           restoreFocus
           closeOnScroll
@@ -2520,7 +2520,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           width={200}
           label="Canvas"
           entries={[
-            { kind: 'item', label: 'New part here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
+            { kind: 'item', label: 'New box here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
             { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
             { kind: 'item', label: 'New timeline here', onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
             { kind: 'item', label: 'Add tasks here…', onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
@@ -2557,7 +2557,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         <MenuPopover
           point={{ x: menu.x, y: menu.y }}
           width={240}
-          label="Shows"
+          label="Boxes shown"
           entries={showsEntries(menu.id)}
           restoreFocus
           closeOnScroll

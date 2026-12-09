@@ -19,7 +19,7 @@ export interface TimelineRow {
 export interface TimelineGroup {
   /** Unique in the timeline. */
   key: string
-  /** The part's titles from the top, or `Loose notes`. */
+  /** The part's titles from the top, or `Notes`. */
   title: string
   /** The part (null: the loose notes). */
   partId: string | null
@@ -28,13 +28,13 @@ export interface TimelineGroup {
   rows: TimelineRow[]
 }
 
-/** The title of the group the loose notes' items are under, and their row in Shows ›. */
-export const LOOSE_NOTES = 'Loose notes'
+/** The title of the group the loose notes' items are under, and their row in Boxes shown ›. */
+export const LOOSE_NOTES = 'Notes'
 
 /** The words a part with none is named by. */
-const UNTITLED_PART = 'Part'
+const UNTITLED_PART = 'Box'
 
-/** What Shows › offers: each top-level part in reading order, then the loose notes when the map has any; each on or off. */
+/** What Boxes shown › offers: each top-level part in reading order, then the loose notes when the map has any; each on or off. */
 export function timelineChoices(doc: Pick<MapDoc, 'nodes'>, timeline: MapNode): { parts: { node: MapNode; on: boolean }[]; loose: { on: boolean } | null } {
   const placed = outlineTop(doc).placed
   const shows = timeline.shows
@@ -47,7 +47,7 @@ export function timelineChoices(doc: Pick<MapDoc, 'nodes'>, timeline: MapNode): 
  * The groups timeline `timeline` draws: for each top-level part it shows,
  * in reading order, the dated items under it (its sub-parts as groups of
  * their own, `Part › Sub-part`), in the outline's order, whether collapsed
- * or not; then the loose notes' (`Loose notes`), when shown. `datesOf` gives
+ * or not; then the loose notes' (`Notes`), when shown. `datesOf` gives
  * a node's dates (a task item's are its task's). Items with no dates are not
  * listed; a group with no rows is kept only for its part's own dates.
  */

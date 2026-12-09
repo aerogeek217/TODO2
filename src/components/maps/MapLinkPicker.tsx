@@ -8,7 +8,7 @@ import { ChipSelector } from '../shared/ChipSelector'
 const NONE = new Set<number>()
 
 /**
- * Link to… / Arrow to… by name: the map's items in the app's search picker,
+ * Connect to… / Arrow to… by name: the map's items in the app's search picker,
  * under the line it was opened from (the outline, or the canvas by keyboard).
  * Only the items, notes and parts a line may go to are listed (not the node
  * itself, a timeline, a part it is in or a node in it, or one already joined
@@ -25,14 +25,14 @@ export function MapLinkPicker({ map, from, arrow, anchor, onPick, onClose }: {
   const anchorRef = useRef<HTMLElement | null>(anchor)
   // Fixed on open: the list doesn't shift under the pointer as the map changes.
   const [targets] = useState(() => linkTargets(map, from))
-  const items = useMemo(() => targets.map((n, i) => ({ id: i, name: n.text.trim() || (n.role === 'part' ? 'Untitled part' : 'Untitled item') })), [targets])
+  const items = useMemo(() => targets.map((n, i) => ({ id: i, name: n.text.trim() || (n.role === 'part' ? 'Untitled box' : 'Untitled item') })), [targets])
   return (
     <AnchoredPicker anchorRef={anchorRef} onClose={onClose}>
       <div data-map-link-picker="">
         <ChipSelector
           items={items}
           selectedIds={NONE}
-          placeholder={arrow ? 'Arrow to…' : 'Link to…'}
+          placeholder={arrow ? 'Arrow to…' : 'Connect to…'}
           onToggle={(i) => {
             const to = targets[i]
             if (to) onPick(to.id)

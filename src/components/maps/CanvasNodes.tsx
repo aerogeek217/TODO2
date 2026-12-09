@@ -181,8 +181,8 @@ export function NotesButton({ node }: { node: MapNode }) {
       type="button"
       className={`${styles.iconButton} ${styles.notes}`}
       tabIndex={-1}
-      aria-label="Notes"
-      data-tooltip="Notes"
+      aria-label="Details"
+      data-tooltip="Details"
       onMouseDown={keepFocus}
       onClick={() => api.openNotes(node.id)}
     >
@@ -249,13 +249,13 @@ function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boo
       data-tinted={tint ? '' : undefined}
       {...{ [BOX_ATTR]: node.id, [NODE_ATTR]: node.id }}
       data-selected={selection.has(node.id) ? '' : undefined}
-      aria-label={node.text || 'Part'}
+      aria-label={node.text || 'Box'}
     >
       <header className={styles.head} {...{ [GRAB_ATTR]: node.id }}>
         <Chevron node={node} has={has} />
         {step !== undefined && <span className={styles.step}>{step}</span>}
         <KindButton node={node} dot={false} />
-        <Run node={node} placeholder="Part" label="Part" />
+        <Run node={node} placeholder="Box" label="Box" />
         {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
         <NotesButton node={node} />
       </header>

@@ -110,12 +110,12 @@ export function colorEntries(ids: readonly string[], checkedColor: string | unde
   ]
 }
 
-/** A part's forms as radio entries, List and Grid, the current one checked; a pick is one step. */
+/** A part's forms as radio entries, List and Table, the current one checked; a pick is one step. */
 function formEntries(node: MapNode): MenuEntry[] {
   const set = (form: 'list' | 'grid') => { useMapsStore.getState().setPartForm(node.id, form) }
   return [
     { kind: 'item', label: 'List', radio: true, checked: node.form !== 'grid', onSelect: () => set('list') },
-    { kind: 'item', label: 'Grid', radio: true, checked: node.form === 'grid', onSelect: () => set('grid') },
+    { kind: 'item', label: 'Table', radio: true, checked: node.form === 'grid', onSelect: () => set('grid') },
   ]
 }
 
@@ -124,7 +124,7 @@ function takesColor(node: MapNode): boolean {
   return node.role === 'part' || (node.parentId === null && node.at !== undefined)
 }
 
-/** What an item's menu offers for lines: Link to… and Arrow to… (`start`), and, on the canvas, its lines (`lines`). */
+/** What an item's menu offers for lines: Connect to… and Arrow to… (`start`), and, on the canvas, its lines (`lines`). */
 interface ItemMenuLinks {
   start: (arrow: boolean) => void
   lines?: readonly MenuEntry[]
@@ -144,8 +144,8 @@ interface ItemMenuTasks {
 
 /**
  * One node's menu: Make a task (a plain item) or Add tasks… (a part), Kind,
- * Notes, Link to… / Arrow to…, Number as steps, Make a part / a
- * loose item, Remove. Remove takes the item off the map; a task stays in
+ * Details, Connect to… / Arrow to…, Number the items, Make it a box / a
+ * note, Remove. Remove takes the item off the map; a task stays in
  * Tasks.
  */
 export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds: readonly PersistedMapKind[], openNotes: (id: string) => void, links?: ItemMenuLinks, tasks?: ItemMenuTasks, openDates?: (id: string) => void, showAs?: boolean, openColor?: (ids: readonly string[]) => void): MenuEntry[] {
@@ -161,7 +161,7 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
   // A line joins items, notes and parts; never a timeline.
   const linkEntries: MenuEntry[] = links && node.role !== 'timeline'
     ? [
-      { kind: 'item', label: 'Link to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
+      { kind: 'item', label: 'Connect to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
       { kind: 'item', label: 'Arrow to…', icon: <ArrowGlyph />, onSelect: () => links.start(true) },
     ]
     : []
@@ -170,7 +170,7 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     { kind: 'item', label: 'Type', children: kindEntries([node.id], node.kindId, kinds), childrenWidth: 200 },
     ...(takesColor(node) ? [{ kind: 'item', label: 'Color', children: colorEntries([node.id], node.color, openColor), childrenWidth: 200 } satisfies MenuEntry] : []),
     ...(showAs && node.role === 'part' ? [{ kind: 'item', label: 'Show as', children: formEntries(node), childrenWidth: 160 } satisfies MenuEntry] : []),
-    { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Notes…' : 'Add notes…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },
+    { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Details…' : 'Add details…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },
     // A task item's dates are its task's, set in the task details.
     ...(openDates && !isTask
       ? [{ kind: 'item', label: 'Dates…', icon: <span className={styles.menuIcon}><CalendarIcon /></span>, onSelect: () => openDates(node.id) } satisfies MenuEntry]
@@ -178,10 +178,10 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     ...linkEntries,
     ...(links?.lines ?? []),
     ...(hasChildren || node.role === 'part'
-      ? [{ kind: 'item', label: 'Number as steps', checkbox: true, checked: node.steps === true, onSelect: () => { store.setNodeSteps(node.id, !node.steps) } } satisfies MenuEntry]
+      ? [{ kind: 'item', label: 'Number the items', checkbox: true, checked: node.steps === true, onSelect: () => { store.setNodeSteps(node.id, !node.steps) } } satisfies MenuEntry]
       : []),
     ...(placed && !isTask
-      ? [{ kind: 'item', label: node.role === 'part' ? 'Make a loose item' : 'Make a part', onSelect: () => { store.setNodeRole(node.id, node.role === 'part' ? 'item' : 'part') } } satisfies MenuEntry]
+      ? [{ kind: 'item', label: node.role === 'part' ? 'Make it a note' : 'Make it a box', onSelect: () => { store.setNodeRole(node.id, node.role === 'part' ? 'item' : 'part') } } satisfies MenuEntry]
       : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store.removeNode(node.id) } },

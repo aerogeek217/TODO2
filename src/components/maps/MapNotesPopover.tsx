@@ -50,15 +50,15 @@ export function MapNotesPopover({ mapId, nodeId, anchor, onClose }: {
       const { text: notes, name } = typed.current
       const { maps, openMapId } = useMapsStore.getState()
       if (openMapId !== mapId || !maps.some((m) => m.id === mapId)) return
-      useMapsStore.getState().edit(`Edited the notes of ${quoted(name)}`, (doc) => setNodeNotes(doc, nodeId, notes), { quiet: true })
+      useMapsStore.getState().edit(`Edited the details of ${quoted(name)}`, (doc) => setNodeNotes(doc, nodeId, notes), { quiet: true })
     }
   }, [mapId, nodeId])
 
   return (
-    <AnchoredPicker anchorRef={anchorRef} onClose={onClose} closeOnEscape dialogLabel="Notes">
+    <AnchoredPicker anchorRef={anchorRef} onClose={onClose} closeOnEscape dialogLabel="Details">
       <div className={styles.popover} data-map-notes="">
         <div className={styles.body}>
-        <label id={labelId} className={styles.label} htmlFor={`${labelId}-field`}>Notes</label>
+        <label id={labelId} className={styles.label} htmlFor={`${labelId}-field`}>Details</label>
         <textarea
           id={`${labelId}-field`}
           ref={fieldRef}

@@ -331,8 +331,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
       setLabelFor({ id: out.id, at: from, find: () => refElement(root, out.id, from) ?? rows.get(from) ?? null })
       return
     }
-    if (out.refused === 'linked') useUndoStore.getState().notify(`${quoted(nodeOf(from)?.text ?? '')} and ${quoted(nodeOf(to)?.text ?? '')} are already linked.`)
-    else if (out.refused === 'inside') useUndoStore.getState().notify('A line can’t join a part to what is inside it.')
+    if (out.refused === 'linked') useUndoStore.getState().notify(`${quoted(nodeOf(from)?.text ?? '')} and ${quoted(nodeOf(to)?.text ?? '')} are already connected.`)
+    else if (out.refused === 'inside') useUndoStore.getState().notify('A line can’t join a box to what is inside it.')
   }
 
   /** The keys of a node's line. */
@@ -420,7 +420,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
 
   /** Typing or pasting into a section's blank line: its first node. */
   const startSection = (section: OutlineSection, text: string, branches?: readonly OutlineBranch[]) => {
-    run(section === 'placed' ? 'Added part' : 'Added item', (doc) => {
+    run(section === 'placed' ? 'Added box' : 'Added item', (doc) => {
       const out = addTopNode(doc, section, branches ? '' : text)
       if (!out.id) return { doc }
       if (branches) return pasteBranches(out.doc, out.id, branches, kinds)
@@ -456,20 +456,20 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
 
   /**
    * The palette's commands from the outline: the current item's menu (the
-   * line that had the caret when it opened), then New Part (after the last
+   * line that had the caret when it opened), then New Box (after the last
    * placed node), New Note (likewise) and New Unsorted Item (its New item line).
    */
   const paletteEntries = (cur: MapCurrentItem | null): MapPaletteEntry[] => {
     const out: MapPaletteEntry[] = []
     const node = cur?.mapId === map.id ? nodeOf(cur.nodeId) : undefined
     if (node) out.push(...menuToPalette(itemEntries(node, true), `item-${node.id}`, () => setFocusRequest({ id: node.id, caret: 'end' })))
-    const newTop = (role: 'part' | 'item') => run(role === 'part' ? 'Added part' : 'Added note', (doc) => {
+    const newTop = (role: 'part' | 'item') => run(role === 'part' ? 'Added box' : 'Added note', (doc) => {
       const last = outlineTop(doc).placed.at(-1)
       const made = addNode(doc, { parentId: null, role, at: placeAfter(doc, last?.id ?? null) })
       return made.id ? { doc: made.doc, focus: { id: made.id, caret: 0 } } : { doc }
     })
     out.push(
-      { id: 'new-part', name: 'New Part', run: () => newTop('part') },
+      { id: 'new-part', name: 'New Box', run: () => newTop('part') },
       { id: 'new-note', name: 'New Note', run: () => newTop('item') },
       { id: 'new-unsorted', name: 'New Unsorted Item', run: () => setFocusRequest({ id: GHOST.unsorted, caret: 0 }) },
     )
@@ -496,8 +496,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
             className={styles.field}
             rows={1}
             value=""
-            placeholder={line.section === 'placed' ? 'New part' : 'New item'}
-            aria-label={line.section === 'placed' ? 'New part' : 'New item in Unsorted'}
+            placeholder={line.section === 'placed' ? 'New box' : 'New item'}
+            aria-label={line.section === 'placed' ? 'New box' : 'New item in Unsorted'}
             data-outline-field=""
             onFocus={() => { lastFocus.current = { id, index } }}
             onChange={(e) => startSection(line.section, e.target.value.replace(/[\r\n]+/g, ' '))}
@@ -574,7 +574,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
         <MenuPopover
           point={{ x: lineMenu.x, y: lineMenu.y }}
           width={200}
-          label={menuLine.arrow ? 'Arrow' : 'Link'}
+          label={menuLine.arrow ? 'Arrow' : 'Line'}
           entries={linkMenuEntries(menuLine, {
             editLabel: () => {
               const { anchor } = lineMenu
@@ -816,7 +816,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         value={task ? task.title : node.text}
         readOnly={task !== null}
         maxLength={MAP_TEXT_MAX}
-        aria-label={task ? `Task ${task.title}` : heading ? 'Part' : 'Item'}
+        aria-label={task ? `Task ${task.title}` : heading ? 'Box' : 'Item'}
         data-outline-field={node.id}
         onFocus={onFocus}
         onChange={(e) => onText(e.target.value.replace(/[\r\n]+/g, ' '))}
@@ -831,8 +831,8 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
           type="button"
           className={`${styles.iconButton} ${styles.notes}`}
           tabIndex={-1}
-          aria-label="Notes"
-          data-tooltip="Notes"
+          aria-label="Details"
+          data-tooltip="Details"
           onMouseDown={keepFocus}
           onClick={onOpenNotes}
         >
@@ -857,7 +857,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
             type="button"
             className={styles.ref}
             tabIndex={-1}
-            aria-label={`${link.arrow ? 'Arrow to' : 'Linked to'} ${words}${link.label ? `: ${link.label}` : ''}`}
+            aria-label={`${link.arrow ? 'Arrow to' : 'Connected to'} ${words}${link.label ? `: ${link.label}` : ''}`}
             data-outline-ref={link.id}
             data-ref-at={node.id}
             onMouseDown={keepFocus}

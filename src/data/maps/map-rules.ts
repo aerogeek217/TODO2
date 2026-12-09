@@ -136,12 +136,12 @@ class Fixes {
 function pickNotes(v: unknown, fixes: Fixes): string | undefined {
   if (v === undefined || v === null) return undefined
   if (typeof v !== 'string') {
-    fixes.add('notes dropped')
+    fixes.add('details dropped')
     return undefined
   }
   if (v.trim() === '') return undefined
   if (v.length > MAP_NOTES_MAX) {
-    fixes.add('notes shortened')
+    fixes.add('details shortened')
     return v.slice(0, MAP_NOTES_MAX)
   }
   return v
@@ -300,11 +300,11 @@ function pickWidth(v: unknown, fixes: Fixes): number | undefined {
 function pickShows(v: unknown, fixes: Fixes): MapTimelineShows | undefined {
   if (v === undefined || v === null) return undefined
   if (!isRecord(v) || !Array.isArray(v.parts) || typeof v.loose !== 'boolean') {
-    fixes.add('timeline’s parts reset')
+    fixes.add('timeline’s boxes reset')
     return undefined
   }
   const parts = [...new Set(v.parts.filter(isMapId))]
-  if (parts.length !== v.parts.length) fixes.add('timeline’s part dropped', 'timeline’s parts dropped')
+  if (parts.length !== v.parts.length) fixes.add('timeline’s box dropped', 'timeline’s boxes dropped')
   return { parts, loose: v.loose }
 }
 
@@ -320,7 +320,7 @@ function repairTimelines(nodes: MapNode[], fixes: Fixes): void {
     if (n.role !== 'timeline') {
       if (n.shows !== undefined) {
         delete n.shows
-        fixes.add('timeline’s parts dropped')
+        fixes.add('timeline’s boxes dropped')
       }
       if (n.parentId !== null && timelines.has(n.parentId)) {
         n.parentId = null
@@ -350,7 +350,7 @@ function repairTimelines(nodes: MapNode[], fixes: Fixes): void {
     const kept = n.shows.parts.filter((id) => parts.has(id))
     if (kept.length === n.shows.parts.length) continue
     n.shows = { parts: kept, loose: n.shows.loose }
-    fixes.add('timeline’s part dropped', 'timeline’s parts dropped')
+    fixes.add('timeline’s box dropped', 'timeline’s boxes dropped')
   }
 }
 
@@ -428,7 +428,7 @@ function repairGrids(nodes: MapNode[], fixes: Fixes): void {
       if (n.form !== undefined || n.columns !== undefined) {
         delete n.form
         delete n.columns
-        fixes.add('grid of an item dropped', 'grids of items dropped')
+        fixes.add('table of an item dropped', 'tables of items dropped')
       }
       continue
     }
@@ -458,7 +458,7 @@ function repairGrids(nodes: MapNode[], fixes: Fixes): void {
 function pickLinks(raw: unknown, nodeIds: ReadonlySet<string>, fixes: Fixes): MapLink[] {
   if (raw === undefined || raw === null) return []
   if (!Array.isArray(raw)) {
-    fixes.add('links dropped')
+    fixes.add('lines dropped')
     return []
   }
   const links: MapLink[] = []
@@ -468,11 +468,11 @@ function pickLinks(raw: unknown, nodeIds: ReadonlySet<string>, fixes: Fixes): Ma
   let renewed = 1
   for (const v of raw as unknown[]) {
     if (!isRecord(v) || !isMapId(v.id)) {
-      fixes.add('link dropped', 'links dropped')
+      fixes.add('line dropped', 'lines dropped')
       continue
     }
     if (!isMapId(v.from) || !isMapId(v.to) || !nodeIds.has(v.from) || !nodeIds.has(v.to) || v.from === v.to) {
-      fixes.add('link to a missing item dropped', 'links to missing items dropped')
+      fixes.add('line to a missing item dropped', 'lines to missing items dropped')
       continue
     }
     if (links.length >= MAP_LINK_LIMIT) {
@@ -483,7 +483,7 @@ function pickLinks(raw: unknown, nodeIds: ReadonlySet<string>, fixes: Fixes): Ma
     if (ids.has(id)) {
       while (ids.has(`r${renewed}`) || rawIds.has(`r${renewed}`)) renewed++
       id = `r${renewed}`
-      fixes.add('repeated link id renewed', 'repeated link ids renewed')
+      fixes.add('repeated line id renewed', 'repeated line ids renewed')
     }
     ids.add(id)
     let label: string | undefined
@@ -510,7 +510,7 @@ function pickLinks(raw: unknown, nodeIds: ReadonlySet<string>, fixes: Fixes): Ma
     } satisfies AllFields<MapLink>
     links.push(compact(link))
   }
-  if (past > 0) fixes.add(`${plural(past, 'link', 'links')} past ${MAP_LINK_LIMIT} dropped`)
+  if (past > 0) fixes.add(`${plural(past, 'line', 'lines')} past ${MAP_LINK_LIMIT} dropped`)
   return links
 }
 

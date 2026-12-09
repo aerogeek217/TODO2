@@ -19,7 +19,7 @@ export type CanvasTool = 'select' | 'hand' | 'part' | 'note' | 'timeline' | 'lin
 export const TOOL_KEYS: Readonly<Record<CanvasTool, string>> = {
   select: 'V',
   hand: 'H',
-  part: 'P',
+  part: 'B',
   note: 'N',
   timeline: 'T',
   line: 'L',

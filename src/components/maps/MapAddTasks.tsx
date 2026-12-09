@@ -50,7 +50,7 @@ function AddTasksPanel({ mapId, to }: { mapId: number; to: TaskItemsTarget }) {
   const maps = useMapsStore((s) => s.maps)
   const todos = useTodoStore((s) => s.todos)
   const map = maps.find((m) => m.id === mapId)
-  const partName = to.parentId === null ? null : (map?.nodes.find((n) => n.id === to.parentId)?.text.trim() || 'Part')
+  const partName = to.parentId === null ? null : (map?.nodes.find((n) => n.id === to.parentId)?.text.trim() || 'Box')
 
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)

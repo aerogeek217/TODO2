@@ -21,7 +21,7 @@ export function TypeGlyph() {
   return <Glyph><path d="M2.5 3.5v4.1c0 .4.2.8.5 1.1l5 5c.6.6 1.5.6 2.1 0l3.4-3.4c.6-.6.6-1.5 0-2.1l-5-5c-.3-.3-.7-.5-1.1-.5H4c-.8 0-1.5.7-1.5 1.5z" /><circle cx="5.5" cy="6" r=".9" /></Glyph>
 }
 
-/** Two notes in a titled box: Group into a part. */
+/** Two notes in a titled box: Group into a box. */
 export function GroupGlyph() {
   return <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 5.75h12" /><rect x="4.25" y="8" width="3" height="3.25" rx=".6" /><rect x="8.75" y="8" width="3" height="3.25" rx=".6" /></Glyph>
 }

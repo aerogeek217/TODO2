@@ -48,7 +48,7 @@ export function endsEntries(link: MapLink): MenuEntry[] {
 /**
  * A line's menu, one for both drawings: right-click a line or its label on
  * the canvas, a reference in the outline (or Shift+F10 on it), or an item's
- * Links on the canvas — the same entries as the bar over a selected line.
+ * Lines on the canvas — the same entries as the bar over a selected line.
  * Each change is one undo step.
  */
 export function linkMenuEntries(link: MapLink, actions: LinkMenuActions): MenuEntry[] {
@@ -71,12 +71,12 @@ export function linesEntry(doc: Pick<MapDoc, 'nodes' | 'links'>, nodeId: string,
   if (lines.length === 0) return []
   return [{
     kind: 'item',
-    label: 'Links',
+    label: 'Lines',
     childrenWidth: 280,
     children: lines.map((link): MenuEntry => {
       const otherId = link.from === nodeId ? link.to : link.from
       const otherNode = doc.nodes.find((n) => n.id === otherId)
-      const other = otherNode?.text.trim() || (otherNode?.role === 'part' ? 'Untitled part' : 'Untitled item')
+      const other = otherNode?.text.trim() || (otherNode?.role === 'part' ? 'Untitled box' : 'Untitled item')
       const inward = link.arrow && link.to === nodeId
       return {
         kind: 'item',

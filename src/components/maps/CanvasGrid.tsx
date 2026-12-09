@@ -492,7 +492,7 @@ function HeadingRow({ row, span }: { row: GridRow; span: number }) {
           <Chevron node={node} has={hasChildren} />
           {step !== undefined && <span className={canvasStyles.step}>{step}</span>}
           <KindButton node={node} dot={false} />
-          <Words node={node} placeholder="Part" label="Part" />
+          <Words node={node} placeholder="Box" label="Box" />
           {node.folded && hasChildren && <span className={canvasStyles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
           <NotesButton node={node} />
         </div>

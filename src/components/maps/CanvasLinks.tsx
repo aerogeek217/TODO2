@@ -420,7 +420,7 @@ export const CanvasLinks = memo(function CanvasLinks({
           ref={(el) => { handlesRef.current[i] = el }}
           className={styles.linkHandle}
           hidden
-          data-tooltip="Drag to link · Shift for an arrow"
+          data-tooltip="Drag to connect · Shift for an arrow"
           {...{ [HANDLE_ATTR]: '' }}
           onPointerDown={(e) => {
             const { node: from, side } = e.currentTarget.dataset

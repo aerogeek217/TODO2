@@ -65,7 +65,7 @@ const ICONS: Readonly<Record<CanvasTool, ReactNode>> = {
 const NAMES: Readonly<Record<CanvasTool, string>> = {
   select: 'Select',
   hand: 'Hand',
-  part: 'Part',
+  part: 'Box',
   note: 'Note',
   timeline: 'Timeline',
   line: 'Line',
@@ -75,11 +75,11 @@ const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part',
 
 /**
  * The Canvas's tool palette, floating at its bottom center: Select and Hand,
- * then Part, Note, Timeline and Line. Each is an icon button whose tooltip
- * names it and its key; the tool armed shows pressed. A click on Part, Note
+ * then Box, Note, Timeline and Line. Each is an icon button whose tooltip
+ * names it and its key; the tool armed shows pressed. A click on Box, Note
  * or Timeline arms it (the canvas places one at the next press), and a press
  * dragged out from it drops one where it is let go (`onDrag` follows the
- * pointer, `onDrop` places it). Line arms Link to…'s pointing mode. While
+ * pointer, `onDrop` places it). Line arms Connect to…'s pointing mode. While
  * the app's undo bar shows over it, it lifts clear of the bar (a short
  * eased move) and comes back when the bar goes.
  */

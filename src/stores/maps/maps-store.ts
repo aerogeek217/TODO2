@@ -259,7 +259,7 @@ interface MapsState {
   /**
    * Joins two nodes of the open map (items, notes, parts) with a cross-link
    * or an arrow (from `from` to `to`), keeping to the sides asked for: one
-   * step, named `Linked “A” to “B”` or `Drew an arrow from “A” to “B”`. The
+   * step, named `Connected “A” to “B”` or `Drew an arrow from “A” to “B”`. The
    * new line's id, or why there is none (two nodes are joined by one line at
    * most; never a timeline, nor a part and what is inside it).
    */
@@ -458,12 +458,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
     return maps.find((m) => m.id === openMapId)?.links.find((l) => l.id === id)
   }
 
-  /** Line `link` as a step names it: `the link between “A” and “B”`, `the arrow from “A” to “B”`, `the line between …` (two heads). */
+  /** Line `link` as a step names it: `the line between “A” and “B”` (no head or two), `the arrow from “A” to “B”`. */
   function lineName(link: MapLink): string {
     const ends = linkEnds(link)
     return ends === 'end'
       ? `the arrow from ${nodeName(link.from)} to ${nodeName(link.to)}`
-      : `the ${ends === 'both' ? 'line' : 'link'} between ${nodeName(link.from)} and ${nodeName(link.to)}`
+      : `the line between ${nodeName(link.from)} and ${nodeName(link.to)}`
   }
 
   /** Opens `id` (or none) and remembers it. */
@@ -642,7 +642,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     addNode(spec = {}) {
-      return editWithId(spec.role === 'part' ? 'Added part' : 'Added item', (doc) => addNode(doc, spec))
+      return editWithId(spec.role === 'part' ? 'Added box' : 'Added item', (doc) => addNode(doc, spec))
     },
 
     setNodeText(id, text) {
@@ -651,7 +651,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     setNodeRole(id, role) {
-      return get().edit(role === 'part' ? `Made ${nodeName(id)} a part` : `Made ${nodeName(id)} an item`, (doc) => setNodeRole(doc, id, role))
+      return get().edit(role === 'part' ? `Made ${nodeName(id)} a box` : `Made ${nodeName(id)} a note`, (doc) => setNodeRole(doc, id, role))
     },
 
     setNodeKind(id, kindId) {
@@ -679,7 +679,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     setPartForm(id, form) {
-      return get().edit(`Showed ${nodeName(id)} as a ${form}`, (doc) => setPartForm(doc, id, form))
+      return get().edit(`Showed ${nodeName(id)} as a ${form === 'grid' ? 'table' : 'list'}`, (doc) => setPartForm(doc, id, form))
     },
 
     addColumn(id) {
@@ -717,11 +717,11 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setNodeNotes(id, notes) {
       const openId = get().openMapId
-      return get().edit(`Edited the notes of ${nodeName(id)}`, (doc) => setNodeNotes(doc, id, notes), { mergeKey: `maps:notes:${openId}:${id}` })
+      return get().edit(`Edited the details of ${nodeName(id)}`, (doc) => setNodeNotes(doc, id, notes), { mergeKey: `maps:notes:${openId}:${id}` })
     },
 
     setNodeSteps(id, on) {
-      return get().edit(on ? `Numbered ${nodeName(id)} as steps` : `Took the numbers off ${nodeName(id)}`, (doc) => setNodeSteps(doc, id, on))
+      return get().edit(on ? `Numbered the items of ${nodeName(id)}` : `Took the numbers off ${nodeName(id)}`, (doc) => setNodeSteps(doc, id, on))
     },
 
     moveNode(id, to) {
@@ -741,14 +741,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
       if (id === null || next === doc) return { refused: 'missing' }
       const description = spec.arrow
         ? `Drew an arrow from ${nodeName(spec.from)} to ${nodeName(spec.to)}`
-        : `Linked ${nodeName(spec.from)} to ${nodeName(spec.to)}`
+        : `Connected ${nodeName(spec.from)} to ${nodeName(spec.to)}`
       commitStep(description, [doc], [next], doc.id, { mergeKey: linkStepKey(doc.id, id) })
       return { id }
     },
 
     setLinkLabel(id, label) {
       const openId = get().openMapId
-      return get().edit('Labeled a link', (doc) => setLinkLabel(doc, id, label), { mergeKey: linkStepKey(openId, id), quiet: true })
+      return get().edit('Labeled a line', (doc) => setLinkLabel(doc, id, label), { mergeKey: linkStepKey(openId, id), quiet: true })
     },
 
     setLinkStyle(id, style) {

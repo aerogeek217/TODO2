@@ -11,11 +11,11 @@ import type { MenuEntry } from '../shared/MenuPopover'
 const PALETTE_NAMES: Readonly<Record<string, string>> = {
   'Make a task': 'Make a Task',
   'Add tasks…': 'Add Tasks…',
-  'Add notes…': 'Add Notes…',
-  'Number as steps': 'Number as Steps',
-  'Make a part': 'Make a Part',
-  'Make a loose item': 'Make a Loose Item',
-  'Group into a part': 'Group into a Part',
+  'Add details…': 'Add Details…',
+  'Number the items': 'Number the Items',
+  'Make it a box': 'Make It a Box',
+  'Make it a note': 'Make It a Note',
+  'Group into a box': 'Group into a Box',
   'Edit label…': 'Edit Label…',
   'One end': 'One End',
   'Both ends': 'Both Ends',
@@ -27,11 +27,11 @@ const PALETTE_NAMES: Readonly<Record<string, string>> = {
 
 /**
  * Whether an entry's action takes the focus somewhere of its own — a popover
- * or a picker (`…`), Quick Add, the new part's title — or removes the item
+ * or a picker (`…`), Quick Add, the new box's title — or removes the item
  * (Remove at the top): the palette then leaves the focus to it.
  */
 function ownFocus(label: string, top: boolean): boolean {
-  return label.endsWith('…') || label === 'Make a task' || label === 'Group into a part' || (top && label === 'Remove')
+  return label.endsWith('…') || label === 'Make a task' || label === 'Group into a box' || (top && label === 'Remove')
 }
 
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

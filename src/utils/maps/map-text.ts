@@ -56,7 +56,7 @@ export function mapAsText(doc: Pick<MapDoc, 'nodes' | 'links'>, { kinds, taskOf 
   const kindOf = (n: MapNode) => (n.kindId === undefined ? undefined : kinds.find((k) => k.id === n.kindId))
   const wordsOf = (n: MapNode) => {
     const words = (taskOf(n)?.title ?? n.text).replace(/\s+/g, ' ').trim()
-    return words === '' ? (n.role === 'part' ? 'Part' : 'Item') : words
+    return words === '' ? (n.role === 'part' ? 'Box' : 'Item') : words
   }
 
   const lines: string[] = []

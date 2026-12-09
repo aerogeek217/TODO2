@@ -29,7 +29,7 @@ export function MapPrintOutline({ map }: { map: PersistedMapDoc }) {
     const { node } = row
     const kind = kinds.find((k) => k.id === node.kindId)
     const task = mapTaskOf(node, tasks, loaded)
-    const words = (task?.title ?? node.text) || (node.role === 'part' ? 'Part' : 'Item')
+    const words = (task?.title ?? node.text) || (node.role === 'part' ? 'Box' : 'Item')
     const heading = row.depth === 0 && node.role === 'part' && row.section === 'placed'
     const cls = [styles.printLine, heading ? styles.printHeading : '', node.role === 'part' && !heading ? styles.printPart : ''].join(' ')
     return (
