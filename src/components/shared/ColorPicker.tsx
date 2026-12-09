@@ -5,20 +5,20 @@ import { ColorInput } from './ColorInput'
 import styles from './ColorPicker.module.css'
 
 interface ColorPickerProps {
-  /** The colour, a hex. */
+  /** The color, a hex. */
   value: string
   onChange: (hex: string) => void
-  /** Before the presets: an extra swatch that stands for "no colour" (the layout dialog's None). */
+  /** Before the presets: an extra swatch that stands for "no color" (the layout dialog's None). */
   before?: React.ReactNode
 }
 
 /**
- * The app's one colour picker: the six preset hues as swatches (one radio
- * group; the one whose colour `value` is reads checked), a divider, then
- * `ColorInput` (the native picker's swatch in a colour-wheel ring — the
- * wheel alone while a preset is picked — and the hex) for any other colour. Used by
+ * The app's one color picker: the six preset hues as swatches (one radio
+ * group; the one whose color `value` is reads checked), a divider, then
+ * `ColorInput` (the native picker's swatch in a color-wheel ring — the
+ * wheel alone while a preset is picked — and the hex) for any other color. Used by
  * the people, status and tag editors and by the layout dialog (which maps a
- * preset back to its theme-aware hue name). `data-custom` marks a colour
+ * preset back to its theme-aware hue name). `data-custom` marks a color
  * that is no preset.
  */
 export function ColorPicker({ value, onChange, before }: ColorPickerProps) {
@@ -26,7 +26,7 @@ export function ColorPicker({ value, onChange, before }: ColorPickerProps) {
   const preset = presetHueOf(value)
   return (
     <div className={styles.picker} data-color-picker="" data-custom={preset ? undefined : 'true'}>
-      <div className={styles.presets} role="radiogroup" aria-label="Preset colours">
+      <div className={styles.presets} role="radiogroup" aria-label="Preset colors">
         {before}
         {HUE_NAMES.map((h) => (
           <input

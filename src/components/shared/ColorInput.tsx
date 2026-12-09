@@ -13,17 +13,17 @@ function expandHex(hex: string): string {
 interface ColorInputProps {
   value: string
   onChange: (color: string) => void
-  /** Show the colour wheel, not `value`: the picker's value is one of its presets, so no custom colour is set. */
+  /** Show the color wheel, not `value`: the picker's value is one of its presets, so no custom color is set. */
   wheel?: boolean
-  /** The swatch's name (default "Custom colour"). */
+  /** The swatch's name (default "Custom color"). */
   label?: string
 }
 
 /**
- * The custom colour: the native colour input as a swatch in a colour-wheel
+ * The custom color: the native color input as a swatch in a color-wheel
  * ring (the wheel alone while `wheel`), then the hex to type.
  */
-export function ColorInput({ value, onChange, wheel = false, label = 'Custom colour' }: ColorInputProps) {
+export function ColorInput({ value, onChange, wheel = false, label = 'Custom color' }: ColorInputProps) {
   const [hexText, setHexText] = useState(value)
   // A new `value` from the parent replaces the text (adjusted during render,
   // not in an effect: no render with the stale text).

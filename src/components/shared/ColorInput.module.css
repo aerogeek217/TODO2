@@ -5,8 +5,8 @@
   flex-shrink: 0;
 }
 
-/* The custom swatch: the native colour input inside a colour-wheel ring, so
-   it reads as "any colour" beside a picker's preset dots. */
+/* The custom swatch: the native color input inside a color-wheel ring, so
+   it reads as "any color" beside a picker's preset dots. */
 .ring {
   display: inline-flex;
   box-sizing: border-box;
@@ -43,7 +43,7 @@
   border-radius: 50%;
 }
 
-/* No custom colour yet (the picker's value is a preset): the whole wheel
+/* No custom color yet (the picker's value is a preset): the whole wheel
    shows. One rule per engine — an unknown pseudo-element drops a list. */
 .wheel .swatch::-webkit-color-swatch {
   opacity: 0;
