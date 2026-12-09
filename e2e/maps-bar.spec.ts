@@ -369,9 +369,12 @@ test.describe('the date mark', () => {
     }, dayIn(30))
     await expect(mark(page, 'Alpha beta gamma')).toBeVisible()
     await stored(async () => (await nodeOf(page, 'B'))?.at?.x).toBeGreaterThan(bx)
-    const a2 = await box(topEl(page, 'Alpha beta gamma'))
-    const b2 = await box(topEl(page, 'B'))
-    expect(b2.x).toBeGreaterThanOrEqual(a2.x + a2.width + 15)
+    // As drawn, once B's glide to its new place has ended.
+    await expect.poll(async () => {
+      const a2 = await box(topEl(page, 'Alpha beta gamma'))
+      const b2 = await box(topEl(page, 'B'))
+      return b2.x - (a2.x + a2.width)
+    }).toBeGreaterThanOrEqual(15)
   })
 })
 
