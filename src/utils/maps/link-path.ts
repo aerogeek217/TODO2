@@ -98,6 +98,25 @@ function nearestSide(ends: LinkEnds, p: MapPoint): MapLinkSide {
   return best
 }
 
+/** The vertical span of `ends`: a box's or note's top to bottom, a line's middle alone. */
+function spanY(ends: LinkEnds): { min: number; max: number } {
+  return ends.top && ends.bottom ? { min: ends.top.y, max: ends.bottom.y } : { min: ends.left.y, max: ends.left.y }
+}
+
+/**
+ * Whether `side` of `own` faces away from `other`: `other` lies wholly
+ * beyond `own`'s opposite edge (a bottom side with the other node wholly
+ * above it), so a line kept to that side would turn back through `own`'s
+ * own content.
+ */
+function facesAway(side: MapLinkSide, own: LinkEnds, other: LinkEnds): boolean {
+  if (side === 'right') return other.right.x <= own.left.x
+  if (side === 'left') return other.left.x >= own.right.x
+  const a = spanY(own)
+  const b = spanY(other)
+  return side === 'bottom' ? b.max <= a.min : b.min >= a.max
+}
+
 /**
  * The line from `from` to `to`. With no sides asked for it leaves from past
  * `from`'s words and lands on `to`'s left when `to` lies to the right; on
@@ -105,7 +124,9 @@ function nearestSide(ends: LinkEnds, p: MapPoint): MapLinkSide {
  * (so it never crosses its own item's words); between two boxes or notes one
  * wholly above the other, from the bottom of the upper to the top of the
  * lower; else it loops out to the right and lands past `to`'s words. A side
- * asked for (`sides`) is kept; the other end then takes its side nearest it.
+ * asked for (`sides`) is kept, unless it faces away from the other end (the
+ * line would turn back through its own node's content: it is drawn as if
+ * none were asked for); the other end then takes its side nearest it.
  */
 export function linkShape(from: LinkEnds, to: LinkEnds, sides: LinkSides = {}): LinkShape {
   let start: MapPoint
@@ -114,8 +135,8 @@ export function linkShape(from: LinkEnds, to: LinkEnds, sides: LinkSides = {}): 
   let c2: MapPoint
   let fromSide: MapLinkSide
   let toSide: MapLinkSide
-  const fixedFrom = sides.from && pointOn(from, sides.from) ? sides.from : undefined
-  const fixedTo = sides.to && pointOn(to, sides.to) ? sides.to : undefined
+  const fixedFrom = sides.from && pointOn(from, sides.from) && !facesAway(sides.from, from, to) ? sides.from : undefined
+  const fixedTo = sides.to && pointOn(to, sides.to) && !facesAway(sides.to, to, from) ? sides.to : undefined
   if (fixedFrom || fixedTo) {
     // A side kept: the other end's nearest side, and a curve leaving each side straight out.
     fromSide = fixedFrom ?? nearestSide(from, pointOn(to, fixedTo ?? 'left') ?? to.left)

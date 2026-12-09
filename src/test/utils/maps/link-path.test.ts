@@ -69,6 +69,23 @@ describe('linkShape', () => {
     expect(t.fromSide).toBe('right')
   })
 
+  it('a kept side facing away from the other end is drawn as if none were asked: never back through its own box', () => {
+    // The lower box's bottom, its line dropped on the box wholly above it: from its top to the upper's bottom.
+    const lower = box(0, 300, 200, 100)
+    const upper = box(20, 0, 200, 100)
+    const s = linkShape(lower, upper, { from: 'bottom' })
+    expect([s.fromSide, s.toSide]).toEqual(['top', 'bottom'])
+    expect(s.start).toEqual({ x: 100, y: 300 })
+    // No point of the curve is inside the lower box below its top edge.
+    for (let t = 0; t <= 1; t += 0.05) expect(s.pointAt(t).y).toBeLessThanOrEqual(300.001)
+    // The same at the far end: the upper's top kept, it faces away from the lower box.
+    expect(linkShape(lower, upper, { to: 'top' }).toSide).toBe('bottom')
+    // A right side with the other wholly to the left: left to right instead.
+    expect(linkShape(box(400, 0, 200, 100), box(0, 0, 200, 100), { from: 'right' }).fromSide).toBe('left')
+    // A side that faces the other end is kept.
+    expect(linkShape(lower, upper, { from: 'left' }).fromSide).toBe('left')
+  })
+
   it('an item has no top or bottom: a side it has not is chosen as if none were asked', () => {
     const s = linkShape(ends(0, 100, 50), ends(300, 420, 150), { from: 'top' })
     expect([s.fromSide, s.toSide]).toEqual(['right', 'left'])
