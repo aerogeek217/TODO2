@@ -18,7 +18,7 @@ Maps is kept apart from the task side so it can be changed or removed without ed
 
 A map is one row of the `maps` table holding its nodes and lines (`models/maps/map-doc.MapDoc`), as a layout is one row holding its cells: `name`, `sortOrder` (the tabs' order), `view` (`canvas` or `outline`; a new map, or a stored one whose `view` does not read, opens on `canvas`), `nodes`, `links`, `createdAt`, `modifiedAt`.
 
-- **A node** (`MapNode`) has an `id` unique in its map, a `parentId` (null at the top level), an `order` among its siblings, a `role` (`part`, a box: a titled frame, called a part in the data; `item`, a line of words, a note when placed; `timeline`, an object on the canvas), `text`, and optional `kindId` (its type), `color` (its own hex; absent, its type's), `notes` (its details), `taskId`, `at` (a place on the canvas), `folded`, `steps`, `start` and `end` (its dates), `width` (a placed box's or note's, set by its width handle: [maps-canvas](maps-canvas.md#selection)) and, for a timeline, `shows`. A top-level node with `at` sits on the canvas; one without `at` is in **Unsorted**. Dates and timelines are in [maps-objects](maps-objects.md).
+- **A node** (`MapNode`) has an `id` unique in its map, a `parentId` (null at the top level), an `order` among its siblings, a `role` (`part`, a box, the data's part; `item`, a line of words (placed: a note); `timeline`, an object on the canvas), `text`, and optional `kindId` (its type), `color` (its own hex; absent, its type's), `notes` (its details), `taskId`, `at` (a place on the canvas), `folded`, `steps`, `start` and `end` (its dates), `width` (a placed box's or note's, set by its width handle: [maps-canvas](maps-canvas.md#selection)) and, for a timeline, `shows`. A top-level node with `at` sits on the canvas; one without `at` is in **Unsorted**. Dates and timelines are in [maps-objects](maps-objects.md).
 - **A line** (`MapLink`) joins two items, notes or boxes (never a timeline): `from`, `to`, an optional `label`, `arrow` for an arrow from `from` to `to`, and an optional look and sides ([maps-lines](maps-lines.md#lines)). Two nodes are joined by one line at most (`utils/maps/map-links.checkLink`).
 - **Types** (kinds in the code) are rows of `mapKinds` (`models/maps/map-kind.MapKind`): a name, one of eight glyphs (`icon`: question, option, for, against, risk, decision, idea, action), a hex color and an order.
 - **A type's icon is stored as a status's is**: an app line icon (`lineIcon`) or an emoji (`emoji`, `emojiShow`) is drawn over the glyph, which stays underneath. The glyphs are app line icons (`MAP_KIND_LINE_ICON`). A glyph pick drops the rest, a line icon drops the emoji (`mapKindLookAfterPick`). Every type mark, pictures and print too, is `MapKindMark` (`AppIcon` in the type's color).
@@ -121,7 +121,7 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 
 ## Removing Maps
 
-No file of the task core changes: none was changed to add Maps, and the task menu's own Plan for day › returns once Maps' provider goes. Done as below, the build and `npm test` pass.
+No file of the task core changes: none was changed to add Maps, and the task menu's own Plan for day › returns once Maps' provider goes. Done as below, the build and tests pass.
 
 The shared controls Maps uses (`EntityRows`, `EntityIconButton`, `SegmentedControl`) stay: the task side draws them.
 
