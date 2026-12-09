@@ -91,6 +91,13 @@ History before 2026-11-19 is in the git log.
   bracket move too. Esc puts it back, and Ctrl+Z undoes it.
 - Drag the handle on the right edge of a selected box or note to set its width; double-click it for the
   automatic width.
+- Select several items inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or
+  Shift+Up / Down takes a run. Drag them together to another place, another box, Unsorted or onto the canvas (as a
+  tidy stack of notes); Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on all of them, and their bar sets the
+  type or the dates of all at once.
+- A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around it, with thin
+  guide lines; so does a width handle. Hold Alt to place it freely. Two or more selected things can be lined up or
+  spaced evenly from their menu (Align, Distribute).
 
 ### Changed
 

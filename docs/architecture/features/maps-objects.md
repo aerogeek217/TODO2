@@ -80,6 +80,7 @@ Inside the box's frame, under its title (the box as wide as the table needs; col
 - The table is the box's stack for a drag: each child of the box and its rows is one group, so items are dragged in, out and within by their Item cell as in a list, and a node dropped on a heading row goes to the end of that box. A dragged item takes its cells. A drop lands among the box's own children, never between the rows of a box inside it.
 - A row is its item everywhere: a right-click on any cell opens the item's menu; pointing at it lights the item's lines; a line made by pointing or dragging lands on the item over any cell, its end at the Item cell (`link-anchors` ends the words where the ellipsis cuts them). Reveal from the palette and from a timeline row, Show on map and Dates… find the Item cell.
 - Collapse, the drag by the header, the push and the selection are the box's as before.
+- Rows are selected together as a box's items are ([maps-canvas](maps-canvas.md#several-items)): Ctrl- or Shift-click on the Item cell, Shift+↑ / ↓ in its words; a selected row is filled across its cells. A click on another cell selects the cell and lets go of the rows; with rows selected, Tab and Shift+Tab indent and outdent them instead of moving across cells.
 
 ### Elsewhere
 
