@@ -171,7 +171,7 @@ describe('importing a map', () => {
     expect(byId.get('u')?.shows).toBeUndefined()
     expect(byId.get('v')).toEqual({ id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 } })
     expect(map?.links).toEqual([])
-    for (const fix of ['timeline moved to the top', 'timeline placed', 'item in a timeline moved to Unsorted', 'timeline’s item fields dropped', 'timeline’s parts reset']) {
+    for (const fix of ['timeline moved to the top', 'timeline placed', 'item in a timeline moved to Unsorted', 'timeline’s item fields dropped', 'timeline’s boxes reset']) {
       expect(warnings[0]).toContain(fix)
     }
   })
@@ -188,7 +188,7 @@ describe('importing a map', () => {
     expect(map?.nodes.find((n) => n.id === 'a')?.parentId).toBeNull()
     expect(map?.links.map((l) => l.id)).toEqual(['l2'])
     expect(warnings[0]).toContain('item with a missing parent moved to the top')
-    expect(warnings[0]).toContain('2 links to missing items dropped')
+    expect(warnings[0]).toContain('2 lines to missing items dropped')
   })
 
   it('keeps a line’s look and sides as stored; an old line (no look) reads as it always did', () => {
@@ -298,7 +298,7 @@ describe('importing a map', () => {
     expect(map?.nodes).toHaveLength(MAP_NODE_LIMIT)
     expect(map?.links).toHaveLength(MAP_LINK_LIMIT)
     expect(warnings[0]).toContain(`3 items past ${MAP_NODE_LIMIT} dropped`)
-    expect(warnings[0]).toContain(`2 links past ${MAP_LINK_LIMIT} dropped`)
+    expect(warnings[0]).toContain(`2 lines past ${MAP_LINK_LIMIT} dropped`)
   })
 })
 
@@ -341,7 +341,7 @@ describe('importing a grid', () => {
     expect(byId.get('a')?.cells).toEqual({ c1: 'Me' })
     expect(byId.get('n')?.form).toBeUndefined()
     expect(byId.get('n')?.columns).toBeUndefined()
-    for (const fix of ['form dropped', 'column name reset', 'column name shortened', 'columns dropped', 'repeated column dropped', 'cell dropped', 'cell without a column dropped', 'grid of an item dropped']) {
+    for (const fix of ['form dropped', 'column name reset', 'column name shortened', 'columns dropped', 'repeated column dropped', 'cell dropped', 'cell without a column dropped', 'table of an item dropped']) {
       expect(warnings[0], fix).toContain(fix)
     }
   })
@@ -389,7 +389,7 @@ describe('the audit and a stored map', () => {
     const broken = sampleMap({ links: [{ id: 'l1', from: 'a', to: 'gone' }] })
     await db.maps.add(broken)
     expect(validateRow('maps', broken)).toBe(true)
-    expect(rowFixes('maps', broken)).toEqual(['link to a missing item dropped'])
+    expect(rowFixes('maps', broken)).toEqual(['line to a missing item dropped'])
     const report = await auditData()
     const issue = report.issues.find((i) => i.table === 'maps')
     expect(issue?.ids).toEqual([1])

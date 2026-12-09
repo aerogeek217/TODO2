@@ -96,36 +96,36 @@ async function selectPart(page: Page, id: string) {
 }
 
 test.describe('the bar over the selection', () => {
-  test('one part: Type, Color, Dates…, Link to…, More… just above it, clear of its handles, each doing its job', async ({ page }) => {
+  test('one box: Type, Color, Dates…, Connect to…, More… just above it, clear of its handles, each doing its job', async ({ page }) => {
     await openMap(page, () => [part('P', 300, 300, 0), item('p1', 'P', 0), note('N', 800, 300, 1)])
-    await expect(bar(page, 'Part')).toHaveCount(0)
+    await expect(bar(page, 'Box')).toHaveCount(0)
     await selectPart(page, 'P')
-    await expect.poll(() => names(page, 'Part')).toEqual(['Type', 'Color', 'Dates…', 'Link to…', 'More…'])
+    await expect.poll(() => names(page, 'Box')).toEqual(['Type', 'Color', 'Dates…', 'Connect to…', 'More…'])
     // Above the part, clear of its top handle's 22px target, never covering it.
-    const b = await box(bar(page, 'Part'))
+    const b = await box(bar(page, 'Box'))
     const p = await box(topEl(page, 'P'))
     expect(b.y + b.height).toBeLessThanOrEqual(p.y - 22)
     expect(Math.abs(b.x + b.width / 2 - (p.x + p.width / 2))).toBeLessThan(2)
     // Type: the type list, Edit types… at its foot; a pick sets it.
-    await bar(page, 'Part').getByRole('button', { name: 'Type' }).click()
+    await bar(page, 'Box').getByRole('button', { name: 'Type' }).click()
     const types = page.getByRole('menu', { name: 'Type' })
     await expect(types.getByRole('menuitemradio').or(types.getByRole('menuitem'))).toHaveText(['None', 'Question', 'Risk', 'Edit types…'])
     await types.getByRole('menuitemradio', { name: 'Risk' }).click()
     await stored(async () => (await nodeOf(page, 'P'))?.kindId).toBe(2)
     // Dates…: its popover.
-    await bar(page, 'Part').getByRole('button', { name: 'Dates…' }).click()
+    await bar(page, 'Box').getByRole('button', { name: 'Dates…' }).click()
     await expect(page.getByRole('dialog', { name: 'Dates' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Dates' })).toHaveCount(0)
     // More…: the part's own menu, at the bar.
     await toPage(page).focus()
     await selectPart(page, 'P')
-    await bar(page, 'Part').getByRole('button', { name: 'More…' }).click()
+    await bar(page, 'Box').getByRole('button', { name: 'More…' }).click()
     const menu = page.getByRole('menu', { name: 'Item P' })
     await expect(menu.getByRole('menuitem', { name: 'Add tasks…' })).toBeVisible()
     await page.keyboard.press('Escape')
     // Link to…: pointing from the part; the next node clicked is its other end.
-    await bar(page, 'Part').getByRole('button', { name: 'Link to…' }).click()
+    await bar(page, 'Box').getByRole('button', { name: 'Connect to…' }).click()
     await expect(page.locator('[data-map-canvas]')).toHaveAttribute('data-linking', '')
     const n = await box(nodeEl(page, 'N'))
     await page.mouse.click(n.x + n.width / 2, n.y + n.height / 2)
@@ -135,22 +135,22 @@ test.describe('the bar over the selection', () => {
   test('one note: Make a task among its buttons; a task note has no Dates nor Make a task', async ({ page }) => {
     await openMap(page, (taskId) => [note('N', 300, 300, 0), note('T', 700, 300, 1, { taskId })])
     await selectNote(page, 'N')
-    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Dates…', 'Link to…', 'Make a task', 'More…'])
+    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Dates…', 'Connect to…', 'Make a task', 'More…'])
     await bar(page, 'Note').getByRole('button', { name: 'Make a task' }).click()
     await expect(page.getByRole('dialog', { name: 'Quick add task' })).toBeVisible()
     await page.keyboard.press('Escape')
     await selectNote(page, 'T')
-    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Link to…', 'More…'])
+    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Connect to…', 'More…'])
   })
 
-  test('several: Type, Color, Group into a part, Remove, More…; Group into a part and Remove each one step', async ({ page }) => {
+  test('several: Type, Color, Group into a box, Remove, More…; Group into a box and Remove each one step', async ({ page }) => {
     await openMap(page, () => [note('A', 300, 300, 0), note('B', 560, 300, 1)])
     await selectNote(page, 'A')
     const b = await box(nodeEl(page, 'B'))
     await page.keyboard.down('Shift')
     await page.mouse.click(b.x + b.width - 6, b.y + b.height - 5)
     await page.keyboard.up('Shift')
-    await expect.poll(() => names(page, 'Selection')).toEqual(['Type', 'Color', 'Group into a part', 'Remove', 'More…'])
+    await expect.poll(() => names(page, 'Selection')).toEqual(['Type', 'Color', 'Group into a box', 'Remove', 'More…'])
     await bar(page, 'Selection').getByRole('button', { name: 'More…' }).click()
     await expect(page.getByRole('menu', { name: 'Selection' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -161,18 +161,18 @@ test.describe('the bar over the selection', () => {
     await page.keyboard.press('Control+z')
     await stored(async () => (await storedMap(page)).nodes.length).toBe(2)
     await page.keyboard.press('Control+a')
-    await bar(page, 'Selection').getByRole('button', { name: 'Group into a part' }).click()
+    await bar(page, 'Selection').getByRole('button', { name: 'Group into a box' }).click()
     await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'part').length).toBe(1)
-    expect(await newestUndoStep(page)).toBe('Grouped 2 notes into a part')
+    expect(await newestUndoStep(page)).toBe('Grouped 2 notes into a box')
   })
 
-  test('a timeline: Shows and Remove', async ({ page }) => {
+  test('a timeline: Boxes shown and Remove', async ({ page }) => {
     await openMap(page, () => [part('P', 60, 60, 0, { start: dayIn(1) }), timeline('TL', 60, 300, 1)])
     const h = await box(page.locator('[data-map-timeline="TL"] > header'))
     await page.mouse.click(h.x + h.width - 8, h.y + 6)
-    await expect.poll(() => names(page, 'Timeline')).toEqual(['Shows', 'Remove'])
-    await bar(page, 'Timeline').getByRole('button', { name: 'Shows' }).click()
-    const shows = page.getByRole('menu', { name: 'Shows' })
+    await expect.poll(() => names(page, 'Timeline')).toEqual(['Boxes shown', 'Remove'])
+    await bar(page, 'Timeline').getByRole('button', { name: 'Boxes shown' }).click()
+    const shows = page.getByRole('menu', { name: 'Boxes shown' })
     await shows.getByRole('menuitemcheckbox', { name: 'P' }).click()
     await stored(async () => (await nodeOf(page, 'TL'))?.shows).toEqual({ parts: [], loose: true })
     await page.keyboard.press('Escape')
@@ -184,7 +184,7 @@ test.describe('the bar over the selection', () => {
     await openMap(page, () => [part('P', 300, 300, 0), note('N', 800, 300, 1)], { links: [{ id: 'l1', from: 'P', to: 'N' }] })
     await selectPart(page, 'P')
     await page.keyboard.press('Tab')
-    const buttons = barButtons(page, 'Part')
+    const buttons = barButtons(page, 'Box')
     await expect(buttons.nth(0)).toBeFocused()
     await page.keyboard.press('ArrowRight')
     await expect(buttons.nth(1)).toBeFocused()

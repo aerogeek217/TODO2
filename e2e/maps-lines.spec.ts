@@ -216,7 +216,7 @@ test.describe('sides', () => {
     await moveOnto(page, 'O', 'left')
     await page.mouse.up()
     await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'N', to: 'O', toSide: 'left' }])
-    expect(await newestUndoStep(page)).toBe('Moved an end of the link between “N” and “M”')
+    expect(await newestUndoStep(page)).toBe('Moved an end of the line between “N” and “M”')
     await toPage(page)
     await page.keyboard.press('Control+z')
     await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'N', to: 'M' }])
@@ -233,7 +233,7 @@ test.describe('lines to parts', () => {
     ])
     // Link to… from an item, then a click on B's title.
     await nodeEl(page, 'a1').locator('[data-map-words]').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Link to…' }).click()
+    await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const h = await middleOf(page.locator('[data-canvas-box="B"] > header'), 0.3)
     await page.mouse.move(h.x, h.y, { steps: 4 })
     await expect(nodeEl(page, 'B')).toHaveAttribute('data-link-candidate', '')
@@ -255,10 +255,10 @@ test.describe('lines to parts', () => {
     // A part's menu has Link to… and Arrow to…; a part to a part is fine; to what is inside it, refused.
     await page.locator('[data-canvas-box="Q"] > header').click({ button: 'right' })
     await expect(page.getByRole('menuitem', { name: 'Arrow to…' })).toBeVisible()
-    await page.getByRole('menuitem', { name: 'Link to…' }).click()
+    await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const o1 = await middleOf(nodeEl(page, 'o1').locator('[data-map-words]'))
     await page.mouse.click(o1.x, o1.y)
-    await expect(page.getByText('A line can’t join a part to what is inside it.')).toBeVisible()
+    await expect(page.getByText('A line can’t join a box to what is inside it.')).toBeVisible()
 
     // Collapsed, B still has its line, at its box; removing it takes the line, one undo puts both back.
     await page.locator('[data-canvas-box="B"] > header').getByRole('button', { name: 'Collapse' }).click()
@@ -275,7 +275,7 @@ test.describe('lines to parts', () => {
   test('a timeline is never an end: the refusal says so', async ({ page }) => {
     await openMap(page, [part('A', 40, 40, 0), item('a1', 'A', 0), { id: 'T', parentId: null, order: 1, role: 'timeline', text: 'Timeline', at: { x: 520, y: 80 } }])
     await nodeEl(page, 'a1').locator('[data-map-words]').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Link to…' }).click()
+    await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const t = await middleOf(page.locator('[data-map-timeline="T"]'), 0.5, 0.2)
     await page.mouse.click(t.x, t.y)
     await expect(page.getByText('A line can’t end on a timeline.')).toBeVisible()
@@ -305,7 +305,7 @@ test.describe('selecting a line', () => {
     await page.mouse.click(m.x, m.y)
     await page.keyboard.press('Delete')
     await stored(() => storedLinks(page)).toEqual([])
-    await expect(page.getByText('Removed the link between “N” and “M”')).toBeVisible()
+    await expect(page.getByText('Removed the line between “N” and “M”')).toBeVisible()
     await page.keyboard.press('Control+z')
     await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'N', to: 'M' }])
 
@@ -347,7 +347,7 @@ test.describe('selecting a line', () => {
     await page.getByRole('menuitemradio', { name: 'Dotted' }).click()
     await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'N', to: 'M', style: 'dotted' }])
     await expect(lineOf(page, 'l1')).toHaveAttribute('data-style', 'dotted')
-    expect(await newestUndoStep(page)).toBe('Made the link between “N” and “M” dotted')
+    expect(await newestUndoStep(page)).toBe('Made the line between “N” and “M” dotted')
     await bar(page).getByRole('button', { name: 'Style' }).click()
     await page.getByRole('menuitemradio', { name: 'Solid' }).click()
     await expect(line).toHaveCSS('stroke-dasharray', 'none')

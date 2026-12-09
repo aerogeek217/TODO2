@@ -255,8 +255,8 @@ test('the tool palette lifts clear of the undo bar while it shows, and comes bac
 test.describe('the tool letters', () => {
   test('arm their tool with and without a selection; typing on a bare canvas makes nothing; Esc releases a tool, Hand too', async ({ page }) => {
     await openCanvas(page, [note('Idea', 300, 200, 0)])
-    await page.keyboard.press('p')
-    await expect(tool(page, 'Part')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('b')
+    await expect(tool(page, 'Box')).toHaveAttribute('aria-pressed', 'true')
     await page.keyboard.press('Escape')
     await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
@@ -336,7 +336,7 @@ test.describe('the fit', () => {
 
 test('a part placed with the tool on top of another settles beside it; the other stays where it is', async ({ page }) => {
   await openCanvas(page, [part('P', 300, 300, 0), item('p1', 'P', 0), item('p2', 'P', 1)])
-  await page.keyboard.press('p')
+  await page.keyboard.press('b')
   const at = await pointIn(topEl(page, 'P'), 0.5, 0.6)
   await page.mouse.click(at.x, at.y)
   await page.keyboard.type('New')
@@ -500,7 +500,7 @@ test('the focus never falls to the body: after Dates…, a menu, the bar’s Rem
 
 test('a right-click on the tool palette opens no menu, nor the browser’s', async ({ page }) => {
   await openCanvas(page, [note('N', 300, 300, 0)])
-  await page.mouse.click(...Object.values(await pointIn(tool(page, 'Part'))) as [number, number], { button: 'right' })
+  await page.mouse.click(...Object.values(await pointIn(tool(page, 'Box'))) as [number, number], { button: 'right' })
   expect(await page.evaluate(() => (window as unknown as { __menus: boolean[] }).__menus.at(-1))).toBe(true)
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
@@ -542,14 +542,14 @@ test('a grid part’s padding shows the grab cursor; an item’s type button tak
   expect(k.width + 6).toBeGreaterThanOrEqual(20)
 })
 
-test('Make a loose item keeps the box’s width, so the note stays about as tall and in view', async ({ page }) => {
+test('Make it a note keeps the box’s width, so the note stays about as tall and in view', async ({ page }) => {
   await openCanvas(page, [
     part('Q', 100, 60, 0, { text: 'Where do we hold it, and when?' }), item('q1', 'Q', 0, { text: 'The park, with a tent for the stalls' }), item('q2', 'Q', 1, { text: 'The school hall for the afternoon' }),
     part('B', 100, 400, 1), item('b1', 'B', 0),
   ])
   const w = await topEl(page, 'Q').evaluate((el: HTMLElement) => el.offsetWidth)
   await head(page, 'Q').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Make a loose item' }).click()
+  await page.getByRole('menuitem', { name: 'Make it a note' }).click()
   await stored(async () => (await nodeOf(page, 'Q'))?.role).toBe('item')
   expect((await nodeOf(page, 'Q'))?.width).toBe(w)
   await expect.poll(async () => {

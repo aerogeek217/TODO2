@@ -91,10 +91,10 @@ test.describe('Show as', () => {
   test('a part’s menu shows it as a grid and back; the columns stay; each one undo step', async ({ page }) => {
     await openMap(page, { grid: false })
     await expect(grid(page)).toHaveCount(0)
-    await menu(page, header(page, 'Plan'), 'Show as', 'Grid')
+    await menu(page, header(page, 'Plan'), 'Show as', 'Table')
     await expect(grid(page)).toBeVisible()
     await stored(async () => (await nodeOf(page, 'Plan'))?.form).toBe('grid')
-    expect(await newestUndoStep(page)).toBe('Showed “Plan” as a grid')
+    expect(await newestUndoStep(page)).toBe('Showed “Plan” as a table')
     // The header row: Item, Start, End, the columns, the +.
     await expect(grid(page).locator('thead th')).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
     // A row per item in reading order; the part inside is a heading row with its items under it.
@@ -106,7 +106,7 @@ test.describe('Show as', () => {
     await expect(grid(page)).toHaveCount(0)
     await stored(async () => (await nodeOf(page, 'Plan'))?.form).toBeUndefined()
     expect(await columnsOf(page)).toEqual(['Owner', 'Cost'])
-    await menu(page, header(page, 'Plan'), 'Show as', 'Grid')
+    await menu(page, header(page, 'Plan'), 'Show as', 'Table')
     await expect(cell(page, 'Agree', 'c:c1')).toHaveText('Stall lead')
 
     // Show as is not offered on a part inside a grid.
@@ -261,7 +261,7 @@ test.describe('the canvas with a grid', () => {
   test('a line made onto a row lands on its item, and is drawn', async ({ page }) => {
     await openMap(page)
     await page.locator('[data-canvas-note="Note"]').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Link to…' }).click()
+    await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     await cell(page, 'Agree', 'c:c1').click()
     await stored(async () => (await storedMap(page)).links.map((l) => [l.from, l.to])).toEqual([['Note', 'Agree']])
     await page.keyboard.press('Escape')

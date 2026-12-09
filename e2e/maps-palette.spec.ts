@@ -82,9 +82,9 @@ const focusedField = (page: Page) => page.evaluate(() => {
 test.describe('the palette on the canvas', () => {
   test('New Part, New Note and New Unsorted Item each leave the caret ready, in the middle of the view and clear of the strip', async ({ page }) => {
     await openMap(page, 'canvas')
-    await palette(page, 'New Part')
-    await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
-    expect(await newestUndoStep(page)).toBe('Added part')
+    await palette(page, 'New Box')
+    await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
+    expect(await newestUndoStep(page)).toBe('Added box')
     await page.keyboard.type('Fresh part')
     await stored(async () => (await storedMap(page)).nodes.find((n) => n.text === 'Fresh part')?.role).toBe('part')
     const strip = await page.getByRole('group', { name: 'Unsorted' }).boundingBox()
@@ -111,7 +111,7 @@ test.describe('the palette on the canvas', () => {
     await page.locator('[data-map-words="a"]').click()
     await expect(page.getByRole('textbox', { name: 'Item', exact: true })).toBeFocused()
     const names = await paletteNames(page)
-    expect(names.slice(0, 7)).toEqual(['Make a Task', 'Type', 'Add Notes…', 'Dates…', 'Link to…', 'Arrow to…', 'Remove'])
+    expect(names.slice(0, 7)).toEqual(['Make a Task', 'Type', 'Add Details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Remove'])
 
     await palette(page, 'Type', 'Risk')
     await stored(async () => (await nodeOf(page, 'a'))?.kindId).toBe(5)
@@ -120,14 +120,14 @@ test.describe('the palette on the canvas', () => {
     // A node with children: Collapse and Number as Steps, as its chevron and its menu offer them.
     await page.locator('[data-map-words="b"]').click()
     const bNames = await paletteNames(page)
-    expect(bNames).toContain('Number as Steps')
+    expect(bNames).toContain('Number the Items')
     expect(bNames).toContain('Collapse')
     await palette(page, 'Collapse')
     await stored(async () => (await nodeOf(page, 'b'))?.folded).toBe(true)
     expect(await focusedField(page)).toEqual({ label: 'Item', value: 'b' })
 
     // Link to… goes to the picker (the focus with it); Make a Task to Quick Add.
-    await palette(page, 'Link to…')
+    await palette(page, 'Connect to…')
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-map-link-picker]') != null)).toBe(true)
     await page.keyboard.press('Escape')
     await page.locator('[data-map-words="a"]').click()
@@ -138,7 +138,7 @@ test.describe('the palette on the canvas', () => {
     // Nothing current (the caret let go): only what makes content.
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 700 } })
     const none = await paletteNames(page)
-    expect(none.slice(0, 4)).toEqual(['New Part', 'New Note', 'New Timeline', 'New Unsorted Item'])
+    expect(none.slice(0, 4)).toEqual(['New Box', 'New Note', 'New Timeline', 'New Unsorted Item'])
     expect(none).not.toContain('Type')
   })
 
@@ -146,8 +146,8 @@ test.describe('the palette on the canvas', () => {
     await openMap(page, 'canvas')
     await page.locator('[data-canvas-note="N1"]').click({ modifiers: ['Shift'] })
     await page.locator('[data-canvas-note="N2"]').click({ modifiers: ['Shift'] })
-    await palette(page, 'Group into a Part')
-    await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
+    await palette(page, 'Group into a Box')
+    await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
     await stored(async () => {
       const doc = await storedMap(page)
       const group = doc.nodes.find((n) => n.role === 'part' && n.id !== 'P')
@@ -160,11 +160,11 @@ test.describe('the palette in the outline', () => {
   test('New Part and New Note after the last placed node, New Unsorted Item into its New item line; an item command and the focus back', async ({ page }) => {
     await openMap(page, 'outline')
     await page.locator('[data-outline-field="b"]').click()
-    await palette(page, 'Number as Steps')
+    await palette(page, 'Number the Items')
     await stored(async () => (await nodeOf(page, 'b'))?.steps).toBe(true)
     expect(await focusedField(page)).toEqual({ label: 'Item', value: 'b' })
 
-    await palette(page, 'New Part')
+    await palette(page, 'New Box')
     await page.keyboard.type('Second part')
     await palette(page, 'New Note')
     await page.keyboard.type('Second note')
@@ -316,7 +316,7 @@ test.describe('the notes popover', () => {
     await openMap(page, 'outline')
     await page.locator('[data-outline-field="a"]').click()
     await page.keyboard.press('Shift+Enter')
-    const notes = page.getByRole('dialog', { name: 'Notes' })
+    const notes = page.getByRole('dialog', { name: 'Details' })
     await expect(notes).toBeVisible()
     await page.keyboard.type('First words')
     await page.keyboard.press('Tab')

@@ -74,14 +74,14 @@ describe('createMapsCommands', () => {
     const ran: string[] = []
     const drawing = [
       { id: 'item-a-type-1', name: 'Type', step: [{ id: 'risk', name: 'Risk', current: true, run: () => ran.push('risk') }] },
-      { id: 'new-part', name: 'New Part', run: () => ran.push('part') },
+      { id: 'new-part', name: 'New Box', run: () => ran.push('part') },
     ]
     const cmds = createMapsCommands({ maps, openMapId: 1, view: 'canvas', drawing })
-    expect(names(cmds).slice(0, 3)).toEqual(['Type', 'New Part', 'Go to Map'])
+    expect(names(cmds).slice(0, 3)).toEqual(['Type', 'New Box', 'Go to Map'])
     const type = cmds[0]?.step ?? []
     expect(type.map((c) => [c.id, c.name, c.current ?? false, c.category])).toEqual([['maps-risk', 'Risk', true, 'maps']])
     type[0]?.action()
-    run(cmds, 'New Part')
+    run(cmds, 'New Box')
     expect(ran).toEqual(['risk', 'part'])
     expect(names(createMapsCommands({ maps: [], openMapId: null, view: null, drawing }))).toEqual(['New Map…', 'Map Types…'])
   })
@@ -89,7 +89,7 @@ describe('createMapsCommands', () => {
   it('every command and every step\'s choice sits under the Maps heading', () => {
     const drawing = [
       { id: 'item-a-type-1', name: 'Type', step: [{ id: 'risk', name: 'Risk', run: () => {} }] },
-      { id: 'new-part', name: 'New Part', run: () => {} },
+      { id: 'new-part', name: 'New Box', run: () => {} },
     ]
     const cmds = createMapsCommands({ maps, openMapId: 1, view: 'canvas', drawing, folds: { canFold: true, canUnfold: true } })
     const all = cmds.flatMap((c) => [c, ...(c.step ?? [])])

@@ -245,7 +245,7 @@ test.describe('the tool palette', () => {
     await stored(async () => (await storedMap(page)).nodes.find((n) => n.text === 'Placed')?.at).toEqual({ x: 588, y: 386 })
     await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
-    await tool(page, 'Part').click()
+    await tool(page, 'Box').click()
     await page.keyboard.press('Escape')
     await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
     await page.mouse.click(v.x + 900, v.y + 500)
@@ -255,7 +255,7 @@ test.describe('the tool palette', () => {
   test('Part dragged out of the palette is placed where it is let go, its title taking the caret', async ({ page }) => {
     await openCanvas(page, [])
     const v = await vp(page)
-    const from = await pointIn(tool(page, 'Part'))
+    const from = await pointIn(tool(page, 'Box'))
     await drag(page, from, { x: v.x + 500, y: v.y + 300 }, {
       during: async () => { await expect(page.locator('[data-canvas-tool-ghost="part"]')).toBeVisible() },
     })
@@ -275,7 +275,7 @@ test.describe('the tool palette', () => {
     await page.keyboard.press('Escape')
     await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'timeline').length).toBe(1)
 
-    await page.keyboard.press('p')
+    await page.keyboard.press('b')
     await page.mouse.click(v.x + 800, v.y + 500)
     // (A part left blank is taken back: it is named.)
     await page.keyboard.type('Two')
@@ -293,7 +293,7 @@ test.describe('the tool palette', () => {
 
   test('each tool’s tooltip names it and its key', async ({ page }) => {
     await openCanvas(page, [])
-    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Part', 'P'], ['Note', 'N'], ['Timeline', 'T'], ['Line', 'L']]) {
+    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Line', 'L']]) {
       await expect(tool(page, name)).toHaveAttribute('data-tooltip', name)
       await expect(tool(page, name)).toHaveAttribute('data-tooltip-shortcut', key)
     }
@@ -418,7 +418,7 @@ test.describe('a right-click anywhere opens the app’s menu', () => {
 
     // A timeline's body: its own menu (Shows ›).
     await rightClickAt(page, await pointIn(page.locator('[data-map-timeline="T"]'), 0.9, 0.85))
-    await expect(menu.getByRole('menuitem', { name: 'Shows' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Boxes shown' })).toBeVisible()
     await page.keyboard.press('Escape')
 
     // The empty canvas, and the zoom readout.

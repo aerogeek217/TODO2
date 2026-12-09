@@ -77,7 +77,7 @@ describe('the timeline’s rows, groups and range', () => {
       ['A', ['a1', 'a3'], { start: '2027-01-04', end: '2027-02-01' }],
       ['B › Sub', ['b1'], null],
       ['B', ['b2'], null],
-      ['Loose notes', ['N'], null],
+      ['Notes', ['N'], null],
     ])
     // A sequence's numbers.
     expect(groups[0]?.rows.map((r) => r.step)).toEqual([1, 3])

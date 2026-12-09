@@ -245,7 +245,7 @@ test('notes typed in the popover are kept when it closes, by Esc or a click off'
   await openMaps(page, [mapRow(1, 'Map', SAMPLE)])
   await field(page, 'p1').click()
   await page.keyboard.press('Shift+Enter')
-  const notes = page.getByRole('dialog', { name: 'Notes' })
+  const notes = page.getByRole('dialog', { name: 'Details' })
   await expect(notes.getByRole('textbox')).toBeFocused()
   await page.keyboard.type('Ask the school first')
   await page.keyboard.press('Escape')
@@ -254,7 +254,7 @@ test('notes typed in the popover are kept when it closes, by Esc or a click off'
   expect(await focused(page)).toMatchObject({ id: 'p1' })
 
   // The notes glyph opens them again; a click off keeps what was added.
-  await row(page, 'p1').getByRole('button', { name: 'Notes' }).click()
+  await row(page, 'p1').getByRole('button', { name: 'Details' }).click()
   await expect(notes.getByRole('textbox')).toHaveValue('Ask the school first')
   await page.keyboard.type(', then the library')
   await page.mouse.click(1300, 800)
@@ -262,10 +262,10 @@ test('notes typed in the popover are kept when it closes, by Esc or a click off'
   await expect.poll(async () => (await storedMap(page)).nodes.find((n) => n.id === 'p1')?.notes).toBe('Ask the school first, then the library')
 })
 
-test('a part marked as steps from its menu numbers its children', async ({ page }) => {
+test('a box numbered from its menu (Number the items) numbers its children', async ({ page }) => {
   await openMaps(page, [mapRow(1, 'Map', SAMPLE)])
   await row(page, 'Plan').click({ button: 'right' })
-  await page.getByRole('menuitemcheckbox', { name: 'Number as steps' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Number the items' }).click()
   await expect(row(page, 'p1').locator('[data-outline-step]')).toHaveText('1')
   await expect(row(page, 'p2').locator('[data-outline-step]')).toHaveText('2')
   await expect.poll(async () => (await storedMap(page)).nodes.find((n) => n.id === 'Plan')?.steps).toBe(true)
@@ -367,7 +367,7 @@ test('a new map opens on the canvas with a first part taking the caret, made fro
   await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('First')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-map-canvas]')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await page.keyboard.type('Alpha')
   const byName = async (name: string) => outlineText(((await readStores(page, ['maps'])).maps as unknown as MapDoc[] | undefined)?.find((m) => m.name === name))
   await expect.poll(() => byName('First')).toBe('Alpha\n|')
@@ -375,7 +375,7 @@ test('a new map opens on the canvas with a first part taking the caret, made fro
   await page.getByRole('banner', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
   await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Second')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await page.keyboard.type('Beta')
   await expect.poll(() => byName('Second')).toBe('Beta\n|')
   expect(await focused(page)).toMatchObject({ value: 'Beta', caret: 4 })
@@ -386,7 +386,7 @@ test('a new map opens on the canvas with a first part taking the caret, made fro
   await page.getByRole('banner', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
   await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Third')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await expect.poll(() => byName('Third')).toBe('\n|')
   await page.keyboard.press('Escape')
   await expect.poll(() => byName('Third')).toBe('|')
@@ -445,7 +445,7 @@ test('map tabs: make the first map, add, rename, switch, remove with Undo, and a
 
   // Something typed into one map (drawn as its outline), then switch.
   await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('textbox', { name: 'New part' }).click()
+  await page.getByRole('textbox', { name: 'New box' }).click()
   await page.keyboard.type('Only here')
   await tabs.nth(0).click()
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
@@ -480,7 +480,7 @@ test('a new map from the rail: three lines typed are still there after a reload 
   await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Smoke')
   await page.keyboard.press('Enter')
   // On the canvas: the first part's title, then Enter for its first item and Enter for the next.
-  await expect(page.getByRole('textbox', { name: 'Part', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await page.keyboard.type('One')
   await page.keyboard.press('Enter')
   await page.keyboard.type('Two')

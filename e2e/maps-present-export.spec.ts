@@ -203,7 +203,7 @@ test.describe('Copy as text', () => {
     await page.keyboard.press('Enter')
     await expect(page.locator('[data-map-canvas]')).toBeVisible()
     await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()
-    await page.getByRole('textbox', { name: 'New part' }).click()
+    await page.getByRole('textbox', { name: 'New box' }).click()
     await expect(page.locator('[data-outline-field]:focus')).toHaveCount(1)
     await page.keyboard.press('Control+v')
     const { maps } = await readStores(page, ['maps'])

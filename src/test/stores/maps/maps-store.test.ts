@@ -203,14 +203,14 @@ describe('editing the open map', () => {
     expect(store().linkItems({ from: 'a', to: 'n9' })).toEqual({ refused: 'missing' })
     store().addNode({ role: 'part', text: 'Box' })
     const names = useUndoStore.getState().undoStack.map((e) => e.description)
-    expect(names).toEqual(['Removed “Beta”', 'Added part'])
+    expect(names).toEqual(['Removed “Beta”', 'Added box'])
   })
 
   it('links two items as one step, the label typed straight after joining it; one pair, one line', async () => {
     expect(store().linkItems({ from: 'a', to: 'b' })).toEqual({ id: 'l1' })
     expect(store().setLinkLabel('l1', ' blocks ')).toBe(true)
     const steps = useUndoStore.getState().undoStack
-    expect(steps.map((e) => e.description)).toEqual(['Linked “Alpha” to “Beta”'])
+    expect(steps.map((e) => e.description)).toEqual(['Connected “Alpha” to “Beta”'])
     expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', label: 'blocks' }])
     expect(store().linkItems({ from: 'b', to: 'a', arrow: true })).toEqual({ refused: 'linked' })
     expect(store().linkItems({ from: 'a', to: 'a' })).toEqual({ refused: 'self' })
@@ -228,8 +228,8 @@ describe('editing the open map', () => {
     expect(store().reverseLink('l1')).toBe(true)
     expect(store().removeLink('l1')).toBe(true)
     expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual([
-      'Linked “Alpha” to “Beta”',
-      'Gave the link between “Alpha” and “Beta” a head at its end',
+      'Connected “Alpha” to “Beta”',
+      'Gave the line between “Alpha” and “Beta” a head at its end',
       'Made the arrow from “Alpha” to “Beta” dotted',
       'Changed the color of the arrow from “Alpha” to “Beta”',
       'Reversed the arrow from “Alpha” to “Beta”',
@@ -462,7 +462,7 @@ describe('dates and timelines', () => {
   })
 })
 
-describe('a part shown as a grid', () => {
+describe('a part shown as a table', () => {
   beforeEach(async () => {
     await db.maps.add(mapRow(1, {
       nodes: [
@@ -487,7 +487,7 @@ describe('a part shown as a grid', () => {
     expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column' }])
     expect((await nodeOf('a'))?.cells).toBeUndefined()
     expect(names()).toEqual([
-      'Showed “Plan” as a grid',
+      'Showed “Plan” as a table',
       'Added a column to “Plan”',
       'Added a column to “Plan”',
       'Renamed a column of “Plan”',

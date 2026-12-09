@@ -180,7 +180,7 @@ test.describe('the timeline object', () => {
     const t = timeline(page)
     await expect(t.locator('[data-timeline-row]')).toHaveCount(4)
     await expect(row(page, 'Undated')).toHaveCount(0)
-    await expect(t.locator('[data-timeline-group]')).toHaveText(['Plan', 'Where › Helpers', 'Loose notes'])
+    await expect(t.locator('[data-timeline-group]')).toHaveText(['Plan', 'Where › Helpers', 'Notes'])
     // The part's own dates: a bracket on its line.
     await expect(t.locator('[data-timeline-group="Plan"] [data-timeline-mark="bracket"]')).toHaveCount(1)
 
@@ -203,11 +203,11 @@ test.describe('the timeline object', () => {
     expect(await row(page, 'Loose').locator('[data-timeline-mark]').getAttribute('style')).toContain('#7ec4bc')
   })
 
-  test('Shows › hides a part’s rows, one undo step; a check row per part, then Loose notes', async ({ page }) => {
+  test('Boxes shown › hides a box’s rows, one undo step; a check row per box, then Notes', async ({ page }) => {
     await openMap(page)
     await timeline(page).locator('> header').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Shows' }).click()
-    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Plan', 'Where', 'Loose notes'])
+    await page.getByRole('menuitem', { name: 'Boxes shown' }).click()
+    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Plan', 'Where', 'Notes'])
     await page.getByRole('menuitemcheckbox', { name: 'Plan' }).click()
     await stored(async () => (await nodeOf(page, 'T'))?.shows).toEqual({ parts: ['Where'], loose: true })
     await page.keyboard.press('Escape')

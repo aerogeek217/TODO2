@@ -9,9 +9,9 @@ describe('menuToPalette', () => {
   const entries: MenuEntry[] = [
     item('Make a task'),
     { kind: 'item', label: 'Type', children: [item('None', { radio: true }), item('Risk', { radio: true, checked: true })] },
-    item('Notes…'),
-    item('Number as steps', { checkbox: true, checked: true }),
-    item('Make a loose item'),
+    item('Details…'),
+    item('Number the items', { checkbox: true, checked: true }),
+    item('Make it a note'),
     item('Off', { disabled: true }),
     { kind: 'separator' },
     item('Remove'),
@@ -19,7 +19,7 @@ describe('menuToPalette', () => {
 
   it('takes the working entries, in title case, children as steps, checked ones marked; words of their own stay', () => {
     const out = menuToPalette(entries, 'item-a', () => {})
-    expect(out.map((e) => e.name)).toEqual(['Make a Task', 'Type', 'Notes…', 'Number as Steps', 'Make a Loose Item', 'Remove'])
+    expect(out.map((e) => e.name)).toEqual(['Make a Task', 'Type', 'Details…', 'Number the Items', 'Make It a Note', 'Remove'])
     expect(out[1]?.step?.map((e) => [e.name, e.current ?? false])).toEqual([['None', false], ['Risk', true]])
     expect(out[3]?.current).toBe(true)
     expect(new Set(out.map((e) => e.id)).size).toBe(out.length)
@@ -33,7 +33,7 @@ describe('menuToPalette', () => {
       e.run?.()
       for (const s of e.step ?? []) s.run?.()
     }
-    expect(log).toEqual(['Make a task', 'None', 'Risk', 'Notes…', 'Number as steps', 'Make a loose item', 'Remove'])
-    expect(backs).toEqual(['None', 'Risk', 'Number as steps', 'Make a loose item'])
+    expect(log).toEqual(['Make a task', 'None', 'Risk', 'Details…', 'Number the items', 'Make it a note', 'Remove'])
+    expect(backs).toEqual(['None', 'Risk', 'Number the items', 'Make it a note'])
   })
 })

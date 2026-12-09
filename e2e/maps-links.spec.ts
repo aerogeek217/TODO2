@@ -144,7 +144,7 @@ const twoParts = () => [
 
 test('Link to… by pointing on the canvas: a rubber line, the line left selected, a double-click labels it, one undo step', async ({ page }) => {
   await openMap(page, twoParts())
-  await itemMenu(page, 'a1', 'Link to…')
+  await itemMenu(page, 'a1', 'Connect to…')
   await expect(page.locator('[data-map-canvas]')).toHaveAttribute('data-linking', '')
   const p = await onWords(page, 'b1')
   await page.mouse.move(p.x - 100, p.y + 60, { steps: 4 })
@@ -160,7 +160,7 @@ test('Link to… by pointing on the canvas: a rubber line, the line left selecte
   await page.keyboard.type('blocks')
   await page.keyboard.press('Enter')
   await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'a1', to: 'b1', label: 'blocks' }])
-  expect(await newestUndoStep(page)).toBe('Linked “a1” to “b1”')
+  expect(await newestUndoStep(page)).toBe('Connected “a1” to “b1”')
   await expect(labelOf(page, 'l1')).toHaveText('blocks')
   await expectTied(page, 'l1', 'a1', 'b1')
   // A cross-link: dashed, a dot at both ends.
@@ -181,17 +181,17 @@ test('Arrow to…: a head at its end; one line a pair (the other way too), none 
   await expect(lineOf(page, 'l1').locator('[data-head]')).toHaveAttribute('d', /^M/)
 
   // b1 → a1 again: refused, said so.
-  await itemMenu(page, 'b1', 'Link to…')
+  await itemMenu(page, 'b1', 'Connect to…')
   const p = await onWords(page, 'a1')
   await page.mouse.move(p.x, p.y, { steps: 3 })
   await expect(node(page, 'a1')).not.toHaveAttribute('data-link-candidate', '')
   await page.mouse.click(p.x, p.y)
-  await expect(page.getByText('“b1” and “a1” are already linked.')).toBeVisible()
+  await expect(page.getByText('“b1” and “a1” are already connected.')).toBeVisible()
   // To itself: nothing.
-  await itemMenu(page, 'a2', 'Link to…')
+  await itemMenu(page, 'a2', 'Connect to…')
   await page.mouse.click((await onWords(page, 'a2')).x, (await onWords(page, 'a2')).y)
   // Esc lets go of one being made.
-  await itemMenu(page, 'a2', 'Link to…')
+  await itemMenu(page, 'a2', 'Connect to…')
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-map-canvas]')).not.toHaveAttribute('data-linking', '')
   expect(await storedLinks(page)).toHaveLength(1)
@@ -315,7 +315,7 @@ test('the line’s menu: Edit label…, Ends › One end and back, Remove — ea
   await page.getByRole('menuitemradio', { name: 'One end' }).click()
   // The head joins the line as it is drawn: dashed stays dashed.
   await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'a1', to: 'b1', label: 'one', arrow: true, style: 'dashed' }])
-  expect(await newestUndoStep(page)).toBe('Gave the link between “a1” and “b1” a head at its end')
+  expect(await newestUndoStep(page)).toBe('Gave the line between “a1” and “b1” a head at its end')
 
   // A click on the label edits it; a click off keeps what was typed.
   await labelOf(page, 'l1').click()
@@ -335,7 +335,7 @@ test('the line’s menu: Edit label…, Ends › One end and back, Remove — ea
   await labelOf(page, 'l1').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await stored(() => storedLinks(page)).toEqual([])
-  expect(await newestUndoStep(page)).toBe('Removed the link between “a1” and “b1”')
+  expect(await newestUndoStep(page)).toBe('Removed the line between “a1” and “b1”')
   await page.getByRole('region', { name: 'Maps' }).focus()
   await ctrlZ(page)
   await stored(() => storedLinks(page)).toHaveLength(1)
@@ -357,7 +357,7 @@ test('by keyboard on the canvas: Shift+F10 › Link to… picks by name; the ite
   await openMap(page, twoParts())
   await node(page, 'a1').locator('[data-map-words]').click()
   await page.keyboard.press('Shift+F10')
-  await page.getByRole('menuitem', { name: 'Link to…' }).click()
+  await page.getByRole('menuitem', { name: 'Connect to…' }).click()
   await page.keyboard.type('b2')
   await page.keyboard.press('Enter')
   await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'a1', to: 'b2' }])
@@ -365,7 +365,7 @@ test('by keyboard on the canvas: Shift+F10 › Link to… picks by name; the ite
 
   await node(page, 'a1').locator('[data-map-words]').click()
   await page.keyboard.press('Shift+F10')
-  await page.getByRole('menuitem', { name: 'Links' }).click()
+  await page.getByRole('menuitem', { name: 'Lines' }).click()
   await page.getByRole('menuitem', { name: 'b2' }).click()
   await page.getByRole('menu', { name: 'b2' }).getByRole('menuitem', { name: 'Remove' }).click()
   await stored(() => storedLinks(page)).toEqual([])
@@ -412,7 +412,7 @@ test('the outline shows lines as references; Enter or a click goes to the other 
 test('Link to… in the outline: picked by name, the label typed, one undo step; typing in the line still works', async ({ page }) => {
   await openMap(page, [part('A', 40, 40, 0), item('a1', 'A', 0), item('a2', 'A', 1), part('B', 600, 40, 1), item('b1', 'B', 0)], [], { view: 'outline' })
   await page.locator('[data-outline-field="a1"]').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Link to…' }).click()
+  await page.getByRole('menuitem', { name: 'Connect to…' }).click()
   // The item itself and the part it is in are not offered; another part is.
   const picker = page.locator('[data-map-link-picker]')
   await expect(picker.getByRole('option')).toHaveText(['a2', 'B', 'b1'])
@@ -422,7 +422,7 @@ test('Link to… in the outline: picked by name, the label typed, one undo step;
   await page.keyboard.type('needs')
   await page.keyboard.press('Enter')
   await stored(() => storedLinks(page)).toEqual([{ id: 'l1', from: 'a1', to: 'b1', label: 'needs' }])
-  expect(await newestUndoStep(page)).toBe('Linked “a1” to “b1”')
+  expect(await newestUndoStep(page)).toBe('Connected “a1” to “b1”')
   await expect(page.locator('[data-outline-ref="l1"][data-ref-at="a1"]')).toHaveText('needs · b1')
 
   // Typing in the line with a reference after it.

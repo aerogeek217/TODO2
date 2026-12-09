@@ -95,9 +95,9 @@ describe('mapAsText', () => {
     expect(text).not.toMatch(/Question:|Option:|^\s*\+ /m)
   })
 
-  it('blank words read as Part / Item; an empty map is no text', () => {
+  it('blank words read as Box / Item; an empty map is no text', () => {
     const doc: MapDoc = { ...sample(), nodes: [n('P', null, 0, '', { role: 'part', at: { x: 0, y: 0 } }), n('P1', 'P', 0, '   ')], links: [] }
-    expect(mapAsText(doc, { kinds })).toBe('Part\n  - Item\n')
+    expect(mapAsText(doc, { kinds })).toBe('Box\n  - Item\n')
     expect(mapAsText({ nodes: [], links: [] }, { kinds })).toBe('')
   })
 

@@ -36,7 +36,7 @@ describe('mapRepository', () => {
     ])
     const read = await mapRepository.getAll()
     expect(read.map((r) => r.map.name)).toEqual(['First', 'Second'])
-    expect(read[0]?.fixes).toEqual(['link to a missing item dropped'])
+    expect(read[0]?.fixes).toEqual(['line to a missing item dropped'])
     expect(read[0]?.map.links).toEqual([])
     expect((await db.maps.get(2))?.links).toHaveLength(1)
   })
