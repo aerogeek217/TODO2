@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import styles from './ColorInput.module.css'
 
-const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
-function expandHex(hex: string): string {
-  if (hex.length === 4) {
-    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
-  }
-  return hex.toLowerCase()
+/**
+ * Typed hex as a color: three or six hex digits, with or without `#`, as a
+ * lowercase six-digit `#rrggbb`; anything else is null.
+ */
+function parseHex(raw: string): string | null {
+  const text = raw.trim()
+  if (!HEX_RE.test(text)) return null
+  const digits = text.startsWith('#') ? text.slice(1) : text
+  const six = digits.length === 3 ? [...digits].map((c) => c + c).join('') : digits
+  return `#${six.toLowerCase()}`
 }
 
 interface ColorInputProps {
@@ -21,31 +26,30 @@ interface ColorInputProps {
 
 /**
  * The custom color: the native color input as a swatch in a color-wheel
- * ring (the wheel alone while `wheel`), then the hex to type.
+ * ring (the wheel alone while `wheel`), then the hex to type. While the hex
+ * field has focus a new `value` doesn't replace what is typed, so the color a
+ * short prefix already makes (`3a7`) never cuts the rest (`3a7d44`) off.
  */
 export function ColorInput({ value, onChange, wheel = false, label = 'Custom color' }: ColorInputProps) {
   const [hexText, setHexText] = useState(value)
+  const [typing, setTyping] = useState(false)
   // A new `value` from the parent replaces the text (adjusted during render,
-  // not in an effect: no render with the stale text).
+  // not in an effect: no render with the stale text), unless it is being typed.
   const [shownValue, setShownValue] = useState(value)
   if (value !== shownValue) {
     setShownValue(value)
-    setHexText(value)
+    if (!typing) setHexText(value)
   }
 
   const handleHexChange = (raw: string) => {
     setHexText(raw)
-    const normalized = raw.startsWith('#') ? raw : `#${raw}`
-    if (HEX_RE.test(normalized)) {
-      onChange(expandHex(normalized))
-    }
+    const color = parseHex(raw)
+    if (color) onChange(color)
   }
 
   const handleBlur = () => {
-    const normalized = hexText.startsWith('#') ? hexText : `#${hexText}`
-    if (!HEX_RE.test(normalized)) {
-      setHexText(value)
-    }
+    setTyping(false)
+    setHexText(parseHex(hexText) ?? value)
   }
 
   return (
@@ -64,6 +68,7 @@ export function ColorInput({ value, onChange, wheel = false, label = 'Custom col
         className={styles.hex}
         value={hexText}
         onChange={(e) => handleHexChange(e.target.value)}
+        onFocus={() => setTyping(true)}
         onBlur={handleBlur}
         maxLength={7}
         spellCheck={false}
