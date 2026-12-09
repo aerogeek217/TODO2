@@ -84,6 +84,9 @@ describe('linkShape', () => {
     expect(linkShape(box(400, 0, 200, 100), box(0, 0, 200, 100), { from: 'right' }).fromSide).toBe('left')
     // A side that faces the other end is kept.
     expect(linkShape(lower, upper, { from: 'left' }).fromSide).toBe('left')
+    // Both sides chosen (each dropped on a handle) are kept whatever.
+    const both = linkShape(lower, upper, { from: 'bottom', to: 'top' })
+    expect([both.fromSide, both.toSide]).toEqual(['bottom', 'top'])
   })
 
   it('an item has no top or bottom: a side it has not is chosen as if none were asked', () => {

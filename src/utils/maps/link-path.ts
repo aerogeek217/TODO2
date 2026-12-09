@@ -124,9 +124,10 @@ function facesAway(side: MapLinkSide, own: LinkEnds, other: LinkEnds): boolean {
  * (so it never crosses its own item's words); between two boxes or notes one
  * wholly above the other, from the bottom of the upper to the top of the
  * lower; else it loops out to the right and lands past `to`'s words. A side
- * asked for (`sides`) is kept, unless it faces away from the other end (the
- * line would turn back through its own node's content: it is drawn as if
- * none were asked for); the other end then takes its side nearest it.
+ * asked for (`sides`) is kept; one asked for alone, the other end's chosen,
+ * is not when it faces away from the other end (the line would turn back
+ * through its own node's content: it is drawn as if none were asked for);
+ * the other end then takes its side nearest it.
  */
 export function linkShape(from: LinkEnds, to: LinkEnds, sides: LinkSides = {}): LinkShape {
   let start: MapPoint
@@ -135,8 +136,12 @@ export function linkShape(from: LinkEnds, to: LinkEnds, sides: LinkSides = {}): 
   let c2: MapPoint
   let fromSide: MapLinkSide
   let toSide: MapLinkSide
-  const fixedFrom = sides.from && pointOn(from, sides.from) && !facesAway(sides.from, from, to) ? sides.from : undefined
-  const fixedTo = sides.to && pointOn(to, sides.to) && !facesAway(sides.to, to, from) ? sides.to : undefined
+  const askedFrom = sides.from && pointOn(from, sides.from) ? sides.from : undefined
+  const askedTo = sides.to && pointOn(to, sides.to) ? sides.to : undefined
+  // Both sides chosen (dropped on a handle): kept whatever. One alone that faces away: drawn as if none were asked.
+  const both = askedFrom !== undefined && askedTo !== undefined
+  const fixedFrom = askedFrom && (both || !facesAway(askedFrom, from, to)) ? askedFrom : undefined
+  const fixedTo = askedTo && (both || !facesAway(askedTo, to, from)) ? askedTo : undefined
   if (fixedFrom || fixedTo) {
     // A side kept: the other end's nearest side, and a curve leaving each side straight out.
     fromSide = fixedFrom ?? nearestSide(from, pointOn(to, fixedTo ?? 'left') ?? to.left)

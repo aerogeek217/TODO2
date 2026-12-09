@@ -110,7 +110,9 @@ export const CanvasLinks = memo(function CanvasLinks({
     const { zoom: z, picking: pick, selectedNode: sel } = latest.current
     // The thing whose handle the pointer is on keeps its pointed look (its + line, so its frame keeps its size)
     // though the pointer has left it for the handle: set before the handles are placed against its frame.
-    const handleTop = onHandle.current && !pick ? nodeElement(world, stripRef.current, onHandle.current.node)?.closest(`[${TOP_ATTR}]`) ?? null : null
+    // Only a top-level box's or note's own handle: an item's handle leaves its box as the pointer leaves it.
+    const handleEl = onHandle.current && !pick ? nodeElement(world, stripRef.current, onHandle.current.node) : null
+    const handleTop = handleEl?.parentElement?.hasAttribute(TOP_ATTR) ? handleEl.parentElement : null
     for (const el of world.querySelectorAll(`[${HANDLE_POINTED_ATTR}]`)) if (el !== handleTop) el.removeAttribute(HANDLE_POINTED_ATTR)
     handleTop?.setAttribute(HANDLE_POINTED_ATTR, '')
     /** Each node to show, with the side lit and (while a line is made from it) the one side shown. */
