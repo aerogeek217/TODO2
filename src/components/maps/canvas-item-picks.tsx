@@ -7,6 +7,7 @@ import { MapKindMark } from './MapKindGlyph'
 import { TypeGlyph } from './MapBarGlyphs'
 import { kindEntries } from './map-item-menu'
 import type { ActionBarItem } from './MapActionBar'
+import type { AlignHow } from '../../utils/maps/canvas-snap'
 
 /**
  * What a selection of items inside a box, a note or Unsorted offers: its bar
@@ -71,5 +72,33 @@ export function pickMenuEntries(a: PickActions): MenuEntry[] {
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: 'Del', onSelect: a.remove },
+  ]
+}
+
+/**
+ * The selection's Align › (two or more things) and Distribute › (three or
+ * more) entries: one step each, the push following.
+ */
+export function alignEntries(count: number, align: (how: AlignHow) => void, distribute: (axis: 'x' | 'y') => void): MenuEntry[] {
+  if (count < 2) return []
+  const row = (label: string, how: AlignHow): MenuEntry => ({ kind: 'item', label, onSelect: () => align(how) })
+  return [
+    {
+      kind: 'item',
+      label: 'Align',
+      childrenWidth: 160,
+      children: [row('Left', 'left'), row('Center', 'center'), row('Right', 'right'), { kind: 'separator' }, row('Top', 'top'), row('Middle', 'middle'), row('Bottom', 'bottom')],
+    },
+    ...(count >= 3
+      ? [{
+        kind: 'item',
+        label: 'Distribute',
+        childrenWidth: 160,
+        children: [
+          { kind: 'item', label: 'Horizontally', onSelect: () => distribute('x') },
+          { kind: 'item', label: 'Vertically', onSelect: () => distribute('y') },
+        ],
+      } satisfies MenuEntry]
+      : []),
   ]
 }

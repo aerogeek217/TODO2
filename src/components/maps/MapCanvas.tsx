@@ -37,7 +37,9 @@ import {
   removeItems,
   type ItemPicks,
 } from '../../utils/maps/item-selection'
-import { pickBarItems, pickMenuEntries } from './canvas-item-picks'
+import { alignEntries, pickBarItems, pickMenuEntries } from './canvas-item-picks'
+import { SNAP_DISTANCE, alignBoxes, distributeBoxes, snapMove, snapWidth, type AlignHow, type GapMark, type SnapBox, type SnapGuide } from '../../utils/maps/canvas-snap'
+import { CanvasGuides } from './CanvasGuides'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, LinkIcon, MoreIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
@@ -187,6 +189,12 @@ interface Press {
   size: { w: number; h: number }
   target: DropTarget | null
   cancelled: boolean
+  /** Where the things moved go from where they were (canvas units, snapped): a top-level drag. */
+  delta: MapPoint
+  /** Snapping, for a top-level drag: the selection's box and the dragged thing's at the start, and the things in view around them. */
+  snap: { bounds: SnapBox; own: SnapBox | null; others: SnapBox[] } | null
+  /** The pointer last (client pixels), so Alt pressed or let go mid-drag snaps again where it is. */
+  last: MapPoint
 }
 
 /** A drag over the empty canvas: a selection box, or a pan (the middle button, Hand, Space held). */
@@ -216,7 +224,16 @@ interface DragUi {
   ghost: { node: MapNode; x: number; y: number; w: number; count: number } | null
   marker: Marker | null
   intoUnsorted: boolean
+  /** The alignment guides and spacing marks a top-level drag snapped to (canvas units). */
+  guides: readonly SnapGuide[]
+  gaps: readonly GapMark[]
 }
+
+const NO_GUIDES: readonly SnapGuide[] = []
+const NO_GAPS: readonly GapMark[] = []
+
+/** `b` moved by `dx`, `dy`. */
+const shifted = (b: SnapBox, dx: number, dy: number): SnapBox => ({ ...b, x: b.x + dx, y: b.y + dy })
 
 /** Canvas units of a rect drawn in the viewport. */
 function rectOf(el: Element): DOMRect {
@@ -301,7 +318,9 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const press = useRef<Press | null>(null)
   const bgPress = useRef<BackgroundPress | null>(null)
   /** A width handle being dragged: the node's element, where the press began, its width then (canvas units) and its inline width. */
-  const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean } | null>(null)
+  const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean; snap: { x: number; y: number; h: number; others: SnapBox[] } | null } | null>(null)
+  /** The guides a width grip's edge snapped to while it is dragged (canvas units). */
+  const [resizeGuides, setResizeGuides] = useState<readonly SnapGuide[]>(NO_GUIDES)
   const tokens = useRef(0)
   /** A blank node this canvas just made: left without a word, it is taken back. */
   const fresh = useRef<string | null>(null)
@@ -1134,6 +1153,34 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
 
   const toggleFold = (node: MapNode) => store().setNodeFolded(node.id, !node.folded)
 
+  // ── Snapping ───────────────────────────────────────────────────────────
+
+  /** Top-level thing `id`'s box as last measured (canvas units). */
+  const boxOf = (id: string): SnapBox | null => {
+    const r = rects.current?.get(id)
+    if (r) return { x: r.x, y: r.y, w: r.w, h: r.h }
+    const at = nodeOf(id)?.at
+    return at ? { ...at, ...sizeOf(id) } : null
+  }
+
+  /** The boxes of the top-level things in view but `moving` (canvas units): what a drag snaps to. */
+  const othersInView = (moving: ReadonlySet<string>): SnapBox[] => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    if (!r) return []
+    const v = latest.current.view
+    const lo = toCanvas(v, { x: 0, y: 0 })
+    const hi = toCanvas(v, { x: r.width, y: r.height })
+    return [...(rects.current?.values() ?? [])]
+      .filter((b) => !moving.has(b.id) && b.x < hi.x && b.x + b.w > lo.x && b.y < hi.y && b.y + b.h > lo.y)
+      .map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }))
+  }
+
+  /** What a width grip of `id` snaps against: its box at the start and the things in view. */
+  const snapFrame = (moving: ReadonlySet<string>, id: string): { x: number; y: number; h: number; others: SnapBox[] } | null => {
+    const b = boxOf(id)
+    return b ? { x: b.x, y: b.y, h: b.h, others: othersInView(moving) } : null
+  }
+
   // ── Width ──────────────────────────────────────────────────────────────
 
   /**
@@ -1159,6 +1206,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       maxWidth: el.style.maxWidth,
       w: el.offsetWidth,
       moved: false,
+      snap: snapFrame(new Set([id]), id),
     }
     setResizing(id)
   }
@@ -1171,6 +1219,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     r.el.style.maxWidth = r.maxWidth
     resize.current = null
     setResizing(null)
+    setResizeGuides(NO_GUIDES)
   }
 
   const handlers = useRef<CanvasApi | null>(null)
@@ -1398,6 +1447,15 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       const c = canvasPoint(p.start.x, p.start.y)
       p.offset = { x: c.x - at.x, y: c.y - at.y }
       p.size = sizeOf(p.node.id)
+      // What it snaps to: the selection's box, the dragged thing's own (several moved), and the things in view.
+      const mine = p.ids.map(boxOf).filter((b): b is SnapBox => b !== null)
+      const own = boxOf(p.node.id)
+      if (mine.length > 0 && own) {
+        const x = Math.min(...mine.map((b) => b.x))
+        const y = Math.min(...mine.map((b) => b.y))
+        const bounds = { x, y, w: Math.max(...mine.map((b) => b.x + b.w)) - x, h: Math.max(...mine.map((b) => b.y + b.h)) - y }
+        p.snap = { bounds, own: p.ids.length > 1 ? own : null, others: othersInView(new Set(p.ids)) }
+      }
     } else {
       // An item is carried as the note it becomes on the canvas (a part in a part, as its box),
       // held where it was taken, so the pointer stays on it.
@@ -1409,13 +1467,26 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     setMenu(null)
   }
 
-  const moveDrag = (p: Press, clientX: number, clientY: number) => {
+  const moveDrag = (p: Press, clientX: number, clientY: number, alt: boolean) => {
     const v = latest.current.view
     const target = targetAt(p, clientX, clientY)
     p.target = target
+    p.last = { x: clientX, y: clientY }
+    let guides = NO_GUIDES
+    let gaps = NO_GAPS
     if (p.from === 'top') {
-      const dx = (clientX - p.start.x) / v.zoom
-      const dy = (clientY - p.start.y) / v.zoom
+      // Whole canvas units, then snapped to the things in view (Alt held: not snapped).
+      let dx = Math.round((clientX - p.start.x) / v.zoom)
+      let dy = Math.round((clientY - p.start.y) / v.zoom)
+      if (p.snap && !alt) {
+        const { bounds, own, others } = p.snap
+        const snapped = snapMove(shifted(bounds, dx, dy), own ? shifted(own, dx, dy) : null, others, SNAP_DISTANCE / v.zoom)
+        dx += snapped.dx
+        dy += snapped.dy
+        guides = snapped.guides
+        gaps = snapped.gaps
+      }
+      p.delta = { x: dx, y: dy }
       for (const id of p.ids) {
         const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
         if (el) el.style.transform = `translate(${dx}px, ${dy}px)`
@@ -1427,6 +1498,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       ghost,
       marker: target && target.kind !== 'canvas' ? target.marker : null,
       intoUnsorted: target?.kind === 'unsorted',
+      guides,
+      gaps,
     })
     emitFrame()
   }
@@ -1459,9 +1532,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (!target) return
     if (target.kind === 'canvas') {
       if (p.from === 'top') {
-        const lead = p.node.at ?? { x: 0, y: 0 }
-        const dx = target.at.x - lead.x
-        const dy = target.at.y - lead.y
+        // Where the drag (snapped) left it; the push then runs from there.
+        const { x: dx, y: dy } = p.delta
         if (dx === 0 && dy === 0) return
         const moving = new Set(p.ids)
         const obstacles = partBoxes(moving)
@@ -1470,8 +1542,10 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           const at = n.at ?? { x: 0, y: 0 }
           const size = sizeOf(n.id)
           // A part (or a timeline) dropped onto another settles beside it; a note dropped on a part, off it.
-          const place = placeClear({ x: at.x + dx, y: at.y + dy, ...size }, obstacles)
-          moves.set(n.id, { x: Math.round(place.x), y: Math.round(place.y) })
+          const want = { x: at.x + dx, y: at.y + dy }
+          const place = placeClear({ ...want, ...size }, obstacles)
+          // Left where it crowds nothing: exactly there (a snapped center may be a half unit).
+          moves.set(n.id, place.x === want.x && place.y === want.y ? want : { x: Math.round(place.x), y: Math.round(place.y) })
           if (n.role !== 'item') obstacles.push({ ...place, ...size })
         }
         store().edit(p.ids.length > 1 ? `Moved ${plural(p.ids.length, 'item')}` : `Moved ${name}`, (d) => setPlaces(d, moves), { quiet: true })
@@ -1742,6 +1816,9 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         size: { w: 0, h: 0 },
         target: null,
         cancelled: false,
+        delta: { x: 0, y: 0 },
+        snap: null,
+        last: { x: e.clientX, y: e.clientY },
       }
       return
     }
@@ -1765,6 +1842,16 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         if (!r.moved && Math.abs(e.clientX - r.startX) < 2) return
         r.moved = true
         r.w = clampNodeWidth(r.startW + dx)
+        // Its edge snaps to the upright lines of the things in view (Alt: not this time).
+        let guides = NO_GUIDES
+        if (r.snap && !e.altKey) {
+          const snapped = snapWidth({ x: r.snap.x, y: r.snap.y, w: r.w, h: r.snap.h }, r.snap.others, SNAP_DISTANCE / latest.current.view.zoom)
+          if (clampNodeWidth(snapped.w) === Math.round(snapped.w)) {
+            r.w = clampNodeWidth(snapped.w)
+            guides = snapped.guides
+          }
+        }
+        setResizeGuides((cur) => (cur.length === guides.length && cur.every((g, i) => g.at === guides[i]?.at && g.from === guides[i]?.from && g.to === guides[i]?.to) ? cur : guides))
         r.el.style.width = `${r.w}px`
         r.el.style.maxWidth = 'none'
         emitFrame()
@@ -1777,7 +1864,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           beginDrag(p)
         }
         e.preventDefault()
-        moveDrag(p, e.clientX, e.clientY)
+        moveDrag(p, e.clientX, e.clientY, e.altKey)
         return
       }
       const b = bgPress.current
@@ -1806,7 +1893,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       if (p && p.pointerId === e.pointerId) {
         if (p.cancelled) press.current = null
         else if (p.dragging) {
-          moveDrag(p, e.clientX, e.clientY)
+          moveDrag(p, e.clientX, e.clientY, e.altKey)
           endDrag(p, true)
           drop(p)
         } else {
@@ -1829,8 +1916,19 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       }
       if (b.marquee && !b.moved && !b.adding) setSelection(new Set())
     }
+    // Alt pressed or let go mid-drag: snapping off or on where the pointer is (and never the browser's menu key).
+    const onAlt = (e: KeyboardEvent) => {
+      const p = press.current
+      if (e.key !== 'Alt' || !(p?.dragging && !p.cancelled) && !resize.current) return
+      e.preventDefault()
+      if (p?.dragging && !p.cancelled) moveDrag(p, p.last.x, p.last.y, e.type === 'keydown')
+    }
     const onKey = (e: KeyboardEvent) => {
       const p = press.current
+      if (e.key === 'Alt') {
+        onAlt(e)
+        return
+      }
       if (e.key !== 'Escape') return
       if (resize.current) {
         // Esc mid-resize: its width back as it was.
@@ -1858,11 +1956,13 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
     window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onAlt, true)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
       window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onAlt, true)
     }
   })
 
@@ -1934,6 +2034,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   useLayoutEffect(() => {
     keyHandler.current = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return
+      // Esc mid-drag or mid-resize is the drag's (it puts things back), never the selection's.
+      if (e.key === 'Escape' && ((press.current?.dragging && !press.current.cancelled) || resize.current)) return
       const root = rootRef.current
       const target = e.target
       // Esc belongs to an open popover or picker first (the innermost thing closes, nothing else).
@@ -2205,12 +2307,39 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (made.id) edit(made.id)
   }
 
+  /** The selected things' boxes as last measured (canvas units). */
+  const selectionBoxes = () => [...shownSelection].flatMap((id) => {
+    const b = boxOf(id)
+    return b ? [{ id, ...b }] : []
+  })
+
+  /** Lines the selected things up (one step, the undo bar); the push follows. */
+  const alignSelection = (how: AlignHow) => {
+    const moves = alignBoxes(selectionBoxes(), how)
+    if (moves.size > 0) store().edit(`Aligned ${plural(shownSelection.size, 'item')}`, (d) => setPlaces(d, moves))
+  }
+
+  /** Spaces the selected things evenly (one step, the undo bar); the push follows. */
+  const distributeSelection = (axis: 'x' | 'y') => {
+    const moves = distributeBoxes(selectionBoxes(), axis)
+    if (moves.size > 0) store().edit(`Spaced ${plural(shownSelection.size, 'item')} evenly`, (d) => setPlaces(d, moves))
+  }
+
+  const alignHandlers = useRef<{ align: typeof alignSelection; distribute: typeof distributeSelection } | null>(null)
+  useLayoutEffect(() => { alignHandlers.current = { align: alignSelection, distribute: distributeSelection } })
+  // Stable for the menu built in render: each call goes to this render's handler.
+  const [alignApi] = useState(() => ({
+    align: (how: AlignHow) => alignHandlers.current?.align(how),
+    distribute: (axis: 'x' | 'y') => alignHandlers.current?.distribute(axis),
+  }))
+
   const selectionEntries = (): MenuEntry[] => {
     const ids = [...shownSelection]
     const typed = typedSelection()
     const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
     return [
       ...(hasNotes ? [{ kind: 'item', label: 'Group into a box', onSelect: groupSelection } satisfies MenuEntry] : []),
+      ...alignEntries(ids.length, alignApi.align, alignApi.distribute),
       ...(typed.length > 0
         ? [
           { kind: 'item', label: 'Type', children: kindEntries(typed, null, kinds), childrenWidth: 200 } satisfies MenuEntry,
@@ -2457,6 +2586,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       },
     ]
   }
+
   const barHandlers = useRef<{ more: typeof openSelectionMenu; remove: () => void; group: () => void } | null>(null)
   useLayoutEffect(() => { barHandlers.current = { more: openSelectionMenu, remove: removeSelection, group: groupSelection } })
   // Stable for the bar built in render: each call goes to this render's handler.
@@ -2693,9 +2823,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
             onStartReattach={tool === 'select' && !spaceHeld ? startReattach : undefined}
           />
           {labelSpot && <span className={styles.linkMid} style={{ left: labelSpot.x, top: labelSpot.y }} data-map-link-spot="" />}
+          <CanvasGuides guides={resizeGuides.length > 0 ? resizeGuides : (dragUi?.guides ?? NO_GUIDES)} gaps={dragUi?.gaps ?? NO_GAPS} />
           {dragUi?.ghost && (
             <div className={`${styles.ghost} ${styles.note}`} style={{ left: dragUi.ghost.x, top: dragUi.ghost.y, width: dragUi.ghost.w }} data-canvas-ghost="">
               {taskByNode.get(dragUi.ghost.node.id)?.title ?? (dragUi.ghost.node.text || ' ')}
+              {/* Several carried: how many go. */}
+              {dragUi.ghost.count > 1 && <span className={styles.count} data-canvas-ghost-count="">{dragUi.ghost.count}</span>}
             </div>
           )}
           {toolDrag && (

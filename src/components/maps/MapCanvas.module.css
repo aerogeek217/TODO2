@@ -1184,6 +1184,49 @@ button.kind::after {
   box-shadow: var(--shadow-drag-overlay);
 }
 
+/* How many a drag of several items carries, after the grabbed row's words in its ghost. */
+.ghost .count {
+  margin-left: 8px;
+}
+
+/* An alignment guide while a thing is dragged: a thin accent line along the matched edge or center, a screen pixel
+ * thick at any zoom, over everything on the canvas; it takes no pointer events. */
+.guide {
+  position: absolute;
+  z-index: 26;
+  height: calc(1px * var(--map-inv-zoom));
+  transform: translateY(-50%);
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+.guide.upright {
+  width: calc(1px * var(--map-inv-zoom));
+  height: auto;
+  transform: translateX(-50%);
+}
+
+/* A spacing mark in a gap the drag keeps equal to its neighbors': the guide's line with a tick at each end. */
+.gapMark {
+  position: absolute;
+  z-index: 26;
+  height: calc(7px * var(--map-inv-zoom));
+  transform: translateY(-50%);
+  border-inline: calc(1px * var(--map-inv-zoom)) solid var(--color-accent);
+  background: linear-gradient(var(--color-accent), var(--color-accent)) center / 100% calc(1px * var(--map-inv-zoom)) no-repeat;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.gapMark.upright {
+  width: calc(7px * var(--map-inv-zoom));
+  height: auto;
+  transform: translateX(-50%);
+  border-inline: none;
+  border-block: calc(1px * var(--map-inv-zoom)) solid var(--color-accent);
+  background-size: calc(1px * var(--map-inv-zoom)) 100%;
+}
+
 .marquee {
   position: absolute;
   z-index: 25;

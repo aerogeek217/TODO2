@@ -220,6 +220,24 @@ test.describe('what a selection of items does', () => {
     await stored(() => kids(page, 'Stalls')).toEqual(['Lemonade', 'Cakes', 'Plants', 'Books', 'Crafts'])
   })
 
+  test('Esc mid-drag puts them back; the selection stays', async ({ page }) => {
+    await openFair(page)
+    await selectRun(page, 'Cakes', 'Books')
+    const from = await middle(row(page, 'Plants'))
+    const g = await page.locator('[data-canvas-box="Games"]').boundingBox()
+    if (!g) throw new Error('not drawn')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, from.y + 20, { steps: 3 })
+    await page.mouse.move(g.x + 40, g.y + g.height - 4, { steps: 10 })
+    await expect(page.locator('[data-canvas-marker]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-canvas-marker]')).toHaveCount(0)
+    await page.mouse.up()
+    expect(await kids(page, 'Stalls')).toEqual(['Lemonade', 'Cakes', 'Plants', 'Books', 'Crafts'])
+    expect(await kids(page, 'Games')).toEqual(['Ring toss'])
+  })
+
   test('Delete removes them with the undo bar; Ctrl+Z brings them back', async ({ page }) => {
     await openFair(page)
     await selectRun(page, 'Cakes', 'Books')
