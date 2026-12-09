@@ -199,7 +199,7 @@ test.describe('Copy as text', () => {
     // A new map, drawn as its outline: the text pasted into its first line (the canvas's blank first part taken back).
     await page.getByRole('button', { name: 'New map' }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('textbox').fill('Pasted back')
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Pasted back')
     await page.keyboard.press('Enter')
     await expect(page.locator('[data-map-canvas]')).toBeVisible()
     await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()

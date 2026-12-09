@@ -142,7 +142,7 @@ test.describe('Dates…', () => {
     await expect(row(page, 'Stall')).toHaveAttribute('data-dates', `${dayIn(5)}/${dayIn(9)}`)
 
     // Its due date changed in the task details: the bar follows.
-    await page.locator('[data-map-words="Stall"]').click()
+    await page.locator('[data-map-words="Stall"]').dblclick()
     const due = page.getByRole('textbox', { name: 'Due date' })
     await due.click()
     await due.fill('3w')

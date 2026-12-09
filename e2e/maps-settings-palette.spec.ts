@@ -175,7 +175,7 @@ test('the palette on Maps: new map, another map, rename, the drawing, zoom, Add 
   // Rename the open map.
   await palette(page, 'map name', /^Map Name, Icon and Color…/)
   const rename = page.getByRole('dialog', { name: 'Name, icon and color' })
-  await expect(rename.getByRole('textbox')).toBeFocused()
+  await expect(rename.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.keyboard.press('Control+a')
   await page.keyboard.type('Launch event')
   await page.keyboard.press('Enter')
@@ -194,7 +194,7 @@ test('the palette on Maps: new map, another map, rename, the drawing, zoom, Add 
   // A new map.
   await palette(page, 'new map', /^New Map…/)
   const dialog = page.getByRole('dialog', { name: 'New map' })
-  await expect(dialog.getByRole('textbox')).toBeFocused()
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.keyboard.type('Garden')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: 'Garden' })).toHaveAttribute('aria-selected', 'true')

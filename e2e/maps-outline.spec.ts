@@ -364,7 +364,7 @@ test('an Unsorted item moves into the part above by Tab, and out onto the map by
 test('a new map opens on the canvas with a first part taking the caret, made from the empty state or from +, so typing goes there at once', async ({ page }) => {
   await openMaps(page, [])
   await page.getByRole('region', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
-  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('First')
+  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox', { name: 'Name' }).fill('First')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-map-canvas]')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
@@ -373,7 +373,7 @@ test('a new map opens on the canvas with a first part taking the caret, made fro
   await expect.poll(() => byName('First')).toBe('Alpha\n|')
 
   await page.getByRole('banner', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
-  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Second')
+  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox', { name: 'Name' }).fill('Second')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await page.keyboard.type('Beta')
@@ -384,7 +384,7 @@ test('a new map opens on the canvas with a first part taking the caret, made fro
 
   // A first part left blank is taken back: nothing is stored.
   await page.getByRole('banner', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
-  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Third')
+  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox', { name: 'Name' }).fill('Third')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()
   await expect.poll(() => byName('Third')).toBe('\n|')
@@ -423,14 +423,14 @@ test('map tabs: make the first map, add, rename, switch, remove with Undo, and a
   const tabs = bar.getByRole('tab')
   await page.getByRole('button', { name: 'New map' }).first().click()
   let dialog = page.getByRole('dialog', { name: 'New map' })
-  await dialog.getByRole('textbox').fill('Spring fair')
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Spring fair')
   await dialog.getByRole('button', { name: 'Create map' }).click()
   await expect(tabs).toHaveText(['Spring fair'])
   await expect(page.locator('[data-map-canvas]')).toBeVisible()
 
   await bar.getByRole('button', { name: 'New map' }).click()
   dialog = page.getByRole('dialog', { name: 'New map' })
-  await dialog.getByRole('textbox').fill('Garden')
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Garden')
   await page.keyboard.press('Enter')
   await expect(tabs).toHaveText(['Spring fair', 'Garden'])
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
@@ -439,7 +439,7 @@ test('map tabs: make the first map, add, rename, switch, remove with Undo, and a
   await tabs.nth(1).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Name, icon and color…' }).click()
   dialog = page.getByRole('dialog', { name: 'Name, icon and color' })
-  await dialog.getByRole('textbox').fill('Garden plan')
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Garden plan')
   await dialog.getByRole('button', { name: 'Apply' }).click()
   await expect(tabs).toHaveText(['Spring fair', 'Garden plan'])
 
@@ -477,7 +477,7 @@ test('a new map from the rail: three lines typed are still there after a reload 
   await seedTaskList(page, { tasks: [{ title: 'Anything' }] })
   await page.getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Maps' }).click()
   await page.getByRole('region', { name: 'Maps' }).getByRole('button', { name: 'New map' }).click()
-  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox').fill('Smoke')
+  await page.getByRole('dialog', { name: 'New map' }).getByRole('textbox', { name: 'Name' }).fill('Smoke')
   await page.keyboard.press('Enter')
   // On the canvas: the first part's title, then Enter for its first item and Enter for the next.
   await expect(page.getByRole('textbox', { name: 'Box', exact: true })).toBeFocused()

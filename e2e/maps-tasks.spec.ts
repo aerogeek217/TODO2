@@ -284,11 +284,14 @@ test.describe('Show on map', () => {
 })
 
 test.describe('typing a map around a task', () => {
-  test('Enter on a task line adds a line below without splitting the title; Backspace joins no words into it; typing changes nothing', async ({ page }) => {
+  test('Enter on a task line adds a line below without splitting the title; Backspace joins no words into it; Esc drops what was typed', async ({ page }) => {
     await seed(page, (t) => [mapRow(1, 'Event', [item('n1', null, 0, 'Order badges', { taskId: t['Order badges'] })])])
     await field(page, 'n1').focus()
     await page.keyboard.press('Home')
+    // Typed in place, a draft; Esc puts the title back.
     await page.keyboard.type('xy')
+    await expect(field(page, 'n1')).toHaveValue('xyOrder badges')
+    await page.keyboard.press('Escape')
     await expect(field(page, 'n1')).toHaveValue('Order badges')
     await page.keyboard.press('Enter')
     await poll(async () => (await storedMap(page)).nodes.length).toBe(2)

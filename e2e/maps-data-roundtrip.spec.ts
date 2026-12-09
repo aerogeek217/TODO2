@@ -89,11 +89,12 @@ test('a map and its kinds leave in an export and come back whole through an impo
   await confirm.getByRole('button', { name: 'Replace & Import' }).click()
   await expect(settings.getByText(/Imported 1 task/)).toBeVisible()
 
-  // Back as it was: the one map, every node and link, its dates as dates, both kinds.
+  // Back as it was: the one map, every node and link, its dates as dates, both kinds (stored before kinds had a
+  // meaning: each comes back with its glyph's, now its own).
   const stored = await readStores(page, ['maps', 'mapKinds', 'todos'])
   expect(stored.maps).toEqual([map])
   expect(stored.maps?.[0]?.createdAt).toBeInstanceOf(Date)
-  expect(stored.mapKinds).toEqual(KINDS)
+  expect(stored.mapKinds).toEqual([{ ...KINDS[0], meaning: 'question' }, { ...KINDS[1], meaning: null }])
   expect(stored.todos?.map((t) => [t.id, t.title])).toEqual([[taskId, 'Book the band']])
 
   // And it survives a reload of the app.

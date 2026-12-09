@@ -132,7 +132,7 @@ test.describe('the bar over the selection', () => {
     await stored(async () => (await storedMap(page)).links.map((l) => [l.from, l.to])).toEqual([['P', 'N']])
   })
 
-  test('one note: Make a task among its buttons; a task note has no Dates nor Make a task', async ({ page }) => {
+  test('one note: Make a task among its buttons; a task note has no Dates nor Make a task, and has Open', async ({ page }) => {
     await openMap(page, (taskId) => [note('N', 300, 300, 0), note('T', 700, 300, 1, { taskId })])
     await selectNote(page, 'N')
     await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Dates…', 'Connect to…', 'Make a task', 'More…'])
@@ -140,7 +140,7 @@ test.describe('the bar over the selection', () => {
     await expect(page.getByRole('dialog', { name: 'Quick add task' })).toBeVisible()
     await page.keyboard.press('Escape')
     await selectNote(page, 'T')
-    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Connect to…', 'More…'])
+    await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Connect to…', 'Open', 'More…'])
   })
 
   test('several: Type, Color, Group into a box, Remove, More…; Group into a box and Remove each one step', async ({ page }) => {
