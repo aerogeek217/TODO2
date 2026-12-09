@@ -200,3 +200,56 @@ test('a type’s icon from the app’s picker: a map glyph, a line icon, an emoj
   expect((await download).suggestedFilename()).toBe('Icons.png')
   expect(errors).toEqual([])
 })
+
+test('what a type does stays with the type: For and Against still + and –, a Question still side by side, after their icons change to other built-in glyphs', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await seedTaskList(page, { tasks: [{ title: 'Unrelated' }] })
+  const QUESTION = 1
+  const OPTION = 2
+  const AGAINST = 4
+  const meaningNodes: MapNode[] = [
+    { id: 'Q', parentId: null, order: 0, role: 'part', text: 'Which stall?', at: { x: 60, y: 40 }, kindId: QUESTION },
+    { id: 'O1', parentId: 'Q', order: 0, role: 'part', text: 'Cakes', kindId: OPTION },
+    { id: 'O2', parentId: 'Q', order: 1, role: 'part', text: 'Plants', kindId: OPTION },
+    item('Easy to sell', 'O1', 0, { kindId: FOR }),
+    item('Needs a fridge', 'O1', 1, { kindId: AGAINST }),
+  ]
+  await writeStores(page, {
+    clear: ['maps', 'mapKinds'],
+    add: { maps: [{ id: 1, name: 'Stalls', sortOrder: 0, view: 'canvas', nodes: meaningNodes, links: [], createdAt: AT, modifiedAt: AT }], mapKinds: KINDS },
+  })
+  await page.evaluate(() => {
+    for (let i = 1; i < 10; i++) localStorage.setItem(`todo2-maps-view-${i}`, '{"x":0,"y":0,"zoom":1}')
+    localStorage.removeItem('todo2-maps-open-map')
+  })
+  await page.goto('/#/maps')
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+  await expect(page.locator('[data-canvas-box="Q"] > [data-row]')).toHaveCount(1)
+
+  // Each starter's glyph swapped for another built-in one in Settings › Maps.
+  for (const [name, glyph] of [['For', 'Against'], ['Against', 'For'], ['Question', 'Idea'], ['Option', 'Risk']] as const) {
+    const picker = await openIdeaPicker(page, name)
+    await picker.getByRole('button', { name: glyph, exact: true }).click()
+    await expect(picker).toBeHidden()
+    await settings(page).getByRole('button', { name: 'Save' }).click()
+    await expect(settings(page).getByRole('textbox', { name: 'Type name' })).toHaveCount(0)
+  }
+  await page.keyboard.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
+  await stored(async () => [(await storedKind(page, FOR))?.icon, (await storedKind(page, FOR))?.meaning]).toEqual(['against', 'for'])
+  await stored(async () => [(await storedKind(page, QUESTION))?.icon, (await storedKind(page, QUESTION))?.meaning]).toEqual(['idea', 'question'])
+
+  // The Question's options still side by side, after a reload too.
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+  await expect(page.locator('[data-canvas-box="Q"] > [data-row]')).toHaveCount(1)
+
+  // Copy as text still writes For and Against as + and –.
+  await page.locator('[data-map-tab="1"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Copy as text' }).click()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('+ Easy to sell')
+  expect(text).toContain('– Needs a fridge')
+})
