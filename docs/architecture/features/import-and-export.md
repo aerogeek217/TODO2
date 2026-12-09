@@ -63,6 +63,7 @@ Each of these is reported in `warnings` instead of failing the import.
 - **Layouts.** A `layouts` row its check rejects is **repaired** (`ImportTableRules.repairs` / `read`) by `pickLayout`, the repair the database read and the audit use. The repaired row is what is stored, and the fixes are a warning: `Fixed 1 layout: "Plain" (tab name shortened)`. The whole file is never refused for it. A row that is no object, or whose `id` doesn't read, is still refused.
 - **Filters.** A stored predicate is rebuilt from known keys by `pickPredicate`. A malformed people / status / tag id filter, Priority (markers) filter or date clause is dropped, and a text filter over 500 characters is shortened: `Fixed N lists: "…" (people filter dropped, …)`.
 - **Initials.** A person's initials are normalized: `Fixed N people: …`.
+- **Maps.** A `maps` row is repaired, never refused, once its id reads (`data/maps/map-rules`): `Fixed N maps: …`. A `mapKinds` row needs an id and a name; the rest is repaired: `Fixed N map types: …`. A file without the two tables (one from before them) imports with both empty. An append import brings no maps: its tasks get new ids, so no map item could end up on another task ([maps](maps.md#items-that-are-tasks)).
 
 ## The audit
 
@@ -86,7 +87,7 @@ Cleanup applies every issue's `fix` (`cleanupIssues`). It is a data replace: see
 2. **Unknown rows.** Every row of every registry table except settings goes through `validateRow`. A row it rejects is deleted (`delete`), except what `REPAIRS` keeps:
    - **A layout** is repaired, never deleted: `sanitize` through `pickLayout`, the sample naming what goes (`Cleanup: size reset, tab dropped`). So cleanup never deletes a layout, the active one included.
    - **A subtask** whose title alone is too long is repaired: `sanitize`, the title as `subtaskTitle` cuts it (`Cleanup: title shortened`). One with no title is deleted.
-3. **Sanitizable rows.** Rows that pass `validateRow` but still hold a part an import would drop (`rowFixes`): a list's malformed people / status / tag / Priority (markers) filter or over-long text filter, a person's initials to normalize. `sanitize`. Checks 2 and 3 run together, table by table.
+3. **Sanitizable rows.** Rows that pass `validateRow` but still hold a part an import would drop (`rowFixes`): a list's malformed people / status / tag / Priority (markers) filter or over-long text filter, a person's initials to normalize, what a map's or a kind's repair names. `sanitize`. Checks 2 and 3 run together, table by table.
 4. **Unknown settings.** `db.settings` keys failing `isKnownSettingKey`: deleted by `keys`.
 5. **Invalid setting values.** Settings rows with a recognized key but an invalid value: deleted by `keys`.
 6. **Sanitizable settings.** A readable value holding parts an import would drop (`rowFixes('settings')`): keyboard shortcut overrides that are unknown, refused or clashing, and the parts of the check-in filter its read drops (`data/checkin-filter-shape`). `sanitize` by `keys`, the sample naming each.

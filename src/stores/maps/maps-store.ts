@@ -1,0 +1,1003 @@
+import { create } from 'zustand'
+import { mapRepository } from '../../data/maps/map-repository'
+import { MAP_NAME_MAX, type MapDoc, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
+import {
+  addLink,
+  addNode,
+  dropLostTasks,
+  duplicateMap,
+  emptyMap,
+  moveNode,
+  removeLink,
+  removeNode,
+  moveLinkEnd,
+  reverseLink,
+  setLinkColor,
+  setLinkEnds,
+  setLinkLabel,
+  setLinkStyle,
+  setNodeFolded,
+  setNodeKind,
+  setNodesColor,
+  setNodeNotes,
+  setNodeRole,
+  setNodeSteps,
+  setNodeTask,
+  setNodeText,
+  setNodeWidth,
+  addTaskItems,
+  addTimeline,
+  oneTaskPlace,
+  setNodeDates,
+  setTimelineShown,
+  type TimelineShowKey,
+  withKindRestored,
+  withoutKind,
+  withoutTask,
+  withTaskTitles,
+  type MapNodeTarget,
+  type TaskItemsTarget,
+  type NewMapLink,
+  type NewMapNode,
+} from '../../utils/maps/map-edits'
+import { setPlaces } from '../../utils/maps/canvas-edits'
+import { addColumn, moveColumn, removeColumn, renameColumn, setCell, setPartForm } from '../../utils/maps/map-grid'
+import { foldAll, unfoldAll } from '../../utils/maps/fold-all'
+import { checkLink, type LinkCheck } from '../../utils/maps/map-links'
+import { linkEnds } from '../../utils/maps/link-look'
+import { registerModuleReset, registerModuleSettle } from '../../utils/module-reset'
+import { undoable } from '../undoable'
+import { UndoGone, UndoRefused, useUndoStore } from '../undo-store'
+import { assertNoReplaceHold, refusedByReplaceHold, registerReplaceSettle, replaceHoldActive } from '../replace-hold'
+import { useNoteStore } from '../note-store'
+
+/**
+ * The Maps store: the maps (one document each), their kinds, and which map
+ * is open. As layouts: every edit is a pure function over the open map's
+ * document (`utils/maps/map-edits`), applied here, written at once and
+ * recorded with `undoable` as one step holding the documents before and
+ * after. Its undo and redo write those documents back; they are refused
+ * while another map is open (`Open map “…” to undo …`) or a data replace
+ * holds writes, and dropped once their map is gone. Map edits are not
+ * History rows: History reads the task log.
+ *
+ * The drawing (`view`) and a node's fold are view state: written, never a
+ * step.
+ *
+ * Writes run one at a time, in the order made (`queueWrite`), so the
+ * database ends as the screen does; a load waits for them and reads again
+ * when one started during its read. A failed write says so and reloads the
+ * maps from the database.
+ *
+ * The open map is remembered in this browser (`localStorage`,
+ * `OPEN_MAP_KEY`), not in the data: it is not part of an export.
+ */
+
+/** The `localStorage` key of the map last open. */
+const OPEN_MAP_KEY = 'todo2-maps-open-map'
+
+function rememberedOpenMap(): number | null {
+  try {
+    const n = Number(localStorage.getItem(OPEN_MAP_KEY))
+    return Number.isSafeInteger(n) && n > 0 ? n : null
+  } catch {
+    return null
+  }
+}
+
+function rememberOpenMap(id: number | null): void {
+  try {
+    if (id === null) localStorage.removeItem(OPEN_MAP_KEY)
+    else localStorage.setItem(OPEN_MAP_KEY, String(id))
+  } catch {
+    // Storage off (a private window): the first map opens next time.
+  }
+}
+
+// ── Writes, one at a time ───────────────────────────────────────────────
+
+/** The writes queued so far (each starts once the one before has settled); never rejects. */
+let writing: Promise<void> = Promise.resolve()
+/** Bumped when a write is queued: a load that saw it change reads again. */
+let writesQueued = 0
+let writtenSinceReset = false
+registerModuleReset(() => {
+  writing = Promise.resolve()
+  writesQueued = 0
+  writtenSinceReset = false
+})
+/**
+ * The tasks let go because they were gone, and the item each left (`syncTasks`):
+ * a task that returns while the page runs (its delete undone: the same id) is
+ * taken by that item again. Forgotten when the data is replaced (an id may
+ * then name another task).
+ */
+const lostTasks = new Map<number, { mapId: number; nodeId: string }>()
+/**
+ * From the start of a data replace until the maps are read again (or the
+ * replace ends without writing): the tasks may already be the new data's
+ * while the maps are still the old, so `syncTasks` waits (it would let go
+ * of every task the old maps hold).
+ */
+let tasksStale = false
+/**
+ * Whether the replace under way reached Maps' reload (`reloadAfterReplace`,
+ * an `onDataReplaced` listener). One that never does failed before its
+ * write landed (the tasks and the maps are both still the old data), so the
+ * sync comes back on as it ends.
+ */
+let replaceReachedMaps = false
+registerModuleReset(() => {
+  lostTasks.clear()
+  tasksStale = false
+  replaceReachedMaps = false
+})
+
+// The test setup waits for them after each test; a data replace before its write.
+registerModuleSettle(() => writing, () => writtenSinceReset)
+registerReplaceSettle(() => {
+  // Called as a replace begins (under its hold): the maps are of the old data until read again.
+  tasksStale = true
+  replaceReachedMaps = false
+  lostTasks.clear()
+  return writing
+})
+
+/** Queues `write` after the writes before it; resolves or rejects with it. */
+function queueWrite<T>(write: () => Promise<T>): Promise<T> {
+  writtenSinceReset = true
+  writesQueued++
+  const run = writing.then(write)
+  writing = run.then(() => {}, () => {})
+  return run
+}
+
+/** How many times a load reads again while writes keep landing. */
+const MAX_LOAD_READS = 5
+
+/** Numbers the merge keys of steps made without one. */
+let stepSerial = 0
+
+/**
+ * The newest step made here: the open map as it left it, and how it was
+ * recorded. A push the canvas finds on exactly that map joins the step.
+ */
+let lastStep: { doc: PersistedMapDoc; mergeKey: string; description: string; openId: number | undefined; showed: boolean; before: readonly PersistedMapDoc[] } | null = null
+registerModuleReset(() => {
+  stepSerial = 0
+  lastStep = null
+})
+
+/** The merge key of the step that made line `linkId`: its label, typed straight after, joins that step. */
+const linkStepKey = (mapId: number | null, linkId: string) => `maps:link:${mapId}:${linkId}`
+
+/** The load in flight (`ensureLoaded` shares it). */
+let loading: Promise<void> | null = null
+registerModuleReset(() => { loading = null })
+
+// ── The store ───────────────────────────────────────────────────────────
+
+/** How an edit is recorded. */
+interface MapEditOptions {
+  /** Merges a run of edits under one key into one step (an item's words typed letter by letter). */
+  mergeKey?: string
+  /** No snackbar for the step. */
+  quiet?: boolean
+}
+
+interface MapsState {
+  /** Every map, in the tabs' order. */
+  maps: PersistedMapDoc[]
+  /** Every kind, in order. */
+  kinds: PersistedMapKind[]
+  /** The map open (on the Maps page); null with no map. */
+  openMapId: number | null
+  /** Whether the maps have been read since the page loaded (or the data was replaced). */
+  loaded: boolean
+
+  /** Reads the maps and the kinds (writing the starter kinds when there are neither) and opens the map last open, else the first. */
+  load: () => Promise<void>
+  /** `load` once; later calls do nothing (a failed load is tried again). */
+  ensureLoaded: () => Promise<void>
+  /** After a data replace: reads again, if the maps had been read. */
+  reloadAfterReplace: () => Promise<void>
+
+  openMap: (id: number) => void
+  /** A new, empty map after the others, opened; its id, or null when it wasn't stored. */
+  createMap: (name: string) => Promise<number | null>
+  /** A copy of map `id` after the others, opened (its items are plain items: a task sits on one map); its id, or null. */
+  duplicateMap: (id: number, name: string) => Promise<number | null>
+  /** Renames a map: one step. */
+  renameMap: (id: number, name: string) => boolean
+  /** Removes a map: one step (its undo puts the map back). */
+  removeMap: (id: number) => Promise<boolean>
+  /** Puts the maps in this order: one step. */
+  reorderMaps: (orderedIds: readonly number[]) => Promise<boolean>
+  /** Switches the open map's drawing (view state, no step). */
+  setView: (view: MapView) => void
+
+  /**
+   * Applies `fn` to the open map's document, writes the result and records
+   * it as one step named `description`; whether it changed (`fn` returning
+   * its argument changes nothing).
+   */
+  edit: (description: string, fn: (doc: PersistedMapDoc) => MapDoc, opts?: MapEditOptions) => boolean
+
+  /** The open map's edits, each one step (`utils/maps/map-edits` says what each does). */
+  addNode: (spec?: NewMapNode) => string | null
+  setNodeText: (id: string, text: string) => boolean
+  setNodeRole: (id: string, role: Exclude<MapNodeRole, 'timeline'>) => boolean
+  setNodeKind: (id: string, kindId: number | null) => boolean
+  /** Sets an item's or a part's dates (`YYYY-MM-DD`; null and null clear them): one step, `Set the dates of “…”`. */
+  setNodeDates: (id: string, start: string | null, end: string | null) => boolean
+  /** A new timeline at `at` on the canvas, named `Timeline`, showing every part: one step; its id. */
+  addTimeline: (at: MapPoint) => string | null
+  /** Shows or hides a part (or the loose notes) in timeline `id`: one step. */
+  setTimelineShown: (id: string, key: TimelineShowKey, on: boolean) => boolean
+  /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
+  setPartForm: (id: string, form: 'list' | 'grid') => boolean
+  /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
+  addColumn: (id: string) => string | null
+  /** Renames a column of part `id` (blank: `Column`): one quiet step. */
+  renameColumn: (id: string, columnId: string, name: string) => boolean
+  /** Moves a column of part `id` one place left or right: one quiet step. */
+  moveColumn: (id: string, columnId: string, delta: -1 | 1) => boolean
+  /** Removes a column of part `id` and every cell under it: one step. */
+  removeColumn: (id: string, columnId: string) => boolean
+  /** Sets node `id`'s text in column `columnId` (blank clears it): one quiet step, merged with the next to the same cell. */
+  setCell: (id: string, columnId: string, text: string) => boolean
+  /** Gives nodes `ids` their own color (null: their type's again), one step. */
+  /** `mergeKey`: a custom color dragged in an open picker is one step. */
+  setNodesColor: (ids: readonly string[], color: string | null, mergeKey?: string) => boolean
+  /** A placed part's or note's width (null: its own again); one step. */
+  setNodeWidth: (id: string, width: number | null) => boolean
+  setNodeNotes: (id: string, notes: string) => boolean
+  setNodeSteps: (id: string, on: boolean) => boolean
+  moveNode: (id: string, to: MapNodeTarget) => boolean
+  removeNode: (id: string) => boolean
+  /**
+   * Joins two nodes of the open map (items, notes, parts) with a cross-link
+   * or an arrow (from `from` to `to`), keeping to the sides asked for: one
+   * step, named `Linked “A” to “B”` or `Drew an arrow from “A” to “B”`. The
+   * new line's id, or why there is none (two nodes are joined by one line at
+   * most; never a timeline, nor a part and what is inside it).
+   */
+  linkItems: (spec: NewMapLink) => { id: string } | { refused: Exclude<LinkCheck, 'ok'> }
+  /** Sets a line's label: merged into the step that made the line while that is the newest step. */
+  setLinkLabel: (id: string, label: string) => boolean
+  /** Draws a line solid, dashed or dotted: one step. */
+  setLinkStyle: (id: string, style: MapLinkStyle) => boolean
+  /** Gives a line no head, one at its end, or one at each end: one step. */
+  setLinkEnds: (id: string, ends: MapLinkEnds) => boolean
+  /** Gives a line its own color (null: the canvas's again): one step; edits under one `mergeKey` (a color dragged in the picker) are one. */
+  setLinkColor: (id: string, color: string | null, mergeKey?: string) => boolean
+  /** Swaps a line's ends: one step. */
+  reverseLink: (id: string) => boolean
+  /**
+   * Puts end `end` of a line on node `nodeId`, keeping to side `side` (null:
+   * chosen): one step. Whether it moved, or why not (as `linkItems` refuses).
+   */
+  moveLinkEnd: (id: string, end: 'from' | 'to', nodeId: string, side: MapLinkSide | null) => boolean | { refused: Exclude<LinkCheck, 'ok'> }
+  removeLink: (id: string) => boolean
+  /** Folds or unfolds a node of the open map (view state, no step). */
+  setNodeFolded: (id: string, on: boolean) => void
+  /** Collapse all (`on`) or Expand all on the open map (`utils/maps/fold-all`): one quiet write, view state, no step. */
+  setAllFolded: (on: boolean) => void
+  /**
+   * Writes new places for top-level nodes of the open map, found by the
+   * canvas (its push). On the map exactly as the newest step left it, they
+   * join that step (one undo puts back both); otherwise (a map grown in the
+   * outline, found on opening the canvas) they are a quiet write, no step.
+   */
+  settlePlaces: (moves: ReadonlyMap<string, MapPoint>) => void
+  /**
+   * Takes back the newest step, leaving no step behind, when the open map is
+   * exactly as that step left it (a blank note made on the canvas and left
+   * without a word); whether it did.
+   */
+  withdrawLastStep: () => boolean
+  /**
+   * Makes a node of the open map the item of task `taskId` (null: of no
+   * task). A task sits in one place on one map: any other item holding it,
+   * on any map, lets it go — all one step, named `description`. With
+   * `takeNotes` the item's own notes go (they went into the task).
+   */
+  setNodeTask: (id: string, taskId: number | null, description: string, opts?: { takeNotes?: boolean }) => boolean
+  /**
+   * Brings tasks onto the open map (`addTaskItems`): into `to`, in the order
+   * given. A task on another map is let go there (its item stays, a plain
+   * item); one on this map moves. One step; the items' ids.
+   */
+  addTasks: (tasks: readonly { id: number; title: string }[], to: TaskItemsTarget) => string[]
+  /**
+   * Keeps the maps' task items true to the tasks (`tasks`: every task, id →
+   * title), as writes of no step: a task that is gone is let go (its item
+   * stays with the same words), and is taken back by the same item if it
+   * returns while this page runs (a delete undone); a task held twice keeps
+   * its first place; a task item's words are its title. Does nothing before
+   * the maps are read, while a data replace holds writes, or until the maps
+   * are read again after one (the tasks may be the new data's then, the
+   * maps the old).
+   */
+  syncTasks: (tasks: ReadonlyMap<number, string>) => void
+
+  /** The Settings editor's kinds. Adding, changing and reordering are not steps; removing is. */
+  addKind: (kind: Omit<MapKind, 'id' | 'sortOrder'>) => Promise<number | null>
+  updateKind: (kind: PersistedMapKind) => Promise<boolean>
+  removeKind: (id: number) => Promise<boolean>
+  reorderKinds: (orderedIds: readonly number[]) => Promise<boolean>
+}
+
+/** A name as stored: trimmed and cut to `max`; blank → null (refused). */
+function cleanName(name: string, max: number): string | null {
+  const trimmed = name.trim()
+  return trimmed === '' ? null : trimmed.slice(0, max)
+}
+
+/** An item's words as an undo step names it: quoted, cut short. */
+function quoted(text: string): string {
+  const t = text.trim()
+  if (t === '') return 'item'
+  return `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}”`
+}
+
+function byOrder(a: PersistedMapDoc, b: PersistedMapDoc): number {
+  return a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id
+}
+
+function report(message: string, err: unknown): void {
+  console.warn(`[maps] ${message}`, err)
+  useUndoStore.getState().notify(message)
+}
+
+export const useMapsStore = create<MapsState>((set, get) => {
+  /** `maps` with each of `docs` in its place (by id). */
+  function withDocs(maps: readonly PersistedMapDoc[], docs: readonly PersistedMapDoc[]): PersistedMapDoc[] {
+    const byId = new Map(docs.map((d) => [d.id, d]))
+    return maps.map((m) => byId.get(m.id) ?? m)
+  }
+
+  /** Shows `docs` and writes them; a failed write says so and reloads the maps from the database. */
+  function commit(docs: readonly PersistedMapDoc[]): Promise<void> {
+    set({ maps: withDocs(get().maps, docs) })
+    const written = queueWrite(() => mapRepository.putAll(docs))
+    written.catch((err: unknown) => {
+      report('Couldn’t save the map. It is shown as last saved.', err)
+      void get().load()
+    })
+    return written
+  }
+
+  /**
+   * An undo or redo: writes `docs` back (each with the drawing of now) and
+   * shows them. Refused while a replace holds writes, or — `openId` — while
+   * another map is open; dropped once a map of it is gone. A failed write
+   * throws, so the step stays.
+   */
+  async function restore(docs: readonly PersistedMapDoc[], verb: 'undo' | 'redo', description: string, openId?: number): Promise<void> {
+    assertNoReplaceHold()
+    const { maps, openMapId } = get()
+    const current = docs.map((d) => maps.find((m) => m.id === d.id))
+    if (current.some((m) => m === undefined)) throw new UndoGone(`Can’t ${verb}: ${description} — its map is gone.`)
+    if (openId !== undefined && openMapId !== openId) {
+      const name = maps.find((m) => m.id === openId)?.name ?? 'the map'
+      throw new UndoRefused(`Open map “${name}” to ${verb}: ${description}.`)
+    }
+    const next = docs.map((d, i) => ({ ...d, view: current[i]?.view ?? d.view }))
+    await queueWrite(() => mapRepository.putAll(next))
+    set({ maps: withDocs(get().maps, next) })
+  }
+
+  /**
+   * Commits `after` (the maps an edit changed, stamped now) over `before`
+   * and records the step; `openId` is the map an undo needs open (none for
+   * a map's name).
+   */
+  function commitStep(description: string, before: readonly PersistedMapDoc[], after: readonly MapDoc[], openId: number | undefined, opts: MapEditOptions = {}): void {
+    const now = new Date()
+    const stamped = after.map((d, i): PersistedMapDoc => ({ ...d, id: before[i]?.id ?? 0, modifiedAt: now }))
+    void commit(stamped)
+    // Every step gets a key, so the canvas's push that follows can join it (`settlePlaces`).
+    const mergeKey = opts.mergeKey ?? `maps:step:${++stepSerial}`
+    const showed = !opts.quiet
+    undoable(
+      description,
+      () => restore(stamped, 'redo', description, openId),
+      () => restore(before, 'undo', description, openId),
+      showed,
+      undefined,
+      undefined,
+      mergeKey,
+    )
+    const shown = stamped.find((d) => d.id === get().openMapId)
+    // A step joined (the push after an edit, a line's typing) keeps the documents from before its first part.
+    const from = lastStep !== null && lastStep.mergeKey === mergeKey ? lastStep.before : before
+    lastStep = shown ? { doc: shown, mergeKey, description, openId, showed, before: from } : null
+  }
+
+  /** The open map, unless a replace holds writes (which says so). */
+  function openMapForEdit(): PersistedMapDoc | null {
+    const { maps, openMapId } = get()
+    const doc = maps.find((m) => m.id === openMapId)
+    if (!doc || refusedByReplaceHold()) return null
+    return doc
+  }
+
+  /** A view-state write of the open map (`fn`): shown and written, no step, nothing under a replace's hold. */
+  function editView(fn: (doc: PersistedMapDoc) => MapDoc): void {
+    const { maps, openMapId } = get()
+    const doc = maps.find((m) => m.id === openMapId)
+    if (!doc) return
+    const next = fn(doc)
+    if (next === doc) return
+    if (refusedByReplaceHold()) return
+    void commit([{ ...next, id: doc.id }])
+  }
+
+  /** Runs a pure edit that also yields an id, as one step; the id, or null when nothing changed. */
+  function editWithId(description: string, fn: (doc: MapDoc) => { doc: MapDoc; id: string | null }, quiet = false): string | null {
+    let id: string | null = null
+    get().edit(description, (doc) => {
+      const out = fn(doc)
+      id = out.id
+      return out.doc
+    }, { quiet })
+    return id
+  }
+
+  /** The text of node `id` of the open map, for a step's name. */
+  function nodeName(id: string): string {
+    const { maps, openMapId } = get()
+    return quoted(maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.text ?? '')
+  }
+
+  /** Line `id` of the open map. */
+  function openLink(id: string): MapLink | undefined {
+    const { maps, openMapId } = get()
+    return maps.find((m) => m.id === openMapId)?.links.find((l) => l.id === id)
+  }
+
+  /** Line `link` as a step names it: `the link between “A” and “B”`, `the arrow from “A” to “B”`, `the line between …` (two heads). */
+  function lineName(link: MapLink): string {
+    const ends = linkEnds(link)
+    return ends === 'end'
+      ? `the arrow from ${nodeName(link.from)} to ${nodeName(link.to)}`
+      : `the ${ends === 'both' ? 'line' : 'link'} between ${nodeName(link.from)} and ${nodeName(link.to)}`
+  }
+
+  /** Opens `id` (or none) and remembers it. */
+  function open(id: number | null): void {
+    set({ openMapId: id })
+    rememberOpenMap(id)
+  }
+
+  async function readAll(): Promise<{ maps: PersistedMapDoc[]; kinds: PersistedMapKind[] }> {
+    for (let reads = 1; ; reads++) {
+      await writing
+      const queued = writesQueued
+      const [read, kinds] = await Promise.all([mapRepository.getAll(), mapRepository.getKinds()])
+      if (writesQueued === queued || reads >= MAX_LOAD_READS) return { maps: read.map((r) => r.map), kinds }
+    }
+  }
+
+  return {
+    maps: [],
+    kinds: [],
+    openMapId: null,
+    loaded: false,
+
+    async load() {
+      let read: { maps: PersistedMapDoc[]; kinds: PersistedMapKind[] }
+      try {
+        read = await readAll()
+      } catch (err) {
+        console.error('Failed to load maps:', err)
+        useUndoStore.getState().notify('Couldn’t load your maps. Reload the page to try again.')
+        return
+      }
+      const wanted = get().openMapId ?? rememberedOpenMap()
+      const openId = read.maps.some((m) => m.id === wanted) ? wanted : (read.maps[0]?.id ?? null)
+      // Read after any replace's write: the maps and the tasks are of the same data again.
+      if (!replaceHoldActive()) tasksStale = false
+      set({ maps: read.maps, kinds: read.kinds, loaded: true })
+      open(openId)
+    },
+
+    ensureLoaded() {
+      if (get().loaded) return Promise.resolve()
+      if (loading) return loading
+      const run: Promise<void> = get().load().finally(() => { if (loading === run) loading = null })
+      loading = run
+      return run
+    },
+
+    async reloadAfterReplace() {
+      replaceReachedMaps = true
+      if (!get().loaded) return
+      // The open map's id may name another map, or none, in the new data.
+      set({ openMapId: null })
+      await get().load()
+    },
+
+    openMap(id) {
+      if (get().maps.some((m) => m.id === id)) open(id)
+      // Not read yet (Show on map from the Tasks side): the load opens it, if it is there.
+      else if (!get().loaded) set({ openMapId: id })
+    },
+
+    async createMap(name) {
+      const clean = cleanName(name, MAP_NAME_MAX)
+      if (!clean || refusedByReplaceHold()) return null
+      let stored: PersistedMapDoc
+      try {
+        stored = await queueWrite(() => mapRepository.insertLast(emptyMap(clean, new Date())))
+      } catch (err) {
+        report(`Couldn’t create map “${clean}”.`, err)
+        return null
+      }
+      set({ maps: [...get().maps.filter((m) => m.id !== stored.id), stored].sort(byOrder) })
+      open(stored.id)
+      return stored.id
+    },
+
+    async duplicateMap(id, name) {
+      const clean = cleanName(name, MAP_NAME_MAX)
+      const source = get().maps.find((m) => m.id === id)
+      if (!clean || !source || refusedByReplaceHold()) return null
+      let stored: PersistedMapDoc
+      try {
+        stored = await queueWrite(() => mapRepository.insertLast(duplicateMap(source, clean, new Date())))
+      } catch (err) {
+        report(`Couldn’t duplicate map “${source.name}”.`, err)
+        return null
+      }
+      set({ maps: [...get().maps.filter((m) => m.id !== stored.id), stored].sort(byOrder) })
+      open(stored.id)
+      return stored.id
+    },
+
+    renameMap(id, name) {
+      const clean = cleanName(name, MAP_NAME_MAX)
+      const doc = get().maps.find((m) => m.id === id)
+      if (!clean || !doc || doc.name === clean || refusedByReplaceHold()) return false
+      commitStep(`Renamed map “${doc.name}”`, [doc], [{ ...doc, name: clean }], undefined)
+      return true
+    },
+
+    async removeMap(id) {
+      const map = get().maps.find((m) => m.id === id)
+      if (!map || refusedByReplaceHold()) return false
+      const description = `Removed map “${map.name}”`
+      /** Removes the map (`map`, as it is now) from the database and the screen; a map open goes to the next. */
+      const take = async () => {
+        await queueWrite(() => mapRepository.remove(id))
+        const maps = get().maps.filter((m) => m.id !== id)
+        set({ maps })
+        if (get().openMapId === id) open(maps[0]?.id ?? null)
+      }
+      try {
+        await take()
+      } catch (err) {
+        report(`Couldn’t remove map “${map.name}”.`, err)
+        return false
+      }
+      undoable(
+        description,
+        async () => {
+          assertNoReplaceHold()
+          if (!get().maps.some((m) => m.id === id)) throw new UndoGone(`Can’t redo: ${description} — the map is gone.`)
+          await take()
+        },
+        async () => {
+          assertNoReplaceHold()
+          if (get().maps.some((m) => m.id === id)) return
+          await queueWrite(() => mapRepository.putAll([map]))
+          set({ maps: [...get().maps, map].sort(byOrder) })
+          if (get().openMapId === null) open(id)
+        },
+        true,
+      )
+      return true
+    },
+
+    async reorderMaps(orderedIds) {
+      if (refusedByReplaceHold()) return false
+      const description = 'Reordered maps'
+      const apply = async (ids: readonly number[]) => {
+        await queueWrite(() => mapRepository.reorder(ids))
+        const rank = new Map(ids.map((mapId, i) => [mapId, i]))
+        set({ maps: get().maps.map((m) => ({ ...m, sortOrder: rank.get(m.id) ?? m.sortOrder })).sort(byOrder) })
+      }
+      const before = get().maps.map((m) => m.id)
+      const known = new Set(before)
+      const after = [...orderedIds.filter((mapId) => known.has(mapId)), ...before.filter((mapId) => !orderedIds.includes(mapId))]
+      if (after.every((mapId, i) => mapId === before[i])) return true
+      try {
+        await apply(after)
+      } catch (err) {
+        report('Couldn’t reorder the maps.', err)
+        return false
+      }
+      undoable(
+        description,
+        async () => { assertNoReplaceHold(); await apply(after) },
+        async () => { assertNoReplaceHold(); await apply(before) },
+        true,
+      )
+      return true
+    },
+
+    setView(view) {
+      editView((doc) => (doc.view === view ? doc : { ...doc, view }))
+    },
+
+    edit(description, fn, opts) {
+      const doc = openMapForEdit()
+      if (!doc) return false
+      const next = fn(doc)
+      if (next === doc) return false
+      commitStep(description, [doc], [next], doc.id, opts)
+      return true
+    },
+
+    addNode(spec = {}) {
+      return editWithId(spec.role === 'part' ? 'Added part' : 'Added item', (doc) => addNode(doc, spec))
+    },
+
+    setNodeText(id, text) {
+      const openId = get().openMapId
+      return get().edit('Edited item', (doc) => setNodeText(doc, id, text), { mergeKey: `maps:text:${openId}:${id}` })
+    },
+
+    setNodeRole(id, role) {
+      return get().edit(role === 'part' ? `Made ${nodeName(id)} a part` : `Made ${nodeName(id)} an item`, (doc) => setNodeRole(doc, id, role))
+    },
+
+    setNodeKind(id, kindId) {
+      return get().edit(`Changed the type of ${nodeName(id)}`, (doc) => setNodeKind(doc, id, kindId))
+    },
+
+    setNodeDates(id, start, end) {
+      const verb = start === null && end === null ? 'Cleared' : 'Set'
+      return get().edit(`${verb} the dates of ${nodeName(id)}`, (doc) => setNodeDates(doc, id, start, end))
+    },
+
+    addTimeline(at) {
+      // Quiet, as a new part or note is: its name takes the caret.
+      let id: string | null = null
+      get().edit('Added timeline', (doc) => {
+        const out = addTimeline(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        id = out.id
+        return out.doc
+      }, { quiet: true })
+      return id
+    },
+
+    setTimelineShown(id, key, on) {
+      return get().edit(`Changed what ${nodeName(id)} shows`, (doc) => setTimelineShown(doc, id, key, on))
+    },
+
+    setPartForm(id, form) {
+      return get().edit(`Showed ${nodeName(id)} as a ${form}`, (doc) => setPartForm(doc, id, form))
+    },
+
+    addColumn(id) {
+      // Quiet, as a new part is: its name takes the caret.
+      return editWithId(`Added a column to ${nodeName(id)}`, (doc) => addColumn(doc, id), true)
+    },
+
+    renameColumn(id, columnId, name) {
+      return get().edit(`Renamed a column of ${nodeName(id)}`, (doc) => renameColumn(doc, id, columnId, name), { quiet: true })
+    },
+
+    moveColumn(id, columnId, delta) {
+      return get().edit(`Moved a column of ${nodeName(id)}`, (doc) => moveColumn(doc, id, columnId, delta), { quiet: true })
+    },
+
+    removeColumn(id, columnId) {
+      const name = get().maps.find((m) => m.id === get().openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)?.name
+      return get().edit(`Removed column ${quoted(name ?? '')} from ${nodeName(id)}`, (doc) => removeColumn(doc, id, columnId))
+    },
+
+    setCell(id, columnId, text) {
+      const openId = get().openMapId
+      return get().edit(`Edited a cell of ${nodeName(id)}`, (doc) => setCell(doc, id, columnId, text), { mergeKey: `maps:cell:${openId}:${id}:${columnId}`, quiet: true })
+    },
+
+    setNodesColor(ids, color, mergeKey) {
+      const [only] = ids
+      const what = ids.length === 1 && only !== undefined ? nodeName(only) : `${ids.length} items`
+      return get().edit(`Changed the color of ${what}`, (doc) => setNodesColor(doc, ids, color), mergeKey ? { mergeKey } : undefined)
+    },
+
+    setNodeWidth(id, width) {
+      return get().edit(width === null ? `Gave ${nodeName(id)} its own width` : `Resized ${nodeName(id)}`, (doc) => setNodeWidth(doc, id, width))
+    },
+
+    setNodeNotes(id, notes) {
+      const openId = get().openMapId
+      return get().edit(`Edited the notes of ${nodeName(id)}`, (doc) => setNodeNotes(doc, id, notes), { mergeKey: `maps:notes:${openId}:${id}` })
+    },
+
+    setNodeSteps(id, on) {
+      return get().edit(on ? `Numbered ${nodeName(id)} as steps` : `Took the numbers off ${nodeName(id)}`, (doc) => setNodeSteps(doc, id, on))
+    },
+
+    moveNode(id, to) {
+      return get().edit(`Moved ${nodeName(id)}`, (doc) => moveNode(doc, id, to))
+    },
+
+    removeNode(id) {
+      return get().edit(`Removed ${nodeName(id)}`, (doc) => removeNode(doc, id))
+    },
+
+    linkItems(spec) {
+      const doc = openMapForEdit()
+      if (!doc) return { refused: 'missing' }
+      const check = checkLink(doc, spec.from, spec.to)
+      if (check !== 'ok') return { refused: check }
+      const { doc: next, id } = addLink(doc, spec)
+      if (id === null || next === doc) return { refused: 'missing' }
+      const description = spec.arrow
+        ? `Drew an arrow from ${nodeName(spec.from)} to ${nodeName(spec.to)}`
+        : `Linked ${nodeName(spec.from)} to ${nodeName(spec.to)}`
+      commitStep(description, [doc], [next], doc.id, { mergeKey: linkStepKey(doc.id, id) })
+      return { id }
+    },
+
+    setLinkLabel(id, label) {
+      const openId = get().openMapId
+      return get().edit('Labeled a link', (doc) => setLinkLabel(doc, id, label), { mergeKey: linkStepKey(openId, id), quiet: true })
+    },
+
+    setLinkStyle(id, style) {
+      const link = openLink(id)
+      if (!link) return false
+      return get().edit(`Made ${lineName(link)} ${style}`, (doc) => setLinkStyle(doc, id, style))
+    },
+
+    setLinkEnds(id, ends) {
+      const link = openLink(id)
+      if (!link) return false
+      const what = ends === 'none' ? 'no heads' : ends === 'end' ? 'a head at its end' : 'heads at both ends'
+      return get().edit(`Gave ${lineName(link)} ${what}`, (doc) => setLinkEnds(doc, id, ends))
+    },
+
+    setLinkColor(id, color, mergeKey) {
+      const link = openLink(id)
+      if (!link) return false
+      return get().edit(`Changed the color of ${lineName(link)}`, (doc) => setLinkColor(doc, id, color), mergeKey ? { mergeKey } : undefined)
+    },
+
+    reverseLink(id) {
+      const link = openLink(id)
+      if (!link) return false
+      return get().edit(`Reversed ${lineName(link)}`, (doc) => reverseLink(doc, id))
+    },
+
+    moveLinkEnd(id, end, nodeId, side) {
+      const doc = openMapForEdit()
+      const link = doc?.links.find((l) => l.id === id)
+      if (!doc || !link) return false
+      const other = end === 'from' ? link.to : link.from
+      const check = checkLink(doc, other, nodeId, id)
+      if (check !== 'ok') return { refused: check }
+      return get().edit(`Moved an end of ${lineName(link)}`, (d) => moveLinkEnd(d, id, end, nodeId, side))
+    },
+
+    removeLink(id) {
+      const link = openLink(id)
+      if (!link) return false
+      return get().edit(`Removed ${lineName(link)}`, (doc) => removeLink(doc, id))
+    },
+
+    setNodeFolded(id, on) {
+      editView((doc) => setNodeFolded(doc, id, on))
+    },
+
+    setAllFolded(on) {
+      editView((doc) => (on ? foldAll(doc) : unfoldAll(doc)))
+    },
+
+    settlePlaces(moves) {
+      const { maps, openMapId } = get()
+      const doc = maps.find((m) => m.id === openMapId)
+      if (!doc || moves.size === 0) return
+      const step = lastStep
+      const joins = step !== null && step.doc === doc && useUndoStore.getState().mergeTarget(step.mergeKey) !== null
+      if (!joins) {
+        editView((d) => setPlaces(d, moves))
+        return
+      }
+      const next = setPlaces(doc, moves)
+      if (next === doc || refusedByReplaceHold()) return
+      // The step's undo stays (back to before the edit); its redo becomes the edit with the push.
+      commitStep(step.description, [doc], [next], step.openId, { mergeKey: step.mergeKey, quiet: !step.showed })
+    },
+
+    withdrawLastStep() {
+      const { maps, openMapId } = get()
+      const doc = maps.find((m) => m.id === openMapId)
+      const step = lastStep
+      if (!doc || !step || step.doc !== doc || refusedByReplaceHold()) return false
+      const undo = useUndoStore.getState()
+      const entry = undo.mergeTarget(step.mergeKey)
+      if (!entry) return false
+      lastStep = null
+      undo.dropNewest(entry)
+      // The maps as they were before the step, shown at once (with the drawing of now) and written: a switch of
+      // drawing pressed as a blank new node is taken back writes after this, over the map without the node.
+      const now = get().maps
+      void commit(step.before.map((d) => ({ ...d, view: now.find((m) => m.id === d.id)?.view ?? d.view })))
+      return true
+    },
+
+    setNodeTask(id, taskId, description, opts = {}) {
+      const doc = openMapForEdit()
+      if (!doc) return false
+      const tasked = setNodeTask(doc, id, taskId)
+      const next = opts.takeNotes ? setNodeNotes(tasked, id, '') : tasked
+      if (next === doc) return false
+      const others = taskId === null ? [] : get().maps.filter((m) => m.id !== doc.id && withoutTask(m, taskId) !== m)
+      commitStep(
+        description,
+        [doc, ...others],
+        [next, ...others.map((m) => (taskId === null ? m : withoutTask(m, taskId)))],
+        doc.id,
+      )
+      return true
+    },
+
+    addTasks(tasks, to) {
+      const doc = openMapForEdit()
+      if (!doc || tasks.length === 0) return []
+      const { doc: next, ids } = addTaskItems(doc, tasks, to)
+      if (next === doc) return ids
+      const others = get().maps
+        .filter((m) => m.id !== doc.id)
+        .map((m) => ({ before: m, after: tasks.reduce<PersistedMapDoc>((d, t) => withoutTask(d, t.id) as PersistedMapDoc, m) }))
+        .filter(({ before, after }) => after !== before)
+      const first = tasks[0]
+      const description = tasks.length === 1 && first
+        ? `Added ${quoted(first.title)} to the map`
+        : `Added ${tasks.length} tasks to the map`
+      commitStep(description, [doc, ...others.map((o) => o.before)], [next, ...others.map((o) => o.after)], doc.id)
+      return ids
+    },
+
+    syncTasks(tasks) {
+      if (!get().loaded || tasksStale || replaceHoldActive()) return
+      const maps = get().maps
+      // A task back (a delete undone) is taken by the item that let it go, if it is still there and nothing holds the task.
+      const held = new Set(maps.flatMap((m) => m.nodes.flatMap((n) => (n.taskId === undefined ? [] : [n.taskId]))))
+      const back = new Map<number, Map<string, number>>()
+      for (const [taskId, place] of lostTasks) {
+        if (!tasks.has(taskId)) continue
+        lostTasks.delete(taskId)
+        if (held.has(taskId)) continue
+        const byNode = back.get(place.mapId) ?? new Map<string, number>()
+        byNode.set(place.nodeId, taskId)
+        back.set(place.mapId, byNode)
+      }
+      const live = new Set(tasks.keys())
+      const synced = oneTaskPlace(maps.map((m) => {
+        let next: PersistedMapDoc = m
+        const returning = back.get(m.id)
+        if (returning && m.nodes.some((n) => returning.has(n.id) && n.taskId === undefined)) {
+          next = { ...next, nodes: next.nodes.map((n) => {
+            const taskId = returning.get(n.id)
+            return taskId !== undefined && n.taskId === undefined ? { ...n, taskId } : n
+          }) }
+        }
+        for (const n of next.nodes) {
+          if (n.taskId !== undefined && !live.has(n.taskId)) lostTasks.set(n.taskId, { mapId: m.id, nodeId: n.id })
+        }
+        return dropLostTasks(next, live) as PersistedMapDoc
+      })).map((m) => withTaskTitles(m, tasks) as PersistedMapDoc)
+      const changed = synced.filter((m, i) => m !== maps[i])
+      if (changed.length > 0) void commit(changed).catch(() => {})
+    },
+
+    async addKind(kind) {
+      const name = cleanName(kind.name, MAP_KIND_NAME_MAX)
+      if (!name || refusedByReplaceHold()) return null
+      try {
+        const stored = await queueWrite(() => mapRepository.insertKindLast({ ...kind, name }))
+        set({ kinds: [...get().kinds, stored] })
+        return stored.id
+      } catch (err) {
+        report(`Couldn’t add type “${name}”.`, err)
+        return null
+      }
+    },
+
+    async updateKind(kind) {
+      const name = cleanName(kind.name, MAP_KIND_NAME_MAX)
+      if (!name || !get().kinds.some((k) => k.id === kind.id) || refusedByReplaceHold()) return false
+      const next = { ...kind, name }
+      try {
+        await queueWrite(() => mapRepository.putKind(next))
+      } catch (err) {
+        report(`Couldn’t save type “${name}”.`, err)
+        return false
+      }
+      set({ kinds: get().kinds.map((k) => (k.id === next.id ? next : k)) })
+      return true
+    },
+
+    async removeKind(id) {
+      const kind = get().kinds.find((k) => k.id === id)
+      if (!kind || refusedByReplaceHold()) return false
+      const description = `Removed type “${kind.name}”`
+      /** The maps' nodes that held the kind, by map: what an undo puts it back on. */
+      const held = new Map<number, Set<string>>()
+      /** Takes the kind away (from the table and every node); the maps it changed. */
+      const take = async () => {
+        const changed: PersistedMapDoc[] = []
+        for (const m of get().maps) {
+          const after = withoutKind(m, id)
+          if (after === m) continue
+          held.set(m.id, new Set([...(held.get(m.id) ?? []), ...m.nodes.filter((n) => n.kindId === id).map((n) => n.id)]))
+          changed.push({ ...after, id: m.id })
+        }
+        await queueWrite(() => mapRepository.removeKind(id, changed))
+        set({ kinds: get().kinds.filter((k) => k.id !== id), maps: withDocs(get().maps, changed) })
+      }
+      try {
+        await take()
+      } catch (err) {
+        report(`Couldn’t remove type “${kind.name}”.`, err)
+        return false
+      }
+      undoable(
+        description,
+        async () => {
+          assertNoReplaceHold()
+          await take()
+        },
+        async () => {
+          assertNoReplaceHold()
+          const changed = get().maps
+            .map((m) => ({ m, after: withKindRestored(m, id, held.get(m.id) ?? new Set()) }))
+            .filter(({ m, after }) => after !== m)
+            .map(({ m, after }): PersistedMapDoc => ({ ...after, id: m.id }))
+          await queueWrite(() => mapRepository.restoreKind(kind, changed))
+          set({
+            kinds: [...get().kinds.filter((k) => k.id !== id), kind].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
+            maps: withDocs(get().maps, changed),
+          })
+        },
+        true,
+      )
+      return true
+    },
+
+    async reorderKinds(orderedIds) {
+      if (refusedByReplaceHold()) return false
+      const known = new Set(get().kinds.map((k) => k.id))
+      const ids = orderedIds.filter((id) => known.has(id))
+      try {
+        await queueWrite(() => mapRepository.reorderKinds(ids))
+      } catch (err) {
+        report('Couldn’t reorder the types.', err)
+        return false
+      }
+      const rank = new Map(ids.map((id, i) => [id, i]))
+      set({
+        kinds: get().kinds
+          .map((k) => ({ ...k, sortOrder: rank.get(k.id) ?? k.sortOrder }))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
+      })
+      return true
+    },
+  }
+})
+
+// A data replace is over, whatever its end, when the note store's hold on it
+// is released (`services/replace-data` holds the notes around the whole of
+// it, its listeners included). One that ended without reaching Maps' reload
+// failed before writing: nothing was replaced, so the sync comes back on.
+useNoteStore.subscribe((state, prev) => {
+  if (prev.replaceHolds > 0 && state.replaceHolds === 0 && !replaceReachedMaps) tasksStale = false
+})

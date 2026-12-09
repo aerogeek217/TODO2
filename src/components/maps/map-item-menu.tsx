@@ -1,0 +1,189 @@
+import type { MapDoc, MapNode } from '../../models/maps/map-doc'
+import type { PersistedMapKind } from '../../models/maps/map-kind'
+import { useMapsStore } from '../../stores/maps/maps-store'
+import { useUIStore } from '../../stores/ui-store'
+import { formatShortcut } from '../../utils/platform'
+import { HUE_NAMES } from '../../models/workspace-layout'
+import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
+import type { MenuEntry } from '../shared/MenuPopover'
+import { CheckCircleIcon, LinkIcon, NotesIcon, TrashIcon } from '../shared/icons'
+import { CalendarIcon } from '../shared/CommandIcons'
+import { ArrowGlyph, MapKindMark } from './MapKindGlyph'
+import styles from './MapItemMenu.module.css'
+
+/**
+ * An item's menu and its kind picker, one for both drawings: right-click or
+ * Shift+F10 on a line of the outline, an item, a part's title or a note on
+ * the canvas.
+ */
+
+/** The kinds as radio entries (None first); a pick sets the kind of each of `ids`. */
+export function kindEntries(ids: readonly string[], checkedKind: number | undefined | null, kinds: readonly PersistedMapKind[]): MenuEntry[] {
+  const set = (kindId: number | null) => {
+    const store = useMapsStore.getState()
+    if (ids.length === 1) {
+      const [only] = ids
+      if (only !== undefined) store.setNodeKind(only, kindId)
+      return
+    }
+    const name = kindId === null ? 'none' : (kinds.find((k) => k.id === kindId)?.name ?? 'a type')
+    store.edit(`Changed the type of ${ids.length} items to ${name}`, (doc) => ({
+      ...doc,
+      nodes: doc.nodes.map((n) => {
+        if (!ids.includes(n.id)) return n
+        const { kindId: _old, ...rest } = n
+        void _old
+        return kindId === null ? rest : { ...rest, kindId }
+      }),
+    }))
+  }
+  return [
+    {
+      kind: 'item',
+      label: 'None',
+      icon: <span className={styles.menuDot} aria-hidden="true" />,
+      radio: true,
+      checked: checkedKind === null || checkedKind === undefined || !kinds.some((k) => k.id === checkedKind),
+      onSelect: () => set(null),
+    },
+    ...kinds.map((k): MenuEntry => ({
+      kind: 'item',
+      label: k.name,
+      icon: <span className={styles.menuGlyph} style={{ color: k.color }}><MapKindMark kind={k} /></span>,
+      radio: true,
+      checked: checkedKind === k.id,
+      onSelect: () => set(k.id),
+    })),
+    { kind: 'separator' },
+    { kind: 'item', label: EDIT_TYPES, onSelect: openTypesSettings },
+  ]
+}
+
+/** The row at the foot of every Type list: Settings › Maps, where types are made. */
+const EDIT_TYPES = 'Edit types…'
+
+/** Opens Settings on its Maps section (the types). */
+function openTypesSettings(): void {
+  useUIStore.getState().openSettings('maps')
+}
+
+/**
+ * A part's or a note's own color as radio entries: Same as type (none of its
+ * own) first, then the app's preset hues, and (`onCustom`) **Custom color…**,
+ * which opens the app's color picker — checked, with its swatch, while the
+ * color is none of the presets. A pick colors each of `ids`, one step.
+ */
+export function colorEntries(ids: readonly string[], checkedColor: string | undefined | null, onCustom?: (ids: readonly string[]) => void): MenuEntry[] {
+  const set = (color: string | null) => { useMapsStore.getState().setNodesColor(ids, color) }
+  const preset = presetHueOf(checkedColor)
+  const custom = checkedColor !== null && checkedColor !== undefined && checkedColor !== '' && preset === null ? checkedColor : null
+  const customEntry: MenuEntry[] = onCustom
+    ? [{ kind: 'separator' }, {
+      kind: 'item',
+      label: 'Custom color…',
+      icon: custom
+        ? <span className={styles.menuSwatch} style={{ background: custom }} aria-hidden="true" />
+        : <span className={styles.menuWheel} aria-hidden="true" />,
+      radio: true,
+      checked: custom !== null,
+      onSelect: () => onCustom(ids),
+    }]
+    : []
+  return [
+    {
+      kind: 'item',
+      label: 'Same as type',
+      icon: <span className={styles.menuDot} aria-hidden="true" />,
+      radio: true,
+      checked: checkedColor === null || checkedColor === undefined,
+      onSelect: () => set(null),
+    },
+    ...HUE_NAMES.map((h): MenuEntry => ({
+      kind: 'item',
+      label: HUE_LABEL[h],
+      icon: <span className={styles.menuSwatch} style={{ background: HUE_PRESET_HEX[h] }} aria-hidden="true" />,
+      radio: true,
+      checked: preset === h,
+      onSelect: () => set(HUE_PRESET_HEX[h]),
+    })),
+    ...customEntry,
+  ]
+}
+
+/** A part's forms as radio entries, List and Grid, the current one checked; a pick is one step. */
+function formEntries(node: MapNode): MenuEntry[] {
+  const set = (form: 'list' | 'grid') => { useMapsStore.getState().setPartForm(node.id, form) }
+  return [
+    { kind: 'item', label: 'List', radio: true, checked: node.form !== 'grid', onSelect: () => set('list') },
+    { kind: 'item', label: 'Grid', radio: true, checked: node.form === 'grid', onSelect: () => set('grid') },
+  ]
+}
+
+/** Whether node `node` takes a color of its own: a part, or a loose note (an item in a stack shows its type's in its glyph). */
+function takesColor(node: MapNode): boolean {
+  return node.role === 'part' || (node.parentId === null && node.at !== undefined)
+}
+
+/** What an item's menu offers for lines: Link to… and Arrow to… (`start`), and, on the canvas, its lines (`lines`). */
+interface ItemMenuLinks {
+  start: (arrow: boolean) => void
+  lines?: readonly MenuEntry[]
+}
+
+/** What an item's menu offers for tasks. */
+interface ItemMenuTasks {
+  /** The item is a task (drawn as one): no Make a task, and it stays an item. */
+  isTask: boolean
+  /** Whether its notes (a task item's: the task's) hold anything. */
+  hasNotes: boolean
+  /** Make a task (a plain item): Quick Add on its words. */
+  makeTask: () => void
+  /** Add tasks… (a part): the panel that brings tasks into it. */
+  addTasks: () => void
+}
+
+/**
+ * One node's menu: Make a task (a plain item) or Add tasks… (a part), Kind,
+ * Notes, Link to… / Arrow to…, Number as steps, Make a part / a
+ * loose item, Remove. Remove takes the item off the map; a task stays in
+ * Tasks.
+ */
+export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds: readonly PersistedMapKind[], openNotes: (id: string) => void, links?: ItemMenuLinks, tasks?: ItemMenuTasks, openDates?: (id: string) => void, showAs?: boolean, openColor?: (ids: readonly string[]) => void): MenuEntry[] {
+  const store = useMapsStore.getState()
+  const hasChildren = map.nodes.some((n) => n.parentId === node.id)
+  const placed = node.parentId === null && node.at !== undefined
+  const isTask = tasks?.isTask === true
+  const taskEntries: MenuEntry[] = !tasks
+    ? []
+    : node.role === 'part'
+      ? [{ kind: 'item', label: 'Add tasks…', icon: <CheckCircleIcon />, onSelect: tasks.addTasks }]
+      : isTask ? [] : [{ kind: 'item', label: 'Make a task', icon: <CheckCircleIcon />, onSelect: tasks.makeTask }]
+  // A line joins items, notes and parts; never a timeline.
+  const linkEntries: MenuEntry[] = links && node.role !== 'timeline'
+    ? [
+      { kind: 'item', label: 'Link to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
+      { kind: 'item', label: 'Arrow to…', icon: <ArrowGlyph />, onSelect: () => links.start(true) },
+    ]
+    : []
+  return [
+    ...taskEntries,
+    { kind: 'item', label: 'Type', children: kindEntries([node.id], node.kindId, kinds), childrenWidth: 200 },
+    ...(takesColor(node) ? [{ kind: 'item', label: 'Color', children: colorEntries([node.id], node.color, openColor), childrenWidth: 200 } satisfies MenuEntry] : []),
+    ...(showAs && node.role === 'part' ? [{ kind: 'item', label: 'Show as', children: formEntries(node), childrenWidth: 160 } satisfies MenuEntry] : []),
+    { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Notes…' : 'Add notes…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },
+    // A task item's dates are its task's, set in the task details.
+    ...(openDates && !isTask
+      ? [{ kind: 'item', label: 'Dates…', icon: <span className={styles.menuIcon}><CalendarIcon /></span>, onSelect: () => openDates(node.id) } satisfies MenuEntry]
+      : []),
+    ...linkEntries,
+    ...(links?.lines ?? []),
+    ...(hasChildren || node.role === 'part'
+      ? [{ kind: 'item', label: 'Number as steps', checkbox: true, checked: node.steps === true, onSelect: () => { store.setNodeSteps(node.id, !node.steps) } } satisfies MenuEntry]
+      : []),
+    ...(placed && !isTask
+      ? [{ kind: 'item', label: node.role === 'part' ? 'Make a loose item' : 'Make a part', onSelect: () => { store.setNodeRole(node.id, node.role === 'part' ? 'item' : 'part') } } satisfies MenuEntry]
+      : []),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store.removeNode(node.id) } },
+  ]
+}

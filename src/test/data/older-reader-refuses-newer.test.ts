@@ -73,6 +73,19 @@ const CASES = [
       settings: [],
     },
   },
+  {
+    readerVersion: 92,
+    newerVersion: 93,
+    what: 'v92 reading v93 (Maps)',
+    filePayload: {
+      maps: [{
+        id: 1, name: 'Plan', sortOrder: 0, view: 'outline', createdAt: '2026-12-07T09:00:00.000Z', modifiedAt: '2026-12-07T09:00:00.000Z',
+        nodes: [{ id: 'n1', parentId: null, order: 0, role: 'item', text: 'Ask' }], links: [],
+      }],
+      mapKinds: [{ id: 1, name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 }],
+      settings: [],
+    },
+  },
 ] as const
 
 async function loadAtVersion(readerVersion: number) {

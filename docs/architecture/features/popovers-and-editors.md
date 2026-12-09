@@ -51,7 +51,7 @@ A change a popover shows either sticks or the user is warned. A popover saves wh
 
 ### What asks
 
-- **Opening Settings**: the gear, `G S`, the palette, the storage pill (`ui-store.openSettings`).
+- **Opening Settings**: the sidebar's gear, `G S`, the palette, the storage pill (`ui-store.openSettings`).
 - **Opening another editor**: `ui-store.openListEditor` / `openNumberEditor`, `chart-widgets-store.openEditor` / `openTrendEditor`.
   - Another list's Edit list opens once this one was saved or discarded. `widget-hooks.openEditList` asks before it shows the tab.
 - **Adding a widget** (`widget-hooks.addTabToCell` / `AddWidgetFlow`): a ⋯'s **Add widget as tab ›**, an empty cell's kinds, the strip's `+`, the palette's **Add Widget ›**. The palette and a menu run by the keys reach it with an editor still open.
@@ -68,7 +68,7 @@ A change a popover shows either sticks or the user is warned. A popover saves wh
 - **A layout switch** from the tabs, the picker, the palette or a shortcut (`workspace-store.load`).
 - **New / Duplicate layout** (`createLayout` / `duplicateLayout`).
 - **Deleting the open layout** (`delete`).
-- **An in-app route change**: the phone's tab bar, the browser's back / forward (`WorkspacePage`'s `useBlocker`).
+- **An in-app route change**: the sidebar's Maps, the palette's Go to Maps, a task menu's Show on map, the phone's tab bar, the browser's back / forward (`WorkspacePage`'s `useBlocker`).
 
 ### The press that carries on
 

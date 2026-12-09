@@ -133,6 +133,14 @@ export function LineIcon({ name, size = 14 }: { name: LineIconKey; size?: number
     case 'radar': return <RadarIcon size={size} />
     case 'table': return <TableIcon size={size} />
     case 'wall': return <WallIcon size={size} />
+    case 'question': return <QuestionIcon size={size} />
+    case 'option': return <OptionIcon size={size} />
+    case 'plus': return <PlusIcon size={size} />
+    case 'minus': return <MinusIcon size={size} />
+    case 'warning': return <WarningIcon size={size} />
+    case 'decision': return <DecisionIcon size={size} />
+    case 'idea': return <IdeaIcon size={size} />
+    case 'action': return <ActionIcon size={size} />
     default: return <WidgetKindIcon kind="lens" size={size} />
   }
 }
@@ -583,6 +591,41 @@ export function WarningIcon({ size = 14 }: { size?: number }) {
       <path d="M8 6.5v3M8 11.2h.01" />
     </Svg>
   )
+}
+
+/** A question mark in a circle: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function QuestionIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M6.5 6.6a1.6 1.6 0 1 1 2.3 1.5c-.5.3-.8.6-.8 1.1M8 11.2h.01" />
+    </Svg>
+  )
+}
+
+/** A diamond: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function OptionIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M8 2.5 13.5 8 8 13.5 2.5 8z" /></Svg>
+}
+
+/** A diamond with a tick: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function DecisionIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M8 2.5 13.5 8 8 13.5 2.5 8z" />
+      <path d="M6 8.1l1.4 1.4 2.6-2.9" />
+    </Svg>
+  )
+}
+
+/** A light bulb: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function IdeaIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M5.5 9.5a3.8 3.8 0 1 1 5 0c-.5.5-.8 1-.8 1.7H6.3c0-.7-.3-1.2-.8-1.7zM6.6 13.5h2.8" /></Svg>
+}
+
+/** An arrow to the right: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function ActionIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M3 8h9.5M9 4.5 12.5 8 9 11.5" /></Svg>
 }
 
 /** A circle with an i: a status note. */

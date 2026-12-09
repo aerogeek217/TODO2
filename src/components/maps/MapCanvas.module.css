@@ -1,0 +1,1273 @@
+/* A map on a free canvas (board 2): parts as titled boxes that stack their
+ * items, loose items as sticky notes, the Unsorted strip at the side and the
+ * zoom readout in the corner, over a dotted background that pans and zooms
+ * with the canvas. */
+
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* The dots: one every 24 canvas units (size and offset set inline, with the view). */
+  background-color: var(--color-app-bg);
+  background-image: radial-gradient(circle, var(--color-tint-10) 1px, transparent 1.2px);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  line-height: 18px;
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* Hand, or Space held: a drag pans wherever it starts. */
+.hand,
+.hand * {
+  cursor: grab !important;
+}
+
+.panning,
+.panning * {
+  cursor: grabbing !important;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* A top-level part or note: where it was dropped (`at`); moved by a push, it glides. */
+.top {
+  position: absolute;
+  transition: left var(--transition-fast), top var(--transition-fast);
+}
+
+/* Pointed at or selected, it is over its neighbors: its + line, ring and handles may reach into the gap below it. */
+.top:hover {
+  z-index: 4;
+}
+
+.top:has(> .selected) {
+  z-index: 3;
+}
+
+/* A part's padding and a timeline's body are their frames: a press there takes the whole thing. */
+.top > .box {
+  cursor: grab;
+}
+
+.top > .box table {
+  cursor: default;
+}
+
+.dragging .top {
+  transition: none;
+}
+
+.lifted {
+  z-index: 5;
+  transition: none;
+  opacity: 0.92;
+}
+
+/* Lifted, it carries the app's drag shadow, on its own rounded box. */
+.lifted > * {
+  box-shadow: var(--shadow-drag-overlay);
+}
+
+/* ── A part: a titled box ─────────────────────────────────────────────── */
+
+.box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/* A part's width follows its content, up to a readable line. */
+.top > .box {
+  width: max-content;
+  max-width: 380px;
+}
+
+.box.wide {
+  max-width: none;
+}
+
+.nested {
+  margin-top: 5px;
+  padding: 4px 6px 6px;
+  background: var(--color-surface-high);
+  min-width: 0;
+}
+
+/* A part with a color (its own, else its type's: `--part-tint`): a quiet wash of it on its box and border,
+ * lighter than a note's, so its title, items, nested boxes and lines read as on a plain box. */
+.box[data-tinted] {
+  border-color: color-mix(in srgb, var(--part-tint) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--part-tint) 7%, var(--color-surface));
+}
+
+.nested[data-tinted] {
+  background: color-mix(in srgb, var(--part-tint) 9%, var(--color-surface-high));
+}
+
+.box.folded {
+  padding-bottom: 6px;
+}
+
+.selected {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 26px;
+  padding-top: 4px;
+  box-sizing: border-box;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  cursor: grab;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* A question's options: boxes side by side. */
+.stack.row {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.stack.row > .child > .nested {
+  margin-top: 2px;
+  height: calc(100% - 2px);
+}
+
+.stack.row > .child {
+  flex: 1 1 0;
+  min-width: 0;
+  width: max-content;
+  max-width: 220px;
+}
+
+/* An option shown as a grid takes the room its grid needs. */
+.stack.row > .child:has(> .box.wide) {
+  max-width: none;
+}
+
+.child {
+  min-width: 0;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: var(--radius-md);
+  min-width: 0;
+  cursor: grab;
+}
+
+.item:hover {
+  background: var(--color-surface-hover);
+}
+
+.editing,
+.editing:hover {
+  background: var(--color-tint-5);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  cursor: auto;
+}
+
+/* Unsorted's blank New item line: a line like the rest, its caret drawn as a line being typed in. */
+.newItem {
+  cursor: text;
+}
+
+.newItem:focus-within,
+.newItem:focus-within:hover {
+  background: var(--color-tint-5);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* The item Show on map came to: the list's cursor ring, until the next press or key. */
+.item.marked {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.note.marked {
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
+}
+
+/* A part: the selection's ring. */
+.box.marked {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.ghosted {
+  opacity: 0.35;
+}
+
+.chev {
+  flex: 0 0 12px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--color-text-primary);
+}
+
+.chev .iconButton {
+  width: 16px;
+  height: 18px;
+}
+
+.kind {
+  flex: 0 0 14px;
+  height: 18px;
+}
+
+/* A type button's target is 20px wide, reaching into the gaps beside it: the words never move. */
+button.kind {
+  position: relative;
+}
+
+button.kind::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.step {
+  flex: 0 0 14px;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The words and what follows them on their line (a task's square, the date mark): a run that wraps, so the
+ * date drops under the words when there is no room beside them. */
+.run {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 6px;
+  min-width: 0;
+}
+
+/* Words break only whole (a word longer than the line still breaks). */
+.words {
+  min-width: 0;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+/* Words a click types into: an item's, a part's inside a part, and the one selected part's, note's or timeline's. */
+.item .words,
+.nested > .head .words,
+.box.selected > .head .words,
+.note.selected > .noteLine .words {
+  cursor: text;
+}
+
+.placeholder {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.field {
+  flex: 1 1 auto;
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  user-select: text;
+  cursor: text;
+}
+
+/* The line it is in shows the focus (its rounded fill and inset accent): no ring round the bare words. */
+.field:focus-visible {
+  box-shadow: none;
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+}
+
+.notes {
+  flex: 0 0 auto;
+  min-width: 16px;
+  height: 18px;
+}
+
+.sub {
+  padding-left: 18px;
+}
+
+/* ── A loose note: a sticky ───────────────────────────────────────────── */
+
+.note {
+  box-sizing: border-box;
+  width: 196px;
+  min-height: 46px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-bright);
+  font-size: var(--font-size-sm);
+  line-height: 17px;
+  box-shadow: var(--shadow-card);
+  cursor: grab;
+}
+
+.note.selected {
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
+}
+
+.noteLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.note .chev,
+.note .kind,
+.note .notes,
+.note .step {
+  height: 17px;
+}
+
+.note .item {
+  padding: 2px 0;
+}
+
+/* A list part's + line, at the foot of its stack while it is pointed at or selected (drawn as Unsorted's
+ * New item line). It is not measured, so showing it pushes nothing. */
+.addLine {
+  display: none;
+  width: 100%;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: normal;
+  text-align: left;
+}
+
+.top:hover > .box > .addLine,
+.box.selected > .addLine {
+  display: flex;
+}
+
+.dragging .addLine,
+.hand .addLine,
+.picking .addLine {
+  display: none !important;
+}
+
+.addLine .kind {
+  color: var(--color-text-muted);
+}
+
+/* ── The width handle ─────────────────────────────────────────────────── */
+
+/* A top-level part or note holds its width handle (over its right edge). */
+.top > .box,
+.top > .note {
+  position: relative;
+}
+
+/* The one part or note selected: a quiet grip just inside its right edge, about 10 screen pixels wide at any
+ * zoom (`--map-inv-zoom`, set on the scaled layer); a drag sets its width. It is drawn over the edge, never in
+ * the flow, so it moves nothing, and it keeps 2 screen pixels clear of the side's link handle outside. */
+.widthHandle {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: calc(2px * var(--map-inv-zoom, 1));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(10px * var(--map-inv-zoom, 1));
+  cursor: ew-resize;
+}
+
+.widthGrip {
+  width: calc(4px * var(--map-inv-zoom, 1));
+  height: calc(18px * var(--map-inv-zoom, 1));
+  max-height: 100%;
+  box-sizing: border-box;
+  border: calc(1px * var(--map-inv-zoom, 1)) solid var(--color-app-bg);
+  border-radius: calc(2px * var(--map-inv-zoom, 1));
+  background: var(--color-accent);
+  opacity: 0.6;
+  transition: opacity var(--transition-fast), height var(--transition-fast);
+}
+
+.widthHandle:hover .widthGrip,
+.resizing .widthGrip {
+  height: calc(26px * var(--map-inv-zoom, 1));
+  opacity: 1;
+}
+
+.dragging .widthHandle,
+.hand .widthHandle,
+.picking .widthHandle,
+.panning .widthHandle {
+  display: none;
+}
+
+/* Resizing: the cursor says so everywhere until the press is let go. */
+.resizing,
+.resizing * {
+  cursor: ew-resize !important;
+}
+
+/* A note's date mark keeps to its line's height. */
+.note [data-map-date-mark] {
+  height: 17px;
+}
+
+.addLine:hover .kind,
+.addLine:hover .placeholder {
+  color: var(--color-text-secondary);
+}
+
+/* ── The Unsorted strip ───────────────────────────────────────────────── */
+
+.unsorted {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 200px;
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 8px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-app-bg);
+}
+
+.unsorted .head {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.unsorted .head .iconButton {
+  width: 16px;
+  height: 18px;
+}
+
+/* Collapsed: a pill at the strip's corner, its count after its name. */
+.unsortedPill {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 10;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-app-bg);
+}
+
+.unsortedPillButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.unsortedPillButton:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.unsortedPillButton > svg {
+  color: var(--color-text-muted);
+}
+
+.dropInto {
+  border-color: var(--color-accent);
+  border-style: solid;
+}
+
+/* ── Lines between items ──────────────────────────────────────────────── */
+
+/* Over the boxes and notes (a lifted one too), under the Unsorted strip and the zoom readout. */
+.linkLayer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A line with no heads is muted, one with heads a step brighter; a line's own color (inline) wins over both. */
+.link {
+  color: var(--color-text-muted);
+  transition: opacity var(--transition-fast), color var(--transition-fast);
+}
+
+.link.arrow {
+  color: var(--color-text-secondary);
+}
+
+.link[hidden],
+.linkLabel[hidden] {
+  display: none;
+}
+
+.linkLine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Its stroke: solid (none), dashed, or dotted (round dots). */
+.link[data-style='dashed'] .linkLine {
+  stroke-dasharray: 5 3;
+}
+
+.link[data-style='dotted'] .linkLine {
+  stroke-width: 2;
+  stroke-dasharray: 0.1 3.6;
+}
+
+/* The selected line: a soft band of the accent under it. */
+.linkHalo {
+  display: none;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.22;
+}
+
+.link[data-selected] .linkHalo {
+  display: inline;
+}
+
+.linkDot {
+  fill: currentColor;
+}
+
+.linkHead {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* What a pointer finds: a band along the line, about 16 screen pixels wide at any zoom. */
+.linkHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: calc(16px * var(--map-inv-zoom, 1));
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* Lit: the line pointed at or selected, or every line of the node pointed at; the others quiet. A line of
+ * its own color keeps it, drawn heavier. */
+.link[data-lit] {
+  color: var(--color-accent);
+}
+
+.link[data-lit] .linkLine,
+.link[data-lit] .linkHead {
+  stroke-width: 2;
+}
+
+.link[data-lit][data-style='dotted'] .linkLine {
+  stroke-width: 2.5;
+}
+
+.linkLayer[data-hot] .link:not([data-lit]),
+.linkLayer[data-hot] .linkLabel:not([data-lit]) {
+  opacity: 0.28;
+}
+
+/* The line being made: from its item to the pointer. */
+.rubber {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+
+/* A node's handle, on each side it meets lines on, while it is pointed at or selected: a 9px accent dot in a
+ * 22px target, both that size on screen at any zoom, just outside the node so it covers nothing of it. Drag
+ * it to draw a line from that side; let a line go on it to land there. */
+.linkHandle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(22px * var(--map-inv-zoom, 1));
+  height: calc(22px * var(--map-inv-zoom, 1));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+/* A handle over another thing's content yields to it: a press there is that thing's (its click, its drag). */
+.linkHandle[data-yield] {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.linkHandle[hidden],
+.dragging .linkHandle,
+.panning .linkHandle,
+.hand .linkHandle {
+  display: none;
+}
+
+.linkHandleDot {
+  box-sizing: border-box;
+  width: calc(9px * var(--map-inv-zoom, 1));
+  height: calc(9px * var(--map-inv-zoom, 1));
+  border: calc(1.5px * var(--map-inv-zoom, 1)) solid var(--color-app-bg);
+  border-radius: 50%;
+  background: var(--color-accent);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.linkHandle:hover .linkHandleDot,
+.linkHandle[data-active] .linkHandleDot {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 calc(3px * var(--map-inv-zoom, 1)) var(--color-accent-bg-medium);
+}
+
+/* The selected line's ends: a ring of the accent, dragged onto a node or a handle to move that end. */
+.linkGrip {
+  position: absolute;
+  width: calc(18px * var(--map-inv-zoom, 1));
+  height: calc(18px * var(--map-inv-zoom, 1));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.linkGrip::after {
+  content: '';
+  position: absolute;
+  inset: calc(4px * var(--map-inv-zoom, 1));
+  box-sizing: border-box;
+  border: calc(2px * var(--map-inv-zoom, 1)) solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-app-bg);
+}
+
+.linkGrip:hover::after {
+  background: var(--color-accent);
+}
+
+.linkGrip[hidden],
+.dragging .linkGrip,
+.hand .linkGrip {
+  display: none;
+}
+
+/* Where a bar floats over the viewport — the selection's, a selected line's, the item being typed in's — placed by
+ * `CanvasFloatingBar` just above what it is for. */
+.selectionBar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 12;
+}
+
+.selectionBar[hidden] {
+  display: none;
+}
+
+/* Where a line's label (or its popover, with none) sits: the curve's middle. */
+.linkMid {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.linkLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 18px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-app-bg);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity var(--transition-fast), color var(--transition-fast);
+}
+
+.linkLabel:hover {
+  background: var(--color-surface-high);
+  color: var(--color-text-primary);
+}
+
+.linkLabel[data-lit] {
+  color: var(--color-accent-text);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.linkLabel:focus-visible {
+  box-shadow: 0 0 0 1px var(--color-border), var(--focus-ring);
+}
+
+/* A lit line's ends: an item's words tinted, a note or a folded box ringed. The item a pick would take,
+ * and the item a timeline's row is pointed at, the same. */
+.item:is([data-link-end], [data-link-candidate], [data-timeline-lit]) > :is(.words, .field) {
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-bg);
+  box-shadow: 0 0 0 2px var(--color-accent-bg);
+}
+
+.note:is([data-link-end], [data-link-candidate], [data-timeline-lit]) {
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
+}
+
+.box:is([data-link-end], [data-link-candidate], [data-timeline-lit]) {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* ── A timeline: a titled box with a date axis and a row per dated item ── */
+
+/* As wide as its axis needs (the axis compresses for long ranges): a part's width cap does not apply. */
+.top > .timeline {
+  max-width: none;
+}
+
+.timelineIcon {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  color: var(--color-text-muted);
+}
+
+.timelineIcon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.timelineEmpty {
+  padding: 4px 4px 2px 18px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+}
+
+.timelineBody {
+  --label-width: 200px;
+  --row-height: 22px;
+  padding: 2px 4px 0;
+  font-size: var(--font-size-sm);
+}
+
+/* The axis's words: months over the weeks' days. */
+.timelineScale {
+  display: flex;
+  height: 30px;
+}
+
+.timelineLabel {
+  flex: 0 0 var(--label-width);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px 0 4px;
+  box-sizing: border-box;
+}
+
+.timelineTrack {
+  position: relative;
+  flex: 0 0 var(--axis-width);
+  height: 100%;
+}
+
+.timelineMonth,
+.timelineDay {
+  position: absolute;
+  padding-left: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+
+.timelineMonth {
+  top: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+.timelineDay {
+  top: 15px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.timelineRows {
+  position: relative;
+  padding-bottom: 4px;
+}
+
+/* The week lines and today's, behind the rows, in the axis's column. */
+.timelineGrid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--label-width);
+  width: var(--axis-width);
+  pointer-events: none;
+}
+
+.timelineWeek {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-tint-5);
+}
+
+.timelineToday {
+  position: absolute;
+  top: -4px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+/* A part's quiet line (`What we have › Helpers`), its own dates a bracket on it. */
+.timelineGroup {
+  display: flex;
+  height: 20px;
+  align-items: center;
+}
+
+.timelineGroupName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+}
+
+.timelineBracket {
+  position: absolute;
+  top: 50%;
+  height: 7px;
+  margin-top: -3px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-text-muted);
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+}
+
+/* A dated item: the stack's rounded row highlight on hover. */
+.timelineRow {
+  display: flex;
+  height: var(--row-height);
+  align-items: center;
+  border-radius: var(--radius-md);
+  font-weight: normal;
+}
+
+.timelineRow:hover {
+  background: var(--color-surface-hover);
+}
+
+.timelineRow .step,
+.timelineRow .kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 18px;
+}
+
+.timelineRow .step {
+  justify-content: flex-end;
+}
+
+.timelineRow .kind {
+  justify-content: center;
+}
+
+.timelineWords {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.timelineWords:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-text-muted);
+  text-underline-offset: 2px;
+}
+
+.timelineWords:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A bar from start to end, a diamond for one day: the item's color (`--bar`), else neutral. */
+.timelineBar,
+.timelineDiamond {
+  position: absolute;
+  top: 50%;
+  background: color-mix(in srgb, var(--bar, var(--color-text-muted)) 75%, transparent);
+}
+
+.timelineBar {
+  height: 10px;
+  margin-top: -5px;
+  min-width: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.timelineDiamond {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+}
+
+/* The row pointed at: its bar ringed in the accent, as its item is lit where it sits. */
+.timelineRow:hover :is(.timelineBar, .timelineDiamond) {
+  background: var(--bar, var(--color-text-secondary));
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* A mark is dragged: the bar, a diamond or a part's bracket moves its dates; an end moves that date. */
+.timelineBar,
+.timelineDiamond,
+.timelineBracket {
+  cursor: move;
+}
+
+/* A bracket's target is taller than its 7px stroke, so it can be taken. */
+.timelineBracket::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0 -4px;
+}
+
+/* A bar's ends: a 7px target over each end of it. */
+.timelineEnd {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.timelineEndStart {
+  left: -3px;
+}
+
+.timelineEndEnd {
+  right: -3px;
+}
+
+/* Being dragged: drawn full and ringed, its row lit, whatever is under the pointer. */
+.timelineBar[data-dragging],
+.timelineDiamond[data-dragging] {
+  background: var(--bar, var(--color-text-secondary));
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.timelineBracket[data-dragging] {
+  border-color: var(--color-accent);
+}
+
+.timelineBody[data-timeline-dragging='move'],
+.timelineBody[data-timeline-dragging='move'] * {
+  cursor: move !important;
+}
+
+.timelineBody[data-timeline-dragging='start'],
+.timelineBody[data-timeline-dragging='start'] *,
+.timelineBody[data-timeline-dragging='end'],
+.timelineBody[data-timeline-dragging='end'] * {
+  cursor: ew-resize !important;
+}
+
+/* A task item's mark: its task's dates, look-only. */
+.timelineFixed {
+  cursor: default;
+}
+
+/* Making a line: the pointer picks an item. */
+.picking,
+.picking * {
+  cursor: crosshair !important;
+}
+
+/* ── Drag feedback, selection, zoom ───────────────────────────────────── */
+
+.marker {
+  position: absolute;
+  z-index: 20;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+.marker.upright {
+  width: 2px;
+}
+
+.ghost {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow: var(--shadow-drag-overlay);
+}
+
+.marquee {
+  position: absolute;
+  z-index: 25;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent-bg-subtle);
+  pointer-events: none;
+}
+
+.zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.zoomButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.zoomButton:hover {
+  color: var(--color-text-primary);
+  background: var(--color-tint-8);
+}
+
+.zoomValue {
+  min-width: 42px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The tool palette ─────────────────────────────────────────────────── */
+
+/* Floating at the canvas's bottom center, drawn as the zoom readout is. While the app's undo bar shows over it,
+ * it lifts clear of it (`--tools-lift`, set by `CanvasTools`) and comes back when the bar goes. */
+.tools {
+  translate: 0 calc(-1 * var(--tools-lift, 0px));
+  transition: translate var(--transition-medium);
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 3px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.toolGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolDivider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--color-border);
+}
+
+.toolButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toolButton:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.toolButton:active {
+  background: var(--color-tint-12);
+}
+
+/* The tool armed: the accent's tint, as a pressed toggle is drawn. */
+.toolOn,
+.toolOn:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
+/* A narrow canvas: the palette at the left, clear of the zoom readout. */
+@media (max-width: 720px) {
+  .tools {
+    left: 16px;
+    transform: none;
+  }
+}
+
+/* A part, note or timeline dragged out of the palette: where it would land. */
+.toolGhost {
+  min-height: 46px;
+  box-sizing: border-box;
+  border: 1px dashed var(--color-accent);
+  opacity: 0.85;
+}

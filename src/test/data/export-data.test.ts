@@ -155,6 +155,11 @@ describe('export → restore round-trip', () => {
       ...single({ id: 'k1', tabs: [{ id: 't1', kind: 'notes', config: {} }] }),
     })
     await db.listOrders.add({ listDefinitionId: 1, todoId, rank: 2.5 })
+    await db.maps.add({
+      name: 'Plan', sortOrder: 0, view: 'outline', createdAt: now, modifiedAt: now,
+      nodes: [{ id: 'n1', parentId: null, order: 0, role: 'item', text: 'Ask', taskId: todoId }], links: [],
+    })
+    await db.mapKinds.add({ name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 })
 
     // Snapshot table sizes before the round-trip so the post-restore counts
     // are checked against what was actually exported (not what was hardcoded).

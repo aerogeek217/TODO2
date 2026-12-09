@@ -24,6 +24,7 @@ import { checkLayoutBody, pickLayoutBody } from './layout-shape'
 import { formatCheckinFilterSetting, readCheckinFilterSetting } from './checkin-filter-shape'
 import { normalizeInitials } from '../utils/person'
 import { MAX_INTERVAL_COUNT } from '../utils/interval'
+import { checkMap, checkMapKind, mapFixLead, mapFixes, mapKindFixLead, mapKindFixes, pickMap, pickMapKind, readMap } from './maps/map-rules'
 import type { IntervalUnit } from '../models/interval'
 
 /** A repeat's interval as stored (schema v84): a whole count 1–999 and a unit (`models/interval`). */
@@ -949,6 +950,9 @@ export const IMPORT_TABLES: { readonly [K in DataTableName]: ImportTableRules<K>
     read: readLayout,
   },
   listOrders: { check: checkListOrder, pick: pickListOrder },
+  // Maps' rules live with Maps (`data/maps/map-rules`): a map is repaired, never refused, once its id reads.
+  maps: { check: checkMap, pick: pickMap, fixer: { fixes: mapFixes, lead: mapFixLead }, read: readMap },
+  mapKinds: { check: checkMapKind, pick: pickMapKind, fixer: { fixes: mapKindFixes, lead: mapKindFixLead } },
 }
 
 /**

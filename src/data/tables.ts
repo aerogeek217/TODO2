@@ -2,6 +2,8 @@ import type { TodoItem, Person, TodoPerson, Status, Note, Tag, TodoTag, TodoEven
 import type { ListDefinition } from '../models/list-definition'
 import type { WorkspaceLayout } from '../models/workspace-layout'
 import type { SettingRow } from './database'
+import type { MapDoc } from '../models/maps/map-doc'
+import type { MapKind } from '../models/maps/map-kind'
 
 /**
  * The table registry: every data table (each table an export carries — all
@@ -35,6 +37,8 @@ export interface DataTableRows {
   subtasks: Subtask
   layouts: WorkspaceLayout
   listOrders: ListOrder
+  maps: MapDoc
+  mapKinds: MapKind
 }
 
 export type DataTableName = keyof DataTableRows
@@ -61,6 +65,8 @@ const DATA_TABLE_ORDER: Record<DataTableName, true> = {
   subtasks: true,
   layouts: true,
   listOrders: true,
+  maps: true,
+  mapKinds: true,
 }
 
 /** The data table names, in export order. */

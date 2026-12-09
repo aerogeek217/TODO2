@@ -1,0 +1,302 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { readStores, writeStores } from './fixtures/db'
+import { drag, newestUndoStep, seedTaskList } from './fixtures/workspace'
+import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
+
+/**
+ * A part shown as a grid on the Canvas, in a real browser: Show as › List /
+ * Grid (and back, keeping the columns), typing in cells with a spreadsheet's
+ * keys (select, type to replace, Enter / F2 to edit, arrows, Tab, Esc,
+ * Delete), a column added, renamed, moved and removed with its menu, each
+ * one undo step; a date cell typed as Dates… takes it and the timeline
+ * following; a task item's dates read-only; Tab from the Item cell and Enter
+ * making a row; a line made onto a row; a row dragged out with its cells;
+ * Save picture with a grid.
+ */
+
+const AT = new Date('2026-12-01T09:00:00.000Z')
+const KINDS = [{ id: 1, name: 'Action', icon: 'action', color: '#9a9a9a', sortOrder: 0 }]
+
+/** The local day `n` days from today, as stored (`YYYY-MM-DD`). */
+function dayIn(n: number): string {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const item = (id: string, parentId: string, order: number, extra: Partial<MapNode> = {}): MapNode => ({ id, parentId, order, role: 'item', text: id, ...extra })
+
+function sample(taskId: number, grid = true): MapNode[] {
+  return [
+    {
+      id: 'Plan', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 60, y: 40 }, steps: true,
+      ...(grid ? { form: 'grid' as const } : {}),
+      columns: [{ id: 'c1', name: 'Owner' }, { id: 'c2', name: 'Cost' }],
+    },
+    item('Measure', 'Plan', 0, { kindId: 1, start: dayIn(2), end: dayIn(12), cells: { c1: 'Me', c2: '2 days' } }),
+    item('Agree', 'Plan', 1, { cells: { c1: 'Stall lead' } }),
+    item('Book', 'Plan', 2, { taskId }),
+    { id: 'Inner', parentId: 'Plan', order: 3, role: 'part', text: 'Inner' },
+    item('Deep', 'Inner', 0),
+    { id: 'Other', parentId: null, order: 1, role: 'part', text: 'Other', at: { x: 60, y: 420 } },
+    item('Lone', 'Other', 0),
+    { id: 'Note', parentId: null, order: 2, role: 'item', text: 'Note', at: { x: 700, y: 420 } },
+    { id: 'T', parentId: null, order: 3, role: 'timeline', text: 'Fair timeline', at: { x: 60, y: 600 } },
+  ]
+}
+
+async function openMap(page: Page, { grid = true }: { grid?: boolean } = {}): Promise<void> {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await seedTaskList(page, { tasks: [{ title: 'Book', doInDays: 5, dueInDays: 9 }] })
+  const { todos } = await readStores(page, ['todos'])
+  const taskId = Number(todos?.find((t) => t.title === 'Book')?.id)
+  await writeStores(page, {
+    clear: ['maps', 'mapKinds'],
+    add: { maps: [{ id: 1, name: 'Plan', sortOrder: 0, view: 'canvas', nodes: sample(taskId, grid), links: [], createdAt: AT, modifiedAt: AT }], mapKinds: KINDS },
+  })
+  await page.evaluate(() => {
+    for (let i = 1; i < 10; i++) localStorage.setItem(`todo2-maps-view-${i}`, '{"x":0,"y":0,"zoom":1}')
+    localStorage.removeItem('todo2-maps-open-map')
+  })
+  await page.goto('/#/maps')
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+}
+
+async function storedMap(page: Page): Promise<MapDoc> {
+  const { maps } = await readStores(page, ['maps'])
+  return maps?.find((m) => m.id === 1) as unknown as MapDoc
+}
+const stored = <T>(fn: () => Promise<T>) => expect.poll(fn, { timeout: 10_000 })
+const nodeOf = async (page: Page, id: string) => (await storedMap(page)).nodes.find((n) => n.id === id)
+const cellsOf = async (page: Page, id: string) => (await nodeOf(page, id))?.cells ?? {}
+const columnsOf = async (page: Page, id = 'Plan') => ((await nodeOf(page, id))?.columns ?? []).map((c) => c.name)
+
+const grid = (page: Page, id = 'Plan') => page.locator(`[data-grid="${id}"]`)
+const cell = (page: Page, row: string, col: string) => page.locator(`tr[data-grid-row="${row}"] > td[data-grid-cell="${col}"]`)
+const header = (page: Page, id: string) => page.locator(`[data-canvas-box="${id}"] > header`)
+
+async function menu(page: Page, target: Locator, ...path: string[]): Promise<void> {
+  await target.click({ button: 'right' })
+  for (const [i, name] of path.entries()) {
+    const entry = page.getByRole(i === path.length - 1 && path.length > 1 ? 'menuitemradio' : 'menuitem', { name, exact: true })
+    if (i < path.length - 1) await entry.hover()
+    else await entry.click()
+  }
+}
+
+test.describe('Show as', () => {
+  test('a part’s menu shows it as a grid and back; the columns stay; each one undo step', async ({ page }) => {
+    await openMap(page, { grid: false })
+    await expect(grid(page)).toHaveCount(0)
+    await menu(page, header(page, 'Plan'), 'Show as', 'Grid')
+    await expect(grid(page)).toBeVisible()
+    await stored(async () => (await nodeOf(page, 'Plan'))?.form).toBe('grid')
+    expect(await newestUndoStep(page)).toBe('Showed “Plan” as a grid')
+    // The header row: Item, Start, End, the columns, the +.
+    await expect(grid(page).locator('thead th')).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
+    // A row per item in reading order; the part inside is a heading row with its items under it.
+    await expect(grid(page).locator('tbody tr')).toHaveCount(5)
+    await expect(page.locator('[data-grid-heading="Inner"]')).toBeVisible()
+    await expect(cell(page, 'Measure', 'c:c1')).toHaveText('Me')
+
+    await menu(page, header(page, 'Plan'), 'Show as', 'List')
+    await expect(grid(page)).toHaveCount(0)
+    await stored(async () => (await nodeOf(page, 'Plan'))?.form).toBeUndefined()
+    expect(await columnsOf(page)).toEqual(['Owner', 'Cost'])
+    await menu(page, header(page, 'Plan'), 'Show as', 'Grid')
+    await expect(cell(page, 'Agree', 'c:c1')).toHaveText('Stall lead')
+
+    // Show as is not offered on a part inside a grid.
+    await page.locator('[data-grid-heading="Inner"] [data-map-words]').click({ button: 'right' })
+    await expect(page.getByRole('menuitem', { name: 'Color' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Show as' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.locator('[data-map-canvas]').click({ position: { x: 1200, y: 900 } })
+    await page.keyboard.press('Control+z')
+    await expect(grid(page)).toHaveCount(0)
+  })
+})
+
+test.describe('typing in cells', () => {
+  test('a click selects; typing replaces and Enter moves down; F2 edits; Esc puts back; Delete clears; each one step', async ({ page }) => {
+    await openMap(page)
+    await cell(page, 'Agree', 'c:c2').click()
+    await expect(cell(page, 'Agree', 'c:c2')).toBeFocused()
+    await page.keyboard.type('3 weeks')
+    await page.keyboard.press('Enter')
+    await stored(() => cellsOf(page, 'Agree')).toEqual({ c1: 'Stall lead', c2: '3 weeks' })
+    expect(await newestUndoStep(page)).toBe('Edited a cell of “Agree”')
+    // Enter moved down to the next item's cell.
+    await expect(cell(page, 'Book', 'c:c2')).toBeFocused()
+
+    // F2 edits in place, keeping the text; Esc puts it back.
+    await cell(page, 'Measure', 'c:c1').click()
+    await page.keyboard.press('F2')
+    await expect(cell(page, 'Measure', 'c:c1').locator('input')).toHaveValue('Me')
+    await page.keyboard.type(' and you')
+    await page.keyboard.press('Escape')
+    await expect(cell(page, 'Measure', 'c:c1')).toHaveText('Me')
+    await expect(cell(page, 'Measure', 'c:c1')).toBeFocused()
+    // A double-click edits too.
+    await cell(page, 'Measure', 'c:c1').dblclick()
+    await page.keyboard.type(' and you')
+    await page.keyboard.press('Tab')
+    await stored(() => cellsOf(page, 'Measure')).toEqual({ c1: 'Me and you', c2: '2 days' })
+    // Tab committed and moved right.
+    await expect(cell(page, 'Measure', 'c:c2')).toBeFocused()
+
+    // Arrows move between cells; Delete clears the selected one.
+    await page.keyboard.press('ArrowDown')
+    await expect(cell(page, 'Agree', 'c:c2')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(cell(page, 'Agree', 'c:c1')).toBeFocused()
+    await page.keyboard.press('Delete')
+    await stored(() => cellsOf(page, 'Agree')).toEqual({ c2: '3 weeks' })
+
+    // Ctrl+Z on the selected cell undoes one cell at a time.
+    await page.keyboard.press('Control+z')
+    await stored(() => cellsOf(page, 'Agree')).toEqual({ c1: 'Stall lead', c2: '3 weeks' })
+    await page.keyboard.press('Control+z')
+    await stored(() => cellsOf(page, 'Measure')).toEqual({ c1: 'Me', c2: '2 days' })
+  })
+
+  test('the Item cell is the item’s line: Tab moves to Start, Enter makes the next row', async ({ page }) => {
+    await openMap(page)
+    await page.locator('[data-canvas-item="Agree"] [data-map-words]').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Tab')
+    await expect(cell(page, 'Agree', 'start')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('textarea[data-canvas-field="Agree"]')).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Next')
+    await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Plan').sort((a, b) => a.order - b.order).map((n) => n.text))
+      .toEqual(['Measure', 'Agree', 'Next', 'Book', 'Inner'])
+    await expect(grid(page).locator('tbody tr')).toHaveCount(6)
+  })
+})
+
+test.describe('columns', () => {
+  test('+ adds one with its name selected; the chevron renames, moves and removes it; each one step', async ({ page }) => {
+    await openMap(page)
+    await grid(page).getByRole('button', { name: 'Add a column' }).click()
+    const name = grid(page).getByRole('textbox', { name: 'Column name' })
+    await expect(name).toBeFocused()
+    await page.keyboard.type('Risk')
+    await page.keyboard.press('Enter')
+    await stored(() => columnsOf(page)).toEqual(['Owner', 'Cost', 'Risk'])
+
+    // Left blank, a new column is named Column.
+    await grid(page).getByRole('button', { name: 'Add a column' }).click()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Enter')
+    await stored(() => columnsOf(page)).toEqual(['Owner', 'Cost', 'Risk', 'Column'])
+
+    await grid(page).getByRole('button', { name: 'Column Risk' }).click()
+    await page.getByRole('menuitem', { name: 'Move left' }).click()
+    await stored(() => columnsOf(page)).toEqual(['Owner', 'Risk', 'Cost', 'Column'])
+    await grid(page).getByRole('button', { name: 'Column Owner' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Move left' })).toBeDisabled()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    await page.keyboard.type('Lead')
+    await page.keyboard.press('Enter')
+    await stored(() => columnsOf(page)).toEqual(['Lead', 'Risk', 'Cost', 'Column'])
+
+    // Remove takes its cells in the same step; undo brings both back.
+    await grid(page).getByRole('button', { name: 'Column Lead' }).click()
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
+    await stored(() => columnsOf(page)).toEqual(['Risk', 'Cost', 'Column'])
+    expect(await cellsOf(page, 'Measure')).toEqual({ c2: '2 days' })
+    expect(await newestUndoStep(page)).toBe('Removed column “Lead” from “Plan”')
+    await page.locator('[data-map-canvas]').click({ position: { x: 1200, y: 900 } })
+    await page.keyboard.press('Control+z')
+    await stored(() => cellsOf(page, 'Measure')).toEqual({ c1: 'Me', c2: '2 days' })
+    await expect(cell(page, 'Measure', 'c:c1')).toHaveText('Me')
+  })
+})
+
+test.describe('date cells', () => {
+  test('typed as Dates… takes it, one step, and the timeline follows; a date that does not read stays open', async ({ page }) => {
+    await openMap(page)
+    await cell(page, 'Agree', 'start').click()
+    await page.keyboard.type('2w')
+    await page.keyboard.press('Enter')
+    await stored(async () => (await nodeOf(page, 'Agree'))?.start).toBe(dayIn(14))
+    expect(await newestUndoStep(page)).toBe('Set the dates of “Agree”')
+    await expect(page.locator('[data-timeline-row="Agree"]')).toHaveAttribute('data-dates', dayIn(14))
+    await cell(page, 'Agree', 'end').click()
+    await page.keyboard.type('4w')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-timeline-row="Agree"]')).toHaveAttribute('data-dates', `${dayIn(14)}/${dayIn(28)}`)
+
+    await cell(page, 'Measure', 'end').click()
+    await page.keyboard.type('someday')
+    await page.keyboard.press('Enter')
+    await expect(cell(page, 'Measure', 'end').locator('input')).toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('Escape')
+    expect((await nodeOf(page, 'Measure'))?.end).toBe(dayIn(12))
+  })
+
+  test('a task item’s dates are its task’s, shown and read-only', async ({ page }) => {
+    await openMap(page)
+    const start = cell(page, 'Book', 'start')
+    await expect(start).not.toHaveText('')
+    await expect(start).toHaveAttribute('aria-readonly', 'true')
+    const before = await start.textContent()
+    await start.click()
+    await page.keyboard.type('fri')
+    await page.keyboard.press('Enter')
+    await expect(start.locator('input')).toHaveCount(0)
+    await expect(start).toHaveText(before ?? '')
+    expect((await nodeOf(page, 'Book'))?.start).toBeUndefined()
+  })
+})
+
+test.describe('the canvas with a grid', () => {
+  test('a line made onto a row lands on its item, and is drawn', async ({ page }) => {
+    await openMap(page)
+    await page.locator('[data-canvas-note="Note"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Link to…' }).click()
+    await cell(page, 'Agree', 'c:c1').click()
+    await stored(async () => (await storedMap(page)).links.map((l) => [l.from, l.to])).toEqual([['Note', 'Agree']])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-map-link]:not([hidden])')).toHaveCount(1)
+    // Its end is at the row's item, inside the grid.
+    const box = await grid(page).boundingBox()
+    const end = await page.locator('[data-map-link] [data-end]').first().boundingBox()
+    expect(box && end && end.y > box.y && end.y < box.y + box.height).toBe(true)
+  })
+
+  test('a row dragged out to another part takes its cells with it', async ({ page }) => {
+    await openMap(page)
+    // Taken by its words (the type glyph beside them is a button of its own, its target 20px wide).
+    const from = await page.locator('[data-map-words="Measure"]').boundingBox()
+    const to = await page.locator('[data-canvas-item="Lone"]').boundingBox()
+    if (!from || !to) throw new Error('not drawn')
+    await drag(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: to.x + 40, y: to.y + to.height - 2 })
+    await stored(async () => (await nodeOf(page, 'Measure'))?.parentId).toBe('Other')
+    expect(await cellsOf(page, 'Measure')).toEqual({ c1: 'Me', c2: '2 days' })
+    await expect(cell(page, 'Measure', 'c:c1')).toHaveCount(0)
+  })
+
+  test('a right-click on a row opens its item’s menu; Save picture draws the grid without a fault', async ({ page }, info) => {
+    await openMap(page)
+    await cell(page, 'Agree', 'c:c2').click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Item Agree' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const download = page.waitForEvent('download')
+    await page.locator('[data-map-tab="1"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Save picture' }).click()
+    const path = info.outputPath('grid.png')
+    await (await download).saveAs(path)
+    expect(readFileSync(path).subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(errors).toEqual([])
+  })
+})

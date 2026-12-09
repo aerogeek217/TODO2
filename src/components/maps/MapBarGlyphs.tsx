@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react'
+
+/**
+ * The selection bar's glyphs the app's icon family has no word for, in its
+ * line style (16×16, stroke 1.6, round): a type (a tag), notes grouped into
+ * a part (two notes in a titled box), and what a timeline shows (rows of
+ * bars).
+ */
+
+function Glyph({ children }: { children: ReactNode }) {
+  return (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {children}
+    </svg>
+  )
+}
+
+/** A tag: a thing's type, while it has none. */
+export function TypeGlyph() {
+  return <Glyph><path d="M2.5 3.5v4.1c0 .4.2.8.5 1.1l5 5c.6.6 1.5.6 2.1 0l3.4-3.4c.6-.6.6-1.5 0-2.1l-5-5c-.3-.3-.7-.5-1.1-.5H4c-.8 0-1.5.7-1.5 1.5z" /><circle cx="5.5" cy="6" r=".9" /></Glyph>
+}
+
+/** Two notes in a titled box: Group into a part. */
+export function GroupGlyph() {
+  return <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 5.75h12" /><rect x="4.25" y="8" width="3" height="3.25" rx=".6" /><rect x="8.75" y="8" width="3" height="3.25" rx=".6" /></Glyph>
+}
+
+/** Rows of bars on an axis: what a timeline shows. */
+export function ShowsGlyph() {
+  return <Glyph><path d="M3 2.5v11M5.5 5h5M7.5 8h5.5M5.5 11h3.5" /></Glyph>
+}

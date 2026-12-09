@@ -1,0 +1,2598 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
+import { DEFAULT_TIMELINE_NAME, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { useMapsStore } from '../../stores/maps/maps-store'
+import { useCanvasView } from '../../hooks/maps/use-canvas-view'
+import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
+import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } from '../../utils/maps/canvas-push'
+import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
+import { canvasKey, type CanvasTool } from '../../utils/maps/canvas-keys'
+import { fitView, stepZoom, toCanvas, zoomAround } from '../../utils/maps/canvas-view'
+import { childrenOf, outlineRows, outlineTop, timelinesOf } from '../../utils/maps/outline'
+import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
+import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
+import { addTopNode, backspaceAtStart, enterAt, indentNode, moveAmongSiblings, outdentNode, type OutlineEdit } from '../../utils/maps/outline-edits'
+import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
+import { CheckCircleIcon, LinkIcon, MoreIcon, TrashIcon } from '../shared/icons'
+import { CalendarIcon } from '../shared/CommandIcons'
+import { formatShortcut } from '../../utils/platform'
+import { MapNotesPopover } from './MapNotesPopover'
+import { TaskNotePopover } from '../task/TaskNotePopover'
+import { MapDatesPopover } from './MapDatesPopover'
+import { MapKindPicker } from './MapKindPicker'
+import { MapKindMark } from './MapKindGlyph'
+import { MapNodeColorPopover } from './MapNodeColorPopover'
+import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
+import { GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
+import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
+import { CanvasTop } from './CanvasNodes'
+import { sideBySide } from './canvas-shape'
+import { gridOwnerOf } from '../../utils/maps/map-grid'
+import { UnsortedStrip } from './UnsortedStrip'
+import { CanvasZoom } from './CanvasZoom'
+import { CanvasTools, TOOLS_ATTR } from './CanvasTools'
+import { useUnsortedFolded } from '../../hooks/maps/use-unsorted-folded'
+import { isMapsKeyTarget, keepsBrowserMenu } from '../../hooks/maps/map-key-target'
+import { caretAt } from './canvas-caret'
+import { useWheelPanZoom } from '../../hooks/maps/use-wheel-pan-zoom'
+import { useZoomRequest } from '../../hooks/maps/use-zoom-request'
+import { CanvasLinks, HANDLE_ATTR, LINK_ATTR, LINK_LABEL_ATTR, type CanvasPicking } from './CanvasLinks'
+import { dropTargetAt, nodeUnder, yieldsTo } from './link-anchors'
+import { endsEntries, linesEntry, linkMenuEntries, styleEntries, type LinkMenuActions } from './map-link-menu'
+import { MapLinkPicker } from './MapLinkPicker'
+import { MapLinkLabelPopover } from './MapLinkLabelPopover'
+import { MapLinkColorPopover } from './MapLinkColorPopover'
+import { ACTION_BAR_ATTR, type ActionBarItem } from './MapActionBar'
+import { LineColorGlyph, LineEndsGlyph, LineStyleGlyph, ReverseGlyph } from './MapLineGlyphs'
+import { PencilIcon } from '../shared/icons'
+import { linkLook } from '../../utils/maps/link-look'
+import type { LinkCheck } from '../../utils/maps/map-links'
+import { useUndoStore } from '../../stores/undo-store'
+import { useMapDialogsStore, type MapCurrentItem, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
+import { useMapPalette } from '../../hooks/maps/use-map-palette'
+import { menuToPalette } from './map-palette'
+import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
+import { parentsOf } from '../../utils/maps/map-links'
+import { mapTaskOf, openTask, taskItemKey, useMarkUntilInput, type MapTask } from './map-task'
+import {
+  ADD_LINE_ATTR,
+  BOX_ATTR,
+  CANVAS_FRAME_EVENT,
+  CHILD_ATTR,
+  CanvasContext,
+  FIELD_ATTR,
+  GRAB_ATTR,
+  GRID_ATTR,
+  GRID_CELL_ATTR,
+  GRID_ROW_ATTR,
+  NODE_ATTR,
+  STACK_ATTR,
+  TIMELINE_ATTR,
+  focusGridCell,
+  nodeIdOf,
+  TIMELINE_ROW_ATTR,
+  TOP_ATTR,
+  UNSORTED_ATTR,
+  UNSORTED_ROW_ATTR,
+  WORDS_ATTR,
+  type CanvasApi,
+  type CanvasEditing,
+  type CanvasState,
+  type ClientBox,
+  boxOfTops,
+} from './canvas-context'
+import styles from './MapCanvas.module.css'
+
+/** How far (screen pixels) a press travels before it is a drag. */
+const DRAG_START = 4
+
+/** A note's width (canvas units), as drawn. */
+const NOTE_WIDTH = 196
+
+/** Room between a note and a note made under it with Enter. */
+const NOTE_STEP = 12
+
+/** A new part's or note's height (canvas units) before it is drawn: one line. */
+const NEW_NODE_HEIGHT = 46
+
+/** The room (screen pixels) kept clear of the Unsorted strip on the canvas's right: its width and its margins. */
+const STRIP_MARGIN = 32
+
+/** The room (screen pixels) the tool palette takes at the canvas's foot: its height and its margin. */
+const TOOLS_ROOM = 48
+
+/** The item bar's key while its item is in Unsorted (its place is beside the strip). */
+const UNSORTED_KEY = '\u0000unsorted'
+
+/** How long typing pauses (ms) before the bar of the item being typed in shows again. */
+const TYPING_PAUSE = 900
+
+/** Where a thing placed by a tool sits from the pointer (canvas units): its words start under it. */
+const PLACE_OFFSET = { x: 12, y: 14 }
+
+const quote = (id: string) => id.replace(/["\\]/g, '\\$&')
+
+/** An item's words as a step names it: quoted, cut short. */
+function quoted(text: string): string {
+  const t = text.trim()
+  if (t === '') return 'an item'
+  return `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}”`
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+const mod = (e: ReactKeyboardEvent, shift = false) => (e.ctrlKey || e.metaKey) && !e.altKey && e.shiftKey === shift
+const plain = (e: ReactKeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+const shiftOnly = (e: ReactKeyboardEvent) => e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+
+/** Where a drag would land. */
+type DropTarget =
+  | { kind: 'canvas'; at: MapPoint }
+  | { kind: 'stack'; parentId: string; index: number; marker: Marker }
+  | { kind: 'unsorted'; index: number; marker: Marker }
+
+/** A drop marker, in viewport pixels. */
+interface Marker { x: number; y: number; length: number; upright: boolean }
+
+/** A press on a node, until it is let go (a click) or travels (a drag). */
+interface Press {
+  pointerId: number
+  start: MapPoint
+  node: MapNode
+  /** Where it came from: a top-level part or note, a line in a stack (or a part in a part), Unsorted. */
+  from: 'top' | 'stack' | 'unsorted'
+  grabEl: HTMLElement
+  /** Shift, Ctrl or ⌘ held: a click toggles the node in the selection. */
+  toggle: boolean
+  /** Pressed on the node's own words (not its frame): a click on a selected part, note or timeline types there. */
+  onWords: boolean
+  dragging: boolean
+  /** The top-level nodes moved together (`top`), else the one node. */
+  ids: string[]
+  /** The pointer's offset from the node's top-left, in canvas units. */
+  offset: MapPoint
+  /** The node's size, in canvas units (the ghost's). */
+  size: { w: number; h: number }
+  target: DropTarget | null
+  cancelled: boolean
+}
+
+/** A drag over the empty canvas: a selection box, or a pan (the middle button, Hand, Space held). */
+interface BackgroundPress {
+  pointerId: number
+  start: MapPoint
+  view: { x: number; y: number }
+  marquee: boolean
+  /** Shift, Ctrl or ⌘ held: the box adds to the selection, a click keeps it. */
+  adding: boolean
+  moved: boolean
+}
+
+type MenuState =
+  | { kind: 'item'; id: string; x: number; y: number; byKey?: boolean }
+  | { kind: 'line'; id: string; x: number; y: number }
+  | { kind: 'lineStyle' | 'lineEnds'; id: string; x: number; y: number }
+  | { kind: 'selection'; x: number; y: number }
+  | { kind: 'canvas'; x: number; y: number; at: MapPoint }
+  | { kind: 'zoom'; x: number; y: number }
+  | { kind: 'unsorted'; x: number; y: number }
+  | { kind: 'shows'; id: string; x: number; y: number }
+
+/** What the overlay draws while dragging: the ghost (canvas units) and the drop marker. */
+interface DragUi {
+  ghost: { node: MapNode; x: number; y: number; w: number } | null
+  marker: Marker | null
+  intoUnsorted: boolean
+}
+
+/** Canvas units of a rect drawn in the viewport. */
+function rectOf(el: Element): DOMRect {
+  return el.getBoundingClientRect()
+}
+
+/** What sits on the canvas at the top level: the placed parts and notes in reading order, then the timelines. */
+function canvasTops(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
+  return [...outlineTop(doc).placed, ...timelinesOf(doc)]
+}
+
+/** A timeline's size before it is drawn (canvas units): its header and the empty line. */
+const NEW_TIMELINE_SIZE = { w: 260, h: 64 }
+
+/**
+ * A map drawn on a free canvas (board 2). Parts are titled boxes that stack
+ * their items; top-level items are sticky notes that may overlap; quick-typed
+ * items wait in the Unsorted strip at the side. Everything is placed by hand:
+ *
+ * - Drag a part (by its title) or a note to place it; drag an item to
+ *   reorder its stack, into another part, out onto the canvas (a note) or
+ *   into Unsorted; Esc cancels a drag. A marker shows where it lands.
+ * - When a part grows into a neighbor, the neighbor moves just far enough
+ *   (`settleCanvas`); that push is part of the edit's undo step.
+ * - Drag the empty canvas or scroll to pan; Ctrl+scroll or pinch to zoom.
+ *   Shift+drag draws a selection; Shift- or Ctrl-click adds to it; its menu
+ *   groups notes into a part.
+ * - Click words to type; inside a part Enter, Tab, Shift+Tab and Backspace
+ *   are the outline's. Double-click the canvas for a note; right-click it
+ *   for a new part or note there; right-click or Shift+F10 on a node for its
+ *   menu.
+ */
+export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: RefObject<HTMLElement | null> }) {
+  const kinds = useMapsStore((s) => s.kinds)
+  const [view, setView, viewStored] = useCanvasView(map.id)
+  const [unsortedFolded, setUnsortedFolded] = useUnsortedFolded(map.id)
+  /** The tool a press on the canvas uses (Select, Hand, or one that places a thing or starts a line). */
+  const [tool, setTool] = useState<CanvasTool>('select')
+  /** Space held on the page: a drag pans, as with Hand. */
+  const [spaceHeld, setSpaceHeld] = useState(false)
+  /** A tool dragged out of the palette: where it would be dropped (canvas units). */
+  const [toolDrag, setToolDrag] = useState<{ tool: CanvasTool; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<CanvasEditing | null>(null)
+  const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set())
+  const [lifted, setLifted] = useState<ReadonlySet<string>>(() => new Set())
+  const [dragUi, setDragUi] = useState<DragUi | null>(null)
+  const [marquee, setMarquee] = useState<{ a: MapPoint; b: MapPoint } | null>(null)
+  const [panning, setPanning] = useState(false)
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  /** The type picker: under a glyph button, or the selection bar's Type (`fromBar`). */
+  const [kindFor, setKindFor] = useState<{ ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
+  const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
+  /** Dates…: under its thing; `back` says where the focus goes when it closes (a bar's button, the item's words), else the page. */
+  const [datesFor, setDatesFor] = useState<{ id: string; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
+  /** A line being made by pointing or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
+  const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean }) | null>(null)
+  /** A line being made by name (the menu opened by keyboard). */
+  const [pickerFor, setPickerFor] = useState<{ from: string; arrow: boolean; anchor: HTMLElement } | null>(null)
+  const [labelFor, setLabelFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
+  /** Where a double-click on a line opened its label (canvas units): the label's popover opens there. */
+  const [labelSpot, setLabelSpot] = useState<MapPoint | null>(null)
+  /** The line selected (a click on it): lit, with its bar. Never at once with a selection of parts and notes. */
+  const [selectedLine, setSelectedLine] = useState<string | null>(null)
+  const [colorFor, setColorFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
+  /** The color picker of parts and notes (the selection bar's Color, or the menu's Custom color…). */
+  const [nodeColorFor, setNodeColorFor] = useState<{ ids: readonly string[]; find: () => HTMLElement | null } | null>(null)
+  /** The selection being nudged with the arrows (the bar hides until they are let go or the pointer moves). */
+  const [nudging, setNudging] = useState(false)
+  /** The part or note whose width is being dragged by its handle. */
+  const [resizing, setResizing] = useState<string | null>(null)
+  /** The item whose bar holds the focus (its words left for the bar): the bar stays. */
+  const [itemBarHold, setItemBarHold] = useState<string | null>(null)
+  /** Typing has paused (or the pointer moved): the bar of the item being typed in shows. */
+  const [typingRest, setTypingRest] = useState(true)
+  const typingTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(typingTimer.current), [])
+
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const worldRef = useRef<HTMLDivElement>(null)
+  const unsortedRef = useRef<HTMLDivElement>(null)
+  const newItemRef = useRef<HTMLTextAreaElement>(null)
+  const press = useRef<Press | null>(null)
+  const bgPress = useRef<BackgroundPress | null>(null)
+  /** A width handle being dragged: the node's element, where the press began, its width then (canvas units) and its inline width. */
+  const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean } | null>(null)
+  const tokens = useRef(0)
+  /** A blank node this canvas just made: left without a word, it is taken back. */
+  const fresh = useRef<string | null>(null)
+  /** The top-level rects last measured (canvas units). */
+  const rects = useRef<Map<string, CanvasRect> | null>(null)
+  /** The room (screen pixels) the Unsorted strip, open or a pill, takes on the canvas's right. */
+  const stripRoom = () => (unsortedRef.current?.offsetWidth ?? 200) + STRIP_MARGIN
+
+  /** Tells whatever draws over the canvas (links, next) that it drew a frame to follow. */
+  const emitFrame = useCallback(() => { worldRef.current?.dispatchEvent(new CustomEvent(CANVAS_FRAME_EVENT)) }, [])
+  const store = useMapsStore.getState
+  /** The map as the store has it now (ahead of this render, inside an event). */
+  const mapId = map.id
+  const docNow = useCallback((): PersistedMapDoc => {
+    const found = useMapsStore.getState().maps.find((m) => m.id === mapId)
+    return found ?? map
+  }, [map, mapId])
+  const kids = useMemo(() => {
+    const out = new Map<string | null, MapNode[]>()
+    for (const n of map.nodes) {
+      const list = out.get(n.parentId)
+      if (list) list.push(n)
+      else out.set(n.parentId, [n])
+    }
+    for (const list of out.values()) list.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
+    return out
+  }, [map])
+  const top = useMemo(() => outlineTop(map), [map])
+  const timelines = useMemo(() => timelinesOf(map), [map])
+  const { tasks: taskIndex, loaded: tasksLoaded } = useTaskIndex()
+  // Each task item's task as drawn, each node's notes as its glyph shows them, and each node's dates (a task item's: its task's).
+  const { taskByNode, notesByNode, datesByNode } = useMemo(() => {
+    const byNode = new Map<string, MapTask>()
+    const notes = new Map<string, string>()
+    const dates = new Map<string, MapDates>()
+    for (const n of map.nodes) {
+      const task = mapTaskOf(n, taskIndex, tasksLoaded)
+      if (task) byNode.set(n.id, task)
+      const live = task?.live ? taskIndex.get(task.id) : undefined
+      const text = live ? live.notes : n.notes
+      if (text) notes.set(n.id, text)
+      const when = live ? taskDates(live) : task ? null : ownDates(n)
+      if (when) dates.set(n.id, when)
+    }
+    return { taskByNode: byNode, notesByNode: notes, datesByNode: dates }
+  }, [map, taskIndex, tasksLoaded])
+  const taskByNodeRef = useRef(taskByNode)
+  useLayoutEffect(() => { taskByNodeRef.current = taskByNode })
+  /** The item Show on map came to, marked until the next press or key. */
+  const marked = useMapDialogsStore((s) => (s.marked?.mapId === map.id ? s.marked.nodeId : null))
+  useMarkUntilInput(marked !== null)
+  // The selection holds only what is still on the canvas: parts, notes and timelines.
+  const shownSelection = useMemo<ReadonlySet<string>>(() => {
+    const ids = new Set([...top.placed, ...timelines].map((n) => n.id))
+    return [...selection].every((id) => ids.has(id)) ? selection : new Set([...selection].filter((id) => ids.has(id)))
+  }, [selection, top, timelines])
+  // The line selected, while it is there and no part or note is selected (selecting one lets go of it).
+  const lineSelected = selectedLine !== null && shownSelection.size === 0 && map.links.some((l) => l.id === selectedLine) ? selectedLine : null
+  const latest = useRef({ map, view, editing, selection: shownSelection, line: lineSelected })
+  useLayoutEffect(() => { latest.current = { map, view, editing, selection: shownSelection, line: lineSelected } })
+  const nodeOf = useCallback((id: string) => docNow().nodes.find((n) => n.id === id), [docNow])
+
+  const edit = useCallback((id: string, caret: CanvasEditing['caret'] = 'end') => {
+    tokens.current += 1
+    setEditing({ id, caret, token: tokens.current })
+  }, [])
+
+  // ── Measuring, and the push ────────────────────────────────────────────
+
+  /** Measures the top-level boxes and notes; writes the places a push needs. */
+  const settle = useCallback(() => {
+    const world = worldRef.current
+    // Not mid-drag nor mid-resize: the push follows when it is let go.
+    if (!world || press.current?.dragging || resize.current) return
+    const doc = docNow()
+    const { editing: typing } = latest.current
+    const measured: CanvasRect[] = []
+    for (const n of canvasTops(doc)) {
+      const el = world.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(n.id)}"]`)
+      if (!el || !n.at) continue
+      // The note being typed in isn't moved under the caret; it settles when the typing ends.
+      if (n.role === 'item' && typing?.id !== undefined && (typing.id === n.id || el.querySelector(`[${FIELD_ATTR}]`))) continue
+      // A timeline pushes as a part does. A part's + line, shown while it is pointed at, is not its size.
+      const add = el.querySelector<HTMLElement>(`[${ADD_LINE_ATTR}="${quote(n.id)}"]`)?.offsetHeight ?? 0
+      measured.push({ id: n.id, x: n.at.x, y: n.at.y, w: el.offsetWidth, h: el.offsetHeight - add, part: n.role !== 'item' })
+    }
+    const before = rects.current
+    const changed = before
+      ? measured.filter((r) => {
+        const b = before.get(r.id)
+        return r.part && (!b || b.x !== r.x || b.y !== r.y || b.w !== r.w || b.h !== r.h)
+      }).map((r) => r.id)
+      : []
+    rects.current = new Map(measured.map((r) => [r.id, r]))
+    const moves = settleCanvas(measured, changed)
+    if (moves.size > 0) store().settlePlaces(moves)
+    emitFrame()
+  }, [docNow, emitFrame, store])
+
+  useLayoutEffect(() => { settle() }, [map, editing, settle])
+
+  // A box that changes size without an edit (its words wrapping as fonts load) settles too.
+  useEffect(() => {
+    const world = worldRef.current
+    if (!world || typeof ResizeObserver === 'undefined') return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => settle())
+    })
+    for (const el of world.querySelectorAll(`[${TOP_ATTR}]`)) observer.observe(el)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [map, settle])
+
+  useLayoutEffect(() => { emitFrame() }, [view, emitFrame])
+
+  /** The size (canvas units) last measured for top-level node `id`, or its drawn size now. */
+  const sizeOf = useCallback((id: string): { w: number; h: number } => {
+    const r = rects.current?.get(id)
+    if (r) return { w: r.w, h: r.h }
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
+    return { w: el?.offsetWidth ?? 196, h: el?.offsetHeight ?? 46 }
+  }, [])
+
+  /** The parts' boxes (canvas units), but those in `except`. */
+  const partBoxes = useCallback((except: ReadonlySet<string>) => {
+    return canvasTops(docNow())
+      .filter((n) => n.role !== 'item' && n.at && !except.has(n.id))
+      .map((n) => ({ ...sizeOf(n.id), x: n.at?.x ?? 0, y: n.at?.y ?? 0 }))
+  }, [docNow, sizeOf])
+
+  // ── Coordinates ────────────────────────────────────────────────────────
+
+  const viewportPoint = (clientX: number, clientY: number): MapPoint => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    return { x: clientX - (r?.left ?? 0), y: clientY - (r?.top ?? 0) }
+  }
+  const canvasPoint = (clientX: number, clientY: number): MapPoint => toCanvas(latest.current.view, viewportPoint(clientX, clientY))
+
+  // ── Edits ──────────────────────────────────────────────────────────────
+
+  /** Runs an edit as one step and puts the caret where it says; the node it put the caret in, if any. */
+  const run = useCallback((description: string, fn: (doc: MapDoc) => OutlineEdit, loud = false): string | null => {
+    const result: { focus?: OutlineEdit['focus'] } = {}
+    store().edit(description, (doc) => {
+      const out = fn(doc)
+      result.focus = out.focus
+      return out.doc
+    }, { quiet: !loud })
+    if (result.focus) edit(result.focus.id, result.focus.caret)
+    return result.focus?.id ?? null
+  }, [edit, store])
+
+  /** A new top-level node at `at` (a part or a note), its words ready to type. */
+  const newAt = useCallback((at: MapPoint, role: 'part' | 'item') => {
+    const made: { id: string | null } = { id: null }
+    store().edit(role === 'part' ? 'Added part' : 'Added note', (doc) => {
+      const out = addNode(doc, { parentId: null, role, at: { x: Math.round(at.x), y: Math.round(at.y) } })
+      made.id = out.id
+      return out.doc
+    }, { quiet: true })
+    if (made.id) {
+      fresh.current = made.id
+      edit(made.id)
+    }
+  }, [edit, store])
+
+  /**
+   * A free place for a new top-level node about `w` × `h` (canvas units) in
+   * the middle of what is on screen, clear of the Unsorted strip and of
+   * everything placed.
+   */
+  const freePlaceInView = useCallback((w: number, h: number): MapPoint => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    const mid = toCanvas(latest.current.view, { x: Math.max(0, (r?.width ?? 0) - stripRoom()) / 2, y: (r?.height ?? 0) / 2 })
+    return placeClear({ x: mid.x - w / 2, y: mid.y - h / 2, w, h }, [...(rects.current?.values() ?? [])])
+  }, [])
+
+  /**
+   * Where a new thing of `w` × `h` (canvas units) pressed at `at` (its
+   * top-left) goes: there when it crowds nothing; else the nearest free room
+   * beside it. What is already placed stays where it is.
+   */
+  const clearSpot = (at: MapPoint, w: number, h: number): MapPoint => {
+    const place = placeClear({ x: at.x, y: at.y, w, h }, [...(rects.current?.values() ?? [])])
+    return { x: Math.round(place.x), y: Math.round(place.y) }
+  }
+
+  /** A new part or note in the middle of what is on screen, its words ready to type. */
+  const newInView = useCallback((role: 'part' | 'item') => {
+    newAt(freePlaceInView(NOTE_WIDTH, NEW_NODE_HEIGHT), role)
+  }, [freePlaceInView, newAt])
+
+  /** A new timeline at `at`, named `Timeline` with its name selected, so typing renames it (left unnamed, it keeps it). */
+  const newTimelineAt = (at: MapPoint) => {
+    const id = store().addTimeline(at)
+    if (id) edit(id, 'all')
+  }
+
+  /** Typing into Unsorted's New item line: an item holding it, last in Unsorted, the caret at its end. */
+  /** The caret into Unsorted's New item line, opening the strip when it is a pill. */
+  const openNewItem = () => {
+    if (!unsortedFolded) {
+      newItemRef.current?.focus()
+      return
+    }
+    setUnsortedFolded(false)
+    requestAnimationFrame(() => newItemRef.current?.focus())
+  }
+
+  const startUnsorted = (text: string) => {
+    if (text === '') return
+    const made: { id: string | null } = { id: null }
+    store().edit('Added item', (doc) => {
+      const out = addTopNode(doc, 'unsorted', text)
+      made.id = out.id
+      return out.doc
+    }, { quiet: true })
+    if (made.id) edit(made.id)
+  }
+
+  /** The top-level node node `id` sits in (itself at the top level). */
+  const topOf = useCallback((id: string): MapNode | undefined => {
+    const seen = new Set<string>()
+    let n = nodeOf(id)
+    while (n && n.parentId !== null && !seen.has(n.id)) {
+      seen.add(n.id)
+      n = nodeOf(n.parentId)
+    }
+    return n
+  }, [nodeOf])
+
+  /** The lines drawn for node `id`'s neighborhood, in order: its top-level node's (title and every unfolded line), or Unsorted's. */
+  const linesAround = useCallback((id: string): string[] => {
+    const doc = docNow()
+    const t = topOf(id)
+    if (!t) return []
+    if (t.at === undefined) return outlineRows(doc).unsorted.map((r) => r.node.id)
+    const out: string[] = []
+    const walk = (n: MapNode, seen: Set<string>) => {
+      if (seen.has(n.id)) return
+      seen.add(n.id)
+      out.push(n.id)
+      if (n.folded) return
+      for (const c of childrenOf(doc, n.id)) walk(c, seen)
+    }
+    walk(t, new Set())
+    return out
+  }, [docNow, topOf])
+
+  const openNotesFor = (id: string) => {
+    const anchor = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+      ?? unsortedRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+    if (anchor) setNotesFor({ id, anchor, ref: { current: anchor } })
+  }
+
+  /**
+   * Dates… for node `id`: the popover under its line (a part's: under its
+   * title). `back`: where the focus goes when it closes (a bar's button, the
+   * item's words); else the page, so the canvas's keys answer at once.
+   */
+  const openDatesFor = (id: string, back?: HTMLElement | { item: string }) => {
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+      ?? unsortedRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+    const anchor = el?.hasAttribute(BOX_ATTR) ? (el.querySelector<HTMLElement>(':scope > header') ?? el) : el
+    if (anchor) setDatesFor({ id, anchor, ...(back ? { back } : {}) })
+  }
+
+  /** Dates… closed: the focus where it was opened from, else the page. */
+  const closeDates = () => {
+    const back = datesFor?.back
+    setDatesFor(null)
+    if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true })
+    else if (back && !(back instanceof HTMLElement)) edit(back.item)
+    else rootRef.current?.focus({ preventScroll: true })
+  }
+  const openDatesRef = useRef(openDatesFor)
+  useLayoutEffect(() => { openDatesRef.current = openDatesFor })
+  // Stable for the menus built in render: each call goes to this render's handler.
+  const [openDates] = useState(() => (id: string, back?: HTMLElement | { item: string }) => openDatesRef.current(id, back))
+  const openNotesRef = useRef(openNotesFor)
+  useLayoutEffect(() => { openNotesRef.current = openNotesFor })
+
+  // ── The keys of a field ────────────────────────────────────────────────
+
+  /**
+   * Leaves node `id`'s words, the focus on the page: its thing stays
+   * selected (a part, note or timeline on the canvas; an item in a part:
+   * that part), so a second Esc lets go; an armed tool goes back to Select.
+   */
+  const leaveWords = (id: string) => {
+    setEditing(null)
+    setItemBarHold(null)
+    setTool('select')
+    const t = topOf(id)
+    setSelection(t && t.at !== undefined ? new Set([t.id]) : new Set())
+    rootRef.current?.focus({ preventScroll: true })
+  }
+
+  const onFieldKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>, node: MapNode) => {
+    if (e.nativeEvent.isComposing) return
+    const field = e.currentTarget
+    const caret = field.selectionStart
+    const end = field.selectionEnd
+    const id = node.id
+    const doc = docNow()
+    const isTop = node.parentId === null
+    const isNote = isTop && node.at !== undefined && node.role === 'item'
+    const isTopPart = isTop && node.at !== undefined && node.role === 'part'
+    const inUnsorted = topOf(id)?.at === undefined
+    const handle = (fn: () => void) => {
+      e.preventDefault()
+      e.stopPropagation()
+      fn()
+    }
+    if (e.key === 'Escape' && plain(e)) {
+      // Esc leaves the words, its thing selected (an item in a part: that part); a second Esc lets go. It
+      // lets go of an armed tool too.
+      return handle(() => leaveWords(id))
+    }
+    // Alt+F10: into the bar of the item being typed in (the editors' key for a toolbar; Tab is the outline's here).
+    if (e.key === 'F10' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const button = viewportRef.current?.querySelector<HTMLButtonElement>(`[${ITEM_BAR_ATTR}]:not([hidden]) button[tabindex="0"]`)
+      if (button) return handle(() => button.focus())
+    }
+    if (node.role === 'timeline') {
+      // A timeline's name: Enter leaves it; Ctrl+↑ ↓ collapse and expand it; its menu; nothing else of the outline's.
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        return handle(() => {
+          if (e.key === 'Enter' && e.shiftKey) return
+          leaveWords(id)
+        })
+      }
+      if (e.key === 'ArrowUp' && mod(e)) return handle(() => store().setNodeFolded(id, true))
+      if (e.key === 'ArrowDown' && mod(e)) return handle(() => store().setNodeFolded(id, false))
+      if (e.key === 'Backspace' && mod(e, true)) return handle(() => { store().removeNode(id) })
+      if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+        return handle(() => {
+          const r = rectOf(field)
+          setMenu({ kind: 'item', id, x: r.left, y: r.bottom + 4, byKey: true })
+        })
+      }
+      return
+    }
+    const task = taskByNodeRef.current.get(id)
+    if (task) {
+      // A task's words are its title, edited in its popup: Space, F2 / Ctrl+Enter are the task's; Enter adds
+      // a line below, never splitting the title; Backspace joins nothing.
+      if (taskItemKey(e, task)) return handle(() => {})
+      if ((e.key === 'Backspace' || e.key === 'Delete') && plain(e)) return handle(() => {})
+      if (e.key === 'Enter' && plain(e) && !isNote) {
+        const len = node.text.length
+        return handle(() => run('Added item', (d) => enterAt(d, id, len, len)))
+      }
+    }
+    if (e.key === 'Enter' && plain(e)) {
+      if (node.role === 'part') {
+        // A part's title: its first item.
+        return handle(() => run('Added item', (d) => {
+          const out = addNode(d, { parentId: id, index: 0, role: 'item' })
+          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
+        }))
+      }
+      if (isNote && childrenOf(doc, id).length === 0) {
+        // A note: a note under it, with the words after the caret (made blank and left so, it is taken back).
+        return handle(() => {
+          const at = node.at ?? { x: 0, y: 0 }
+          const { h } = sizeOf(id)
+          const made = run('Added note', (d) => {
+            const head = task ? node.text : node.text.slice(0, caret)
+            const tail = task ? '' : node.text.slice(end)
+            const base = setNodeText(d, id, head)
+            const out = addNode(base, { parentId: null, role: 'item', text: tail, at: { x: at.x, y: Math.round(at.y + h + NOTE_STEP) } })
+            return out.id ? { doc: out.doc, focus: { id: out.id, caret: 0 } } : { doc: d }
+          })
+          if (made !== null && nodeOf(made)?.text === '') fresh.current = made
+        })
+      }
+      return handle(() => run('Added item', (d) => enterAt(d, id, caret, end)))
+    }
+    if (e.key === 'Enter' && shiftOnly(e)) return handle(() => openNotesRef.current(id))
+    // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays); a heading row has none.
+    if (e.key === 'Tab' && (plain(e) || shiftOnly(e)) && gridOwnerOf(doc, id) !== null) {
+      return handle(() => { if (!e.shiftKey && node.role !== 'part') focusGridCell(worldRef.current, id, 'start') })
+    }
+    if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) {
+      const out = e.shiftKey
+      // Tab in a note just after another note makes it an item under that note, as the outline does.
+      if (isNote && !out) {
+        return handle(() => {
+          if (noteUnderPrevious(doc, id) === doc) return
+          run(`Moved ${quoted(node.text)} in`, (d) => ({ doc: noteUnderPrevious(d, id), focus: { id, caret } }))
+        })
+      }
+      if (isNote || isTopPart) return handle(() => {})
+      if (!out && inUnsorted && isTop && outlineTop(doc).unsorted[0]?.id === id) return handle(() => {})
+      const parent = node.parentId === null ? undefined : nodeOf(node.parentId)
+      const parentTop = parent?.parentId === null && parent.at !== undefined ? parent : undefined
+      return handle(() => run(`Moved ${quoted(node.text)} ${out ? 'out' : 'in'}`, (d) => {
+        if (!out) return { doc: indentNode(d, id), focus: { id, caret } }
+        let next = outdentNode(d, id)
+        const moved = next.nodes.find((n) => n.id === id)
+        if (parentTop && moved && moved.parentId === null && moved.at) {
+          const box = rects.current?.get(parentTop.id)
+          const at = parentTop.at ?? { x: 0, y: 0 }
+          if (parentTop.role === 'item') {
+            // Out of a note: a note again, under it (what Tab in a note undoes).
+            next = setPlaces(next, new Map([[id, { x: at.x, y: Math.round(at.y + (box?.h ?? NEW_NODE_HEIGHT) + NOTE_STEP) }]]))
+            next = setNodeRole(next, id, 'item')
+          } else {
+            // Out of a part on the canvas: beside the part's box, a note when it holds nothing.
+            next = setPlaces(next, new Map([[id, { x: at.x + (box?.w ?? 360) + CANVAS_GAP, y: at.y }]]))
+            if (!next.nodes.some((n) => n.parentId === id)) next = setNodeRole(next, id, 'item')
+          }
+        }
+        return { doc: next, focus: { id, caret } }
+      }))
+    }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const delta = e.key === 'ArrowUp' ? -1 : 1
+      return handle(() => run(`Moved ${quoted(node.text)}`, (d) => ({ doc: moveAmongSiblings(d, id, delta), focus: { id, caret } })))
+    }
+    if (e.key === 'ArrowUp' && mod(e)) {
+      return handle(() => {
+        if (childrenOf(doc, id).length > 0 && !node.folded) store().setNodeFolded(id, true)
+        else if (node.parentId !== null) {
+          store().setNodeFolded(node.parentId, true)
+          edit(node.parentId)
+        }
+      })
+    }
+    if (e.key === 'ArrowDown' && mod(e)) return handle(() => { if (node.folded) store().setNodeFolded(id, false) })
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && plain(e)) {
+      const lines = linesAround(id)
+      const i = lines.indexOf(id)
+      const to = lines[i + (e.key === 'ArrowUp' ? -1 : 1)]
+      if (to === undefined) return
+      return handle(() => edit(to, caret))
+    }
+    if (e.key === 'Backspace' && mod(e, true)) return handle(() => { store().removeNode(id) })
+    if (e.key === 'Backspace' && plain(e) && caret === 0 && end === 0) {
+      if (childrenOf(doc, id).length > 0) return
+      if (isNote || isTopPart || (isTop && node.text === '')) {
+        if (node.text !== '') return
+        return handle(() => {
+          fresh.current = null
+          run('Removed a blank item', (d) => ({ doc: removeNode(d, id) }))
+          setEditing(null)
+          rootRef.current?.focus({ preventScroll: true })
+        })
+      }
+      const lines = linesAround(id)
+      const previousId = lines[lines.indexOf(id) - 1] ?? null
+      if (previousId === null) return
+      // Words don't join into a task's title (a blank line still goes).
+      if (node.text !== '' && taskByNodeRef.current.has(previousId)) return handle(() => {})
+      return handle(() => run(node.text === '' ? 'Removed a blank item' : 'Joined two items', (d) => backspaceAtStart(d, id, previousId)))
+    }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      return handle(() => {
+        const r = rectOf(field)
+        setMenu({ kind: 'item', id, x: r.left, y: r.bottom + 4, byKey: true })
+      })
+    }
+  }
+
+  // ── Lines ──────────────────────────────────────────────────────────────
+
+  /** Link to… / Arrow to… from node `from`: by pointing, or (the menu opened by keyboard) by name. */
+  const startLink = (from: string, arrow: boolean, byKey: boolean) => {
+    if (!byKey) {
+      setLinking({ from, arrow })
+      return
+    }
+    const anchor = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(from)}"]`)
+      ?? unsortedRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(from)}"]`)
+    if (anchor) setPickerFor({ from, arrow, anchor })
+  }
+
+  /** Why a line from `from` to `to` was refused, said in the undo bar (nothing for a node to itself). */
+  const sayRefused = (refused: Exclude<LinkCheck, 'ok'>, from: string, to: string) => {
+    const name = (id: string) => quoted(nodeOf(id)?.text ?? '')
+    const notify = useUndoStore.getState().notify
+    if (refused === 'linked') notify(`${name(from)} and ${name(to)} are already linked.`)
+    else if (refused === 'timeline') notify('A line can’t end on a timeline.')
+    else if (refused === 'inside') notify('A line can’t join a part to what is inside it.')
+  }
+
+  /** Makes the line (one step) and leaves it selected, its bar at hand; says why when there is none. */
+  const makeLink = (from: string, to: string, arrow: boolean, sides: { fromSide?: MapLinkSide; toSide?: MapLinkSide } = {}) => {
+    if (from === to) return
+    const out = store().linkItems({ from, to, arrow, ...sides })
+    if ('id' in out) {
+      setSelection(new Set())
+      setSelectedLine(out.id)
+      rootRef.current?.focus({ preventScroll: true })
+      return
+    }
+    sayRefused(out.refused, from, to)
+  }
+
+  /**
+   * The label of line `id`, in its popover at `spot` (canvas units: where a
+   * double-click was), else at the line's label (or its middle): found as
+   * drawn, so a line just made has one.
+   */
+  const editLabel = (id: string, spot?: MapPoint) => {
+    const world = worldRef.current
+    setLabelSpot(spot ?? null)
+    setLabelFor({
+      id,
+      find: () => (spot ? world?.querySelector<HTMLElement>('[data-map-link-spot]') : null)
+        ?? world?.querySelector<HTMLElement>(`[${LINK_LABEL_ATTR}="${quote(id)}"]:not([hidden])`)
+        ?? world?.querySelector<HTMLElement>(`[data-map-link-mid="${quote(id)}"]`)
+        ?? null,
+    })
+  }
+
+  /** Line `id`'s color picker: under the bar's Color button (the line selected), else at its label or middle. */
+  const openColor = (id: string) => {
+    const world = worldRef.current
+    setSelection(new Set())
+    setSelectedLine(id)
+    setColorFor({
+      id,
+      find: () => viewportRef.current?.querySelector<HTMLElement>(`[${LINE_BAR_ATTR}]:not([hidden]) [data-action="color"]`)
+        ?? world?.querySelector<HTMLElement>(`[${LINK_LABEL_ATTR}="${quote(id)}"]:not([hidden])`)
+        ?? world?.querySelector<HTMLElement>(`[data-map-link-mid="${quote(id)}"]`)
+        ?? null,
+    })
+  }
+
+  /** Removes line `id` (one step, the undo bar), the focus back on the page. */
+  const removeLine = (id: string) => {
+    store().removeLink(id)
+    setSelectedLine(null)
+    rootRef.current?.focus({ preventScroll: true })
+  }
+
+  /** Where that press began (client pixels) and the node it sat on (under the handle), if any. */
+  const lineStart = useRef<{ x: number; y: number; under: string | null } | null>(null)
+
+  /**
+   * Lets go of a line made by dragging from a handle, or of a selected line's
+   * end being moved, at a client point: only after a real drag (the canvas's
+   * 4 px), and a new line never onto the node the press sat on.
+   */
+  const letGoLine = (pick: CanvasPicking & { arrow: boolean }, clientX: number, clientY: number, shift: boolean) => {
+    const start = lineStart.current
+    lineStart.current = null
+    if (start && Math.hypot(clientX - start.x, clientY - start.y) < DRAG_START) return
+    const target = viewportRef.current ? dropTargetAt(viewportRef.current, clientX, clientY) : null
+    if (!target) return
+    if (!pick.reattach && start?.under != null && target.node === start.under && target.side === null) return
+    if (pick.reattach) {
+      const { id, end } = pick.reattach
+      const out = store().moveLinkEnd(id, end, target.node, target.side)
+      if (typeof out === 'object') sayRefused(out.refused, pick.from, target.node)
+      return
+    }
+    makeLink(pick.from, target.node, shift || pick.arrow, { fromSide: pick.fromSide, toSide: target.side ?? undefined })
+  }
+
+  const lineHandlers = useRef<{ start: typeof startLink; editLabel: typeof editLabel; letGo: typeof letGoLine; openColor: typeof openColor } | null>(null)
+  useLayoutEffect(() => { lineHandlers.current = { start: startLink, editLabel, letGo: letGoLine, openColor } })
+  // Stable for the menus built in render: each call goes to this render's handler.
+  const [lineApi] = useState(() => ({
+    start: (from: string, arrow: boolean, byKey: boolean) => lineHandlers.current?.start(from, arrow, byKey),
+    editLabel: (id: string) => lineHandlers.current?.editLabel(id),
+    openColor: (id: string) => lineHandlers.current?.openColor(id),
+  }))
+  /** What line `linkId`'s menu opens beside it. */
+  const lineActions = (linkId: string): LinkMenuActions => ({
+    editLabel: () => lineApi.editLabel(linkId),
+    openColor: () => lineApi.openColor(linkId),
+  })
+
+  /** A line being drawn by dragging from a node's handle (or a selected line's end being moved): let go on a node, it is made. */
+  const dragLine = useRef(false)
+  const startLineDrag = useCallback((from: string, side: MapLinkSide, at: MapPoint) => {
+    dragLine.current = true
+    lineStart.current = { ...at, under: viewportRef.current ? nodeUnder(viewportRef.current, at.x, at.y) : null }
+    setMenu(null)
+    setSelectedLine(null)
+    setLinking({ from, arrow: false, fromSide: side })
+  }, [])
+  const startReattach = useCallback((id: string, end: 'from' | 'to', at: MapPoint) => {
+    const link = docNow().links.find((l) => l.id === id)
+    if (!link) return
+    dragLine.current = true
+    lineStart.current = { ...at, under: null }
+    setMenu(null)
+    const other = end === 'from' ? link.to : link.from
+    const otherSide = end === 'from' ? link.toSide : link.fromSide
+    setLinking({ from: other, arrow: false, ...(otherSide ? { fromSide: otherSide } : {}), reattach: { id, end } })
+  }, [docNow])
+
+  // Esc lets go of a line being made by pointing or dragging.
+  useEffect(() => {
+    if (!linking) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      dragLine.current = false
+      lineStart.current = null
+      setLinking(null)
+    }
+    // Let go of a dragged line: on a node (on a handle: kept to that side), the line is made as Link to… makes it
+    // (Shift: an arrow), or the moved end goes there; anywhere else, nothing.
+    const onUp = (e: PointerEvent) => {
+      if (!dragLine.current || e.button !== 0) return
+      dragLine.current = false
+      setLinking(null)
+      lineHandlers.current?.letGo(linking, e.clientX, e.clientY, e.shiftKey)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerup', onUp)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointerup', onUp)
+    }
+  }, [linking])
+
+  const onFieldText = (id: string, text: string) => {
+    if (fresh.current === id && text !== '') fresh.current = null
+    // Characters being typed hide the item's bar until typing pauses (or the pointer moves).
+    setTypingRest(false)
+    window.clearTimeout(typingTimer.current)
+    typingTimer.current = window.setTimeout(() => setTypingRest(true), TYPING_PAUSE)
+    store().edit('Edited item', (doc) => setNodeText(doc, id, text), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
+  }
+
+  const onFieldBlur = (id: string, to: EventTarget | null) => {
+    setEditing((cur) => (cur?.id === id ? null : cur))
+    // Into the item's own bar (Alt+F10): the bar stays while the focus is in it.
+    setItemBarHold(to instanceof Element && to.closest(`[${ITEM_BAR_ATTR}]`) ? id : null)
+    const left = nodeOf(id)
+    // A timeline left without a name keeps its own, in the same step as its typing.
+    if (left?.role === 'timeline' && left.text.trim() === '') {
+      store().edit('Edited item', (doc) => setNodeText(doc, id, DEFAULT_TIMELINE_NAME), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
+    }
+    if (fresh.current !== id) return
+    fresh.current = null
+    const n = nodeOf(id)
+    if (n && n.text === '' && !n.notes && !docNow().nodes.some((c) => c.parentId === id)) store().withdrawLastStep()
+  }
+
+  const toggleFold = (node: MapNode) => store().setNodeFolded(node.id, !node.folded)
+
+  // ── Width ──────────────────────────────────────────────────────────────
+
+  /**
+   * A press on the width handle of placed part or note `id`: its width
+   * follows the pointer, held between the limits, set straight on the page
+   * (its height follows its content, the lines following), until it is let
+   * go — one step, the push after it as after a drag — or Esc puts it back.
+   */
+  function startResize(id: string, e: ReactPointerEvent<HTMLElement>) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const el = e.currentTarget.parentElement
+    if (!el) return
+    setMenu(null)
+    resize.current = {
+      id,
+      pointerId: e.pointerId,
+      el,
+      startX: e.clientX,
+      startW: el.offsetWidth,
+      width: el.style.width,
+      maxWidth: el.style.maxWidth,
+      w: el.offsetWidth,
+      moved: false,
+    }
+    setResizing(id)
+  }
+
+  /** Ends a resize: the element's own width back (the store's, once written, is drawn in its place). */
+  const endResize = () => {
+    const r = resize.current
+    if (!r) return
+    r.el.style.width = r.width
+    r.el.style.maxWidth = r.maxWidth
+    resize.current = null
+    setResizing(null)
+  }
+
+  const handlers = useRef<CanvasApi | null>(null)
+  useLayoutEffect(() => {
+    handlers.current = {
+      onFieldKey,
+      onFieldText,
+      onFieldBlur,
+      toggleFold,
+      pickKind: (node, anchor) => setKindFor({ ids: [node.id], anchor }),
+      openNotes: (id) => openNotesRef.current(id),
+      editWords: (id, caret) => edit(id, caret),
+      openItemMenu: (id, x, y) => setMenu({ kind: 'item', id, x, y, byKey: true }),
+      toPage: () => rootRef.current?.focus({ preventScroll: true }),
+      addItem: (id) => {
+        setSelection(new Set())
+        run('Added item', (d) => {
+          const out = addNode(d, { parentId: id, role: 'item' })
+          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
+        })
+      },
+      openDates: (id) => openDatesRef.current(id),
+      startResize,
+      resetWidth: (id) => { store().setNodeWidth(id, null) },
+    }
+  })
+  // Stable for the context: each call goes to this render's handler.
+  const [api] = useState<CanvasApi>(() => ({
+    onFieldKey: (e, node) => handlers.current?.onFieldKey(e, node),
+    onFieldText: (id, text) => handlers.current?.onFieldText(id, text),
+    onFieldBlur: (id, to) => handlers.current?.onFieldBlur(id, to),
+    toggleFold: (node) => handlers.current?.toggleFold(node),
+    pickKind: (node, anchor) => handlers.current?.pickKind(node, anchor),
+    openNotes: (id) => handlers.current?.openNotes(id),
+    editWords: (id, caret) => handlers.current?.editWords(id, caret),
+    openItemMenu: (id, x, y) => handlers.current?.openItemMenu(id, x, y),
+    toPage: () => handlers.current?.toPage(),
+    addItem: (id) => handlers.current?.addItem(id),
+    openDates: (id) => handlers.current?.openDates(id),
+    startResize: (id, e) => handlers.current?.startResize(id, e),
+    resetWidth: (id) => handlers.current?.resetWidth(id),
+  }))
+
+  const state = useMemo<CanvasState>(
+    () => ({ map, kinds, kids, editing, selection: shownSelection, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api }),
+    [api, editing, kids, kinds, lifted, map, shownSelection, taskByNode, notesByNode, datesByNode, marked],
+  )
+
+  // ── Pan and zoom ───────────────────────────────────────────────────────
+
+  useWheelPanZoom(viewportRef, unsortedRef, setView)
+
+  const zoomBy = (dir: 1 | -1) => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    const p = { x: (r?.width ?? 0) / 2, y: (r?.height ?? 0) / 2 }
+    setView((v) => zoomAround(v, p, stepZoom(v.zoom, dir)))
+  }
+  const zoomTo100 = () => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    setView((v) => zoomAround(v, { x: (r?.width ?? 0) / 2, y: (r?.height ?? 0) / 2 }, 1))
+  }
+  const zoomToFit = () => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    const all = [...(rects.current?.values() ?? [])]
+    if (!r || all.length === 0) return
+    const x = Math.min(...all.map((a) => a.x))
+    const y = Math.min(...all.map((a) => a.y))
+    const right = Math.max(...all.map((a) => a.x + a.w))
+    const bottom = Math.max(...all.map((a) => a.y + a.h))
+    // Clear of the Unsorted strip on the right and of the tool palette at the foot.
+    setView(fitView({ x, y, w: right - x, h: bottom - y }, r.width - stripRoom(), r.height - TOOLS_ROOM))
+  }
+
+  // A zoom asked from the palette (the canvas holds its own pan and zoom).
+  useZoomRequest(map.id, zoomToFit, zoomTo100)
+
+  // ── Show on map ────────────────────────────────────────────────────────
+
+  // An item asked for (Show on map): its folded parents unfold, it is panned into view (scrolled, in Unsorted)
+  // and marked until the next press or key.
+  const reveal = useMapDialogsStore((s) => (s.reveal?.mapId === map.id ? s.reveal : null))
+  useLayoutEffect(() => {
+    if (!reveal) return
+    const id = reveal.nodeId
+    const folded = parentsOf(map, id).filter((p) => p.folded)
+    if (folded.length > 0) {
+      for (const p of folded) store().setNodeFolded(p.id, false)
+      return
+    }
+    // An item in Unsorted while the strip is a pill: the strip opens first.
+    if (unsortedFolded && topOf(id)?.at === undefined) {
+      setUnsortedFolded(false)
+      return
+    }
+    const sel = `[${NODE_ATTR}="${quote(id)}"]`
+    const inStrip = unsortedRef.current?.querySelector<HTMLElement>(sel) ?? null
+    const el = inStrip ?? worldRef.current?.querySelector<HTMLElement>(sel) ?? null
+    const vp = viewportRef.current
+    if (!el || !vp) return
+    useMapDialogsStore.getState().revealed(reveal.token)
+    // The canvas's words take no focus: the page does, so Maps' keys (Ctrl+Z) answer at once.
+    rootRef.current?.focus({ preventScroll: true })
+    if (inStrip) {
+      inStrip.scrollIntoView({ block: 'center' })
+    } else {
+      const v = rectOf(vp)
+      const r = rectOf(el)
+      // Clear of the Unsorted strip on the right.
+      const room = v.width - stripRoom()
+      const inView = r.left >= v.left && r.right <= v.left + room && r.top >= v.top && r.bottom <= v.bottom
+      if (!inView) {
+        const dx = v.left + room / 2 - (r.left + r.width / 2)
+        const dy = v.top + v.height / 2 - (r.top + r.height / 2)
+        setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
+      }
+    }
+  }, [reveal, map, store, setView, rootRef, unsortedFolded, setUnsortedFolded, topOf])
+
+  // A map just made opens with a first part in the middle, its title ready to type (left blank, it is taken back).
+  const focusFirst = useMapDialogsStore((s) => s.focusFirstLineOf === map.id)
+  useLayoutEffect(() => {
+    if (!focusFirst) return
+    useMapDialogsStore.getState().focusFirstLine(null)
+    newInView('part')
+  }, [focusFirst, newInView])
+
+  // ── Dragging ───────────────────────────────────────────────────────────
+
+  /** The ids in `id`'s branch (itself and everything under it). */
+  const branchOf = (id: string): Set<string> => {
+    const out = new Set([id])
+    const doc = docNow()
+    for (let grew = true; grew;) {
+      grew = false
+      for (const n of doc.nodes) if (n.parentId !== null && out.has(n.parentId) && !out.has(n.id)) { out.add(n.id); grew = true }
+    }
+    return out
+  }
+
+  /** Where a drag of `p` let go at a client point would land. */
+  const targetAt = (p: Press, clientX: number, clientY: number): DropTarget | null => {
+    const vp = viewportRef.current?.getBoundingClientRect()
+    if (!vp) return null
+    const toVp = (x: number, y: number) => ({ x: x - vp.left, y: y - vp.top })
+    // A part (or a timeline) at the top level is only placed: never into a part or Unsorted.
+    const isTopPart = p.from === 'top' && p.node.role !== 'item'
+    const dragged = new Set(p.ids.flatMap((id) => [...branchOf(id)]))
+    const strip = unsortedRef.current
+    if (strip && !isTopPart) {
+      const s = rectOf(strip)
+      if (clientX >= s.left && clientX <= s.right && clientY >= s.top && clientY <= s.bottom) {
+        const rows = [...strip.querySelectorAll<HTMLElement>(`[${UNSORTED_ROW_ATTR}]`)].filter((r) => !dragged.has(r.getAttribute(UNSORTED_ROW_ATTR) ?? ''))
+        let index = rows.findIndex((r) => { const b = rectOf(r); return clientY < b.top + b.height / 2 })
+        if (index < 0) index = rows.length
+        const at = rows[index]
+        const last = rows.at(-1)
+        const y = at ? rectOf(at).top - 1 : last ? rectOf(last).bottom + 1 : s.top + 34
+        const m = toVp(s.left + 8, y)
+        return { kind: 'unsorted', index, marker: { x: m.x, y: m.y, length: s.width - 16, upright: false } }
+      }
+    }
+    if (!isTopPart && p.ids.length >= 1) {
+      for (const el of document.elementsFromPoint(clientX, clientY)) {
+        if (!viewportRef.current?.contains(el)) continue
+        if (el.closest(`[${UNSORTED_ATTR}]`)) break
+        const box = el.closest(`[${BOX_ATTR}]`)
+        if (!box) continue
+        const boxId = box.getAttribute(BOX_ATTR) ?? ''
+        if (dragged.has(boxId)) continue
+        const parent = nodeOf(boxId)
+        if (!parent) continue
+        const stackEl = box.querySelector<HTMLElement>(`:scope > [${STACK_ATTR}]`)
+        const row = stackEl?.hasAttribute('data-row') ?? false
+        const children = stackEl
+          ? [...stackEl.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.hasAttribute(CHILD_ATTR) && !dragged.has(c.getAttribute(CHILD_ATTR) ?? ''))
+          : []
+        const b = rectOf(box)
+        if (parent.folded || !stackEl) {
+          const head = box.querySelector(':scope > header')
+          const h = head ? rectOf(head) : b
+          const m = toVp(b.left + 8, h.bottom + 1)
+          const count = childrenOf(docNow(), boxId).filter((c) => !dragged.has(c.id)).length
+          return { kind: 'stack', parentId: boxId, index: count, marker: { x: m.x, y: m.y, length: b.width - 16, upright: false } }
+        }
+        let index = children.findIndex((c) => { const r = rectOf(c); return row ? clientX < r.left + r.width / 2 : clientY < r.top + r.height / 2 })
+        if (index < 0) index = children.length
+        const s = rectOf(stackEl)
+        if (row) {
+          const at = children[index]
+          const last = children.at(-1)
+          const x = at ? rectOf(at).left - 4 : last ? rectOf(last).right + 3 : s.left
+          const m = toVp(x, s.top)
+          return { kind: 'stack', parentId: boxId, index, marker: { x: m.x, y: m.y, length: s.height, upright: true } }
+        }
+        const at = children[index]
+        const last = children.at(-1)
+        const y = at ? rectOf(at).top - 1 : last ? rectOf(last).bottom : s.top
+        const m = toVp(s.left, y)
+        return { kind: 'stack', parentId: boxId, index, marker: { x: m.x, y: m.y, length: s.width, upright: false } }
+      }
+    }
+    const c = canvasPoint(clientX, clientY)
+    return { kind: 'canvas', at: { x: Math.round(c.x - p.offset.x), y: Math.round(c.y - p.offset.y) } }
+  }
+
+  /** Lifts a press into a drag. */
+  const beginDrag = (p: Press) => {
+    p.dragging = true
+    if (latest.current.editing) setEditing(null)
+    const { view: v, selection: sel } = latest.current
+    const doc = docNow()
+    if (p.from === 'top' && sel.has(p.node.id) && sel.size > 1) {
+      p.ids = canvasTops(doc).filter((n) => sel.has(n.id)).map((n) => n.id)
+    } else if (p.from === 'top' && !sel.has(p.node.id)) {
+      // A part, note or timeline dragged is selected, as a click would select it.
+      setSelection(new Set([p.node.id]))
+    }
+    const r = rectOf(p.grabEl)
+    if (p.from === 'top') {
+      const at = p.node.at ?? { x: 0, y: 0 }
+      const c = canvasPoint(p.start.x, p.start.y)
+      p.offset = { x: c.x - at.x, y: c.y - at.y }
+      p.size = sizeOf(p.node.id)
+    } else {
+      // An item is carried as the note it becomes on the canvas (a part in a part, as its box),
+      // held where it was taken, so the pointer stays on it.
+      const w = p.node.role === 'part' ? r.width / v.zoom : NOTE_WIDTH
+      p.size = { w, h: r.height / v.zoom }
+      p.offset = { x: Math.min((p.start.x - r.left) / v.zoom, w - 16), y: (p.start.y - r.top) / v.zoom }
+    }
+    setLifted(new Set(p.ids))
+    setMenu(null)
+  }
+
+  const moveDrag = (p: Press, clientX: number, clientY: number) => {
+    const v = latest.current.view
+    const target = targetAt(p, clientX, clientY)
+    p.target = target
+    if (p.from === 'top') {
+      const dx = (clientX - p.start.x) / v.zoom
+      const dy = (clientY - p.start.y) / v.zoom
+      for (const id of p.ids) {
+        const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
+        if (el) el.style.transform = `translate(${dx}px, ${dy}px)`
+      }
+    }
+    const c = canvasPoint(clientX, clientY)
+    const ghost = p.from === 'top' ? null : { node: p.node, x: c.x - p.offset.x, y: c.y - p.offset.y, w: p.size.w }
+    setDragUi({
+      ghost,
+      marker: target && target.kind !== 'canvas' ? target.marker : null,
+      intoUnsorted: target?.kind === 'unsorted',
+    })
+    emitFrame()
+  }
+
+  /** Ends a drag: the lifted nodes go back to their places (a drop then moves them). */
+  const endDrag = (p: Press, dropped = false) => {
+    for (const id of p.ids) {
+      const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
+      if (!el) continue
+      if (!dropped) {
+        el.style.transform = ''
+        continue
+      }
+      // Dropped: held where it was let go until its new place is drawn, so it doesn't glide back from the old one.
+      el.style.transition = 'none'
+      requestAnimationFrame(() => {
+        el.style.transform = ''
+        requestAnimationFrame(() => { el.style.transition = '' })
+      })
+    }
+    setLifted(new Set())
+    setDragUi(null)
+    press.current = null
+  }
+
+  const drop = (p: Press) => {
+    const target = p.target
+    const doc = docNow()
+    const name = quoted(p.node.text)
+    if (!target) return
+    if (target.kind === 'canvas') {
+      if (p.from === 'top') {
+        const lead = p.node.at ?? { x: 0, y: 0 }
+        const dx = target.at.x - lead.x
+        const dy = target.at.y - lead.y
+        if (dx === 0 && dy === 0) return
+        const moving = new Set(p.ids)
+        const obstacles = partBoxes(moving)
+        const moves = new Map<string, MapPoint>()
+        for (const n of canvasTops(doc).filter((x) => moving.has(x.id))) {
+          const at = n.at ?? { x: 0, y: 0 }
+          const size = sizeOf(n.id)
+          // A part (or a timeline) dropped onto another settles beside it; a note dropped on a part, off it.
+          const place = placeClear({ x: at.x + dx, y: at.y + dy, ...size }, obstacles)
+          moves.set(n.id, { x: Math.round(place.x), y: Math.round(place.y) })
+          if (n.role !== 'item') obstacles.push({ ...place, ...size })
+        }
+        store().edit(p.ids.length > 1 ? `Moved ${plural(p.ids.length, 'item')}` : `Moved ${name}`, (d) => setPlaces(d, moves), { quiet: true })
+        return
+      }
+      const place = placeClear({ ...target.at, ...p.size }, partBoxes(new Set()))
+      const at = { x: Math.round(place.x), y: Math.round(place.y) }
+      store().edit(p.from === 'unsorted' ? `Moved ${name} out of Unsorted` : `Moved ${name} onto the canvas`, (d) => moveNode(d, p.node.id, { parentId: null, at }), { quiet: p.from === 'unsorted' })
+      return
+    }
+    if (target.kind === 'unsorted') {
+      store().edit(`Moved ${p.ids.length > 1 ? plural(p.ids.length, 'item') : name} to Unsorted`, (d) => {
+        let next: MapDoc = d
+        p.ids.forEach((id, i) => { next = putInUnsorted(next, id, target.index + i) })
+        return next
+      }, { quiet: p.from === 'unsorted' })
+      return
+    }
+    const parent = nodeOf(target.parentId)
+    const sameParent = p.ids.length === 1 && p.node.parentId === target.parentId
+    store().edit(
+      sameParent ? `Moved ${name}` : `Moved ${p.ids.length > 1 ? plural(p.ids.length, 'item') : name} into ${quoted(parent?.text ?? '')}`,
+      (d) => {
+        let next: MapDoc = d
+        p.ids.forEach((id, i) => { next = moveNode(next, id, { parentId: target.parentId, index: target.index + i }) })
+        return next
+      },
+      { quiet: sameParent },
+    )
+  }
+
+  /** Whether node `id` is a part, note or timeline on the canvas itself (what a click selects). */
+  const isCanvasTop = (id: string): boolean => {
+    const n = nodeOf(id)
+    return n !== undefined && n.parentId === null && n.at !== undefined
+  }
+
+  /** Puts the caret in selected thing `id`'s words (a task's: opens the task, where its title is edited). */
+  const editSelected = (id: string, caret: CanvasEditing['caret'] = 'end') => {
+    const task = taskByNodeRef.current.get(id)
+    if (task) {
+      if (task.live) openTask(task.id)
+      return
+    }
+    setSelection(new Set())
+    edit(id, caret)
+  }
+
+  /**
+   * A click on a node (no drag). Shift / Ctrl toggles a part, note or
+   * timeline in the selection; a plain click selects it, and a click on the
+   * words of the one thing selected types there. An item in a stack or in
+   * Unsorted takes the caret where clicked, as in the outline.
+   */
+  const clickNode = (p: Press, clientX: number, clientY: number) => {
+    const isTop = p.from === 'top'
+    if (p.toggle && isTop) {
+      setSelection((cur) => {
+        const next = new Set(cur)
+        if (next.has(p.node.id)) next.delete(p.node.id)
+        else next.add(p.node.id)
+        return next
+      })
+      return
+    }
+    if (isTop) {
+      const sel = latest.current.selection
+      if (p.onWords && sel.size === 1 && sel.has(p.node.id)) {
+        editSelected(p.node.id, caretAt(clientX, clientY, p.node))
+        return
+      }
+      setSelection(new Set([p.node.id]))
+      rootRef.current?.focus({ preventScroll: true })
+      return
+    }
+    setSelection(new Set())
+    // A task item's words open the task (its title is edited there).
+    const task = taskByNodeRef.current.get(p.node.id)
+    if (task) {
+      if (task.live) openTask(task.id)
+      return
+    }
+    edit(p.node.id, caretAt(clientX, clientY, p.node))
+  }
+
+  /** Whether a press, click or right-click at `target` is on a control floating over the canvas (not the canvas's). */
+  const onControl = (target: Element) => target.closest(`[${UNSORTED_ATTR}], [data-canvas-zoom], [${TOOLS_ATTR}], [${ACTION_BAR_ATTR}]`) !== null
+
+  /** Places what tool `t` makes with its top-left near canvas point `at`, its words ready to type; then back to Select. */
+  const placeTool = (t: CanvasTool, at: MapPoint) => {
+    const spot = { x: Math.round(at.x - PLACE_OFFSET.x), y: Math.round(at.y - PLACE_OFFSET.y) }
+    setTool('select')
+    if (t === 'part') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part')
+    else if (t === 'note') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
+    else if (t === 'timeline') newTimelineAt(clearSpot(spot, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h))
+  }
+
+  /** A tool dragged out of the palette and let go: placed there when it is over the canvas itself. */
+  const dropTool = (t: CanvasTool, clientX: number, clientY: number) => {
+    const vp = viewportRef.current
+    const over = document.elementFromPoint(clientX, clientY)
+    if (!vp || !over || !vp.contains(over) || onControl(over)) return
+    placeTool(t, canvasPoint(clientX, clientY))
+  }
+
+  /** The part or timeline whose frame `target` is (a part's padding, a timeline's body), when it is not an item's. */
+  const frameAt = (target: Element): string | null => {
+    if (target.closest(`[${GRID_ATTR}]`)) return null
+    const timeline = target.closest(`[${TIMELINE_ATTR}]`)
+    if (timeline) return timeline.getAttribute(TIMELINE_ATTR)
+    const box = target.closest(`[${BOX_ATTR}]`)
+    if (!box) return null
+    const top = topOf(box.getAttribute(BOX_ATTR) ?? '')
+    return top && top.at !== undefined ? top.id : null
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    let target = e.target as HTMLElement
+    // A handle over another thing's content yields to it: the press is that thing's, as if the handle were not there.
+    const handle = target.closest<HTMLElement>(`[${HANDLE_ATTR}]`)
+    const under = handle?.dataset.node && viewportRef.current ? yieldsTo(viewportRef.current, e.clientX, e.clientY, handle.dataset.node) : null
+    if (under instanceof HTMLElement) target = under
+    // The selected line's bar is its own (its menus and picker close themselves on a press elsewhere).
+    if (target.closest(`[${ACTION_BAR_ATTR}]`)) return
+    // A press on the canvas is a click away from an open popover: the press's own default (and so
+    // the `mousedown` a popover listens for) is held back below, so it is closed here (keeping what was typed).
+    if (labelFor) setLabelFor(null)
+    if (notesFor) setNotesFor(null)
+    if (datesFor) setDatesFor(null)
+    if (pickerFor) setPickerFor(null)
+    if (colorFor) setColorFor(null)
+    if (nodeColorFor) setNodeColorFor(null)
+    if (linking) {
+      // Making a line: a press on a node takes it (on its handle: kept to that side); anywhere else lets go.
+      e.preventDefault()
+      e.stopPropagation()
+      const to = e.button === 0 && viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
+      setLinking(null)
+      if (to !== null) makeLink(linking.from, to.node, linking.arrow, { fromSide: linking.fromSide, toSide: to.side ?? undefined })
+      return
+    }
+    if (e.button === 2) return
+    // The palette and the zoom readout are their own; Unsorted's lines are dragged as ever, and nothing else of it pans or places.
+    const inStrip = target.closest(`[${UNSORTED_ATTR}]`) !== null
+    if (target.closest(`[data-canvas-zoom], [${TOOLS_ATTR}]`) || (inStrip && tool !== 'select')) return
+    const startBackground = (marquee: boolean) => {
+      e.preventDefault()
+      rootRef.current?.focus({ preventScroll: true })
+      // A press on the empty canvas lets go of the item the palette would act on.
+      useMapDialogsStore.getState().setCurrent(null)
+      bgPress.current = {
+        pointerId: e.pointerId,
+        start: { x: e.clientX, y: e.clientY },
+        view: { x: latest.current.view.x, y: latest.current.view.y },
+        marquee,
+        adding: e.shiftKey || e.ctrlKey || e.metaKey,
+        moved: false,
+      }
+    }
+    // Hand, Space held, or the middle button: a drag pans, wherever it starts (but in Unsorted).
+    if (!inStrip && (e.button === 1 || (e.button === 0 && (tool === 'hand' || spaceHeld)))) {
+      setMenu(null)
+      startBackground(false)
+      return
+    }
+    if (e.button !== 0) return
+    // A line (or its label) pressed with Select: it is selected, lit with its bar; nothing else of the canvas's.
+    const line = tool === 'select' ? target.closest(`[${LINK_ATTR}], [${LINK_LABEL_ATTR}]`) : null
+    if (line) {
+      if (!target.closest(`[${LINK_LABEL_ATTR}]`)) e.preventDefault()
+      setMenu(null)
+      setSelection(new Set())
+      setSelectedLine(line.getAttribute(LINK_ATTR) ?? line.getAttribute(LINK_LABEL_ATTR))
+      rootRef.current?.focus({ preventScroll: true })
+      return
+    }
+    setSelectedLine(null)
+    if (tool === 'part' || tool === 'note' || tool === 'timeline') {
+      // An armed tool places its thing at the press.
+      e.preventDefault()
+      setMenu(null)
+      placeTool(tool, canvasPoint(e.clientX, e.clientY))
+      return
+    }
+    if (tool === 'line') {
+      // Line: the node pressed (on a handle: that side) is the line's first end; then Link to…'s pointing mode takes the other.
+      e.preventDefault()
+      setMenu(null)
+      setTool('select')
+      const from = viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
+      if (from === null) return
+      if (nodeOf(from.node)?.role === 'timeline') useUndoStore.getState().notify('A line can’t end on a timeline.')
+      else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })
+      return
+    }
+    if (target.closest('button, textarea, input, [role="menu"], [role="dialog"]')) return
+    setMenu(null)
+    const grab = target.closest<HTMLElement>(`[${GRAB_ATTR}]`)
+    // A part's padding or a timeline's body is its frame: pressed, it is the part's or timeline's.
+    const frame = grab ? null : frameAt(target)
+    const id = grab?.getAttribute(GRAB_ATTR) ?? frame
+    if (id !== null && id !== undefined) {
+      const node = nodeOf(id)
+      if (!node) return
+      const t = topOf(id)
+      const from: Press['from'] = node.parentId === null && node.at !== undefined ? 'top' : t?.at === undefined ? 'unsorted' : 'stack'
+      const el = grab ?? worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`) ?? target
+      // A part inside a part is lifted whole, by its title.
+      const grabEl = node.role === 'part' && from !== 'top' ? (el.closest<HTMLElement>(`[${BOX_ATTR}]`) ?? el) : el
+      press.current = {
+        pointerId: e.pointerId,
+        start: { x: e.clientX, y: e.clientY },
+        node,
+        from,
+        grabEl,
+        toggle: e.shiftKey || e.ctrlKey || e.metaKey,
+        onWords: frame === null && target.closest(`[${WORDS_ATTR}="${quote(id)}"]`) !== null,
+        dragging: false,
+        ids: [id],
+        offset: { x: 0, y: 0 },
+        size: { w: 0, h: 0 },
+        target: null,
+        cancelled: false,
+      }
+      return
+    }
+    // A grid's cells keep their own presses (a click selects a cell); Unsorted's header and its blank line are its own.
+    if (inStrip || target.closest(`[${GRID_ATTR}]`)) return
+    // The empty canvas: a drag draws the selection box.
+    startBackground(true)
+  }
+
+  // The window follows a press until it is let go (so a drag can leave the canvas and come back).
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (nudging) setNudging(false)
+      if (!typingRest) setTypingRest(true)
+      const r = resize.current
+      if (r && r.pointerId === e.pointerId) {
+        // The width follows the pointer (canvas units), held between the limits.
+        e.preventDefault()
+        const dx = (e.clientX - r.startX) / latest.current.view.zoom
+        if (!r.moved && Math.abs(e.clientX - r.startX) < 2) return
+        r.moved = true
+        r.w = clampNodeWidth(r.startW + dx)
+        r.el.style.width = `${r.w}px`
+        r.el.style.maxWidth = 'none'
+        emitFrame()
+        return
+      }
+      const p = press.current
+      if (p && p.pointerId === e.pointerId && !p.cancelled) {
+        if (!p.dragging) {
+          if (Math.hypot(e.clientX - p.start.x, e.clientY - p.start.y) < DRAG_START) return
+          beginDrag(p)
+        }
+        e.preventDefault()
+        moveDrag(p, e.clientX, e.clientY)
+        return
+      }
+      const b = bgPress.current
+      if (!b || b.pointerId !== e.pointerId) return
+      const dx = e.clientX - b.start.x
+      const dy = e.clientY - b.start.y
+      if (!b.moved && Math.hypot(dx, dy) < DRAG_START) return
+      b.moved = true
+      if (b.marquee) {
+        setMarquee({ a: canvasPoint(b.start.x, b.start.y), b: canvasPoint(e.clientX, e.clientY) })
+        return
+      }
+      setPanning(true)
+      setView((v) => ({ ...v, x: b.view.x + dx, y: b.view.y + dy }))
+    }
+    const onUp = (e: PointerEvent) => {
+      const r = resize.current
+      if (r && r.pointerId === e.pointerId) {
+        const { id, w, moved } = r
+        endResize()
+        // One step; the push follows it (as after a drag) when its new size is measured.
+        if (moved && e.type === 'pointerup') store().setNodeWidth(id, w)
+        return
+      }
+      const p = press.current
+      if (p && p.pointerId === e.pointerId) {
+        if (p.cancelled) press.current = null
+        else if (p.dragging) {
+          moveDrag(p, e.clientX, e.clientY)
+          endDrag(p, true)
+          drop(p)
+        } else {
+          press.current = null
+          clickNode(p, e.clientX, e.clientY)
+        }
+        return
+      }
+      const b = bgPress.current
+      if (!b || b.pointerId !== e.pointerId) return
+      bgPress.current = null
+      setPanning(false)
+      if (b.marquee && b.moved) {
+        const a = canvasPoint(b.start.x, b.start.y)
+        const z = canvasPoint(e.clientX, e.clientY)
+        const hit = rectsTouched(rects.current?.values() ?? [], { x: Math.min(a.x, z.x), y: Math.min(a.y, z.y), w: Math.abs(a.x - z.x), h: Math.abs(a.y - z.y) })
+        setSelection((cur) => new Set(b.adding ? [...cur, ...hit] : hit))
+        setMarquee(null)
+        return
+      }
+      if (b.marquee && !b.moved && !b.adding) setSelection(new Set())
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const p = press.current
+      if (e.key !== 'Escape') return
+      if (resize.current) {
+        // Esc mid-resize: its width back as it was.
+        e.preventDefault()
+        e.stopPropagation()
+        endResize()
+        emitFrame()
+        return
+      }
+      if (p?.dragging && !p.cancelled) {
+        e.preventDefault()
+        e.stopPropagation()
+        p.cancelled = true
+        endDrag(p)
+        press.current = p
+        return
+      }
+      if (bgPress.current?.marquee) {
+        e.preventDefault()
+        bgPress.current = null
+        setMarquee(null)
+      }
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  })
+
+  // Keys on the page itself (nothing typed in): Esc lets go of the selection; Shift+F10 opens its menu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== rootRef.current || e.defaultPrevented) return
+      const sel = latest.current.selection
+      if (e.key === 'Escape' && sel.size > 0) {
+        e.preventDefault()
+        setSelection(new Set())
+      } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && sel.size > 0) {
+        e.preventDefault()
+        const first = [...sel][0]
+        const el = first ? worldRef.current?.querySelector(`[${TOP_ATTR}="${quote(first)}"]`) : null
+        const r = el ? rectOf(el) : null
+        if (sel.size === 1 && first !== undefined) setMenu({ kind: 'item', id: first, x: r?.left ?? 100, y: (r?.bottom ?? 100) + 4, byKey: true })
+        else setMenu({ kind: 'selection', x: r?.left ?? 100, y: (r?.bottom ?? 100) + 4 })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [rootRef])
+
+  // ── The canvas's own keys ──────────────────────────────────────────────
+
+  /** A run of arrow-key nudges is one undo step: a new run starts when the selection changes. */
+  const nudgeRun = useRef(0)
+  useEffect(() => { nudgeRun.current += 1 }, [shownSelection])
+
+  /** The button of the bar shown over the canvas (the selection's or a line's) that Tab reaches, if a bar is shown. */
+  const shownBarButton = (): HTMLButtonElement | null => {
+    for (const bar of viewportRef.current?.querySelectorAll<HTMLElement>(`[${ACTION_BAR_ATTR}]`) ?? []) {
+      if (bar.closest('[hidden]')) continue
+      return bar.querySelector<HTMLButtonElement>('button[tabindex="0"]') ?? bar.querySelector('button')
+    }
+    return null
+  }
+
+  /** Removes the selected things: one step, with the undo bar. */
+  const removeSelection = () => {
+    const ids = [...latest.current.selection]
+    if (ids.length === 0) return
+    const only = ids.length === 1 ? ids[0] : undefined
+    if (only !== undefined) store().removeNode(only)
+    else store().edit(`Removed ${plural(ids.length, 'item')}`, (doc) => ids.reduce<MapDoc>((d, id) => removeNode(d, id), doc))
+    setSelection(new Set())
+  }
+
+  /** Moves the selected things by `dx`, `dy` canvas units: one step a run, the push following as after a drag. */
+  const nudge = (dx: number, dy: number) => {
+    const ids = [...latest.current.selection]
+    const only = ids.length === 1 ? nodeOf(ids[0] ?? '') : undefined
+    store().edit(only ? `Moved ${quoted(only.text)}` : `Moved ${plural(ids.length, 'item')}`, (doc) => nudgePlaces(doc, ids, dx, dy), {
+      quiet: true,
+      mergeKey: `maps:nudge:${mapId}:${nudgeRun.current}`,
+    })
+  }
+
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
+  useLayoutEffect(() => {
+    keyHandler.current = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return
+      const root = rootRef.current
+      const target = e.target
+      // Esc belongs to an open popover or picker first (the innermost thing closes, nothing else).
+      if (e.key === 'Escape' && (colorFor || nodeColorFor || labelFor || notesFor || datesFor || kindFor || pickerFor || menu)) return
+      // The focus fallen to the page's body (a popover closed under it) is the page's.
+      const onBody = (target === document.body || target === document.documentElement) && isMapsKeyTarget(root, root)
+      if (onBody) root?.focus({ preventScroll: true })
+      const onPage = target === root || onBody
+      const onTools = target instanceof Element && target.closest(`[${TOOLS_ATTR}]`) !== null && root?.contains(target) === true
+      if (!onPage && !onTools && !isMapsKeyTarget(target, root)) return
+      const sel = latest.current.selection
+      const take = () => {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      // The selected line: Delete / Backspace removes it (one step, the undo bar), Enter / F2 its label, Esc lets go.
+      const line = latest.current.line
+      const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+      if (onPage && line !== null && bare) {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          take()
+          removeLine(line)
+          return
+        }
+        if (e.key === 'Enter' || e.key === 'F2') {
+          take()
+          editLabel(line)
+          return
+        }
+        if (e.key === 'Escape' && tool === 'select') {
+          take()
+          setSelectedLine(null)
+          return
+        }
+      }
+      // Tab on the page with a bar shown (the selection's, a line's): into the bar.
+      if (onPage && e.key === 'Tab' && bare) {
+        const button = shownBarButton()
+        if (button) {
+          take()
+          button.focus()
+          return
+        }
+      }
+      const key = canvasKey(e, onPage ? sel.size : 0)
+      if (!key) return
+      switch (key.kind) {
+        case 'space':
+          // Space on a tab or a button is its press.
+          if (!onPage) return
+          take()
+          if (!e.repeat) setSpaceHeld(true)
+          return
+        case 'escape':
+          if (tool === 'select') return
+          take()
+          setTool('select')
+          return
+        case 'fit':
+          take()
+          zoomToFit()
+          return
+        case 'actual':
+          take()
+          zoomTo100()
+          return
+        case 'selectAll':
+          if (!onPage) return
+          take()
+          setSelectedLine(null)
+          setSelection(new Set(canvasTops(docNow()).map((n) => n.id)))
+          return
+        case 'remove':
+          take()
+          removeSelection()
+          return
+        case 'nudge':
+          take()
+          setNudging(true)
+          nudge(key.dx, key.dy)
+          return
+        case 'edit': {
+          const only = [...sel][0]
+          if (only === undefined) return
+          take()
+          editSelected(only)
+          return
+        }
+        case 'tool':
+          take()
+          setTool(key.tool)
+      }
+    }
+  })
+  // On the window, ahead of the page's own keys (a key that starts an Unsorted item, Undo).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandler.current(e)
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.key === ' ') setSpaceHeld(false)
+      // The arrows let go: the nudge is over, the selection's bar shows again.
+      if (e.key.startsWith('Arrow')) setNudging(false)
+    }
+    const onBlur = () => setSpaceHeld(false)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onUp, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onUp, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+
+  // A map opened for the first time in this browser (no view remembered) opens fitted.
+  const fitFirst = useRef(!viewStored)
+  useLayoutEffect(() => {
+    if (!fitFirst.current) return
+    fitFirst.current = false
+    if ((rects.current?.size ?? 0) > 0 && useMapDialogsStore.getState().focusFirstLineOf === null) zoomToFit()
+  })
+
+  // ── Right-click ────────────────────────────────────────────────────────
+
+  /** Node `id`'s menu at a point, or the selection's when it is one of several selected. */
+  const menuFor = (id: string, x: number, y: number) => {
+    const sel = latest.current.selection
+    if (sel.has(id) && sel.size > 1) setMenu({ kind: 'selection', x, y })
+    else setMenu({ kind: 'item', id, x, y })
+  }
+
+  /**
+   * A right-click anywhere on the canvas opens the menu of the thing under
+   * the pointer: a line's; an item's (its words, a field with the caret, the
+   * row past its words, its dot, a grid's or a timeline's row); else the
+   * part's or timeline's it is in (a padding, a grid's edge, an axis); else
+   * Unsorted's or the zoom's; else the canvas's. The browser's own menu is
+   * left only to a field holding selected text, for Copy and Paste.
+   */
+  const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement
+    if (keepsBrowserMenu(target)) return
+    e.preventDefault()
+    const { clientX: x, clientY: y } = e
+    if (target.closest('[data-canvas-zoom]')) {
+      setMenu({ kind: 'zoom', x, y })
+      return
+    }
+    // The tool palette is its own: no menu (nor the browser's).
+    if (target.closest(`[${TOOLS_ATTR}]`)) return
+    // The selection's bar: the selection's menu, or the one thing's (as its More… opens it).
+    if (target.closest(`[${SELECTION_BAR_ATTR}]`)) {
+      openSelectionMenu(x, y, false)
+      return
+    }
+    // A line, its label, or its bar: the line's menu (the line selected, its bar at hand).
+    const line = target.closest(`[${LINK_ATTR}], [${LINK_LABEL_ATTR}]`)
+    const lineId = line ? (line.getAttribute(LINK_ATTR) ?? line.getAttribute(LINK_LABEL_ATTR) ?? '') : target.closest(`[${ACTION_BAR_ATTR}]`) ? latest.current.line : null
+    if (lineId) {
+      setSelection(new Set())
+      setSelectedLine(lineId)
+      setMenu({ kind: 'line', id: lineId, x, y })
+      return
+    }
+    // An item's dot: its item's menu.
+    const handle = target.closest<HTMLElement>(`[${HANDLE_ATTR}]`)
+    if (handle?.dataset.node) {
+      menuFor(handle.dataset.node, x, y)
+      return
+    }
+    // A timeline's row, or a grid's: its item's own menu (Dates… at hand).
+    const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${GRID_ROW_ATTR}]`)
+    if (row) {
+      setMenu({ kind: 'item', id: row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? '', x, y })
+      return
+    }
+    const grab = target.closest<HTMLElement>(`[${GRAB_ATTR}]`)
+    if (grab) {
+      menuFor(grab.getAttribute(GRAB_ATTR) ?? '', x, y)
+      return
+    }
+    if (target.closest(`[${UNSORTED_ATTR}]`)) {
+      setMenu({ kind: 'unsorted', x, y })
+      return
+    }
+    const timeline = target.closest(`[${TIMELINE_ATTR}]`)
+    const box = timeline ? null : target.closest(`[${BOX_ATTR}]`)
+    const owner = timeline?.getAttribute(TIMELINE_ATTR) ?? box?.getAttribute(BOX_ATTR)
+    if (owner) {
+      menuFor(owner, x, y)
+      return
+    }
+    setMenu({ kind: 'canvas', x, y, at: canvasPoint(x, y) })
+  }
+
+  /**
+   * A double-click on a part, note or timeline puts the caret in its words
+   * (a task note: opens the task); on the empty canvas it makes a note there.
+   */
+  const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (tool !== 'select' || spaceHeld) return
+    const target = e.target as HTMLElement
+    // A double-click on a line opens its label there, whether it has one yet or not.
+    const line = target.closest(`[${LINK_ATTR}]`)?.getAttribute(LINK_ATTR)
+    if (line) {
+      setSelection(new Set())
+      setSelectedLine(line)
+      editLabel(line, canvasPoint(e.clientX, e.clientY))
+      return
+    }
+    if (onControl(target) || target.closest(`[${LINK_LABEL_ATTR}], [${GRID_ATTR}], button, textarea, input`)) return
+    const grabbed = target.closest(`[${GRAB_ATTR}]`)?.getAttribute(GRAB_ATTR) ?? frameAt(target)
+    if (grabbed) {
+      const node = nodeOf(grabbed)
+      if (node && isCanvasTop(grabbed)) editSelected(grabbed, caretAt(e.clientX, e.clientY, node))
+      return
+    }
+    if (target.closest(`[${BOX_ATTR}], [${TIMELINE_ATTR}]`)) return
+    newAt(clearSpot(canvasPoint(e.clientX, e.clientY), NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
+  }
+
+  // ── Menus ──────────────────────────────────────────────────────────────
+
+  /** The selected nodes' own color while they share one (null: none of their own), else '' (marks no choice). */
+  const selectionColor = (ids: readonly string[]): string | null => {
+    const colors = new Set(map.nodes.filter((n) => ids.includes(n.id)).map((n) => n.color ?? null))
+    return colors.size === 1 ? ([...colors][0] ?? null) : ''
+  }
+
+  /** The color nodes `ids` are drawn in (each its own, else its type's) while they share one, else null. */
+  const shownColor = (ids: readonly string[]): string | null => {
+    const colors = new Set(map.nodes.filter((n) => ids.includes(n.id)).map((n) => n.color ?? kinds.find((k) => k.id === n.kindId)?.color ?? null))
+    return colors.size === 1 ? ([...colors][0] ?? null) : null
+  }
+
+  /** The selected parts and notes (a timeline takes no type and no color). */
+  const typedSelection = (): string[] => top.placed.filter((n) => shownSelection.has(n.id)).map((n) => n.id)
+
+  /** The selected notes grouped into a new part where the first sat (one step), its title taking the caret. */
+  const groupSelection = () => {
+    const notes = top.placed.filter((n) => shownSelection.has(n.id) && n.role === 'item')
+    if (notes.length === 0) return
+    const made: { id: string | null } = { id: null }
+    store().edit(`Grouped ${plural(notes.length, 'note')} into a part`, (doc) => {
+      const out = groupIntoPart(doc, notes.map((n) => n.id))
+      made.id = out.id
+      return out.doc
+    })
+    setSelection(new Set())
+    if (made.id) edit(made.id)
+  }
+
+  const selectionEntries = (): MenuEntry[] => {
+    const ids = [...shownSelection]
+    const typed = typedSelection()
+    const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
+    return [
+      ...(hasNotes ? [{ kind: 'item', label: 'Group into a part', onSelect: groupSelection } satisfies MenuEntry] : []),
+      ...(typed.length > 0
+        ? [
+          { kind: 'item', label: 'Type', children: kindEntries(typed, null, kinds), childrenWidth: 200 } satisfies MenuEntry,
+          { kind: 'item', label: 'Color', children: colorEntries(typed, selectionColor(typed), openNodeColor), childrenWidth: 200 } satisfies MenuEntry,
+        ]
+        : []),
+      { kind: 'separator' },
+      {
+        kind: 'item',
+        label: 'Remove',
+        icon: <TrashIcon />,
+        danger: true,
+        onSelect: () => {
+          store().edit(`Removed ${plural(ids.length, 'item')}`, (doc) => ids.reduce<MapDoc>((d, id) => removeNode(d, id), doc))
+          setSelection(new Set())
+        },
+      },
+    ]
+  }
+
+  /**
+   * The color picker of parts and notes `ids` (the app's, with Same as type
+   * first): under the selection bar's Color button while it shows, else at
+   * the first thing.
+   */
+  function openNodeColor(ids: readonly string[]) {
+    const world = worldRef.current
+    const vp = viewportRef.current
+    const first = ids[0]
+    setNodeColorFor({
+      ids,
+      find: () => vp?.querySelector<HTMLElement>(`[${SELECTION_BAR_ATTR}]:not([hidden]) [data-action="color"]`)
+        ?? (first !== undefined ? world?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(first)}"]`) : null)
+        ?? null,
+    })
+  }
+
+  /** The selection's menu (several) or the one thing's, at a point: what the bar's More… and a right-click on the bar open. */
+  const openSelectionMenu = (x: number, y: number, byKey: boolean) => {
+    const sel = latest.current.selection
+    const only = sel.size === 1 ? [...sel][0] : undefined
+    if (only !== undefined) setMenu({ kind: 'item', id: only, x, y, byKey })
+    else if (sel.size > 1) setMenu({ kind: 'selection', x, y })
+  }
+
+  /**
+   * Node `node`'s menu (`byKey`: Link to… names the other end in a picker,
+   * as Shift+F10's menu does); `collapse` adds Collapse / Expand before
+   * Remove for a node with children, as its chevron does (the palette's).
+   */
+  /**
+   * A timeline's menu: Shows › (a check row per top-level part, then Loose
+   * notes when the map has any; each toggle one step) and Remove (the object
+   * alone; the items stay as they are). Its name is typed in place.
+   */
+  const timelineEntries = (node: MapNode, collapse = false): MenuEntry[] => {
+    const shows = showsOf(node)
+    return [
+      { kind: 'item', label: 'Shows', children: shows, childrenWidth: 240 },
+      ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
+      { kind: 'separator' },
+      { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
+    ]
+  }
+
+  /** Timeline `id`'s Shows › rows (its bar's Shows menu). */
+  const showsEntries = (id: string): MenuEntry[] => {
+    const node = map.nodes.find((n) => n.id === id)
+    return node ? showsOf(node) : []
+  }
+
+  /** A check row per top-level part, then Loose notes when the map has any; each toggle one step. */
+  const showsOf = (node: MapNode): MenuEntry[] => {
+    const { parts, loose } = timelineChoices(map, node)
+    const shows: MenuEntry[] = [
+      ...parts.map(({ node: part, on }): MenuEntry => ({
+        kind: 'item',
+        label: part.text.trim() || 'Part',
+        checkbox: true,
+        checked: on,
+        keepOpen: true,
+        onSelect: () => { store().setTimelineShown(node.id, { part: part.id }, !on) },
+      })),
+      ...(loose ? [{ kind: 'item', label: LOOSE_NOTES, checkbox: true, checked: loose.on, keepOpen: true, onSelect: () => { store().setTimelineShown(node.id, 'loose', !loose.on) } } satisfies MenuEntry] : []),
+    ]
+    return shows.length > 0 ? shows : [{ kind: 'item', label: 'No parts yet', disabled: true }]
+  }
+
+  /**
+   * Whether part `node` offers Show as ›: a part drawn as a stacked list, or
+   * shown as a grid — not a question drawn side by side, nor a part inside a
+   * grid (a heading row there).
+   */
+  const showsAsChoice = (node: MapNode): boolean => {
+    if (node.role !== 'part' || gridOwnerOf(map, node.id) !== null) return false
+    return node.form === 'grid' || !sideBySide(node, kids.get(node.id) ?? [], kinds)
+  }
+
+  /**
+   * A part on the canvas made a loose item: the note keeps the box's width
+   * (held in its limits), so it is about as tall as the box was and nothing
+   * pushes it off the screen; if it ends out of view all the same, it is
+   * brought into view.
+   */
+  const makeLooseNote = (node: MapNode) => {
+    const w = clampNodeWidth(sizeOf(node.id).w)
+    store().edit(`Made ${quoted(node.text)} an item`, (d) => setNodeWidth(setNodeRole(d, node.id, 'item'), node.id, w))
+    // Once it is drawn, settled and its glide over: into view if it is not.
+    window.setTimeout(() => intoView(node.id), 400)
+  }
+
+  /** Pans top-level node `id` into the middle of the view when any of it is out of view (clear of Unsorted). */
+  const intoView = (id: string) => {
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
+    const vp = viewportRef.current
+    if (!el || !vp) return
+    const v = rectOf(vp)
+    const r = rectOf(el)
+    const room = v.width - stripRoom()
+    if (r.left >= v.left && r.right <= v.left + room && r.top >= v.top && r.bottom <= v.bottom - TOOLS_ROOM) return
+    const dx = v.left + room / 2 - (r.left + r.width / 2)
+    const dy = r.height > v.height - TOOLS_ROOM ? v.top + 16 - r.top : v.top + (v.height - TOOLS_ROOM) / 2 - (r.top + r.height / 2)
+    setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
+  }
+
+  const itemEntries = (node: MapNode, byKey: boolean, collapse = false): MenuEntry[] => {
+    if (node.role === 'timeline') return timelineEntries(node, collapse)
+    const entries = itemMenuEntries(node, map, kinds, api.openNotes, {
+      start: (arrow) => lineApi.start(node.id, arrow, byKey),
+      lines: linesEntry(map, node.id, lineActions),
+    }, {
+      isTask: taskByNode.has(node.id),
+      hasNotes: notesByNode.has(node.id),
+      makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
+      addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
+    }, openDates, showsAsChoice(node), openNodeColor).map((entry) => (
+      entry.kind === 'item' && entry.label === 'Make a loose item' && isCanvasTop(node.id) ? { ...entry, onSelect: () => makeLooseNote(node) } : entry
+    ))
+    if (!collapse || !kids.has(node.id)) return entries
+    const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
+    return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
+  }
+
+  // ── The palette ────────────────────────────────────────────────────────
+
+  /**
+   * The palette's commands from the canvas: the selection's menu (several
+   * selected), else the current item's — the one that had the caret, or the
+   * one node selected — then New Part, New Note and New Unsorted Item.
+   */
+  const paletteEntries = (cur: MapCurrentItem | null): MapPaletteEntry[] => {
+    const out: MapPaletteEntry[] = []
+    const toPage = () => rootRef.current?.focus({ preventScroll: true })
+    const line = lineSelected ? map.links.find((l) => l.id === lineSelected) : undefined
+    if (line && !(cur?.mapId === map.id && cur.nodeId)) {
+      // The line selected: its menu (Style, Ends, Color…, Edit label…, Reverse, Remove).
+      out.push(...menuToPalette(linkMenuEntries(line, lineActions(line.id)), `line-${line.id}`, toPage))
+    } else if (shownSelection.size > 1) {
+      out.push(...menuToPalette(selectionEntries(), 'selection', toPage))
+    } else {
+      const caretId = cur?.mapId === map.id ? cur.nodeId : null
+      const id = caretId ?? [...shownSelection][0]
+      const node = id === undefined ? undefined : map.nodes.find((n) => n.id === id)
+      if (node) out.push(...menuToPalette(itemEntries(node, true, true), `item-${node.id}`, caretId !== null ? () => edit(node.id) : toPage))
+    }
+    out.push(
+      { id: 'new-part', name: 'New Part', run: () => newInView('part') },
+      { id: 'new-note', name: 'New Note', run: () => newInView('item') },
+      { id: 'new-timeline', name: 'New Timeline', run: () => newTimelineAt(freePlaceInView(NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+      { id: 'new-unsorted', name: 'New Unsorted Item', run: openNewItem },
+    )
+    return out
+  }
+  // The current item: the one whose words have the caret, or whose grid cell is selected.
+  useMapPalette(rootRef, map.id, (el) => el.closest(`[${FIELD_ATTR}]`)?.getAttribute(FIELD_ATTR) ?? (el.closest(`[${GRID_CELL_ATTR}]`) ? nodeIdOf(el) : null), paletteEntries)
+
+  const menuNode = menu?.kind === 'item' ? map.nodes.find((n) => n.id === menu.id) : undefined
+  const menuLine = menu?.kind === 'line' || menu?.kind === 'lineStyle' || menu?.kind === 'lineEnds' ? map.links.find((l) => l.id === menu.id) : undefined
+  const selectedLineObj = lineSelected ? map.links.find((l) => l.id === lineSelected) : undefined
+
+  /** The selected line's bar: Style, Ends, Color, Label, Reverse, Remove — each as its menu entry does. */
+  const lineBarItems = (id: string): ActionBarItem[] => {
+    const link = map.links.find((l) => l.id === id)
+    const look = link ? linkLook(link) : null
+    const below = (b: HTMLElement) => b.getBoundingClientRect()
+    return [
+      { id: 'style', label: 'Style', popup: 'menu', icon: <LineStyleGlyph style={look?.style ?? 'dashed'} />, onPress: (b) => setMenu({ kind: 'lineStyle', id, x: below(b).left, y: below(b).bottom + 4 }) },
+      { id: 'ends', label: 'Ends', popup: 'menu', icon: <LineEndsGlyph ends={look?.ends ?? 'none'} />, onPress: (b) => setMenu({ kind: 'lineEnds', id, x: below(b).left, y: below(b).bottom + 4 }) },
+      { id: 'color', label: 'Color', popup: 'dialog', icon: <LineColorGlyph color={look?.color ?? null} />, onPress: () => openColor(id) },
+      { id: 'label', label: 'Label', popup: 'dialog', icon: <PencilIcon />, onPress: () => editLabel(id), divided: true },
+      { id: 'reverse', label: 'Reverse', icon: <ReverseGlyph />, onPress: () => { store().reverseLink(id) } },
+      {
+        id: 'remove',
+        label: 'Remove',
+        icon: <TrashIcon />,
+        danger: true,
+        divided: true,
+        onPress: () => removeLine(id),
+      },
+    ]
+  }
+  const barHandlers = useRef<{ more: typeof openSelectionMenu; remove: () => void; group: () => void } | null>(null)
+  useLayoutEffect(() => { barHandlers.current = { more: openSelectionMenu, remove: removeSelection, group: groupSelection } })
+  // Stable for the bar built in render: each call goes to this render's handler.
+  const [barApi] = useState(() => ({
+    more: (x: number, y: number, byKey: boolean) => barHandlers.current?.more(x, y, byKey),
+    remove: () => barHandlers.current?.remove(),
+    group: () => barHandlers.current?.group(),
+  }))
+
+  /**
+   * The selection's bar: a visible place for what its menu holds (no action
+   * of its own). One part: Type, Color, Dates, Link, More…; one note: Type,
+   * Color, Dates, Link, Make a task, More… (a task note: no Dates, no Make a
+   * task — they are its task's); several: Type, Color, Group into a part,
+   * Remove, More…; a timeline: Shows, Remove. More… opens the menu a
+   * right-click would, at the bar.
+   */
+  const selectionBarItems = (): { label: string; items: ActionBarItem[] } | null => {
+    const ids = [...shownSelection]
+    if (ids.length === 0) return null
+    const below = (b: HTMLElement) => b.getBoundingClientRect()
+    const typed = typedSelection()
+    const only = ids.length === 1 ? map.nodes.find((n) => n.id === ids[0]) : undefined
+    const typeOf = only ? kinds.find((k) => k.id === only.kindId) : undefined
+    const typeItem: ActionBarItem = {
+      id: 'type',
+      label: 'Type',
+      popup: 'menu',
+      expanded: kindFor !== null && kindFor.fromBar === true,
+      icon: typeOf ? <span style={{ color: typeOf.color, display: 'inline-flex' }}><MapKindMark kind={typeOf} /></span> : <TypeGlyph />,
+      onPress: (b) => setKindFor({ ids: typed, anchor: b, fromBar: true }),
+    }
+    const colorItem: ActionBarItem = {
+      id: 'color',
+      label: 'Color',
+      popup: 'dialog',
+      expanded: nodeColorFor !== null,
+      // The color they show (their own, else their type's) while they share one.
+      icon: <LineColorGlyph color={shownColor(typed)} />,
+      onPress: () => openNodeColor(typed),
+    }
+    const moreItem: ActionBarItem = {
+      id: 'more',
+      label: 'More…',
+      shortcut: formatShortcut('Shift-F10'),
+      popup: 'menu',
+      expanded: menu?.kind === 'item' || menu?.kind === 'selection',
+      icon: <MoreIcon />,
+      divided: true,
+      onPress: (b, byKey) => barApi.more(below(b).left, below(b).bottom + 4, byKey),
+    }
+    const removeItem: ActionBarItem = { id: 'remove', label: 'Remove', shortcut: 'Del', icon: <TrashIcon />, danger: true, onPress: () => barApi.remove() }
+    if (only?.role === 'timeline') {
+      return {
+        label: 'Timeline',
+        items: [
+          { id: 'shows', label: 'Shows', popup: 'menu', expanded: menu?.kind === 'shows', icon: <ShowsGlyph />, onPress: (b) => setMenu({ kind: 'shows', id: only.id, x: below(b).left, y: below(b).bottom + 4 }) },
+          { ...removeItem, divided: true },
+        ],
+      }
+    }
+    if (only) {
+      const isTask = taskByNode.has(only.id)
+      const isNote = only.role === 'item'
+      return {
+        label: isNote ? 'Note' : 'Part',
+        items: [
+          typeItem,
+          colorItem,
+          ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(only.id) } satisfies ActionBarItem] : []),
+          { id: 'link', label: 'Link to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
+          ...(isNote && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, only.id) } satisfies ActionBarItem] : []),
+          moreItem,
+        ],
+      }
+    }
+    const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
+    return {
+      label: 'Selection',
+      items: [
+        ...(typed.length > 0 ? [typeItem, colorItem] : []),
+        ...(hasNotes ? [{ id: 'group', label: 'Group into a part', icon: <GroupGlyph />, onPress: () => barApi.group() } satisfies ActionBarItem] : []),
+        removeItem,
+        moreItem,
+      ],
+    }
+  }
+  /** Line `id`'s label as drawn (client pixels), else a small box round its middle. */
+  const lineBox = (id: string): ClientBox | null => {
+    const world = worldRef.current
+    const label = world?.querySelector<HTMLElement>(`[${LINK_LABEL_ATTR}="${quote(id)}"]:not([hidden])`)
+    if (label) return label.getBoundingClientRect()
+    const mid = world?.querySelector<HTMLElement>(`[data-map-link-mid="${quote(id)}"]`)?.getBoundingClientRect()
+    return mid ? { left: mid.left - 9, top: mid.top - 9, right: mid.left + 9, bottom: mid.top + 9 } : null
+  }
+
+  /**
+   * Where the bar of item `id` is placed for: on the canvas, its outermost
+   * top-level part or note (the selection bar's slot, so it stays put as the
+   * caret moves down a list and covers none of its rows); in Unsorted, its
+   * line's height at the strip's left edge (the bar sits beside the strip).
+   */
+  const itemBarBox = (id: string): ClientBox | null => {
+    const t = topOf(id)
+    if (t?.at !== undefined) return boxOfTops(worldRef.current, [t.id])
+    const strip = unsortedRef.current
+    const row = strip?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+    if (!strip || !row) return null
+    const s = strip.getBoundingClientRect()
+    const r = row.getBoundingClientRect()
+    return { left: s.left, right: s.left, top: r.top, bottom: r.bottom }
+  }
+
+  /**
+   * The bar of the item being typed in — an item in a part or a note, a
+   * part in a part, a grid row's Item cell, an Unsorted line (never a part,
+   * note or timeline on the canvas itself, which have the selection's bar) —
+   * in its top-level thing's selection-bar slot, or beside the Unsorted strip:
+   * Type · Dates… · Link to… · Make a task · More…, leaving out what does
+   * not apply as the menu does. Each does what its menu entry does.
+   */
+  const itemBarItems = (node: MapNode): ActionBarItem[] => {
+    const isTask = taskByNode.has(node.id)
+    const typeOf = kinds.find((k) => k.id === node.kindId)
+    const below = (b: HTMLElement) => b.getBoundingClientRect()
+    return [
+      {
+        id: 'type',
+        label: 'Type',
+        popup: 'menu',
+        expanded: kindFor?.back === node.id,
+        icon: typeOf ? <span style={{ color: typeOf.color, display: 'inline-flex' }}><MapKindMark kind={typeOf} /></span> : <TypeGlyph />,
+        onPress: (b) => setKindFor({ ids: [node.id], anchor: b, fromBar: true, back: node.id }),
+      },
+      ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(node.id, { item: node.id }) } satisfies ActionBarItem] : []),
+      { id: 'link', label: 'Link to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(node.id, false, byKey) },
+      ...(node.role === 'item' && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id) } satisfies ActionBarItem] : []),
+      {
+        id: 'more',
+        label: 'More…',
+        shortcut: formatShortcut('Shift-F10'),
+        popup: 'menu',
+        expanded: menu?.kind === 'item' && menu.id === node.id,
+        icon: <MoreIcon />,
+        divided: true,
+        onPress: (b, byKey) => setMenu({ kind: 'item', id: node.id, x: below(b).left, y: below(b).bottom + 4, byKey }),
+      },
+    ]
+  }
+
+  const labelLine = labelFor ? map.links.find((l) => l.id === labelFor.id) : undefined
+  const notesNode = notesFor ? map.nodes.find((n) => n.id === notesFor.id) : undefined
+  const kindNodes = kindFor ? map.nodes.filter((n) => kindFor.ids.includes(n.id)) : []
+
+  const lifting = lifted.size > 0
+  // The item whose words have the caret (or whose bar has the focus), when it is one the item bar is for.
+  const itemBarNode = (() => {
+    const id = editing?.id ?? itemBarHold
+    const node = id === null ? undefined : map.nodes.find((n) => n.id === id)
+    if (!node || node.role === 'timeline') return undefined
+    const t = topOf(node.id)
+    return node.parentId !== null || t?.at === undefined ? node : undefined
+  })()
+  const itemBarTop = itemBarNode ? (topOf(itemBarNode.id)?.at !== undefined ? (topOf(itemBarNode.id)?.id ?? UNSORTED_KEY) : UNSORTED_KEY) : UNSORTED_KEY
+  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (typingRest || itemBarHold !== null)
+    ? { node: itemBarNode, items: itemBarItems(itemBarNode) }
+    : null
+  // The selection's bar: hidden while dragging, nudging, resizing, typing, drawing a box, making a line or placing a thing.
+  const bar = !lifting && !nudging && resizing === null && editing === null && marquee === null && !linking && toolDrag === null && tool === 'select'
+    ? selectionBarItems()
+    : null
+  const dots = 24 * view.zoom
+  const handHeld = tool === 'hand' || spaceHeld
+  const placing = tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'line'
+  return (
+    <CanvasContext.Provider value={state}>
+      <div
+        ref={viewportRef}
+        className={[
+          styles.viewport,
+          panning ? styles.panning : '',
+          lifting ? styles.dragging : '',
+          linking || placing ? styles.picking : '',
+          handHeld ? styles.hand : '',
+          resizing !== null ? styles.resizing : '',
+        ].join(' ')}
+        style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+        data-map-canvas={map.id}
+        data-linking={linking ? '' : undefined}
+        data-tool={tool}
+        data-space={spaceHeld ? '' : undefined}
+        onPointerDown={onPointerDown}
+        onContextMenu={onContextMenu}
+        onDoubleClick={onDoubleClick}
+        onClick={(e) => {
+          const label = (e.target as HTMLElement).closest(`[${LINK_LABEL_ATTR}]`)
+          if (label) editLabel(label.getAttribute(LINK_LABEL_ATTR) ?? '')
+        }}
+      >
+        <div
+          ref={worldRef}
+          className={styles.world}
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, '--map-inv-zoom': 1 / view.zoom } as CSSProperties}
+          data-canvas-world=""
+        >
+          {top.placed.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
+          {timelines.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
+          <CanvasLinks
+            map={map}
+            worldRef={worldRef}
+            stripRef={unsortedRef}
+            viewportRef={viewportRef}
+            zoom={view.zoom}
+            picking={linking}
+            onStartLine={tool === 'select' && !spaceHeld ? startLineDrag : undefined}
+            selectedLine={lineSelected}
+            selectedNode={shownSelection.size === 1 ? ([...shownSelection][0] ?? null) : null}
+            onStartReattach={tool === 'select' && !spaceHeld ? startReattach : undefined}
+          />
+          {labelSpot && <span className={styles.linkMid} style={{ left: labelSpot.x, top: labelSpot.y }} data-map-link-spot="" />}
+          {dragUi?.ghost && (
+            <div className={`${styles.ghost} ${styles.note}`} style={{ left: dragUi.ghost.x, top: dragUi.ghost.y, width: dragUi.ghost.w }} data-canvas-ghost="">
+              {taskByNode.get(dragUi.ghost.node.id)?.title ?? (dragUi.ghost.node.text || ' ')}
+            </div>
+          )}
+          {toolDrag && (
+            // A tool dragged out of the palette: where its thing would land.
+            <div
+              className={`${styles.ghost} ${toolDrag.tool === 'note' ? styles.note : styles.box} ${styles.toolGhost}`}
+              style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'timeline' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
+              data-canvas-tool-ghost={toolDrag.tool}
+            >
+              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Part' : toolDrag.tool === 'note' ? 'Note' : 'Timeline'}</span>
+            </div>
+          )}
+          {marquee && (
+            <div
+              className={styles.marquee}
+              style={{
+                left: Math.min(marquee.a.x, marquee.b.x),
+                top: Math.min(marquee.a.y, marquee.b.y),
+                width: Math.abs(marquee.a.x - marquee.b.x),
+                height: Math.abs(marquee.a.y - marquee.b.y),
+              }}
+              data-canvas-marquee=""
+            />
+          )}
+        </div>
+
+        <UnsortedStrip
+          stripRef={unsortedRef}
+          newItemRef={newItemRef}
+          rootRef={rootRef}
+          unsorted={top.unsorted}
+          folded={unsortedFolded}
+          dropInto={dragUi?.intoUnsorted === true}
+          onStart={startUnsorted}
+          onFold={setUnsortedFolded}
+        />
+
+        {dragUi?.marker && (
+          <div
+            className={`${styles.marker} ${dragUi.marker.upright ? styles.upright : ''}`}
+            style={dragUi.marker.upright
+              ? { left: dragUi.marker.x, top: dragUi.marker.y, height: dragUi.marker.length }
+              : { left: dragUi.marker.x, top: dragUi.marker.y, width: dragUi.marker.length }}
+            data-canvas-marker=""
+          />
+        )}
+
+        <CanvasTools
+          tool={tool}
+          onTool={(t) => {
+            setLinking(null)
+            setTool(t)
+          }}
+          onDrag={(t, at) => setToolDrag(at ? { tool: t, ...canvasPoint(at.x, at.y) } : null)}
+          onDrop={(t, at) => dropTool(t, at.x, at.y)}
+        />
+
+        <CanvasZoom zoom={view.zoom} onStep={zoomBy} onMenu={(r) => setMenu({ kind: 'zoom', x: r.left, y: r.top - 4 })} />
+
+        {selectedLineObj && !lifting && !panning && !linking && (
+          // The selected line's bar: above its label (or its middle), placed as the selection's is.
+          <CanvasFloatingBar
+            key={selectedLineObj.id}
+            viewportRef={viewportRef}
+            worldRef={worldRef}
+            findBox={() => lineBox(selectedLineObj.id)}
+            gap={10}
+            attr={LINE_BAR_ATTR}
+            label="Line"
+            items={lineBarItems(selectedLineObj.id)}
+            onEscape={() => rootRef.current?.focus({ preventScroll: true })}
+          />
+        )}
+
+        {itemBar && (
+          // The bar of the item being typed in: where its top-level thing's selection bar goes (one slot for the
+          // whole part, so it stays put as the caret moves), or beside the Unsorted strip, level with the line.
+          <CanvasFloatingBar
+            key={itemBarTop}
+            viewportRef={viewportRef}
+            worldRef={worldRef}
+            findBox={() => itemBarBox(itemBar.node.id)}
+            gap={itemBarTop === UNSORTED_KEY ? 8 : CLEAR_OF_HANDLES}
+            beside={itemBarTop === UNSORTED_KEY}
+            attr={ITEM_BAR_ATTR}
+            label={itemBar.node.role === 'part' ? 'Part' : 'Item'}
+            items={itemBar.items}
+            onEscape={() => edit(itemBar.node.id)}
+            onLeave={() => setItemBarHold(null)}
+          />
+        )}
+
+        {bar && (
+          <CanvasSelectionBar
+            viewportRef={viewportRef}
+            worldRef={worldRef}
+            ids={[...shownSelection]}
+            handles={shownSelection.size === 1 && !timelines.some((t) => shownSelection.has(t.id))}
+            label={bar.label}
+            items={bar.items}
+            onEscape={() => rootRef.current?.focus({ preventScroll: true })}
+          />
+        )}
+      </div>
+
+      {menu?.kind === 'item' && menuNode && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={240}
+          label={`Item ${menuNode.text}`}
+          entries={itemEntries(menuNode, menu.byKey === true)}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'line' && menuLine && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={200}
+          label={menuLine.arrow ? 'Arrow' : 'Link'}
+          entries={linkMenuEntries(menuLine, lineActions(menuLine.id))}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {(menu?.kind === 'lineStyle' || menu?.kind === 'lineEnds') && menuLine && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={170}
+          label={menu.kind === 'lineStyle' ? 'Style' : 'Ends'}
+          entries={menu.kind === 'lineStyle' ? styleEntries(menuLine) : endsEntries(menuLine)}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {colorFor && map.links.some((l) => l.id === colorFor.id) && (
+        <MapLinkColorPopover key={colorFor.id} mapId={map.id} linkId={colorFor.id} findAnchor={colorFor.find} onClose={() => setColorFor(null)} />
+      )}
+      {pickerFor && (
+        <MapLinkPicker
+          map={map}
+          from={pickerFor.from}
+          arrow={pickerFor.arrow}
+          anchor={pickerFor.anchor}
+          onPick={(to) => {
+            setPickerFor(null)
+            makeLink(pickerFor.from, to, pickerFor.arrow)
+          }}
+          onClose={() => setPickerFor(null)}
+        />
+      )}
+      {labelFor && labelLine && (
+        <MapLinkLabelPopover key={labelFor.id} mapId={map.id} linkId={labelFor.id} findAnchor={labelFor.find} onClose={() => setLabelFor(null)} />
+      )}
+      {menu?.kind === 'selection' && (
+        <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Selection" entries={selectionEntries()} restoreFocus onClose={() => setMenu(null)} />
+      )}
+      {menu?.kind === 'canvas' && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={200}
+          label="Canvas"
+          entries={[
+            { kind: 'item', label: 'New part here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
+            { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
+            { kind: 'item', label: 'New timeline here', onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+            { kind: 'item', label: 'Add tasks here…', onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'zoom' && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={180}
+          label="Zoom"
+          entries={[
+            { kind: 'item', label: 'Zoom to 100%', kbd: formatShortcut('Shift-0'), onSelect: zoomTo100 },
+            { kind: 'item', label: 'Zoom to fit', kbd: formatShortcut('Shift-1'), onSelect: zoomToFit },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'unsorted' && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={180}
+          label="Unsorted"
+          entries={[
+            { kind: 'item', label: 'Add tasks…', icon: <CheckCircleIcon />, onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null }) },
+            { kind: 'item', label: unsortedFolded ? 'Expand' : 'Collapse', onSelect: () => setUnsortedFolded(!unsortedFolded) },
+          ]}
+          restoreFocus
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'shows' && map.nodes.some((n) => n.id === menu.id && n.role === 'timeline') && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={240}
+          label="Shows"
+          entries={showsEntries(menu.id)}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {nodeColorFor && map.nodes.some((n) => nodeColorFor.ids.includes(n.id)) && (
+        <MapNodeColorPopover key={nodeColorFor.ids.join()} mapId={map.id} ids={nodeColorFor.ids} findAnchor={nodeColorFor.find} onClose={() => setNodeColorFor(null)} />
+      )}
+      {kindFor && kindNodes.length > 0 && (
+        <MapKindPicker
+          anchor={kindFor.anchor}
+          entries={kindEntries(kindFor.ids, kindNodes.length === 1 ? kindNodes[0]?.kindId : null, kinds)}
+          onClose={() => {
+            const back = kindFor.back
+            setKindFor(null)
+            // Opened from the item's bar: the caret back in its words.
+            if (back !== undefined) requestAnimationFrame(() => { if (isMapsKeyTarget(rootRef.current, rootRef.current)) edit(back) })
+          }}
+        />
+      )}
+      {notesFor && notesNode && (taskByNode.get(notesNode.id)?.live && notesNode.taskId !== undefined
+        // A task item's notes are its task's: the app's own notes popover (its Status line, the Markdown notes).
+        ? <TaskNotePopover key={notesNode.id} todoId={notesNode.taskId} anchorRef={notesFor.ref} onClose={() => setNotesFor(null)} />
+        : (
+          <MapNotesPopover
+            mapId={map.id}
+            nodeId={notesNode.id}
+            anchor={notesFor.anchor}
+            onClose={() => setNotesFor(null)}
+          />
+        ))}
+      {datesFor && map.nodes.some((n) => n.id === datesFor.id) && (
+        <MapDatesPopover key={datesFor.id} mapId={map.id} nodeId={datesFor.id} anchor={datesFor.anchor} onClose={closeDates} />
+      )}
+    </CanvasContext.Provider>
+  )
+}

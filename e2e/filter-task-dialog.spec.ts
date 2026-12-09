@@ -332,12 +332,12 @@ test.describe('desktop', () => {
     await expect(panel(page)).toHaveCount(0)
     await expect.poll(() => workspaceTitles(page)).toEqual(['Ann plan', 'Ann call'])
 
-    // The gear: closes the panel, then opens Settings.
+    // History: closes the panel, then opens History.
     await tray(page).getByRole('button', { name: '2 of 4 open tasks shown. Show them' }).click()
     await expect(panel(page)).toBeVisible()
-    await header(page).getByRole('button', { name: 'Settings' }).click()
+    await header(page).getByRole('button', { name: 'History' }).click()
     await expect(panel(page)).toHaveCount(0)
-    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'History' })).toBeVisible()
   })
 
   test('Clear all keeps it open on every open task; rows stay fixed between filter changes; the field narrows them with no dropdown', async ({ page }) => {

@@ -16,6 +16,7 @@ export type SettingsSectionId =
   | 'appearance'
   | 'tasks'
   | 'entities'
+  | 'maps'
   | 'database'
   | 'shortcuts'
   | 'about'
@@ -50,7 +51,7 @@ export const SETTINGS_PART_SECTION: Readonly<Record<SettingsPartId, SettingsSect
 }
 
 /** Every section id (a stored section is read back only as one of these). */
-const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = ['appearance', 'tasks', 'entities', 'database', 'shortcuts', 'about']
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = ['appearance', 'tasks', 'entities', 'maps', 'database', 'shortcuts', 'about']
 
 /** Where Settings opens before any section was shown in this browser. */
 const FIRST_SETTINGS_SECTION: SettingsSectionId = 'appearance'

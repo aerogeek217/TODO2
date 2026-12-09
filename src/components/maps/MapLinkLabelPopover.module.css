@@ -1,0 +1,40 @@
+/* A line's label: the glass dropdown, a label and one line to type in (the notes popover's look). */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 260px;
+  padding: 10px 12px 12px;
+}
+
+.label {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.field {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--color-accent);
+}

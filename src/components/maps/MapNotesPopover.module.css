@@ -1,0 +1,51 @@
+/* An item's notes: the glass dropdown, a label, the notes' field and the × in the corner. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 340px;
+  padding: 10px 12px 12px;
+}
+
+/* The label's line holds the × (`DialogCloseButton`, 24px) at its end, as a popover header does. */
+.label {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  padding-right: 28px;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+
+.field {
+  min-height: 120px;
+  max-height: 50vh;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-body);
+  line-height: 20px;
+  resize: vertical;
+}
+
+.field:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--color-accent);
+}

@@ -1,0 +1,409 @@
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { MAP_TEXT_MAX, type MapNode } from '../../models/maps/map-doc'
+import type { PersistedMapKind } from '../../models/maps/map-kind'
+import { ChevronDownIcon, ChevronRightIcon, NotesIcon, PlusIcon } from '../shared/icons'
+import { MapKindMark } from './MapKindGlyph'
+import {
+  ADD_LINE_ATTR,
+  BOX_ATTR,
+  CHILD_ATTR,
+  FIELD_ATTR,
+  GRAB_ATTR,
+  NODE_ATTR,
+  RUN_ATTR,
+  STACK_ATTR,
+  TASK_ATTR,
+  TOP_ATTR,
+  UNSORTED_ROW_ATTR,
+  WIDTH_HANDLE_ATTR,
+  WORDS_ATTR,
+  useCanvas,
+} from './canvas-context'
+import { openTask, taskWordsClass } from './map-task'
+import { MapTaskSquare } from './MapTaskSquare'
+import { MapDateMark } from './MapDateMark'
+import { CanvasTimeline } from './CanvasTimeline'
+import { CanvasGrid } from './CanvasGrid'
+import { countUnder, kindOf, sideBySide } from './canvas-shape'
+import styles from './MapCanvas.module.css'
+
+/**
+ * The canvas's parts, items and notes (board 2). A part is a titled box whose
+ * items stack themselves (items inside items indented, parts inside parts as
+ * boxes in the box, a question's options side by side); a top-level item is a
+ * sticky note. Each node's words are text until clicked, then a field
+ * (`MapCanvas` says which and handles its keys).
+ */
+
+/** A part's or a note's color: its own, else its type's, else none. */
+const colorOf = (kinds: readonly PersistedMapKind[], node: MapNode) => node.color ?? kindOf(kinds, node)?.color
+
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
+
+/** A node's words: text, or the field while it is the line being typed in. */
+export function Words({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
+  const { editing, api, tasks } = useCanvas()
+  const task = tasks.get(node.id) ?? null
+  const ref = useRef<HTMLTextAreaElement | null>(null)
+  const typing = editing?.id === node.id
+  const token = typing ? editing.token : null
+  const caret = typing ? editing.caret : null
+  useLayoutEffect(() => {
+    const field = ref.current
+    if (token === null || caret === null || !field) return
+    field.focus({ preventScroll: true })
+    if (caret === 'all') {
+      field.select()
+      return
+    }
+    const at = caret === 'end' ? field.value.length : Math.min(caret, field.value.length)
+    field.setSelectionRange(at, at)
+  }, [token, caret])
+  if (!typing) {
+    return (
+      <span className={`${styles.words} ${taskWordsClass(task)}`} {...{ [WORDS_ATTR]: node.id }}>
+        {task ? task.title : node.text === '' ? <span className={styles.placeholder}>{placeholder}</span> : node.text}
+      </span>
+    )
+  }
+  return (
+    <textarea
+      ref={ref}
+      className={`${styles.field} ${taskWordsClass(task)}`}
+      rows={1}
+      value={task ? task.title : node.text}
+      readOnly={task !== null}
+      maxLength={MAP_TEXT_MAX}
+      placeholder={placeholder}
+      aria-label={task ? `Task ${task.title}` : label}
+      {...{ [FIELD_ATTR]: node.id, [WORDS_ATTR]: node.id }}
+      onChange={(e) => api.onFieldText(node.id, e.target.value.replace(/[\r\n]+/g, ' '))}
+      onKeyDown={(e) => api.onFieldKey(e, node)}
+      onBlur={(e) => api.onFieldBlur(node.id, e.relatedTarget)}
+    />
+  )
+}
+
+/** The fold chevron (a node with children), else its room. */
+export function Chevron({ node, has }: { node: MapNode; has: boolean }) {
+  const { api } = useCanvas()
+  return (
+    <span className={styles.chev}>
+      {has && (
+        <button
+          type="button"
+          className={styles.iconButton}
+          tabIndex={-1}
+          aria-label={node.folded ? 'Expand' : 'Collapse'}
+          aria-expanded={!node.folded}
+          data-map-control=""
+          onMouseDown={keepFocus}
+          onClick={() => api.toggleFold(node)}
+        >
+          {node.folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+        </button>
+      )}
+    </span>
+  )
+}
+
+/** The kind glyph (a button that opens the kind picker); a plain item without a kind shows a dot. */
+export function KindButton({ node, dot }: { node: MapNode; dot: boolean }) {
+  const { kinds, api } = useCanvas()
+  const kind = kindOf(kinds, node)
+  if (!kind && !dot) return null
+  return (
+    <button
+      type="button"
+      className={`${styles.iconButton} ${styles.kind}`}
+      style={kind ? { color: kind.color } : undefined}
+      tabIndex={-1}
+      aria-label={`Type: ${kind?.name ?? 'none'}`}
+      aria-haspopup="menu"
+      data-tooltip="Type"
+      data-canvas-kind={kind?.name ?? ''}
+      onMouseDown={keepFocus}
+      onClick={(e) => api.pickKind(node, e.currentTarget)}
+    >
+      {kind ? <MapKindMark kind={kind} /> : <span className={styles.dot} aria-hidden="true" />}
+    </button>
+  )
+}
+
+/** A task item's square, after its words. */
+export function TaskSquare({ node }: { node: MapNode }) {
+  const { tasks } = useCanvas()
+  const task = tasks.get(node.id)
+  return task ? <MapTaskSquare task={task} /> : null
+}
+
+/**
+ * A dated node's date mark, after its words (a task item's: its task's,
+ * quieter): a click opens Dates…, or a task item's task. Not drawn in a
+ * grid's or a timeline's rows, which show the dates themselves.
+ */
+function DateMark({ node }: { node: MapNode }) {
+  const { dates, tasks, api } = useCanvas()
+  const when = dates.get(node.id)
+  if (!when) return null
+  const task = tasks.get(node.id)
+  return (
+    <MapDateMark
+      nodeId={node.id}
+      dates={when}
+      task={task !== undefined}
+      onOpen={() => {
+        if (!task) api.openDates(node.id)
+        else if (task.live) openTask(task.id)
+      }}
+    />
+  )
+}
+
+/** The notes glyph, after the words, when the node has notes (a task item: when its task has). */
+export function NotesButton({ node }: { node: MapNode }) {
+  const { api, notes } = useCanvas()
+  if (!notes.get(node.id)) return null
+  return (
+    <button
+      type="button"
+      className={`${styles.iconButton} ${styles.notes}`}
+      tabIndex={-1}
+      aria-label="Notes"
+      data-tooltip="Notes"
+      onMouseDown={keepFocus}
+      onClick={() => api.openNotes(node.id)}
+    >
+      <NotesIcon />
+    </button>
+  )
+}
+
+/**
+ * A node's words with what follows them on their line (a task's square, the
+ * date mark): one run that wraps, so the date drops under the words when
+ * there is no room beside them, and words break only whole.
+ */
+function Run({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
+  return (
+    <span className={styles.run} {...{ [RUN_ATTR]: node.id }}>
+      <Words node={node} placeholder={placeholder} label={label} />
+      <TaskSquare node={node} />
+      <DateMark node={node} />
+    </span>
+  )
+}
+
+/** The children of a box or an item, as its stack draws them. */
+function Children({ node }: { node: MapNode }) {
+  const { kids } = useCanvas()
+  const children = kids.get(node.id) ?? []
+  return children.map((c, i) => (
+    <div key={c.id} className={styles.child} {...{ [CHILD_ATTR]: c.id }}>
+      {c.role === 'part'
+        ? <CanvasBox node={c} nested step={node.steps ? i + 1 : undefined} />
+        : <CanvasItem node={c} step={node.steps ? i + 1 : undefined} />}
+    </div>
+  ))
+}
+
+/** A part's box: its title (fold, kind, words, folded count, notes) and its stack. */
+function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boolean; step?: number }) {
+  const { kids, kinds, selection, lifted, marked } = useCanvas()
+  const children = kids.get(node.id) ?? []
+  const has = children.length > 0
+  // Shown as a grid (a part in a list part only: inside a grid a part is a heading row, never a box).
+  const grid = node.form === 'grid'
+  const row = !grid && sideBySide(node, children, kinds)
+  const tint = colorOf(kinds, node)
+  const cls = [
+    styles.box,
+    nested ? styles.nested : '',
+    node.folded && has ? styles.folded : '',
+    row || grid ? styles.wide : '',
+    selection.has(node.id) ? styles.selected : '',
+    nested && lifted.has(node.id) ? styles.ghosted : '',
+    marked === node.id ? styles.marked : '',
+  ].join(' ')
+  // A width of its own (its handle's), on a top-level list part only: a grid or a question side by side sizes itself.
+  const sized = !nested && !grid && !row && node.width !== undefined
+  const style: CSSProperties = {
+    ...(tint ? { '--part-tint': tint } : {}),
+    ...(sized ? { width: node.width, maxWidth: 'none' } : {}),
+  }
+  return (
+    <section
+      className={cls}
+      style={style}
+      data-tinted={tint ? '' : undefined}
+      {...{ [BOX_ATTR]: node.id, [NODE_ATTR]: node.id }}
+      data-selected={selection.has(node.id) ? '' : undefined}
+      aria-label={node.text || 'Part'}
+    >
+      <header className={styles.head} {...{ [GRAB_ATTR]: node.id }}>
+        <Chevron node={node} has={has} />
+        {step !== undefined && <span className={styles.step}>{step}</span>}
+        <KindButton node={node} dot={false} />
+        <Run node={node} placeholder="Part" label="Part" />
+        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        <NotesButton node={node} />
+      </header>
+      {grid && !node.folded && <CanvasGrid part={node} />}
+      {!grid && has && !node.folded && (
+        <div className={`${styles.stack} ${row ? styles.row : ''}`} {...{ [STACK_ATTR]: node.id }} data-row={row ? '' : undefined}>
+          <Children node={node} />
+        </div>
+      )}
+      {/* A top-level list part, pointed at or selected: a quiet line at the foot of its stack that adds an item there. */}
+      {!nested && !grid && !row && !(node.folded && has) && <AddLine node={node} />}
+      {!nested && !grid && !row && <WidthHandle node={node} />}
+    </section>
+  )
+}
+
+/**
+ * The quiet line at the foot of a part's stack (drawn as Unsorted's New item
+ * line), shown while the part is pointed at or selected: a click adds an
+ * item at the end of the stack, the caret in it. It is left out of the
+ * part's measured size (`ADD_LINE_ATTR`), so showing it pushes nothing.
+ */
+function AddLine({ node }: { node: MapNode }) {
+  const { api } = useCanvas()
+  return (
+    <button
+      type="button"
+      className={`${styles.item} ${styles.newItem} ${styles.addLine}`}
+      tabIndex={-1}
+      aria-label="Add an item"
+      {...{ [ADD_LINE_ATTR]: node.id }}
+      onMouseDown={keepFocus}
+      onClick={() => api.addItem(node.id)}
+    >
+      <span className={`${styles.iconButton} ${styles.kind}`} aria-hidden="true"><PlusIcon size={12} /></span>
+      <span className={styles.placeholder}>Item</span>
+    </button>
+  )
+}
+
+/** An item in a stack: its line (fold, number, kind, words, folded count, notes), and its own items indented under it. */
+function CanvasItem({ node, step }: { node: MapNode; step?: number }) {
+  const { kids, editing, lifted, tasks, marked } = useCanvas()
+  const children = kids.get(node.id) ?? []
+  const has = children.length > 0
+  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
+  return (
+    <>
+      <div className={cls} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }} data-canvas-item={node.id}>
+        {has && <Chevron node={node} has />}
+        {step !== undefined && <span className={styles.step} data-canvas-step="">{step}</span>}
+        <KindButton node={node} dot={!has} />
+        <Run node={node} placeholder="Item" label="Item" />
+        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        <NotesButton node={node} />
+      </div>
+      {has && !node.folded && (
+        <div className={styles.sub} {...{ [STACK_ATTR]: node.id }}>
+          <Children node={node} />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** A loose note: a sticky in its color's tint (its own, else its type's), its words and any items under it. */
+function CanvasNote({ node }: { node: MapNode }) {
+  const { kids, kinds, selection, editing, tasks, marked } = useCanvas()
+  const color = colorOf(kinds, node)
+  const children = kids.get(node.id) ?? []
+  const has = children.length > 0
+  const style: CSSProperties = {
+    ...(color ? { background: `color-mix(in srgb, ${color} 24%, var(--color-surface-high))` } : {}),
+    ...(node.width !== undefined ? { width: node.width } : {}),
+  }
+  const cls = [styles.note, selection.has(node.id) ? styles.selected : '', editing?.id === node.id ? styles.editing : '', marked === node.id ? styles.marked : ''].join(' ')
+  return (
+    <div
+      className={cls}
+      style={style}
+      {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }}
+      data-canvas-note={node.id}
+      data-selected={selection.has(node.id) ? '' : undefined}
+    >
+      <div className={styles.noteLine}>
+        {has && <Chevron node={node} has />}
+        <KindButton node={node} dot={false} />
+        <Run node={node} placeholder="Note" label="Note" />
+        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        <NotesButton node={node} />
+      </div>
+      {has && !node.folded && (
+        <div {...{ [STACK_ATTR]: node.id }}>
+          <Children node={node} />
+        </div>
+      )}
+      <WidthHandle node={node} />
+    </div>
+  )
+}
+
+/**
+ * The quiet handle on the right edge of the one part or note selected: a
+ * drag sets its width (its height follows its content), a double-click
+ * gives it its own width again. Drawn over its edge, so it moves nothing.
+ */
+function WidthHandle({ node }: { node: MapNode }) {
+  const { selection, api } = useCanvas()
+  if (selection.size !== 1 || !selection.has(node.id)) return null
+  return (
+    <span
+      className={styles.widthHandle}
+      data-tooltip="Drag to set the width · Double-click for its own"
+      {...{ [WIDTH_HANDLE_ATTR]: node.id }}
+      onPointerDown={(e) => api.startResize(node.id, e)}
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        api.resetWidth(node.id)
+      }}
+    >
+      <span className={styles.widthGrip} />
+    </span>
+  )
+}
+
+/** A top-level part or note, where it sits on the canvas. */
+export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNode; lifted: boolean }) {
+  const at = node.at ?? { x: 0, y: 0 }
+  return (
+    <div
+      className={`${styles.top} ${lifted ? styles.lifted : ''}`}
+      style={{ left: at.x, top: at.y }}
+      {...{ [TOP_ATTR]: node.id }}
+    >
+      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : <CanvasNote node={node} />}
+    </div>
+  )
+})
+
+/** A line of the Unsorted strip (with any items under it, indented). */
+export function UnsortedLine({ node, depth = 0 }: { node: MapNode; depth?: number }) {
+  const { kids, editing, lifted, tasks, marked } = useCanvas()
+  const children = kids.get(node.id) ?? []
+  const has = children.length > 0
+  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
+  return (
+    <>
+      <div
+        className={cls}
+        style={depth > 0 ? { marginLeft: depth * 18 } : undefined}
+        {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [UNSORTED_ROW_ATTR]: depth === 0 ? node.id : undefined, [TASK_ATTR]: tasks.get(node.id)?.id }}
+      >
+        {has && <Chevron node={node} has />}
+        <KindButton node={node} dot={!has} />
+        <Run node={node} placeholder="Item" label="Item in Unsorted" />
+        {node.folded && has && <span className={styles.count}>{countUnder(kids, node.id)}</span>}
+        <NotesButton node={node} />
+      </div>
+      {has && !node.folded && children.map((c) => <UnsortedLine key={c.id} node={c} depth={depth + 1} />)}
+    </>
+  )
+}

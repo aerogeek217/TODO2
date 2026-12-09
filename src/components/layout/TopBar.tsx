@@ -1,6 +1,6 @@
 import { useRef, useCallback, useMemo } from 'react'
 import { useLocation } from 'react-router'
-import { ROUTE_WORKSPACE } from '../../routes'
+import { ROUTE_MAPS, ROUTE_WORKSPACE } from '../../routes'
 import { useFilterStore } from '../../stores/filter-store'
 import { criteriaToPredicate, predicateToCriteria } from '../../utils/filter-criteria'
 import type { TodoPredicate } from '../../models'
@@ -8,8 +8,7 @@ import { useUIStore } from '../../stores/ui-store'
 import { FilterChipBar } from '../shared/filters/FilterChipBar'
 import { LayoutControls } from '../workspace/LayoutControls'
 import { useWorkspaceStore } from '../../stores/workspace-store'
-import { StoragePill } from './StoragePill'
-import { GearIcon, PlusIcon } from '../shared/icons'
+import { PlusIcon } from '../shared/icons'
 import { useShortcutLabel } from '../../hooks/use-shortcut-label'
 import styles from './TopBar.module.css'
 import { FOLD_PART, FOLD_SEARCH_ATTR, tabsFolded, useTopBarFold } from './use-top-bar-fold'
@@ -24,6 +23,7 @@ import { AmbienceSky } from '../ambience/AmbienceSky'
 import { TallyMarks } from './TallyMarks'
 import { LayoutEditBar } from './LayoutEditBar'
 import { HistoryButton } from './HistoryButton'
+import { MapsTopBar } from '../maps/MapsTopBar'
 
 /**
  * The most layouts shown as tabs: more than a bar can hold anyway, so past
@@ -46,17 +46,19 @@ function layoutTabsKey(s: ReturnType<typeof useWorkspaceStore.getState>): string
 /**
  * The app's top bar (desktop): at rest the layout tabs, the screen-filter
  * tray and the right zone (`RestingTopBar`); while the layout edit mode is
- * on, the mode's bar in its place (`LayoutEditBar`).
+ * on, the mode's bar in its place (`LayoutEditBar`). In the Maps space, Maps'
+ * own top row (`MapsTopBar`). The storage status and the gear are the
+ * sidebar's (`Sidebar`).
  */
 export function TopBar() {
   const editing = useWorkspaceStore((s) => s.editing != null)
-  const isWorkspace = useLocation().pathname === ROUTE_WORKSPACE
-  return editing && isWorkspace ? <LayoutEditBar /> : <RestingTopBar />
+  const pathname = useLocation().pathname
+  if (pathname === ROUTE_MAPS) return <MapsTopBar />
+  return editing && pathname === ROUTE_WORKSPACE ? <LayoutEditBar /> : <RestingTopBar />
 }
 
 function RestingTopBar() {
   const quickAddKeys = useShortcutLabel('quick-add')
-  const settingsKeys = useShortcutLabel('open-settings')
   const filters = useFilterStore((s) => s.filters)
   const isActive = useFilterStore((s) => s.isActive)
   // Paused (the funnel), the filter stays but applies nothing: the tray isn't red.
@@ -75,7 +77,6 @@ function RestingTopBar() {
 
   const location = useLocation()
   const isWorkspace = location.pathname === ROUTE_WORKSPACE
-  const settingsOpen = useUIStore((s) => s.settingsOpen)
   // The bar never wraps or overflows: measured, the field narrows first
   // (its pills fade with `+N more`), then the layout tabs fold into the
   // layout picker, then the field narrows further. The filtered-tasks panel
@@ -148,18 +149,7 @@ function RestingTopBar() {
         <TallyMarks barRef={barRef} spacerRef={spacerRef} trayRef={trayRef} rightRef={rightRef} />
 
         <div ref={rightRef} className={styles.right} data-fold-part={FOLD_PART.spring}>
-          <StoragePill />
           <HistoryButton barRef={barRef} className={styles.gear} openClassName={styles.gearOpen} />
-          <button
-            type="button"
-            className={`${styles.gear} ${settingsOpen ? styles.gearOpen : ''}`}
-            onClick={() => useUIStore.getState().openSettings()}
-            aria-label="Settings"
-            data-tooltip="Settings"
-            data-tooltip-shortcut={settingsKeys}
-          >
-            <GearIcon />
-          </button>
           <button
             type="button"
             className={styles.newTask}

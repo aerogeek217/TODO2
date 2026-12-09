@@ -42,6 +42,7 @@ console.log(
   `Wrote ${out}\n` +
   `  v${seed.__schemaVersion} export: ${seed.todos.length} tasks (${completed} completed), ` +
   `${seed.people.length} people, ${seed.tags.length} tags (${projectTags} projects), ` +
-  `${seed.listDefinitions.length} lists, ${seed.layouts.length} layouts, ${seed.todoEvents.length} events\n` +
+  `${seed.listDefinitions.length} lists, ${seed.layouts.length} layouts, ${seed.todoEvents.length} events, ` +
+  `${seed.maps.length} map (${seed.maps.reduce((n, m) => n + m.nodes.length, 0)} items, ${seed.mapKinds.length} kinds)\n` +
   '  Load it via Settings → Import / Export → Import JSON in the dev server.',
 )

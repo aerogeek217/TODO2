@@ -1,8 +1,8 @@
 /* The app's one top bar (desktop), three groups: the layout tabs (or
  * picker) on the left; the screen-filter tray (the funnel, the field with
  * the filter's pills, the Filter button, the counter) in the middle,
- * centred at rest by the centring gap before it; the storage pill,
- * History, the Settings gear and New task on the right.
+ * centred at rest by the centring gap before it; History and New task on
+ * the right (the storage status and the gear are the sidebar's).
  * It never wraps; when it runs out of room (measured) the field narrows,
  * then the layout tabs fold into the picker, then the field narrows
  * further. The filtered-tasks panel changes none of that. */
@@ -47,7 +47,7 @@
   pointer-events: none;
 }
 
-/* ═══ New task (the + alone, last in the right zone after the gear; the name is its tooltip) ═══ */
+/* ═══ New task (the + alone, last in the right zone after History; the name is its tooltip) ═══ */
 
 .newTask {
   display: inline-flex;
@@ -354,7 +354,7 @@
   z-index: var(--z-dropdown);
 }
 
-/* ═══ Right zone: storage pill + History + Settings (History takes the gear's shape) ═══ */
+/* ═══ Right zone: History (in the gear's shape) + New task ═══ */
 
 .right {
   display: flex;

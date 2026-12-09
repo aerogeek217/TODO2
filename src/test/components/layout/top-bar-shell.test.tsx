@@ -42,13 +42,22 @@ describe('TopBar — app shell', () => {
     expect(useUIStore.getState().quickAddOpen).toBe(true)
   })
 
-  it('the gear opens Settings, without leaving the route', () => {
+  it('holds neither the gear nor the storage status (they are the sidebar’s)', () => {
     renderBar()
-    const gear = screen.getByRole('button', { name: 'Settings' })
-    expect(gear).toHaveAttribute('data-tooltip', 'Settings')
-    expect(gear).toHaveAttribute('data-tooltip-shortcut', 'G then S')
-    fireEvent.click(gear)
-    expect(useUIStore.getState().settingsOpen).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
+    expect(screen.queryByTestId('storage-pill')).toBeNull()
+  })
+
+  it('on /maps it is Maps’ own top row: no filter tray, no History, no New task', () => {
+    render(
+      <MemoryRouter initialEntries={['/maps']}>
+        <TopBar />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('banner', { name: 'Maps' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Screen filters — apply to every widget' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
   })
 
   it('has no theme toggle', () => {

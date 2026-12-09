@@ -1,0 +1,188 @@
+/* Add tasks (board 4): the top bar's filter field over the tasks it matches,
+ * selected as rows in a list are, and the footer that adds them. */
+
+.panel {
+  gap: 8px;
+}
+
+/* The field: the top bar's filter field (its input under its token tints). */
+.fieldWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-search-bg);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-size: var(--font-size-md);
+  font-family: inherit;
+  outline: none;
+  color: transparent;
+  caret-color: var(--color-text-primary);
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.input::selection {
+  color: transparent;
+  background: var(--color-accent-bg);
+}
+
+.input:focus {
+  box-shadow: inset 0 0 0 1px var(--color-accent), 0 0 0 3px var(--color-accent-bg-medium);
+}
+
+.fieldError .input,
+.fieldError .input:focus {
+  box-shadow: inset 0 0 0 1px var(--color-danger), 0 0 0 3px var(--color-danger-bg);
+}
+
+.mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0 8px;
+  font-size: var(--font-size-md);
+  font-family: inherit;
+  line-height: 26px;
+  white-space: pre;
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+.error {
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--color-danger-text);
+}
+
+.popup {
+  position: fixed;
+  z-index: var(--z-dialog-overlay);
+}
+
+/* The tasks: a list's rows. */
+.list {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  max-height: min(420px, 56vh);
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 2px 0;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 1px 8px;
+  border-radius: var(--radius-chip);
+  font-size: var(--font-size-task);
+  color: var(--color-text-primary);
+  cursor: default;
+  outline: none;
+}
+
+.row:hover {
+  background: var(--color-surface-high);
+}
+
+/* Selected: the list widget's selected rows — one fill for a run, its ends rounded. */
+.row.selected {
+  background: var(--color-accent-bg-medium);
+  border-radius: 0;
+}
+
+.row.selFirst {
+  border-top-left-radius: var(--radius-chip);
+  border-top-right-radius: var(--radius-chip);
+}
+
+.row.selLast {
+  border-bottom-left-radius: var(--radius-chip);
+  border-bottom-right-radius: var(--radius-chip);
+}
+
+/* The keyboard's row: the one focus ring, drawn inside (the list clips its edges). */
+.row:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.done .title {
+  color: var(--color-text-completed);
+  text-decoration: line-through;
+}
+
+.where {
+  flex: 0 0 auto;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.empty {
+  padding: 12px 8px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.showAll {
+  align-self: flex-start;
+  margin: 4px 8px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.showAll:hover {
+  background: var(--color-surface-hover);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.count {
+  flex: 1 1 auto;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.cancel {
+  composes: cancelButton from '../shared/Dialog.module.css';
+}
+
+.confirm {
+  composes: confirmButton from '../shared/Dialog.module.css';
+}
+
+.confirm:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

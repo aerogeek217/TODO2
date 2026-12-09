@@ -1,0 +1,226 @@
+/**
+ * A map: one row of the `maps` table holding its nodes and links, as a
+ * layout is one row holding its cells. A map is items inside items: a node
+ * with a parent sits in that parent (a part's box, or an item under an
+ * item); a node with no parent sits on the canvas where it was dropped
+ * (`at`), or, with no `at` either, in Unsorted.
+ */
+
+/** How a map is drawn: as boxes and loose notes on a canvas, or as a folding outline. */
+export type MapView = 'canvas' | 'outline'
+
+const MAP_VIEWS: readonly MapView[] = ['canvas', 'outline']
+
+export function isMapView(v: unknown): v is MapView {
+  return typeof v === 'string' && (MAP_VIEWS as readonly string[]).includes(v)
+}
+
+/** The drawing a new map opens in, and a stored map whose drawing does not read. */
+export const DEFAULT_MAP_VIEW: MapView = 'canvas'
+
+/**
+ * A part is a titled box that holds items; an item is a line of text, which
+ * can hold items too. A timeline is an object placed on the canvas that
+ * draws the dates of the items of the parts it shows: always at the top
+ * level with a place, holding nothing, and not in the outline.
+ */
+export type MapNodeRole = 'part' | 'item' | 'timeline'
+
+export function isMapNodeRole(v: unknown): v is MapNodeRole {
+  return v === 'part' || v === 'item' || v === 'timeline'
+}
+
+/** Which parts a timeline shows: the top-level parts named (by id), and the loose notes or not. */
+export interface MapTimelineShows {
+  parts: string[]
+  loose: boolean
+}
+
+/** The name a new timeline gets, and one left unnamed keeps. */
+export const DEFAULT_TIMELINE_NAME = 'Timeline'
+
+/** A form a part takes on the canvas other than its stacked list: a grid, one row per item. */
+export type MapPartForm = 'grid'
+
+/** A column added to a part shown as a grid (after Item, Start and End): its id (unique in its map) and name. */
+export interface MapGridColumn {
+  id: string
+  name: string
+}
+
+/** The name a new column gets, and one left unnamed keeps. */
+export const DEFAULT_COLUMN_NAME = 'Column'
+
+/** A column name's longest length. */
+export const MAP_COLUMN_NAME_MAX = 100
+
+/** A part's most added columns. */
+export const MAP_COLUMN_LIMIT = 50
+
+/** A cell's longest text. */
+export const MAP_CELL_MAX = 2000
+
+/** A place on the canvas, in canvas units. */
+export interface MapPoint {
+  x: number
+  y: number
+}
+
+export interface MapNode {
+  /** Unique within its map (not across maps): links and children name it. */
+  id: string
+  /** The node it sits in; null at the top level. */
+  parentId: string | null
+  /** Its place among its siblings (the nodes with the same parent), lowest first. */
+  order: number
+  role: MapNodeRole
+  /** The words. An item that is a task keeps a copy of the task's title here, so the words outlive the task. */
+  text: string
+  /** Its kind (`mapKinds`); absent = none. One that names no kind is drawn as none. */
+  kindId?: number
+  /** Its own color, a hex as a type's is (a part's tint, a note's); absent = its type's. */
+  color?: string
+  /** The notes behind it, opened on demand. */
+  notes?: string
+  /**
+   * The task this item is (`todos.id`). Optional and never named `todoId`:
+   * the table registry treats a row type with a required `todoId` as a
+   * task's own rows, which a task's delete takes with it. A task sits in at
+   * most one place on one map.
+   */
+  taskId?: number
+  /** Where a top-level node sits on the canvas; absent with no parent = in Unsorted. */
+  at?: MapPoint
+  /** Folded: its children are hidden. Only `true` is stored. */
+  folded?: true
+  /** A sequence: its children are numbered steps. Only `true` is stored. */
+  steps?: true
+  /**
+   * Its start date, a calendar day as `YYYY-MM-DD` (an item or a part; a
+   * task item has none: its dates are its task's). One date alone is a start.
+   */
+  start?: string
+  /** Its end date, as `start` is; only with a start, and after it. */
+  end?: string
+  /** A timeline's parts (absent: every top-level part and the loose notes). */
+  shows?: MapTimelineShows
+  /** A part's form on the canvas: `grid`; absent = its stacked list. */
+  form?: MapPartForm
+  /** A part's added columns, in order; kept while it is shown as a list. */
+  columns?: MapGridColumn[]
+  /**
+   * The text of its cells in added columns, by column id (an item, as a row
+   * of a grid). A cell travels with its item; where no column has its id it
+   * is not drawn. Blank cells are not stored.
+   */
+  cells?: Record<string, string>
+  /**
+   * A placed part's or note's width on the canvas (canvas units, a whole
+   * number from `MAP_NODE_WIDTH_MIN` to `MAP_NODE_WIDTH_MAX`), set by its
+   * width handle; absent = its own width. Its height follows its content.
+   * Not drawn on a part shown as a grid or side by side.
+   */
+  width?: number
+}
+
+/** A part's or note's narrowest and widest width set by hand (canvas units). */
+export const MAP_NODE_WIDTH_MIN = 140
+export const MAP_NODE_WIDTH_MAX = 720
+
+/** How a line is drawn: a solid, dashed or dotted stroke. */
+export type MapLinkStyle = 'solid' | 'dashed' | 'dotted'
+
+export const MAP_LINK_STYLES: readonly MapLinkStyle[] = ['solid', 'dashed', 'dotted']
+
+export function isMapLinkStyle(v: unknown): v is MapLinkStyle {
+  return typeof v === 'string' && (MAP_LINK_STYLES as readonly string[]).includes(v)
+}
+
+/** Where a line has heads: at neither end, at its `to` end, or at both. */
+export type MapLinkEnds = 'none' | 'end' | 'both'
+
+export const MAP_LINK_ENDS: readonly MapLinkEnds[] = ['none', 'end', 'both']
+
+export function isMapLinkEnds(v: unknown): v is MapLinkEnds {
+  return typeof v === 'string' && (MAP_LINK_ENDS as readonly string[]).includes(v)
+}
+
+/** A side of a node a line's end keeps to. An item in a part has a left and a right; a part and a note all four. */
+export type MapLinkSide = 'left' | 'right' | 'top' | 'bottom'
+
+const MAP_LINK_SIDES: readonly MapLinkSide[] = ['left', 'right', 'top', 'bottom']
+
+export function isMapLinkSide(v: unknown): v is MapLinkSide {
+  return typeof v === 'string' && (MAP_LINK_SIDES as readonly string[]).includes(v)
+}
+
+/**
+ * A line between two nodes (items, notes or parts; never a timeline): a
+ * cross-link, or with `arrow` an arrow from `from` to `to`. Its look is
+ * stored only where it differs from what its heads imply, so a line written
+ * before lines had a look reads as it always drew: a cross-link dashed with
+ * no head, an arrow solid with one (`utils/maps/map-links.linkLook`).
+ */
+export interface MapLink {
+  /** Unique within its map. */
+  id: string
+  from: string
+  to: string
+  /** The words the user typed on it. */
+  label?: string
+  /** A head at `to`: an arrow from `from` to `to` (order across parts). Only `true` is stored, never with `ends`. */
+  arrow?: true
+  /** Heads at both ends. Only `both` is stored (one head is `arrow`, none is neither). */
+  ends?: 'both'
+  /** Its stroke, stored only when it is not its heads' own: dashed with none, solid with one or two. */
+  style?: MapLinkStyle
+  /** Its own color, a hex; absent = the canvas's line color. */
+  color?: string
+  /** The side of `from` it leaves from; absent = chosen by where the other end lies. */
+  fromSide?: MapLinkSide
+  /** The side of `to` it lands on; absent = chosen by where the other end lies. */
+  toSide?: MapLinkSide
+}
+
+export interface MapDoc {
+  id?: number
+  name: string
+  /** The map tabs' order, lowest first. */
+  sortOrder: number
+  view: MapView
+  nodes: MapNode[]
+  links: MapLink[]
+  createdAt: Date
+  modifiedAt: Date
+}
+
+export type PersistedMapDoc = MapDoc & { id: number }
+
+/** The name a map with none gets. */
+export const DEFAULT_MAP_NAME = 'Map'
+
+/** A map's longest name. */
+export const MAP_NAME_MAX = 200
+
+/**
+ * A map's most nodes and most links. A map holds about 50 items; past these
+ * the rest of a stored or imported map is dropped (a repair, with a
+ * warning), as a layout's parts past `LAYOUT_PART_LIMIT` are.
+ */
+export const MAP_NODE_LIMIT = 2000
+export const MAP_LINK_LIMIT = 2000
+
+/** An item's longest words: an item is a short line; a longer one is cut to this. */
+export const MAP_TEXT_MAX = 2000
+
+/** An item's longest notes. */
+export const MAP_NOTES_MAX = 100_000
+
+/** A link's longest label. */
+export const MAP_LINK_LABEL_MAX = 200
+
+/** A node or link id's longest length. */
+export const MAP_ID_MAX = 64
+
+/** How far from the origin a canvas place may be, either way, on either axis. */
+export const MAP_COORD_MAX = 1_000_000

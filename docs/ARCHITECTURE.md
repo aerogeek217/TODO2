@@ -25,14 +25,14 @@ Lowest first: `models` / `utils` → `data` → `stores` → `services` → `hoo
 
 ```
 main.tsx                → mounts App
-App.tsx                 → the hash router (`/` the workspace, `/settings` the phone's Settings page) and the shell:
-                          top bar, launch, the Settings modal, the command palette, keyboard shortcuts, global dialogs
+App.tsx                 → the hash router (`/` the workspace, `/maps` Maps, `/settings` the phone's Settings page) and the
+                          shell: sidebar, top bar, launch, the Settings modal, the command palette, keyboard shortcuts, global dialogs
 styles/tokens.css       → design tokens (dark / light via `[data-theme]`, the only place a rule forks per theme),
                           the one focus ring, the view transitions, the one reduced-motion rule
-views/                  → WorkspacePage (`/`), SettingsPage (phone)
+views/                  → WorkspacePage (`/`), MapsPage (`/maps`, desktop), SettingsPage (phone)
 components/
-├── layout/             → the top bar and its screen-filter tray, History, the layout edit bar, the storage pill,
-│                         the phone's storage button and bottom tab bar
+├── layout/             → the sidebar (the spaces, the storage pill, the gear), the top bar and its screen-filter
+│                         tray, History, the layout edit bar, the phone's storage button and bottom tab bar
 ├── workspace/          → the layout's table of cells, cell chrome, the layout edit mode, the widget popup, and the
 │                         widgets: list/, calendar/, glance/, neglect/, clusters/, planner/, review/, shortcuts/ (the List board), NotesWidget
 ├── task/               → task rows (desktop and phone), Quick Add, the task menu, the task editor,
@@ -42,6 +42,8 @@ components/
 ├── review/             → the review's parts (rail, card, footer), shared by the Review widget's faces
 ├── checkin/            → the check-in dialog and the reply import
 ├── ambience/           → the top bar's sky and the workspace's light
+├── maps/               → Maps: its top row and tabs, the outline, the canvas and its lines, tasks on a map,
+│                         the kinds editor, the picture and print
 ├── settings/           → the Settings modal, its sections, the entity editors, the shortcut editor
 └── shared/             → one tooltip, one remove button, the dialog frame, menus, the popover root, pickers,
                           filters/, followup/, icons, the icon picker
@@ -58,16 +60,19 @@ utils/                  → pure helpers: dates, filters and expressions, groupi
                           its ops, the Planner's rules, the sky
 ```
 
+Maps has a `maps/` folder in each layer (`models`, `utils`, `data`, `stores`, `services`, `hooks`, `components`) and `views/MapsPage`, and a test holds every import between them and the rest ([maps](architecture/features/maps.md#the-boundary)).
+
 ## Data Flow
 
 1. **Startup.** `App.tsx` first checks the database's version: too old or too new shows a dialog and nothing is read or written. Then `services/app-startup.runAppStartup` loads settings, reads backup freshness (`useBackupStatusStore`), requests persistent storage (`navigator.storage.persist`), loads people / statuses / tags, and starts in-browser automatic snapshots (`backupScheduler`). Once it resolves, `App.tsx` starts the optional one-way folder backups (`backupFolderService`), which never hold launch up. Completed tasks past retention are never purged silently: the storage pill shows a notice. Detail: [startup-and-data-replaces](architecture/features/startup-and-data-replaces.md)
 2. **Normal use.** UI → Zustand stores → repositories → Dexie. Every task write stamps the task's `modifiedAt`; an undo puts back the stamp from before the step and a redo the step's own. One write stamps nothing: a task's plan state (its planned day), wherever it is set. Local mutations also notify backup freshness tracking (`onLocalDataMutated`, throttled). Destructive operations back up first (`takeSafetySnapshot`). Detail: [tasks](architecture/features/tasks.md), [planner](architecture/features/planner.md)
 3. **Data replaces.** A Settings import, a backup restore, the audit's cleanup and the append import all go through `services/replace-data.replaceData`: note saves held → safety snapshot → layout writes in flight settled → the write → the stores reload → `onDataReplaced` listeners. A file is read through the import pipeline first, and one below the schema floor (`OLDEST_SUPPORTED_DB_VERSION`) is refused. Detail: [startup-and-data-replaces](architecture/features/startup-and-data-replaces.md), [import-and-export](architecture/features/import-and-export.md)
 4. **Workspace.** A layout is one table: grid tracks across and down, and cells that each cover a rectangle of tracks and hold a strip of widget tabs. Edit mode changes the grid; what is inside a cell changes in place. Outside the mode every layout edit is written at once as one undo step, so a layout has no Save. The layout edit mode holds a draft that only Done writes. Detail: [workspace-layout](architecture/features/workspace-layout.md), [layout-autosave](architecture/features/layout-autosave.md), [layout-edit-mode](architecture/features/layout-edit-mode.md), [widget-chrome](architecture/features/widget-chrome.md)
-5. **The screen filter.** The top bar's chips and the expression typed beside them. It is one filter for every layout, it is never saved, and every widget reads it through `stores/screen-filter`. Detail: [screen-filter](architecture/features/screen-filter.md), [filters](architecture/features/filters.md)
+5. **The screen filter.** The top bar's chips and the expression typed beside them. It is one filter for every layout, kept between Tasks and Maps, never saved, and every widget reads it through `stores/screen-filter`. Detail: [screen-filter](architecture/features/screen-filter.md), [filters](architecture/features/filters.md)
 6. **Lists.** A list tab runs its definition through `useBuiltList` with the screen filter composed in. Every list belongs to one layout. Edit list edits a draft that Save writes as one undo step. Detail: [lists](architecture/features/lists.md)
-7. **Navigation.** Desktop is one page: the workspace under one top bar. Settings is a modal over it (gear, `G S`, the palette, the storage pill, `#/settings`), so it never changes the route. It reopens on the section last shown, across reloads (a `localStorage` key; Appearance the first time), unless it is opened on a section or part. On a phone the bottom tab bar routes between `/` and `/settings`; nothing is unsaved, so leaving the workspace asks nothing.
+7. **Navigation.** Desktop has two spaces, Tasks (`/`, the workspace) and Maps (`/maps`), each under its own top row. The sidebar, a 44px rail, picks the space (a route change, so an editor holding changes asks first) and holds the storage pill and the Settings gear. Settings is a modal over either (the gear, `G S`, the palette, the storage pill, `#/settings`), so it never changes the route. It reopens on the section last shown, across reloads (a `localStorage` key; Appearance the first time), unless it is opened on a section or part. On a phone the bottom tab bar routes between `/` and `/settings`; nothing is unsaved, so leaving the workspace asks nothing.
 8. **Leaving an editor.** A popover saves what was typed however it closes. Edit list, the widget editors and the layout edit mode hold a copy until their Save, and nothing leaves one that holds changes without asking Save / Discard / Keep editing (`stores/editor-leave`). Detail: [popovers-and-editors](architecture/features/popovers-and-editors.md)
+9. **Maps.** A map is one row holding its nodes and links. UI → `stores/maps/maps-store` → `data/maps/map-repository` → Dexie: each edit a pure function over the map, written at once as one undo step, never a History row. Maps reads the task side (task items, Make a task, Add tasks) and the task side reads Maps only through listed seams. Detail: [maps](architecture/features/maps.md), [maps-canvas](architecture/features/maps-canvas.md), [maps-lines](architecture/features/maps-lines.md), [maps-tasks](architecture/features/maps-tasks.md)
 
 ## Features
 
@@ -102,6 +107,11 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | History | [history](architecture/features/history.md) | the top bar's History button and popover, rows from the stored log, Undo on a row, the undo bar and the New notice under the button |
 | Ambience | [ambience](architecture/features/ambience.md) | the sky, the seasons, the settings |
 | Popovers and editors | [popovers-and-editors](architecture/features/popovers-and-editors.md) | what a dismissal keeps, the editor-leave rule and everything that asks it |
+| Maps | [maps](architecture/features/maps.md) | the two spaces and the sidebar, a map and its types, writes and undo, the outline, keys, map tabs, Settings › Maps, the palette, Collapse all and the exports, the boundary, removing Maps |
+| Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | parts, notes and Unsorted on the canvas, placing and the push, selection, the selection's and the item's bars, the tool palette, keys, pan and zoom |
+| Maps lines | [maps-lines](architecture/features/maps-lines.md) | lines and their sides, look and labels, handles, selecting a line and its bar, making a line |
+| Maps: dates and objects | [maps-objects](architecture/features/maps-objects.md) | an item's and a part's dates and Dates…, the timeline object on the canvas: its data, Shows ›, what it draws, what leaves it out; a part shown as a grid: its columns, cells and keys |
+| Maps: items that are tasks | [maps-tasks](architecture/features/maps-tasks.md) | a task item and what it reads, the sync, one place, Make a task, Add tasks, Show on map |
 
 ## Testing
 
@@ -114,7 +124,7 @@ Two layers, picked by what's being verified (setup, fixtures and helpers: [archi
 
 **Diagnosis vs. regression.** The Chrome DevTools MCP server (`mcp__chrome-devtools__*`) is a *spike* tool — drive an interaction live in real Chromium, then codify the regression in Playwright. See CLAUDE.md "Tools — Chrome DevTools MCP".
 
-**Manual-testing seed.** `npm run seed:dev` writes a realistic export in the current schema to `dev-data/seed-v92.json` (gitignored) for Settings → Import / Export → Import JSON.
+**Manual-testing seed.** `npm run seed:dev` writes a realistic export in the current schema to `dev-data/seed-v93.json` (gitignored) for Settings → Import / Export → Import JSON.
 
 ## Detail References
 

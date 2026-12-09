@@ -348,7 +348,8 @@ test.describe('the Review widget’s faces (boards BL, BM)', () => {
   })
 
   for (const { name, cols, queue } of [
-    { name: 'a wide cell: the queue 300px', cols: [1160, 280], queue: [300, 300] },
+    // The columns share the page beside the sidebar's 44px rail: 1160 of 1396 keeps the cell as wide as it was.
+    { name: 'a wide cell: the queue 300px', cols: [1160, 236], queue: [300, 300] },
     { name: 'a small cell: the queue gives way (220px at the least)', cols: [940, 500], queue: [220, 260] },
   ]) {
     test(`large face, ${name}; the band over the columns, the update line above the footer, which spans the widget`, async ({ page }) => {

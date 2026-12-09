@@ -1,0 +1,212 @@
+/* A map as an outline (board 3): one centered column of lines, each a
+ * fold chevron, a step number, a kind glyph and the words; parts as
+ * headings; Unsorted last. */
+
+.outline {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  line-height: 18px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  min-height: 18px;
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+/* The line being typed in: its rounded fill shows the focus. */
+.row:focus-within {
+  background: var(--color-tint-10);
+}
+
+/* The item Show on map came to: the list's cursor ring, until the next press or key. */
+.row.marked {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* A part at the top level: a heading, with air above it. */
+.top {
+  margin-top: 8px;
+}
+
+.strong .field {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Unsorted's own lines sit indented under its heading. */
+.inUnsorted {
+  padding-left: 28px;
+}
+
+.chev {
+  flex: 0 0 12px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--color-text-primary);
+}
+
+.chev .iconButton {
+  width: 16px;
+  height: 18px;
+}
+
+.kind {
+  flex: 0 0 14px;
+  height: 18px;
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.step {
+  flex: 0 0 14px;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* As wide as its words (the notes glyph and the folded count follow
+ * them), wrapping at the column's edge; a press past the words lands in it
+ * (`OutlineLine`). */
+.field {
+  flex: 0 1 auto;
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 18px;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+
+/* The line shows the focus: no ring round the bare words. */
+.field:focus-visible {
+  box-shadow: none;
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+}
+
+.notes {
+  flex: 0 0 auto;
+  min-width: 16px;
+  height: 18px;
+}
+
+/* The item's lines, after its words (board 3): they take only the room the words leave. */
+.refs {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: 18px;
+}
+
+/* One line: the glyph, its label and the other end's words, cut short when room runs out. */
+.ref {
+  flex: 0 1 auto;
+  min-width: 48px;
+  max-width: 320px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ref:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+}
+
+/* Inside the references' clipping strip: the ring drawn inside the edge. */
+.ref:focus-visible {
+  color: var(--color-text-primary);
+  box-shadow: var(--focus-ring-inset);
+}
+
+.refIcon {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.refText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unsortedHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 3px 6px;
+  min-height: 18px;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+}

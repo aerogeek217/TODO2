@@ -1,0 +1,53 @@
+/* A bar of actions over the canvas, drawn as the tool palette is (`MapCanvas.module.css` .tools). */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-card);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--color-border);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.button:active {
+  background: var(--color-tint-12);
+}
+
+.button[aria-expanded='true'] {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
+.danger:hover {
+  color: var(--color-danger);
+}

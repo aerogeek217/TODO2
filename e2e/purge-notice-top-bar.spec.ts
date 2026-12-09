@@ -3,25 +3,25 @@ import { seedWorkspace, wsRow } from './fixtures/workspace'
 import { purgeDialog } from './fixtures/purge-notice'
 
 /**
- * The purge notice gives the storage pill its text (`17 old completed`) in
- * place of the 24px dot: the top bar re-measures its fold for the wider pill
- * and still never wraps, and the pill's text is never cut.
+ * The purge notice gives the storage status its words (`17 old completed`):
+ * in the sidebar's rail it is the notice's icon, the words its tooltip and
+ * accessible name, so the rail keeps its 44px and the top bar (which no
+ * longer holds it) still never wraps.
  */
 
 const header = (page: Page) => page.locator('header')
 
-/** The bar on one line (40px, nothing past its edges) and the pill's text whole. */
+/** The bar on one line (40px, nothing past its edges) and the pill whole inside the rail. */
 const fit = (page: Page) => header(page).evaluate((el) => {
   const box = el.getBoundingClientRect()
   const parts = [...el.querySelectorAll('button, input')].map((p) => p.getBoundingClientRect()).filter((r) => r.width > 0)
-  const pill = el.querySelector<HTMLElement>('[data-testid="storage-pill"]')!
-  const text = [...pill.querySelectorAll<HTMLElement>('span')].find((s) => s.textContent === pill.textContent)!
+  const pill = document.querySelector<HTMLElement>('nav[aria-label="Spaces"] [data-testid="storage-pill"]')!
+  const rail = pill.closest('nav')!.getBoundingClientRect()
   const p = pill.getBoundingClientRect()
   return {
     oneLine: box.height === 40 && el.scrollWidth === el.clientWidth
       && parts.every((r) => r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5),
-    pillInside: p.left >= box.left && p.right <= box.right + 0.5,
-    textWhole: text.scrollWidth <= text.clientWidth,
+    pillInside: p.left >= rail.left && p.right <= rail.right + 0.5 && rail.width === 44,
     fold: el.dataset.fold,
   }
 })
@@ -48,7 +48,7 @@ async function settled(page: Page) {
   return fit(page)
 }
 
-test('the pill shows "17 old completed" with no dialog at launch; the bar stays on one line from 1600 to 760px', async ({ page }) => {
+test('the pill says "17 old completed" with no dialog at launch; the rail keeps it whole and the bar stays on one line from 1600 to 760px', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1600, height: 900 })
   await seedWorkspace(page, {
@@ -68,13 +68,15 @@ test('the pill shows "17 old completed" with no dialog at launch; the bar stays 
     ],
   })
   const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveText('17 old completed')
+  await expect(pill).toHaveAttribute('data-state', 'purge')
+  await expect(pill).toHaveAttribute('data-tooltip', '17 old completed')
   await expect(pill).toHaveAccessibleName('Storage: 17 old completed')
+  await expect(pill.getByText('17 old completed')).toBeHidden()
   await expect(purgeDialog(page)).toHaveCount(0)
 
   for (let width = 1600; width >= 760; width -= 40) {
     await page.setViewportSize({ width, height: 900 })
     const s = await settled(page)
-    expect(s, `at ${width}px`).toMatchObject({ oneLine: true, pillInside: true, textWhole: true })
+    expect(s, `at ${width}px`).toMatchObject({ oneLine: true, pillInside: true })
   }
 })

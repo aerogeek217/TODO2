@@ -1,0 +1,294 @@
+/* A part shown as a grid, inside its box on the canvas: a header row, a row per item, quiet lines between
+ * cells. Words stay on one line, cut with an ellipsis. */
+
+.grid {
+  margin-top: 4px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-weight: normal;
+  font-size: var(--font-size-md);
+  line-height: 18px;
+}
+
+/* -- The header row -- */
+
+.head {
+  height: 24px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  background: var(--color-tint-5);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+  border-left: 1px solid var(--color-border-muted);
+}
+
+.head:first-child {
+  border-left: none;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.headRow > .head:nth-last-child(2) {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.dateHead {
+  min-width: 64px;
+}
+
+/* An added column: its name, and a small chevron for its menu. */
+.addedHead {
+  min-width: 88px;
+  padding-right: 4px;
+}
+
+.addedHead > * {
+  vertical-align: middle;
+}
+
+/* The whole header is its menu's target (a double-click renames it). */
+.addedHead {
+  cursor: pointer;
+}
+
+.addedHead:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.addedHead:hover .headMenu {
+  color: var(--color-text-primary);
+}
+
+.headName {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headMenu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  float: right;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0 6px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.headMenu:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.nameInput {
+  width: 120px;
+  height: 18px;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.nameInput:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* The quiet + past the last column. */
+.addHead {
+  width: 28px;
+  padding: 0 0 0 4px;
+  background: none;
+  text-align: left;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* -- Rows -- */
+
+.row > td {
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+/* The lists' rounded row highlight. */
+.row:hover > td {
+  background: var(--color-surface-hover);
+}
+
+/* Rounded only while lit, so the lines between rows run straight to the grid's edge. */
+.row:hover > td:first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.row:hover > td:last-child {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.itemCell {
+  padding: 0;
+  vertical-align: top;
+}
+
+/* The Item cell's line: the stack's item, its words on one line. */
+.item {
+  max-width: 340px;
+  border-radius: var(--radius-md);
+}
+
+.item:hover {
+  background: none;
+}
+
+.item :is([data-map-words]):not(textarea) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+.item textarea {
+  white-space: pre;
+}
+
+.cell {
+  height: 24px;
+  padding: 3px 8px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--color-border-muted);
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: cell;
+}
+
+/* The selected cell: the app's focus ring, inside its edge. */
+.cell:focus,
+.cell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
+
+.dateCell {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+
+.textCell {
+  min-width: 88px;
+}
+
+.text {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A task item's dates are its task's: read here, set in the task details. */
+.locked {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+/* A cell being typed in: the line being typed in's fill and inset accent. */
+.typing,
+.typing:focus,
+.typing:focus-within {
+  background: var(--color-tint-5);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  cursor: auto;
+}
+
+.invalid,
+.invalid:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.input {
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 200px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* -- A part inside the grid: a heading row -- */
+
+.headingCell {
+  padding: 4px 0 0;
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  cursor: grab;
+}
+
+.heading:hover {
+  background: var(--color-surface-hover);
+}
+
+.heading :is([data-map-words]):not(textarea) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.heading:is([data-link-end], [data-link-candidate], [data-timeline-lit]),
+.headingMarked {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}

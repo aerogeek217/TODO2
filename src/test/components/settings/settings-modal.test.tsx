@@ -41,7 +41,7 @@ describe('SettingsModal', () => {
     expect(screen.getByRole('dialog', { name: 'Settings' }).querySelector('h3')?.textContent).toBe('Import / Export')
   })
 
-  it('lists Database, Appearance, Tasks, People statuses & tags, Keyboard shortcuts, About — a merged section’s parts under it', () => {
+  it('lists Database, Appearance, Tasks, People statuses & tags, Maps, Keyboard shortcuts, About — a merged section’s parts under it', () => {
     render(<SettingsModal />)
     open()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
@@ -50,6 +50,7 @@ describe('SettingsModal', () => {
       'Appearance', 'Theme', 'Task rows', 'Ambience',
       'Tasks', 'New tasks', 'Rules', 'New lists', 'Completed tasks',
       'People, statuses & tags',
+      'Maps',
       'Keyboard shortcuts',
       'About',
     ])

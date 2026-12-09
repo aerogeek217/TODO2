@@ -210,11 +210,11 @@ describe('FilteredTasksPanel', () => {
     openPanel()
     fireEvent.mouseDown(within(tray()).getByRole('textbox', { name: 'Filter tasks' }))
     expect(panel()).not.toBeNull()
-    const gear = document.querySelector<HTMLElement>('header button[aria-label="Settings"]')!
-    fireEvent.mouseDown(gear)
+    const newTask = document.querySelector<HTMLElement>('header button[aria-label="New task"]')!
+    fireEvent.mouseDown(newTask)
     expect(panel()).toBeNull()
-    fireEvent.click(gear)
-    expect(useUIStore.getState().settingsOpen).toBe(true)
+    fireEvent.click(newTask)
+    expect(useUIStore.getState().quickAddOpen).toBe(true)
   })
 
   it('the palette’s command focuses it again while it is open', () => {

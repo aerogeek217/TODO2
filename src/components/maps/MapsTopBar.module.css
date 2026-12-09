@@ -1,0 +1,37 @@
+/* The Maps top row: the same bar as the Tasks side's (its height, glass and
+ * hairline), with Maps' own controls in it. */
+
+.topBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--topbar-height);
+  padding: 0 8px;
+  border-bottom: 1px solid var(--color-border-muted);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* The glass, on a layer under the content (the bar stays no containing block). */
+.topBar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--color-app-bg) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  pointer-events: none;
+}
+
+/* The hairline: the accent fading out along the bottom edge. */
+.topBar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent 70%);
+  pointer-events: none;
+}

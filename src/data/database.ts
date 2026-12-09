@@ -2,6 +2,8 @@ import Dexie, { type DBCoreMutateRequest, type Table } from 'dexie'
 import type { TodoItem, Person, TodoPerson, Backup, Status, Note, Tag, TodoTag, TodoEvent, StatusUpdate, Subtask, ListOrder } from '../models'
 import type { ListDefinition } from '../models/list-definition'
 import type { WorkspaceLayout } from '../models/workspace-layout'
+import type { MapDoc } from '../models/maps/map-doc'
+import type { MapKind } from '../models/maps/map-kind'
 import { MUTATION_NEUTRAL_SETTING_KEYS, SETTING_KEYS } from './setting-keys'
 import { DEFAULT_ENTITY_COLOR } from '../constants'
 import { DATA_TABLE_NAMES, type DataTableName, type DataTableRows } from './tables'
@@ -23,7 +25,7 @@ export interface SettingRow {
  * `db.verno === CURRENT_DB_VERSION` after open, so a `this.version(N+1)`
  * without raising this constant fails the suite.
  */
-export const CURRENT_DB_VERSION = 92
+export const CURRENT_DB_VERSION = 93
 
 /**
  * Lowest database version this build reads. A browser database whose
@@ -243,6 +245,8 @@ export class Todo2Database extends Dexie {
   subtasks!: Table<Subtask, number>
   layouts!: Table<WorkspaceLayout, number>
   listOrders!: Table<ListOrder, number>
+  maps!: Table<MapDoc, number>
+  mapKinds!: Table<MapKind, number>
 
   constructor() {
     super('todo2')
@@ -274,6 +278,9 @@ export class Todo2Database extends Dexie {
       await applySchemaUpgradeInTx(tx, 92)
       await retagRetiredBackups(tx)
     })
+
+    // v93: Maps — a map is one row holding its nodes and links; the kinds are rows of their own (two new tables, no transform).
+    this.version(93).stores({ maps: '++id, sortOrder', mapKinds: '++id, sortOrder' })
 
     // The next schema step N goes here, after the last:
     //

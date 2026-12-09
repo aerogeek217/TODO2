@@ -1,0 +1,46 @@
+/* A dated thing's date after its words: the calendar icon and the short date, quiet, never wrapping apart.
+ * Its height is its line's, so showing it moves nothing on the line. */
+.mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  margin: 0;
+  padding: 0 3px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mark > svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+}
+
+.mark:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-secondary);
+}
+
+/* A task item's dates are its task's: quieter. */
+.task {
+  opacity: 0.75;
+}
+
+.task:hover {
+  opacity: 1;
+}
+
+.words {
+  white-space: nowrap;
+}

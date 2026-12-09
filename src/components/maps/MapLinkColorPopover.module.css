@@ -1,0 +1,28 @@
+/* A line's color: the glass dropdown holding the app's color picker (the label popover's look). */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+  padding: 10px 12px;
+}
+
+/* Default: the canvas's own line color, drawn as the app's "none" swatches are (a ring). */
+.default {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.default:checked {
+  box-shadow: inset 0 0 0 1.5px var(--color-text-muted), 0 0 0 2px var(--color-surface), 0 0 0 3.5px var(--color-text-primary);
+}
+
+.default:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--color-text-muted), var(--focus-ring);
+}

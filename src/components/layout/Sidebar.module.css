@@ -1,0 +1,56 @@
+/* The desktop's sidebar: a 44px icon rail on the window's left edge, the
+ * spaces (Tasks, Maps) at the top, the storage status and the gear at its foot. */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 44px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 6px 0 8px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* The space on screen. */
+.current,
+.current:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
+/* The gear while Settings is open. */
+.open,
+.open:hover {
+  background: var(--color-tint-12);
+  color: var(--color-text-primary);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}

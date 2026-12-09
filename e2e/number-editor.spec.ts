@@ -107,7 +107,7 @@ test('closing the editor with changes asks Save / Discard / Keep editing; a pres
   await expect(name).toHaveValue('Late')
   await expect(name).toBeFocused()
 
-  // A press elsewhere (the top bar's gear) asks too, and doesn't reach what it pressed.
+  // A press elsewhere (the sidebar's gear) asks too, and doesn't reach what it pressed.
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(ask).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toHaveCount(0)

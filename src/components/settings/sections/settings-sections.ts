@@ -14,6 +14,7 @@ import { ImportExportSection } from './ImportExportSection'
 import { DataIntegritySection } from './DataIntegritySection'
 import { ShortcutsSection } from './ShortcutsSection'
 import { AboutSection } from './AboutSection'
+import { MapKindsSettings, MapsSettingsIcon } from '../../maps/MapKindsSettings'
 import {
   AboutIcon,
   AppearanceIcon,
@@ -102,6 +103,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   },
   // The phone shows only its Unused people & tags row (`EntitiesSection`).
   single('entities', 'People, statuses & tags', EntitiesIcon, EntitiesSection, true),
+  // Maps' kinds (desktop only, as Maps is).
+  single('maps', 'Maps', MapsSettingsIcon, MapKindsSettings, false),
   single('shortcuts', 'Keyboard shortcuts', KeyboardIcon, ShortcutsSection, false),
   single('about', 'About', AboutIcon, AboutSection, true),
 ]

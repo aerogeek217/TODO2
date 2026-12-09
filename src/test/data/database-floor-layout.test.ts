@@ -3,11 +3,12 @@ import { CURRENT_DB_VERSION, OLDEST_SUPPORTED_DB_VERSION, db } from '../../data/
 
 /**
  * The database declares only the floor's store layout (no versions before
- * it), then the steps above it, which change no store. A v87 database as
- * the builds that declared every version left it — the layout below, read
- * from one — must open through those steps alone: no Dexie schema patch
- * (which would raise its native version past the current one's and add a
- * `$meta` store), every store and index kept, its rows untouched.
+ * it), then the steps above it, which change no store but v93's (it adds
+ * the two Maps tables). A v87 database as the builds that declared every
+ * version left it — the layout below, read from one — must open through
+ * those steps alone: no Dexie schema patch (which would raise its native
+ * version past the current one's and add a `$meta` store), every store and
+ * index kept, the Maps tables added, its rows untouched.
  */
 
 type IndexSpec = [name: string, keyPath: string | string[], unique?: 'unique']
@@ -31,6 +32,15 @@ const V87_LAYOUT: Record<string, StoreSpec> = {
   todoTags: { keyPath: 'id', auto: true, indexes: [['tagId', 'tagId'], ['todoId', 'todoId']] },
   todos: { keyPath: 'id', auto: true, indexes: [['dueDate', 'dueDate'], ['isCompleted', 'isCompleted'], ['sortOrder', 'sortOrder'], ['statusId', 'statusId'], ['uid', 'uid', 'unique']] },
 }
+
+/** The stores the versions above the floor add (v93: the Maps tables). */
+const ABOVE_FLOOR_LAYOUT: Record<string, StoreSpec> = {
+  mapKinds: { keyPath: 'id', auto: true, indexes: [['sortOrder', 'sortOrder']] },
+  maps: { keyPath: 'id', auto: true, indexes: [['sortOrder', 'sortOrder']] },
+}
+
+/** The stores at the current version. */
+const CURRENT_LAYOUT: Record<string, StoreSpec> = { ...V87_LAYOUT, ...ABOVE_FLOOR_LAYOUT }
 
 const task = { id: 1, uid: 'u1', title: 'Kept', isCompleted: false, sortOrder: 0 }
 
@@ -84,12 +94,12 @@ afterEach(async () => {
 })
 
 describe('the floor’s store layout', () => {
-  it('the floor is v87, the current version v92', () => {
+  it('the floor is v87, the current version v93', () => {
     expect(OLDEST_SUPPORTED_DB_VERSION).toBe(87)
-    expect(CURRENT_DB_VERSION).toBe(92)
+    expect(CURRENT_DB_VERSION).toBe(93)
   })
 
-  it('a v87 database as the full version chain left it opens at v92 with its stores and rows unchanged: no patch', async () => {
+  it('a v87 database as the full version chain left it opens at v93 with its stores and rows kept and the Maps tables added: no patch', async () => {
     db.close()
     await db.delete()
     await createRawDb(870, V87_LAYOUT)
@@ -98,16 +108,30 @@ describe('the floor’s store layout', () => {
     expect(await db.todos.toArray()).toEqual([task])
     db.close()
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('SchemaDiff'))
-    expect(await readRawDb()).toEqual({ version: 920, layout: V87_LAYOUT, todos: [task] })
+    expect(await readRawDb()).toEqual({ version: 930, layout: CURRENT_LAYOUT, todos: [task] })
   })
 
-  it('a new database gets exactly the v87 layout, at v92', async () => {
+  it('a v92 database opens at v93 with the Maps tables added and its rows untouched: no patch', async () => {
+    db.close()
+    await db.delete()
+    await createRawDb(920, V87_LAYOUT)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await db.open()
+    expect(await db.todos.toArray()).toEqual([task])
+    expect(await db.maps.count()).toBe(0)
+    expect(await db.mapKinds.count()).toBe(0)
+    db.close()
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('SchemaDiff'))
+    expect(await readRawDb()).toEqual({ version: 930, layout: CURRENT_LAYOUT, todos: [task] })
+  })
+
+  it('a new database gets exactly the v87 layout and the Maps tables, at v93', async () => {
     db.close()
     await db.delete()
     await db.open()
     db.close()
     const raw = await readRawDb()
-    expect(raw.version).toBe(920)
-    expect(raw.layout).toEqual(V87_LAYOUT)
+    expect(raw.version).toBe(930)
+    expect(raw.layout).toEqual(CURRENT_LAYOUT)
   })
 })

@@ -1,0 +1,171 @@
+import { describe, it, expect } from 'vitest'
+import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
+import { normalDates, ownDates, taskDates, isDayKey, type MapDates } from '../../../utils/maps/map-dates'
+import { placeOnAxis, timelineAxis, timelineChoices, timelineGroups } from '../../../utils/maps/map-timeline'
+import { addNode, addTimeline, duplicateMap, moveNode, setNodeDates, setNodeRole, setNodeTask, setTimelineShown } from '../../../utils/maps/map-edits'
+import { outlineRows, outlineTop, timelinesOf } from '../../../utils/maps/outline'
+import { mapAsText } from '../../../utils/maps/map-text'
+import { searchMaps } from '../../../utils/maps/map-search'
+import { checkLink, linkTargets } from '../../../utils/maps/map-links'
+import { canUnfoldAll, unfoldAll } from '../../../utils/maps/fold-all'
+
+/** Dates on items and parts, and the timeline object: what it draws, its edits, and every reader that leaves it out. */
+
+const node = (id: string, parentId: string | null, order: number, extra: Partial<MapNode> = {}): MapNode => ({ id, parentId, order, role: 'item', text: id, ...extra })
+
+function doc(nodes: MapNode[]): MapDoc {
+  return { name: 'M', sortOrder: 0, view: 'canvas', nodes, links: [], createdAt: new Date(0), modifiedAt: new Date(0) }
+}
+
+const SAMPLE = doc([
+  node('A', null, 0, { role: 'part', at: { x: 0, y: 0 }, start: '2027-01-04', end: '2027-02-01', steps: true }),
+  node('a1', 'A', 0, { start: '2027-01-05', end: '2027-01-12' }),
+  node('a2', 'A', 1),
+  node('a3', 'A', 2, { start: '2027-01-20' }),
+  node('B', null, 1, { role: 'part', at: { x: 400, y: 0 } }),
+  node('Bs', 'B', 0, { role: 'part', text: 'Sub' }),
+  node('b1', 'Bs', 0, { taskId: 7 }),
+  node('b2', 'B', 1, { start: '2027-01-10' }),
+  node('N', null, 2, { at: { x: 0, y: 300 }, start: '2027-01-15' }),
+  node('U', null, 3, { start: '2027-01-01' }),
+  node('T', null, 4, { role: 'timeline', text: 'Timeline', at: { x: 0, y: 600 } }),
+])
+
+const own = (n: MapNode): MapDates | null => (n.id === 'b1' ? { start: '2027-01-08', end: '2027-01-09' } : ownDates(n))
+const timelineNode = (d: MapDoc = SAMPLE) => d.nodes.find((n) => n.id === 'T') as MapNode
+
+describe('dates', () => {
+  it('reads only real calendar days; one date alone is a start; an end before its start swaps; the same day is one date', () => {
+    expect(isDayKey('2027-02-28')).toBe(true)
+    expect(isDayKey('2027-02-30')).toBe(false)
+    expect(isDayKey('2027-2-3')).toBe(false)
+    expect(normalDates(null, '2027-03-01')).toEqual({ start: '2027-03-01' })
+    expect(normalDates('2027-03-05', '2027-03-01')).toEqual({ start: '2027-03-01', end: '2027-03-05' })
+    expect(normalDates('2027-03-05', '2027-03-05')).toEqual({ start: '2027-03-05' })
+    expect(normalDates(null, null)).toBeNull()
+  })
+
+  it('a task’s dates are its planned day to its due date; one alone is one day', () => {
+    expect(taskDates({ doDate: new Date(2027, 0, 3), dueDate: new Date(2027, 0, 9) })).toEqual({ start: '2027-01-03', end: '2027-01-09' })
+    expect(taskDates({ dueDate: new Date(2027, 0, 9) })).toEqual({ start: '2027-01-09' })
+    expect(taskDates({})).toBeNull()
+  })
+
+  it('setNodeDates: sets, swaps, clears; none for a task item or a timeline', () => {
+    let d = setNodeDates(SAMPLE, 'a2', '2027-02-10', '2027-02-01')
+    expect(d.nodes.find((n) => n.id === 'a2')).toMatchObject({ start: '2027-02-01', end: '2027-02-10' })
+    expect(setNodeDates(d, 'a2', '2027-02-01', '2027-02-10')).toBe(d)
+    d = setNodeDates(d, 'a2', null, null)
+    expect(d.nodes.find((n) => n.id === 'a2')).toEqual(node('a2', 'A', 1))
+    expect(setNodeDates(SAMPLE, 'b1', '2027-01-01', null)).toBe(SAMPLE)
+    expect(setNodeDates(SAMPLE, 'T', '2027-01-01', null)).toBe(SAMPLE)
+  })
+
+  it('an item made a task drops its own dates; a duplicate keeps every date and the timeline', () => {
+    const tasked = setNodeTask(SAMPLE, 'a1', 9)
+    expect(tasked.nodes.find((n) => n.id === 'a1')).toEqual(node('a1', 'A', 0, { taskId: 9 }))
+    const copy = duplicateMap(SAMPLE, 'Copy', new Date(0))
+    expect(copy.nodes.find((n) => n.id === 'a1')).toMatchObject({ start: '2027-01-05', end: '2027-01-12' })
+    expect(copy.nodes.find((n) => n.id === 'T')).toMatchObject({ role: 'timeline', at: { x: 0, y: 600 } })
+  })
+})
+
+describe('the timeline’s rows, groups and range', () => {
+  it('lists the dated items of each part in reading order under their part (a sub-part as Part › Sub), then the loose notes; Unsorted and undated items left out', () => {
+    const groups = timelineGroups(SAMPLE, timelineNode(), own)
+    expect(groups.map((g) => [g.title, g.rows.map((r) => r.node.id), g.dates])).toEqual([
+      ['A', ['a1', 'a3'], { start: '2027-01-04', end: '2027-02-01' }],
+      ['B › Sub', ['b1'], null],
+      ['B', ['b2'], null],
+      ['Loose notes', ['N'], null],
+    ])
+    // A sequence's numbers.
+    expect(groups[0]?.rows.map((r) => r.step)).toEqual([1, 3])
+  })
+
+  it('shows only the parts picked; an empty pick has no rows', () => {
+    const t = { ...timelineNode(), shows: { parts: ['B'], loose: false } }
+    expect(timelineGroups(SAMPLE, t, own).map((g) => g.title)).toEqual(['B › Sub', 'B'])
+    expect(timelineGroups(SAMPLE, { ...t, shows: { parts: [], loose: false } }, own)).toEqual([])
+    expect(timelineChoices(SAMPLE, t)).toMatchObject({ parts: [{ node: { id: 'A' }, on: false }, { node: { id: 'B' }, on: true }], loose: { on: false } })
+  })
+
+  it('the axis runs from the week of the earliest date to the end of the latest’s, at 44 px a week, today on it', () => {
+    const groups = timelineGroups(SAMPLE, timelineNode(), own)
+    const axis = timelineAxis(groups, new Date(2027, 0, 13), 1)
+    if (!axis) throw new Error('no axis')
+    // The earliest is Mon 4 Jan 2027 (the part's own start), the latest 1 Feb: five weeks, held to six.
+    expect(axis.start).toEqual(new Date(2027, 0, 4))
+    expect(axis.weeks).toBe(6)
+    expect(axis.width).toBe(264)
+    expect(axis.dayLabels).toBe(true)
+    expect(axis.todayX).toBeCloseTo(9.5 * (44 / 7))
+    expect(axis.months.map((m) => m.label)).toEqual([new Date(2027, 0, 1).toLocaleString(undefined, { month: 'short' }), new Date(2027, 1, 1).toLocaleString(undefined, { month: 'short' })])
+    expect(placeOnAxis(axis, { start: '2027-01-05', end: '2027-01-12' })).toEqual({ x: 44 / 7, w: 8 * (44 / 7) })
+    expect(placeOnAxis(axis, { start: '2027-01-20' })).toEqual({ mid: 16.5 * (44 / 7) })
+  })
+
+  it('a long range compresses (never under 8 px a week); nothing dated has no axis', () => {
+    const long = doc([
+      node('P', null, 0, { role: 'part', at: { x: 0, y: 0 } }),
+      node('x', 'P', 0, { start: '2027-01-04', end: '2028-12-25' }),
+      node('T', null, 1, { role: 'timeline', text: 'T', at: { x: 0, y: 0 } }),
+    ])
+    const axis = timelineAxis(timelineGroups(long, timelineNode(long), ownDates), new Date(2020, 0, 1), 1)
+    expect(axis?.dayLabels).toBe(false)
+    expect(axis?.todayX).toBeNull()
+    expect(axis && axis.width / axis.weeks).toBe(8)
+    expect(timelineAxis([], new Date(), 1)).toBeNull()
+  })
+})
+
+describe('the timeline’s edits', () => {
+  it('addTimeline places one at the top level, named Timeline, holding nothing', () => {
+    const { doc: d, id } = addTimeline(doc([]), { x: 10, y: 20 })
+    expect(d.nodes).toEqual([{ id: 'n1', parentId: null, order: 0, role: 'timeline', text: 'Timeline', at: { x: 10, y: 20 } }])
+    expect(addNode(d, { parentId: id, text: 'inside' }).id).toBeNull()
+  })
+
+  it('Shows: a part off stores the list; every part on again stores none; a part not at the top is refused', () => {
+    let d = setTimelineShown(SAMPLE, 'T', { part: 'A' }, false)
+    expect(timelineNode(d).shows).toEqual({ parts: ['B'], loose: true })
+    d = setTimelineShown(d, 'T', 'loose', false)
+    expect(timelineNode(d).shows).toEqual({ parts: ['B'], loose: false })
+    d = setTimelineShown(setTimelineShown(d, 'T', { part: 'A' }, true), 'T', 'loose', true)
+    expect(timelineNode(d).shows).toBeUndefined()
+    expect(setTimelineShown(SAMPLE, 'T', { part: 'Bs' }, false)).toBe(SAMPLE)
+  })
+
+  it('a timeline never goes into a part or Unsorted, nothing goes into it, and it stays a timeline', () => {
+    expect(moveNode(SAMPLE, 'T', { parentId: 'A' })).toBe(SAMPLE)
+    expect(moveNode(SAMPLE, 'T', { parentId: null, at: null })).toBe(SAMPLE)
+    expect(moveNode(SAMPLE, 'a1', { parentId: 'T' })).toBe(SAMPLE)
+    expect(setNodeRole(SAMPLE, 'T', 'part')).toBe(SAMPLE)
+    expect(moveNode(SAMPLE, 'T', { parentId: null, at: { x: 5, y: 5 } }).nodes.find((n) => n.id === 'T')?.at).toEqual({ x: 5, y: 5 })
+  })
+})
+
+describe('what leaves a timeline out', () => {
+  it('the outline’s reading order and rows; the canvas lists it apart', () => {
+    expect(outlineTop(SAMPLE).placed.map((n) => n.id)).toEqual(['A', 'B', 'N'])
+    expect([...outlineRows(SAMPLE).placed, ...outlineRows(SAMPLE).unsorted].map((r) => r.node.id)).not.toContain('T')
+    expect(timelinesOf(SAMPLE).map((n) => n.id)).toEqual(['T'])
+  })
+
+  it('Copy as text and the search', () => {
+    expect(mapAsText(SAMPLE, { kinds: [] })).not.toContain('Timeline')
+    const hits = searchMaps('timeline', { maps: [{ ...SAMPLE, id: 1 }], openMapId: 1, tasks: [] })
+    expect(hits).toEqual([])
+  })
+
+  it('a line’s ends', () => {
+    expect(checkLink(SAMPLE, 'a1', 'T')).toBe('timeline')
+    expect(linkTargets(SAMPLE, 'a1').map((n) => n.id)).not.toContain('T')
+  })
+
+  it('Expand all leaves a collapsed timeline as it is', () => {
+    const folded = doc(SAMPLE.nodes.map((n) => (n.id === 'T' ? { ...n, folded: true as const } : n)))
+    expect(canUnfoldAll(folded)).toBe(false)
+    expect(unfoldAll(folded)).toBe(folded)
+  })
+})

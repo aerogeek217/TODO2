@@ -1,6 +1,6 @@
 # The screen filter
 
-The screen filter is the top bar's chips and the expression typed beside them (`FilterCriteria.expression`, ANDed with the chips). There is one for every layout, and it is never saved. It is held in `filter-store`, and every widget reads it through `stores/screen-filter`. The top bar's parts are in `components/layout/` and `components/shared/filters/`.
+The screen filter is the top bar's chips and the expression typed beside them (`FilterCriteria.expression`, ANDed with the chips). There is one for every layout, and it is never saved. `App.tsx` clears it on a route change, except between Tasks (`/`) and Maps (`/maps`): it is still on when the user comes back from Maps, which has no filter of its own. It is held in `filter-store`, and every widget reads it through `stores/screen-filter`. The top bar's parts are in `components/layout/` and `components/shared/filters/`.
 
 The filter model and the expression grammar it shares with lists are in [Filters](filters.md).
 

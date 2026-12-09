@@ -16,12 +16,21 @@ import { SyncWarningIcon, SyncWarningSections } from './SyncWarningSections'
 import { exportJsonBackupNow, storagePillLabel, useStorageStatus, warningTone } from './sync-status'
 
 /**
- * Top bar indicator showing browser-local storage and backup status:
+ * Where the pill sits: `top-bar` (its popover under it, a warning's label
+ * shown) or `rail` (the sidebar's foot: the icon alone, its words in the
+ * tooltip, the popover beside it).
+ */
+type StoragePillPlacement = 'top-bar' | 'rail'
+
+/**
+ * Indicator showing browser-local storage and backup status:
  * a quiet dot when healthy (`Local only` or `Folder backup`), or a labelled
  * pill when action is due or an alert is present (`Backup due`,
- * `Backup warning`, `Backup error`, or `N old completed`).
+ * `Backup warning`, `Backup error`, or `N old completed`). In the rail it is
+ * the dot or the warning's icon alone.
  */
-export function StoragePill() {
+export function StoragePill({ placement = 'top-bar' }: { placement?: StoragePillPlacement } = {}) {
+  const rail = placement === 'rail'
   const isSupported = useBackupFolderStore((s) => s.isSupported)
   const lastFolderBackupAt = useBackupFolderStore((s) => s.lastBackupAt)
   const isBackingUp = useBackupFolderStore((s) => s.isBackingUp)
@@ -40,7 +49,7 @@ export function StoragePill() {
   const { panelRef, style, caret } = usePopoverAnchor({
     anchor: { kind: 'ref', ref: triggerRef },
     open,
-    placement: 'bottom-end',
+    placement: rail ? 'right-start' : 'bottom-end',
     offset: 8,
     onClose: close,
     caret: true,
@@ -153,7 +162,7 @@ export function StoragePill() {
       <button
         ref={triggerRef}
         type="button"
-        className={`${styles.pill} ${styles[state.kind] ?? ''} ${tone ? styles[tone] : ''} ${open ? styles.open : ''}`}
+        className={`${styles.pill} ${styles[state.kind] ?? ''} ${tone ? styles[tone] : ''} ${rail ? styles.rail : ''} ${open ? styles.open : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={storagePillLabel(state)}

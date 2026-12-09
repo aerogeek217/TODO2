@@ -45,14 +45,14 @@ Completed tasks past the retention are **never purged silently**, and launch ope
 
 1. Note saves are held (`holdForDataReplace`, see [The note hold](#the-note-hold)).
 2. The safety snapshot is taken.
-3. Layout writes in flight settle.
+3. Layout and map writes in flight settle.
 4. The write.
 5. The stores reload (`refresh-all`). An append import reloads the task stores only and keeps the undo history.
-6. The `onDataReplaced` listeners run.
+6. The `onDataReplaced` listeners run. Maps' is one: the Maps store reads the maps and kinds again, if it had read them (`services/maps/maps-reload`); `refresh-all` is the task side's roster.
 
 ### The replace hold
 
-From the write until the reload has opened the new data, a replace (not an append import) holds layout and list writes (`stores/replace-hold`). The stores still hold the replaced data and their writes put whole rows. So an edit made then (a tab closed, a rename, an undo) changes nothing and says why, rather than writing the old layout or list over the new data.
+From the write until the reload has opened the new data, a replace (not an append import) holds layout, list and map writes (`stores/replace-hold`). The stores still hold the replaced data and their writes put whole rows. So an edit made then (a tab closed, a rename, an undo) changes nothing and says why, rather than writing the old layout or list over the new data.
 
 ### The note's save
 

@@ -1,0 +1,402 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { db, CURRENT_DB_VERSION } from '../../../data/database'
+import { TASK_CHILD_TABLE_NAMES, DATA_TABLE_NAMES } from '../../../data/tables'
+import { prepareImport } from '../../../data/import-pipeline'
+import { restoreFromImportData } from '../../../data/restore'
+import { buildExportData } from '../../../data/export-data'
+import { rowFixes, sanitizeRow, validateRow } from '../../../data/import-validation'
+import { auditData, cleanupIssues } from '../../../data/audit'
+import { todoRepository } from '../../../data'
+import { mapRepository } from '../../../data/maps/map-repository'
+import { MAP_LINK_LIMIT, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc } from '../../../models/maps/map-doc'
+import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
+import { makeTodo, resetDb } from '../../helpers'
+
+/**
+ * The two Maps tables in the data layer: the registry carries them (export,
+ * restore, the audit), the import repairs a malformed map rather than
+ * refusing it, and a task's delete never takes a map with it.
+ */
+
+const at = (iso: string) => new Date(iso)
+
+function sampleMap(over: Partial<MapDoc> = {}): MapDoc & { id: number } {
+  return {
+    id: 1,
+    name: 'Plan',
+    sortOrder: 0,
+    view: 'outline',
+    nodes: [
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Part', at: { x: 10, y: 20 } },
+      { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'First', taskId: 1, kindId: 1 },
+      { id: 'b', parentId: 'p', order: 1, role: 'item', text: 'Second' },
+    ],
+    links: [{ id: 'l1', from: 'a', to: 'b', label: 'see also' }],
+    createdAt: at('2026-12-01T09:00:00.000Z'),
+    modifiedAt: at('2026-12-02T09:00:00.000Z'),
+    ...over,
+  }
+}
+
+/** A whole-database file holding `maps` (and `mapKinds`), as an export writes it. */
+function fileWith(tables: Record<string, unknown>, version: number = CURRENT_DB_VERSION): unknown {
+  return JSON.parse(JSON.stringify({ [SCHEMA_VERSION_KEY]: version, todos: [], settings: [], ...tables }))
+}
+
+beforeEach(async () => {
+  await resetDb()
+})
+
+describe('the Maps tables in the registry', () => {
+  it('are data tables, and neither is a table of a taskâ€™s own rows', () => {
+    expect(DATA_TABLE_NAMES).toContain('maps')
+    expect(DATA_TABLE_NAMES).toContain('mapKinds')
+    expect(TASK_CHILD_TABLE_NAMES as readonly string[]).not.toContain('maps')
+    expect(TASK_CHILD_TABLE_NAMES as readonly string[]).not.toContain('mapKinds')
+  })
+
+  it('a taskâ€™s delete leaves the map that holds it (the item keeps its taskId until Maps lets it go)', async () => {
+    await db.todos.add(makeTodo({ id: 1 }))
+    await db.maps.add(sampleMap())
+    await todoRepository.bulkDelete([1])
+    expect(await db.todos.count()).toBe(0)
+    const [map] = await db.maps.toArray()
+    expect(map?.nodes.find((n) => n.id === 'a')).toMatchObject({ text: 'First', taskId: 1 })
+  })
+
+  it('an export carries both tables and an import brings them back', async () => {
+    await db.maps.add(sampleMap())
+    await db.mapKinds.add({ id: 1, name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 })
+    const prepared = prepareImport(JSON.parse(JSON.stringify(await buildExportData())))
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.warnings).toEqual([])
+    await resetDb()
+    await restoreFromImportData(prepared.data)
+    expect(await db.maps.toArray()).toEqual([sampleMap()])
+    expect(await db.mapKinds.toArray()).toEqual([{ id: 1, name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 }])
+  })
+
+  it('a v92 file (no Maps tables) imports with both tables empty', async () => {
+    await db.maps.add(sampleMap())
+    const prepared = prepareImport(fileWith({}, 92))
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.sourceVersion).toBe(92)
+    expect(prepared.data.maps).toEqual([])
+    expect(prepared.data.mapKinds).toEqual([])
+    await restoreFromImportData(prepared.data)
+    expect(await db.maps.count()).toBe(0)
+    expect(await db.mapKinds.count()).toBe(0)
+  })
+})
+
+describe('importing a map', () => {
+  function importMaps(maps: unknown[]) {
+    const prepared = prepareImport(fileWith({ maps }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    return { map: prepared.data.maps[0], warnings: prepared.warnings }
+  }
+
+  it('takes a sound map as it is, with no warning', () => {
+    const { map, warnings } = importMaps([sampleMap()])
+    expect(warnings).toEqual([])
+    expect(map).toEqual(sampleMap())
+  })
+
+  it('refuses a map whose id doesnâ€™t read', () => {
+    const prepared = prepareImport(fileWith({ maps: [{ ...sampleMap(), id: 'one' }] }))
+    expect(prepared.ok).toBe(false)
+  })
+
+  it('repairs the top level: a blank name, an unknown drawing, a bad order, bad dates, nodes that are not a list', () => {
+    const { map, warnings } = importMaps([{ id: 3, name: '  ', view: 'radial', sortOrder: 'x', createdAt: 'never', nodes: 'all', links: null }])
+    expect(map).toMatchObject({ id: 3, name: 'Map', view: 'canvas', sortOrder: Number.MAX_SAFE_INTEGER, nodes: [], links: [] })
+    expect(map?.createdAt).toBeInstanceOf(Date)
+    expect(warnings).toEqual(['Fixed 1 map: "  " (name reset, order reset, drawing reset, dates reset, items dropped)'])
+  })
+
+  it('opens a map stored as radial or tree on the Canvas, on import as on reading', async () => {
+    for (const view of ['radial', 'tree']) {
+      const { map, warnings } = importMaps([{ ...sampleMap(), view }])
+      expect(map?.view).toBe('canvas')
+      expect(map?.nodes).toEqual(sampleMap().nodes)
+      expect(warnings).toEqual(['Fixed 1 map: "Plan" (drawing reset)'])
+    }
+    await db.maps.add({ ...sampleMap(), view: 'tree' } as never)
+    expect((await mapRepository.getAll())[0]?.map.view).toBe('canvas')
+  })
+
+  it('keeps an item’s and a part’s dates; drops a value that is not a day, swaps an end before its start, drops a task item’s', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Part', at: { x: 0, y: 0 }, start: '2027-01-04', end: '2027-02-01' },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', start: '2027-03-01', end: '2027-02-01' },
+        { id: 'b', parentId: 'p', order: 1, role: 'item', text: 'B', start: 'soon', end: '2027-02-30' },
+        { id: 'c', parentId: 'p', order: 2, role: 'item', text: 'C', end: '2027-05-05' },
+        { id: 'd', parentId: 'p', order: 3, role: 'item', text: 'D', taskId: 1, start: '2027-01-01' },
+      ] as never,
+      links: [],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.nodes.map((n) => [n.id, n.start ?? null, n.end ?? null])).toEqual([
+      ['p', '2027-01-04', '2027-02-01'],
+      ['a', '2027-02-01', '2027-03-01'],
+      ['b', null, null],
+      ['c', '2027-05-05', null],
+      ['d', null, null],
+    ])
+    expect(warnings[0]).toContain('dates swapped')
+    expect(warnings[0]).toContain('2 dates dropped')
+    expect(warnings[0]).toContain('dates of a task item dropped')
+    // A sound map with dates reads with no warning.
+    expect(importMaps([sampleMap({ nodes: [{ id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, start: '2027-01-04' }], links: [] })]).warnings).toEqual([])
+  })
+
+  it('keeps a timeline at the top with a place, holding nothing, no line to it, showing only top-level parts', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Part', at: { x: 0, y: 0 } },
+        { id: 'q', parentId: 'p', order: 0, role: 'part', text: 'Inner' },
+        { id: 'a', parentId: 'p', order: 1, role: 'item', text: 'A' },
+        { id: 't', parentId: 'p', order: 2, role: 'timeline', text: 'Timeline', kindId: 1, shows: { parts: ['p', 'q', 'gone'], loose: false } },
+        { id: 'x', parentId: 't', order: 0, role: 'item', text: 'In it', at: { x: 1, y: 1 } },
+        { id: 'u', parentId: null, order: 1, role: 'item', text: 'U', shows: { parts: [], loose: true } },
+        { id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 }, shows: 'all' },
+      ] as never,
+      links: [{ id: 'l1', from: 'a', to: 't' }],
+    })
+    const { map, warnings } = importMaps([doc])
+    const byId = new Map(map?.nodes.map((n) => [n.id, n]))
+    expect(byId.get('t')).toEqual({ id: 't', parentId: null, order: 2, role: 'timeline', text: 'Timeline', at: { x: 0, y: 0 }, shows: { parts: ['p'], loose: false } })
+    expect(byId.get('x')).toEqual({ id: 'x', parentId: null, order: 0, role: 'item', text: 'In it' })
+    expect(byId.get('u')?.shows).toBeUndefined()
+    expect(byId.get('v')).toEqual({ id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 } })
+    expect(map?.links).toEqual([])
+    for (const fix of ['timeline moved to the top', 'timeline placed', 'item in a timeline moved to Unsorted', 'timeline’s item fields dropped', 'timeline’s parts reset']) {
+      expect(warnings[0]).toContain(fix)
+    }
+  })
+
+  it('moves an item whose parent is gone to the top, and drops a link whose end is gone', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'a', parentId: 'gone', order: 0, role: 'item', text: 'Orphan' },
+        { id: 'b', parentId: null, order: 1, role: 'item', text: 'Kept' },
+      ],
+      links: [{ id: 'l1', from: 'a', to: 'missing' }, { id: 'l2', from: 'a', to: 'b' }, { id: 'l3', from: 'b', to: 'b' }],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.nodes.find((n) => n.id === 'a')?.parentId).toBeNull()
+    expect(map?.links.map((l) => l.id)).toEqual(['l2'])
+    expect(warnings[0]).toContain('item with a missing parent moved to the top')
+    expect(warnings[0]).toContain('2 links to missing items dropped')
+  })
+
+  it('keeps a line’s look and sides as stored; an old line (no look) reads as it always did', () => {
+    const doc = sampleMap({
+      links: [
+        { id: 'l1', from: 'a', to: 'b' },
+        { id: 'l2', from: 'p', to: 'b', arrow: true, style: 'dotted', color: '#e07a9a', fromSide: 'bottom', toSide: 'left' },
+        { id: 'l3', from: 'a', to: 'p', ends: 'both', style: 'dashed' },
+      ],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(warnings).toEqual([])
+    expect(map?.links).toEqual(doc.links)
+  })
+
+  it('reads a line’s heads from `ends` in one stored form, and drops a look that doesn’t read', () => {
+    const doc = sampleMap({
+      links: [
+        // `ends` wins over `arrow`; one head is `arrow`, none is neither; a stroke that is the heads' own is not stored.
+        { id: 'l1', from: 'a', to: 'b', ends: 'end', style: 'solid' },
+        { id: 'l2', from: 'p', to: 'b', arrow: true, ends: 'none' },
+        { id: 'l3', from: 'a', to: 'p', ends: 'sideways', style: 'wavy', color: 'red', fromSide: 'inside', toSide: 3 },
+      ] as never,
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.links).toEqual([
+      { id: 'l1', from: 'a', to: 'b', arrow: true },
+      { id: 'l2', from: 'p', to: 'b' },
+      { id: 'l3', from: 'a', to: 'p' },
+    ])
+    for (const fix of ['line ends dropped', 'line style dropped', 'line color dropped', '2 line sides dropped']) {
+      expect(warnings[0]).toContain(fix)
+    }
+  })
+
+  it('gives a repeated node id a new one, and keeps links on the first', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'a', parentId: null, order: 0, role: 'item', text: 'First' },
+        { id: 'a', parentId: null, order: 1, role: 'item', text: 'Second' },
+      ],
+      links: [],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.nodes.map((n) => [n.id, n.text])).toEqual([['a', 'First'], ['r1', 'Second']])
+    expect(warnings[0]).toContain('repeated item id renewed')
+  })
+
+  it('breaks a cycle of parents', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'a', parentId: 'b', order: 0, role: 'item', text: 'A' },
+        { id: 'b', parentId: 'a', order: 0, role: 'item', text: 'B' },
+        { id: 'c', parentId: 'c', order: 0, role: 'item', text: 'C' },
+      ],
+      links: [],
+    })
+    const { map, warnings } = importMaps([doc])
+    const parents = new Map(map?.nodes.map((n) => [n.id, n.parentId]))
+    // Walking up from every node reaches the top.
+    for (const id of parents.keys()) {
+      const seen = new Set<string>()
+      for (let p: string | null | undefined = id; p != null; p = parents.get(p)) {
+        expect(seen.has(p)).toBe(false)
+        seen.add(p)
+      }
+    }
+    expect(warnings[0]).toContain('cycles of items broken')
+  })
+
+  it('drops what doesnâ€™t read inside a node: a bad kind, task, place, role, order; cuts long words', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'a', parentId: null, order: 'first', role: 'note', text: 'x'.repeat(MAP_TEXT_MAX + 5), kindId: -1, color: 'teal', taskId: 1.5, at: { x: 'left', y: 0 }, notes: 7, folded: 'yes' } as never,
+        { id: 'b', parentId: 'a', order: 0, role: 'item', text: 'Child', color: '#e07a9a', at: { x: 1, y: 2 } },
+      ],
+      links: [],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.nodes[0]).toEqual({ id: 'a', parentId: null, order: Number.MAX_SAFE_INTEGER, role: 'item', text: 'x'.repeat(MAP_TEXT_MAX) })
+    // A node in a parent has no place of its own.
+    expect(map?.nodes[1]).toEqual({ id: 'b', parentId: 'a', order: 0, role: 'item', text: 'Child', color: '#e07a9a' })
+    expect(warnings[0]).toContain('words shortened')
+    expect(warnings[0]).toContain('type dropped')
+    expect(warnings[0]).toContain('color dropped')
+    expect(warnings[0]).toContain('task dropped')
+    expect(warnings[0]).toContain('place dropped')
+  })
+
+  it('keeps a task on one item of a map: a repeat lets it go', () => {
+    const doc = sampleMap({
+      nodes: [
+        { id: 'a', parentId: null, order: 0, role: 'item', text: 'One', taskId: 4 },
+        { id: 'b', parentId: null, order: 1, role: 'item', text: 'Two', taskId: 4 },
+      ],
+      links: [],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(map?.nodes.map((n) => n.taskId)).toEqual([4, undefined])
+    expect(warnings[0]).toContain('repeated task dropped')
+  })
+
+  it('caps a map at MAP_NODE_LIMIT nodes and MAP_LINK_LIMIT links', () => {
+    const nodes = Array.from({ length: MAP_NODE_LIMIT + 3 }, (_, i) => ({ id: `n${i}`, parentId: null, order: i, role: 'item', text: `${i}` }))
+    const links = Array.from({ length: MAP_LINK_LIMIT + 2 }, (_, i) => ({ id: `l${i}`, from: 'n0', to: `n${(i % (MAP_NODE_LIMIT - 1)) + 1}` }))
+    const { map, warnings } = importMaps([sampleMap({ nodes, links } as never)])
+    expect(map?.nodes).toHaveLength(MAP_NODE_LIMIT)
+    expect(map?.links).toHaveLength(MAP_LINK_LIMIT)
+    expect(warnings[0]).toContain(`3 items past ${MAP_NODE_LIMIT} dropped`)
+    expect(warnings[0]).toContain(`2 links past ${MAP_LINK_LIMIT} dropped`)
+  })
+})
+
+describe('importing a grid', () => {
+  function importMaps(maps: unknown[]) {
+    const prepared = prepareImport(fileWith({ maps }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    return { map: prepared.data.maps[0], warnings: prepared.warnings }
+  }
+
+  const gridMap = (nodes: unknown[]) => sampleMap({ nodes: nodes as never, links: [] })
+
+  it('takes a part shown as a grid, its columns and its items’ cells as they are', () => {
+    const doc = gridMap([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Owner' }, { id: 'c2', name: 'Cost' }] },
+      { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', cells: { c1: 'Me', c2: '2 days' } },
+      // A part shown as a list keeps its columns, and a cell travels with its item to another part.
+      { id: 'q', parentId: null, order: 1, role: 'part', text: 'Q', at: { x: 400, y: 0 }, columns: [{ id: 'c3', name: 'Notes' }] },
+      { id: 'b', parentId: 'q', order: 0, role: 'item', text: 'B', cells: { c1: 'Moved' } },
+    ])
+    const { map, warnings } = importMaps([doc])
+    expect(warnings).toEqual([])
+    expect(map?.nodes).toEqual(doc.nodes)
+  })
+
+  it('drops a form that is not a grid, a grid on an item, a bad column, a repeated column id and a cell with no column', () => {
+    const doc = gridMap([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'table', columns: [{ id: 'c1', name: '  ' }, { id: 'c1', name: 'Again' }, { name: 'No id' }, { id: 'c2', name: 'x'.repeat(150) }] },
+      { id: 'q', parentId: null, order: 1, role: 'part', text: 'Q', at: { x: 400, y: 0 }, form: 'grid', columns: [{ id: 'c2', name: 'Taken' }] },
+      { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', cells: { c1: 'Me', gone: 'x', c2: 7, c9: '  ' } },
+      { id: 'n', parentId: null, order: 2, role: 'item', text: 'Note', at: { x: 0, y: 300 }, form: 'grid', columns: [{ id: 'c5', name: 'Five' }] },
+    ])
+    const { map, warnings } = importMaps([doc])
+    const byId = new Map(map?.nodes.map((n) => [n.id, n]))
+    expect(byId.get('p')?.form).toBeUndefined()
+    expect(byId.get('p')?.columns).toEqual([{ id: 'c1', name: 'Column' }, { id: 'c2', name: 'x'.repeat(100) }])
+    // The second part's c2 repeats the first's: dropped, and with it its only column.
+    expect(byId.get('q')).toMatchObject({ form: 'grid' })
+    expect(byId.get('q')?.columns).toBeUndefined()
+    expect(byId.get('a')?.cells).toEqual({ c1: 'Me' })
+    expect(byId.get('n')?.form).toBeUndefined()
+    expect(byId.get('n')?.columns).toBeUndefined()
+    for (const fix of ['form dropped', 'column name reset', 'column name shortened', 'columns dropped', 'repeated column dropped', 'cell dropped', 'cell without a column dropped', 'grid of an item dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
+  })
+
+  it('keeps a placed node’s width in its limits; drops one that does not read, one out of them, and one on an item in a part or a timeline', () => {
+    const { map, warnings } = importMaps([gridMap([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, width: 300.4 },
+      { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', width: 300 },
+      { id: 'n', parentId: null, order: 1, role: 'item', text: 'N', at: { x: 400, y: 0 }, width: 'wide' },
+      { id: 'm', parentId: null, order: 2, role: 'item', text: 'M', at: { x: 700, y: 0 }, width: 5000 },
+      { id: 't', parentId: null, order: 3, role: 'timeline', text: 'T', at: { x: 0, y: 300 }, width: 300 },
+    ])])
+    const byId = new Map(map?.nodes.map((n) => [n.id, n]))
+    expect(byId.get('p')?.width).toBe(300)
+    for (const id of ['a', 'n', 'm', 't']) expect(byId.get(id)?.width, id).toBeUndefined()
+    expect(warnings[0]).toContain('2 widths dropped')
+    expect(warnings[0]).toContain('timeline’s item fields dropped')
+  })
+
+  it('drops a timeline’s cells', () => {
+    const { map, warnings } = importMaps([gridMap([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, columns: [{ id: 'c1', name: 'Owner' }] },
+      { id: 't', parentId: null, order: 1, role: 'timeline', text: 'T', at: { x: 0, y: 300 }, cells: { c1: 'x' } },
+    ])])
+    expect(map?.nodes.find((n) => n.id === 't')?.cells).toBeUndefined()
+    expect(warnings[0]).toContain('timeline’s item fields dropped')
+  })
+})
+
+describe('importing a kind', () => {
+  it('resets an unknown glyph, a bad color and a bad order, with a warning', () => {
+    const prepared = prepareImport(fileWith({ mapKinds: [{ id: 2, name: 'Odd', icon: 'star', color: 'red', sortOrder: null }] }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.data.mapKinds).toEqual([{ id: 2, name: 'Odd', icon: 'idea', color: '#9a9a9a', sortOrder: Number.MAX_SAFE_INTEGER }])
+    expect(prepared.warnings).toEqual(['Fixed 1 map type: "Odd" (glyph reset, color reset, order reset)'])
+  })
+
+  it('refuses a kind with no name', () => {
+    expect(prepareImport(fileWith({ mapKinds: [{ id: 2, name: ' ', icon: 'idea', color: '#7ec4bc', sortOrder: 0 }] })).ok).toBe(false)
+  })
+})
+
+describe('the audit and a stored map', () => {
+  it('reports a malformed map as a fix, never a delete, and its cleanup repairs it', async () => {
+    const broken = sampleMap({ links: [{ id: 'l1', from: 'a', to: 'gone' }] })
+    await db.maps.add(broken)
+    expect(validateRow('maps', broken)).toBe(true)
+    expect(rowFixes('maps', broken)).toEqual(['link to a missing item dropped'])
+    const report = await auditData()
+    const issue = report.issues.find((i) => i.table === 'maps')
+    expect(issue?.ids).toEqual([1])
+    await cleanupIssues(report.issues)
+    const [stored] = await db.maps.toArray()
+    expect(stored).toEqual({ ...sanitizeRow('maps', broken), id: 1 })
+    expect(stored?.links).toEqual([])
+    expect(stored?.nodes).toHaveLength(3)
+  })
+})

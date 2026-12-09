@@ -8,11 +8,14 @@ interface CommandPaletteProps {
   commands: Command[]
   /** Lazy search for dynamic commands (tasks) — only called when query is non-empty */
   onSearchDynamic?: (query: string) => Command[]
+  /** The field's words at the top level (default: what the Tasks palette finds). */
+  placeholder?: string
   onClose: () => void
 }
 
-const CATEGORY_ORDER: CommandCategory[] = ['navigation', 'layout', 'task', 'bulk', 'filter', 'search-results']
+const CATEGORY_ORDER: CommandCategory[] = ['maps', 'navigation', 'layout', 'task', 'bulk', 'filter', 'search-results']
 const CATEGORY_LABELS: Record<CommandCategory, string> = {
+  maps: 'Maps',
   navigation: 'Navigation',
   layout: 'Layouts',
   task: 'Tasks',
@@ -188,7 +191,7 @@ interface OpenStep {
  * (`planning` → `Go to Layout › Planning`); at rest it lists the step
  * commands, not what is in them.
  */
-export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPaletteProps) {
+export function CommandPalette({ commands, onSearchDynamic, placeholder = 'Find tasks, commands… (> for commands only)', onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [steps, setSteps] = useState<OpenStep[]>([])
@@ -378,7 +381,7 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
               setActiveIndex(0)
             }}
             onKeyDown={handleKeyDown}
-            placeholder={step ? 'Type to filter…' : 'Find tasks, commands… (> for commands only)'}
+            placeholder={step ? 'Type to filter…' : placeholder}
             role="combobox"
             aria-expanded
             aria-controls={listboxId}

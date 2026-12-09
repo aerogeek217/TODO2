@@ -121,6 +121,47 @@
   display: none;
 }
 
+/* In the sidebar's rail: the dot or the warning's icon alone, in the gear's
+   28px square (the words are the tooltip and the accessible name); a second
+   warning's number sits on its corner. Later than the states, so it wins. */
+.rail {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  max-width: none;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-md);
+}
+
+.rail:not(.warning, .danger) {
+  box-shadow: none;
+}
+
+.rail:not(.warning, .danger):hover {
+  background: var(--color-tint-8);
+}
+
+.rail:not(.warning, .danger).open,
+.rail:not(.warning, .danger).open:hover {
+  background: var(--color-tint-12);
+}
+
+.rail:not(.warning, .danger):focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.rail .text {
+  display: none;
+}
+
+.rail .count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  margin: 0;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

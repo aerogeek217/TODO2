@@ -1,0 +1,145 @@
+import { createContext, useContext, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import type { MapNode, PersistedMapDoc } from '../../models/maps/map-doc'
+import type { PersistedMapKind } from '../../models/maps/map-kind'
+import type { MapDates } from '../../utils/maps/map-dates'
+import type { MapTask } from './map-task'
+
+/** What the canvas's parts, items and notes call back (stable across renders). */
+export interface CanvasApi {
+  onFieldKey: (e: ReactKeyboardEvent<HTMLTextAreaElement>, node: MapNode) => void
+  onFieldText: (id: string, text: string) => void
+  /** The field of node `id` left, the focus going to `to` (null: nowhere). */
+  onFieldBlur: (id: string, to: EventTarget | null) => void
+  toggleFold: (node: MapNode) => void
+  pickKind: (node: MapNode, anchor: HTMLElement) => void
+  openNotes: (id: string) => void
+  /** Puts the caret in node `id`'s words (a grid's Item cell). */
+  editWords: (id: string, caret: CanvasEditing['caret']) => void
+  /** Opens node `id`'s menu at a point, as Shift+F10 does (a grid's cell). */
+  openItemMenu: (id: string, x: number, y: number) => void
+  /** Gives the focus back to the Maps page (Esc on a grid's cell). */
+  toPage: () => void
+  /** Adds an item at the end of part `id`'s stack, the caret in it (the part's + line). */
+  addItem: (id: string) => void
+  /** Opens Dates… for node `id` (its date mark). */
+  openDates: (id: string) => void
+  /** A press on the width handle of placed part or note `id`: its width follows the pointer until let go. */
+  startResize: (id: string, e: ReactPointerEvent<HTMLElement>) => void
+  /** A double-click on that handle: its own width again. */
+  resetWidth: (id: string) => void
+}
+
+/** Marks a task item's node (its task's id). */
+export const TASK_ATTR = 'data-map-task'
+
+/** The line being typed in, and where its caret goes (`all`: its words selected, so typing replaces them; `token` changes with each request). */
+export interface CanvasEditing {
+  id: string
+  caret: number | 'end' | 'all'
+  token: number
+}
+
+export interface CanvasState {
+  map: PersistedMapDoc
+  kinds: readonly PersistedMapKind[]
+  /** Every node's children, in order (the top level under `null`). */
+  kids: ReadonlyMap<string | null, readonly MapNode[]>
+  editing: CanvasEditing | null
+  /** The top-level nodes selected. */
+  selection: ReadonlySet<string>
+  /** The nodes being dragged (drawn faded where they were, or lifted). */
+  lifted: ReadonlySet<string>
+  /** Each task item's task as drawn (`mapTaskOf`), by node id; plain items are not in it. */
+  tasks: ReadonlyMap<string, MapTask>
+  /** Each node's notes as its glyph shows them (a task item's: its task's), by node id. */
+  notes: ReadonlyMap<string, string>
+  /** Each dated node's dates (a task item's: its task's planned day to its due date), by node id: what a timeline draws. */
+  dates: ReadonlyMap<string, MapDates>
+  /** The item Show on map came to, marked until the next press or key. */
+  marked: string | null
+  api: CanvasApi
+}
+
+export const CanvasContext = createContext<CanvasState | null>(null)
+
+export function useCanvas(): CanvasState {
+  const state = useContext(CanvasContext)
+  if (!state) throw new Error('useCanvas outside the canvas')
+  return state
+}
+
+/** Marks what a press can lift: a top-level part or note, an item in a stack, a part in a part, an Unsorted line. */
+export const GRAB_ATTR = 'data-canvas-grab'
+/** Marks a part's + line (the part's id): drawn while it is pointed at or selected, never measured. */
+export const ADD_LINE_ATTR = 'data-canvas-add'
+/** Marks the one selected part's or note's width handle (its id). */
+export const WIDTH_HANDLE_ATTR = 'data-map-width-handle'
+/** Marks a part's stack: its direct children are `CHILD_ATTR`. */
+export const STACK_ATTR = 'data-canvas-stack'
+export const CHILD_ATTR = 'data-canvas-child'
+/** Marks a box (a part, at any depth). */
+export const BOX_ATTR = 'data-canvas-box'
+/** Marks a top-level part or note (what the push measures). */
+export const TOP_ATTR = 'data-canvas-top'
+/** Marks every drawn node, and its words: where links will leave from (phase 5). */
+export const NODE_ATTR = 'data-map-node'
+export const WORDS_ATTR = 'data-map-words'
+/** Marks a node's run after its glyphs: its words, a task's square and its date mark, which drops under the words when there is no room. */
+export const RUN_ATTR = 'data-canvas-run'
+/** Marks the Unsorted strip, and each of its lines. */
+export const UNSORTED_ATTR = 'data-canvas-unsorted'
+export const UNSORTED_ROW_ATTR = 'data-canvas-unsorted-row'
+/** Marks a field being typed in on the canvas. */
+export const FIELD_ATTR = 'data-canvas-field'
+/** Marks a timeline (its id), and each of its rows (the item's id). */
+export const TIMELINE_ATTR = 'data-map-timeline'
+export const TIMELINE_ROW_ATTR = 'data-timeline-row'
+/** Marks the item a timeline's row is pointed at: drawn as a lit line's end. */
+export const TIMELINE_LIT_ATTR = 'data-timeline-lit'
+/** Marks a part drawn as a grid (its table: the part's id), each item's row (the item's id), and each cell (its column: `start`, `end`, `c:<column id>`). */
+export const GRID_ATTR = 'data-grid'
+export const GRID_ROW_ATTR = 'data-grid-row'
+export const GRID_CELL_ATTR = 'data-grid-cell'
+
+/** The node an element is part of on the canvas: its drawn node, or the grid row it is in. */
+export function nodeIdOf(el: Element): string | null {
+  const found = el.closest(`[${NODE_ATTR}], [${GRID_ROW_ATTR}]`)
+  if (!found) return null
+  return found.getAttribute(NODE_ATTR) ?? found.getAttribute(GRID_ROW_ATTR)
+}
+
+/** Focuses the cell of grid row `rowId` in column `column` under `root`; whether there was one. */
+export function focusGridCell(root: ParentNode | null | undefined, rowId: string, column: string): boolean {
+  const q = (v: string) => v.replace(/["\\]/g, '\\$&')
+  const cell = root?.querySelector<HTMLElement>(`tr[${GRID_ROW_ATTR}="${q(rowId)}"] > td[${GRID_CELL_ATTR}="${q(column)}"]`)
+  cell?.focus({ preventScroll: true })
+  return cell != null
+}
+
+/**
+ * Fired on the canvas's scaled layer (`[data-canvas-world]`) after each frame
+ * whatever draws over the canvas should follow: a drag frame, a push or edit
+ * drawn, a pan or zoom. An item's anchor is read from the page then: its
+ * words (`WORDS_ATTR`) inside its node (`NODE_ATTR`), or the nearest drawn
+ * node it is folded into, converted to canvas units by the layer's own box
+ * and the zoom.
+ */
+export const CANVAS_FRAME_EVENT = 'mapcanvasframe'
+
+/** A box in client pixels. */
+export interface ClientBox { left: number; top: number; right: number; bottom: number }
+
+/** The box round the top-level things `ids` as drawn now (client pixels), or null when none is drawn. */
+export function boxOfTops(world: HTMLElement | null, ids: readonly string[]): ClientBox | null {
+  let box: ClientBox | null = null
+  for (const id of ids) {
+    const el = world?.querySelector<HTMLElement>(`[${TOP_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)
+    if (!el) continue
+    const r = el.getBoundingClientRect()
+    box = box
+      ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
+      : { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+  }
+  return box
+}
+

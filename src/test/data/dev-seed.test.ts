@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_SCHEMA_VERSION, OFTEN_DELAYED_TITLES, type DevSeed } from '../../../scripts/dev-seed'
+import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_MAP_KINDS, DEV_SEED_SCHEMA_VERSION, OFTEN_DELAYED_TITLES, type DevSeed } from '../../../scripts/dev-seed'
+import { MAP_STARTER_KINDS } from '../../models/maps/map-kind'
+import { mapFixes } from '../../data/maps/map-rules'
 import { computeOftenDelayed } from '../../services/stats/often-delayed'
 import { DEFAULT_OFTEN_DELAYED_AFTER } from '../../utils/often-delayed'
 import type { PersistedTodoItem } from '../../models'
@@ -210,6 +212,54 @@ describe('dev seed generator', () => {
     expect(checkin.fixes).toEqual([])
     expect(checkin.filter.statusIds).toEqual([DEV_SEED_IDS.statuses.parked])
     expect(checkin.filter.negate).toEqual({ statusIds: true })
+  })
+})
+
+describe('the dev seed’s map', () => {
+  it('holds the starter kinds, as the app writes them', () => {
+    expect(DEV_SEED_MAP_KINDS.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS)
+    expect(seedFor().mapKinds.map((k) => k.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('is the boards’ example: 43 items in parts, a sequence, loose notes, kinds, notes, links and an arrow, dates and a timeline', () => {
+    const [map] = seedFor().maps
+    if (!map) throw new Error('the seed has no map')
+    expect(map.id).toBe(DEV_SEED_IDS.maps.springFair)
+    expect(map.nodes).toHaveLength(44)
+    expect(new Set(map.nodes.map((n) => n.id)).size).toBe(44)
+    expect(map.nodes.filter((n) => n.role === 'timeline').map((n) => n.text)).toEqual(['Fair timeline'])
+    expect(map.nodes.some((n) => n.role === 'part' && n.start !== undefined)).toBe(true)
+    expect(map.nodes.filter((n) => n.role === 'item' && n.start !== undefined).length).toBeGreaterThan(3)
+    expect(map.nodes.filter((n) => n.parentId === null && n.role === 'part').map((n) => n.text)).toEqual(['The idea', 'Where do we hold it?', 'What we have', 'Getting ready'])
+    expect(map.nodes.some((n) => n.steps === true)).toBe(true)
+    expect(map.nodes.filter((n) => n.parentId === null && n.role === 'item' && n.at !== undefined)).toHaveLength(2)
+    expect(map.nodes.filter((n) => n.parentId === null && n.at === undefined)).toHaveLength(2)
+    expect(map.nodes.filter((n) => n.notes !== undefined).length).toBeGreaterThan(0)
+    const kindIds = new Set(map.nodes.flatMap((n) => (n.kindId === undefined ? [] : [n.kindId])))
+    expect([...kindIds].every((id) => seedFor().mapKinds.some((k) => k.id === id))).toBe(true)
+    expect(map.links.filter((l) => l.arrow)).toHaveLength(1)
+    expect(map.links.filter((l) => !l.arrow)).toHaveLength(2)
+    expect(mapFixes(JSON.parse(JSON.stringify(map)) as Record<string, unknown>)).toEqual([])
+  })
+
+  it('shows “Getting ready” as a grid with Owner and Cost filled', () => {
+    const [map] = seedFor().maps
+    const plan = map?.nodes.find((n) => n.text === 'Getting ready')
+    expect(plan?.form).toBe('grid')
+    expect(plan?.columns?.map((c) => c.name)).toEqual(['Owner', 'Cost'])
+    const [owner, cost] = plan?.columns ?? []
+    const rows = map?.nodes.filter((n) => n.parentId === plan?.id).sort((a, b) => a.order - b.order) ?? []
+    expect(rows.map((n) => n.cells?.[owner?.id ?? ''])).toEqual(['Me', 'Stall lead', 'Kitchen', 'Me', 'Street reps', 'Me'])
+    expect(rows.map((n) => n.cells?.[cost?.id ?? ''])).toEqual(['2 days', undefined, '2 weeks', '1 week', undefined, undefined])
+    // Only that part is a grid.
+    expect(map?.nodes.filter((n) => n.form === 'grid')).toHaveLength(1)
+  })
+
+  it('ties two items to seeded tasks, each with the task’s title as its words', () => {
+    const seed = seedFor()
+    const tasks = seed.maps.flatMap((m) => m.nodes).filter((n) => n.taskId !== undefined)
+    expect(tasks).toHaveLength(2)
+    for (const n of tasks) expect(seed.todos.find((t) => t.id === n.taskId)?.title).toBe(n.text)
   })
 })
 

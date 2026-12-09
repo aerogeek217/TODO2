@@ -36,11 +36,11 @@ async function openHistory(): Promise<HTMLElement> {
 }
 
 describe('History in the top bar', () => {
-  it('sits before the gear, its tooltip History, pressed while open or while the undo bar shows', () => {
+  it('sits before New task, its tooltip History, pressed while open or while the undo bar shows', () => {
     renderBar()
     const button = screen.getByRole('button', { name: 'History' })
     expect(button).toHaveAttribute('data-tooltip', 'History')
-    expect(button.nextElementSibling).toBe(screen.getByRole('button', { name: 'Settings' }))
+    expect(button.nextElementSibling).toBe(screen.getByRole('button', { name: 'New task' }))
     expect(button).toHaveAttribute('aria-expanded', 'false')
     const rest = button.className
     act(() => useUndoStore.getState().notify('Saved'))

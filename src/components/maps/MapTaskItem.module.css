@@ -1,0 +1,23 @@
+/* A task item on a map (both drawings): its words are the task's title, its
+ * square the app's own, after the words. */
+
+/* The square sits on the words' first line (18px), as a task row's. */
+.square {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 2px;
+}
+
+/* The words open the task: a pointer, not a caret. */
+.taskWords {
+  cursor: pointer;
+}
+
+/* Done: the task row's completed look — its completed color, struck through. */
+.taskWords.done {
+  color: var(--color-text-completed);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}

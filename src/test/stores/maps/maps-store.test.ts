@@ -1,0 +1,586 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { db, CURRENT_DB_VERSION } from '../../../data/database'
+import { useMapsStore } from '../../../stores/maps/maps-store'
+import { useUndoStore } from '../../../stores/undo-store'
+import { beginReplaceHold, settleBeforeReplace } from '../../../stores/replace-hold'
+import { settleModuleWork } from '../../../utils/module-reset'
+import { reloadMapsOnReplace } from '../../../services/maps/maps-reload'
+import { replaceData, restoreFromImport } from '../../../services/replace-data'
+import { prepareImport } from '../../../data/import-pipeline'
+import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
+import { MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
+import type { MapDoc, PersistedMapDoc } from '../../../models/maps/map-doc'
+import { resetDb } from '../../helpers'
+
+/**
+ * The Maps store: loading (and the starter kinds), the maps' lifecycle, the
+ * open map's edits as undo steps written at once, view state, kinds, the
+ * replace hold and the reload after a replace.
+ */
+
+const T0 = new Date('2026-12-01T09:00:00.000Z')
+
+function mapRow(id: number, over: Partial<MapDoc> = {}): PersistedMapDoc {
+  return {
+    id,
+    name: `Map ${id}`,
+    sortOrder: id,
+    view: 'outline',
+    nodes: [
+      { id: 'a', parentId: null, order: 0, role: 'item', text: 'Alpha' },
+      { id: 'b', parentId: null, order: 1, role: 'item', text: 'Beta' },
+    ],
+    links: [],
+    createdAt: T0,
+    modifiedAt: T0,
+    ...over,
+  }
+}
+
+const store = () => useMapsStore.getState()
+const undo = () => useUndoStore.getState().undo()
+const redo = () => useUndoStore.getState().redo()
+
+async function stored(id: number): Promise<PersistedMapDoc | undefined> {
+  await settleModuleWork()
+  return (await db.maps.get(id)) as PersistedMapDoc | undefined
+}
+
+beforeEach(async () => {
+  await resetDb()
+  // The open map is remembered in this browser; storage is shared by a file's tests.
+  localStorage.clear()
+})
+
+describe('loading', () => {
+  it('writes the starter kinds when there are no kinds and no maps', async () => {
+    await store().load()
+    expect(store().loaded).toBe(true)
+    expect(store().openMapId).toBeNull()
+    expect(store().kinds.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS)
+  })
+
+  it('opens the first map, and leaves no kinds alone while a map is there', async () => {
+    await db.maps.bulkAdd([mapRow(2), mapRow(1)])
+    await store().load()
+    expect(store().maps.map((m) => m.id)).toEqual([1, 2])
+    expect(store().openMapId).toBe(1)
+    expect(store().kinds).toEqual([])
+  })
+
+  it('keeps every kind removed in Settings removed after a reload, with a map there', async () => {
+    await store().load()
+    await store().createMap('Plan')
+    for (const k of [...store().kinds]) await store().removeKind(k.id)
+    expect(store().kinds).toEqual([])
+    useMapsStore.setState(useMapsStore.getInitialState(), true)
+    await store().load()
+    expect(store().kinds).toEqual([])
+    expect(await db.mapKinds.count()).toBe(0)
+  })
+
+  it('opens the map last open in this browser, when it is still there', async () => {
+    await db.maps.bulkAdd([mapRow(1), mapRow(2)])
+    await store().load()
+    store().openMap(2)
+    expect(localStorage.getItem('todo2-maps-open-map')).toBe('2')
+    useMapsStore.setState(useMapsStore.getInitialState(), true)
+    await store().load()
+    expect(store().openMapId).toBe(2)
+    localStorage.setItem('todo2-maps-open-map', '99')
+    useMapsStore.setState(useMapsStore.getInitialState(), true)
+    await store().load()
+    expect(store().openMapId).toBe(1)
+  })
+
+  it('ensureLoaded reads once', async () => {
+    const spy = vi.spyOn(db.maps, 'toArray')
+    await Promise.all([store().ensureLoaded(), store().ensureLoaded()])
+    await store().ensureLoaded()
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('maps', () => {
+  it('creates a map after the others and opens it', async () => {
+    await db.maps.add(mapRow(1))
+    await store().load()
+    const id = await store().createMap('  Fresh  ')
+    expect(id).not.toBeNull()
+    expect(store().openMapId).toBe(id)
+    expect(store().maps.map((m) => m.name)).toEqual(['Map 1', 'Fresh'])
+    expect(await stored(id!)).toMatchObject({ name: 'Fresh', view: 'canvas', nodes: [], links: [] })
+    expect(await store().createMap('   ')).toBeNull()
+  })
+
+  it('duplicates a map without its tasks, and opens the copy', async () => {
+    await db.maps.add(mapRow(1, { nodes: [{ id: 'a', parentId: null, order: 0, role: 'item', text: 'A task', taskId: 5 }] }))
+    await store().load()
+    const id = await store().duplicateMap(1, 'Copy')
+    expect(store().openMapId).toBe(id)
+    expect((await stored(id!))?.nodes).toEqual([{ id: 'a', parentId: null, order: 0, role: 'item', text: 'A task' }])
+    expect((await stored(1))?.nodes[0]?.taskId).toBe(5)
+  })
+
+  it('renames a map as one step', async () => {
+    await db.maps.add(mapRow(1))
+    await store().load()
+    expect(store().renameMap(1, 'Better')).toBe(true)
+    expect((await stored(1))?.name).toBe('Better')
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Renamed map “Map 1”')
+    await undo()
+    expect((await stored(1))?.name).toBe('Map 1')
+    expect(store().maps[0]?.name).toBe('Map 1')
+  })
+
+  it('removes a map (no backup, as a layout), opens the next, and its undo puts it back', async () => {
+    await db.maps.bulkAdd([mapRow(1), mapRow(2)])
+    await store().load()
+    const backups = await db.backups.count()
+    expect(await store().removeMap(1)).toBe(true)
+    expect(await db.backups.count()).toBe(backups)
+    expect(await stored(1)).toBeUndefined()
+    expect(store().openMapId).toBe(2)
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Removed map “Map 1”')
+    await undo()
+    expect(await stored(1)).toEqual(mapRow(1))
+    expect(store().maps.map((m) => m.id)).toEqual([1, 2])
+    await redo()
+    expect(await stored(1)).toBeUndefined()
+  })
+
+  it('reorders the maps as one step', async () => {
+    await db.maps.bulkAdd([mapRow(1), mapRow(2), mapRow(3)])
+    await store().load()
+    expect(await store().reorderMaps([3, 1, 2])).toBe(true)
+    expect(store().maps.map((m) => m.id)).toEqual([3, 1, 2])
+    expect((await db.maps.orderBy('sortOrder').toArray()).map((m) => m.id)).toEqual([3, 1, 2])
+    await undo()
+    expect(store().maps.map((m) => m.id)).toEqual([1, 2, 3])
+  })
+})
+
+describe('editing the open map', () => {
+  beforeEach(async () => {
+    await db.maps.bulkAdd([mapRow(1), mapRow(2)])
+    await store().load()
+  })
+
+  it('writes an edit at once and records it as one step; undo and redo write the documents back', async () => {
+    const id = store().addNode({ text: 'Gamma' })
+    expect(id).toBe('n1')
+    expect(store().maps[0]?.nodes.map((n) => n.text)).toEqual(['Alpha', 'Beta', 'Gamma'])
+    const after = await stored(1)
+    expect(after?.nodes.map((n) => n.text)).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(after!.modifiedAt.getTime()).toBeGreaterThan(T0.getTime())
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Added item')
+    await undo()
+    expect(await stored(1)).toEqual(mapRow(1))
+    expect(store().maps[0]).toEqual(mapRow(1))
+    await redo()
+    expect((await stored(1))?.nodes.map((n) => n.text)).toEqual(['Alpha', 'Beta', 'Gamma'])
+  })
+
+  it('changes nothing, and records nothing, for an edit that changes nothing', async () => {
+    expect(store().edit('Nothing', (doc) => doc)).toBe(false)
+    expect(store().setNodeText('a', 'Alpha')).toBe(false)
+    expect(store().moveNode('a', { parentId: 'a' })).toBe(false)
+    expect(useUndoStore.getState().undoStack).toEqual([])
+  })
+
+  it('merges words typed into one item into one step', async () => {
+    store().setNodeText('a', 'A')
+    store().setNodeText('a', 'Al')
+    store().setNodeText('a', 'Alp')
+    expect(useUndoStore.getState().undoStack).toHaveLength(1)
+    expect((await stored(1))?.nodes[0]?.text).toBe('Alp')
+    await undo()
+    expect((await stored(1))?.nodes[0]?.text).toBe('Alpha')
+  })
+
+  it('names each step in words, with Remove for a removal', () => {
+    store().removeNode('b')
+    expect(store().linkItems({ from: 'a', to: 'n9' })).toEqual({ refused: 'missing' })
+    store().addNode({ role: 'part', text: 'Box' })
+    const names = useUndoStore.getState().undoStack.map((e) => e.description)
+    expect(names).toEqual(['Removed “Beta”', 'Added part'])
+  })
+
+  it('links two items as one step, the label typed straight after joining it; one pair, one line', async () => {
+    expect(store().linkItems({ from: 'a', to: 'b' })).toEqual({ id: 'l1' })
+    expect(store().setLinkLabel('l1', ' blocks ')).toBe(true)
+    const steps = useUndoStore.getState().undoStack
+    expect(steps.map((e) => e.description)).toEqual(['Linked “Alpha” to “Beta”'])
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', label: 'blocks' }])
+    expect(store().linkItems({ from: 'b', to: 'a', arrow: true })).toEqual({ refused: 'linked' })
+    expect(store().linkItems({ from: 'a', to: 'a' })).toEqual({ refused: 'self' })
+    await undo()
+    expect((await stored(1))?.links).toEqual([])
+    await redo()
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', label: 'blocks' }])
+  })
+
+  it('changes a line’s look and removes it, each one step named in words', async () => {
+    store().linkItems({ from: 'a', to: 'b' })
+    expect(store().setLinkEnds('l1', 'end')).toBe(true)
+    expect(store().setLinkStyle('l1', 'dotted')).toBe(true)
+    expect(store().setLinkColor('l1', '#e07a9a')).toBe(true)
+    expect(store().reverseLink('l1')).toBe(true)
+    expect(store().removeLink('l1')).toBe(true)
+    expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual([
+      'Linked “Alpha” to “Beta”',
+      'Gave the link between “Alpha” and “Beta” a head at its end',
+      'Made the arrow from “Alpha” to “Beta” dotted',
+      'Changed the color of the arrow from “Alpha” to “Beta”',
+      'Reversed the arrow from “Alpha” to “Beta”',
+      'Removed the arrow from “Beta” to “Alpha”',
+    ])
+    await undo()
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'b', to: 'a', arrow: true, style: 'dotted', color: '#e07a9a' }])
+  })
+
+  it('a color dragged in the picker is one step', () => {
+    store().linkItems({ from: 'a', to: 'b' })
+    store().setLinkColor('l1', '#111111', 'drag')
+    store().setLinkColor('l1', '#222222', 'drag')
+    expect(useUndoStore.getState().undoStack).toHaveLength(2)
+  })
+
+  it('links a part, kept to the sides asked for; moves an end, refusing a part and what is inside it', async () => {
+    store().setNodeRole('b', 'part')
+    expect(store().linkItems({ from: 'a', to: 'b', fromSide: 'right', toSide: 'top' })).toEqual({ id: 'l1' })
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', fromSide: 'right', toSide: 'top' }])
+    expect(store().moveLinkEnd('l1', 'to', 'b', 'left')).toBe(true)
+    expect(store().moveLinkEnd('l1', 'to', 'a', null)).toEqual({ refused: 'self' })
+  })
+
+  it('removing an item takes its lines; one undo brings both back', async () => {
+    store().linkItems({ from: 'a', to: 'b', arrow: true })
+    store().removeNode('b')
+    expect((await stored(1))?.links).toEqual([])
+    await undo()
+    const back = await stored(1)
+    expect(back?.nodes.map((n) => n.id)).toEqual(['a', 'b'])
+    expect(back?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', arrow: true }])
+  })
+
+  it('a duplicated map keeps its lines', async () => {
+    store().linkItems({ from: 'a', to: 'b' })
+    const id = await store().duplicateMap(1, 'Copy')
+    expect(store().maps.find((m) => m.id === id)?.links).toEqual([{ id: 'l1', from: 'a', to: 'b' }])
+  })
+
+  it('refuses an undo while another map is open; the step stays', async () => {
+    store().setNodeText('a', 'Changed')
+    store().openMap(2)
+    await undo()
+    expect(useUndoStore.getState().snackbar?.description).toBe('Open map “Map 1” to undo: Edited item.')
+    expect(useUndoStore.getState().undoStack).toHaveLength(1)
+    store().openMap(1)
+    await undo()
+    expect((await stored(1))?.nodes[0]?.text).toBe('Alpha')
+  })
+
+  it('drops an undo whose map is gone', async () => {
+    store().setNodeText('a', 'Changed')
+    await settleModuleWork()
+    // Gone with no step of its own (as a map another tab removed would be).
+    useMapsStore.setState({ maps: store().maps.filter((m) => m.id !== 1) })
+    await undo()
+    expect(useUndoStore.getState().snackbar?.description).toBe('Can’t undo: Edited item — its map is gone.')
+    expect(useUndoStore.getState().undoStack).toEqual([])
+  })
+
+  it('keeps the drawing and a fold as view state: written, never a step, and kept by an undo', async () => {
+    store().setNodeText('a', 'Changed')
+    store().setView('canvas')
+    store().setNodeFolded('a', true)
+    expect(useUndoStore.getState().undoStack).toHaveLength(1)
+    expect(await stored(1)).toMatchObject({ view: 'canvas' })
+    expect((await stored(1))?.nodes[0]?.folded).toBe(true)
+    await undo()
+    expect((await stored(1))?.view).toBe('canvas')
+  })
+
+  it('Collapse all and Expand all are one quiet write each: no step, no undo bar', async () => {
+    store().addNode({ parentId: 'a', text: 'Under alpha' })
+    const steps = useUndoStore.getState().undoStack.length
+    const bar = useUndoStore.getState().snackbar
+    store().setAllFolded(true)
+    expect((await stored(1))?.nodes.find((n) => n.id === 'a')?.folded).toBe(true)
+    store().setAllFolded(false)
+    expect((await stored(1))?.nodes.some((n) => n.folded)).toBe(false)
+    expect(useUndoStore.getState().undoStack).toHaveLength(steps)
+    expect(useUndoStore.getState().snackbar).toBe(bar)
+  })
+
+  it('a task sits in one place on one map: placing it takes it from another map, all one step', async () => {
+    await settleModuleWork()
+    useMapsStore.setState({ maps: store().maps.map((m) => (m.id === 2 ? { ...m, nodes: m.nodes.map((n) => (n.id === 'a' ? { ...n, taskId: 9 } : n)) } : m)) })
+    await db.maps.put(store().maps[1]!)
+    expect(store().setNodeTask('b', 9, 'Made a task')).toBe(true)
+    expect((await stored(1))?.nodes[1]?.taskId).toBe(9)
+    expect((await stored(2))?.nodes[0]).toEqual({ id: 'a', parentId: null, order: 0, role: 'item', text: 'Alpha' })
+    expect(useUndoStore.getState().undoStack).toHaveLength(1)
+    await undo()
+    expect((await stored(1))?.nodes[1]?.taskId).toBeUndefined()
+    expect((await stored(2))?.nodes[0]?.taskId).toBe(9)
+  })
+
+  it('lets go of tasks that are gone on every map, as no step', async () => {
+    useMapsStore.setState({ maps: store().maps.map((m) => ({ ...m, nodes: m.nodes.map((n) => ({ ...n, taskId: m.id === 1 ? (n.id === 'a' ? 3 : 4) : (n.id === 'a' ? 5 : 6) })) })) })
+    store().syncTasks(new Map([[3, 'Alpha'], [5, 'Alpha']]))
+    expect((await stored(1))?.nodes.map((n) => n.taskId)).toEqual([3, undefined])
+    expect((await stored(2))?.nodes.map((n) => n.taskId)).toEqual([5, undefined])
+    expect((await stored(1))?.nodes[1]?.text).toBe('Beta')
+    expect(useUndoStore.getState().undoStack).toEqual([])
+  })
+
+  it('a task let go comes back to the same item when it returns (its delete undone)', async () => {
+    useMapsStore.setState({ maps: store().maps.map((m) => (m.id === 1 ? { ...m, nodes: m.nodes.map((n) => (n.id === 'b' ? { ...n, taskId: 4 } : n)) } : m)) })
+    store().syncTasks(new Map())
+    expect((await stored(1))?.nodes[1]?.taskId).toBeUndefined()
+    store().syncTasks(new Map([[4, 'Beta']]))
+    expect((await stored(1))?.nodes[1]?.taskId).toBe(4)
+  })
+
+  it('keeps a task item’s words a copy of its title, and a task in its first place only, as no step', async () => {
+    useMapsStore.setState({ maps: store().maps.map((m) => ({ ...m, nodes: m.nodes.map((n) => (n.id === 'a' ? { ...n, taskId: 7 } : n)) })) })
+    store().syncTasks(new Map([[7, 'Renamed']]))
+    expect((await stored(1))?.nodes[0]).toMatchObject({ taskId: 7, text: 'Renamed' })
+    expect((await stored(2))?.nodes[0]).toEqual({ id: 'a', parentId: null, order: 0, role: 'item', text: 'Alpha' })
+    expect(useUndoStore.getState().undoStack).toEqual([])
+  })
+
+  it('does nothing from a replace’s start until the maps are read again', async () => {
+    useMapsStore.setState({ maps: store().maps.map((m) => ({ ...m, nodes: m.nodes.map((n) => (n.id === 'a' ? { ...n, taskId: 7 } : n)) })) })
+    await settleModuleWork()
+    const release = beginReplaceHold()
+    await settleBeforeReplace()
+    release()
+    store().syncTasks(new Map())
+    expect(store().maps[0]?.nodes[0]?.taskId).toBe(7)
+    await store().load()
+    expect(store().maps[0]?.nodes[0]?.taskId).toBeUndefined()
+  })
+
+  it('a replace that fails before writing turns the sync back on as it ends', async () => {
+    const stop = reloadMapsOnReplace()
+    await db.maps.put({ ...mapRow(1), nodes: mapRow(1).nodes.map((n) => (n.id === 'a' ? { ...n, taskId: 7 } : n)) })
+    await store().load()
+    await expect(replaceData('import', { backup: 'best-effort', write: () => Promise.reject(new Error('disk full')) })).rejects.toThrow('disk full')
+    // Nothing was replaced and the maps were not read again: a task gone since is let go as before.
+    store().syncTasks(new Map())
+    expect((await stored(1))?.nodes[0]?.taskId).toBeUndefined()
+    stop()
+  })
+
+  it('a replace that writes keeps the sync off until the maps are read again', async () => {
+    const stop = reloadMapsOnReplace()
+    let readAgain = false
+    const original = store().reloadAfterReplace
+    useMapsStore.setState({
+      reloadAfterReplace: async () => {
+        // During Maps' reload, before the maps are read: still off.
+        store().syncTasks(new Map())
+        readAgain = (await stored(1))?.nodes[0]?.taskId === 7
+        await original()
+      },
+    })
+    await db.maps.put({ ...mapRow(1), nodes: mapRow(1).nodes.map((n) => (n.id === 'a' ? { ...n, taskId: 7 } : n)) })
+    await store().load()
+    expect(await replaceData('import', { backup: 'best-effort', write: () => Promise.resolve() })).toMatchObject({ status: 'done' })
+    expect(readAgain).toBe(true)
+    stop()
+  })
+
+  it('brings tasks onto the map as one step: a new item, or the item it is on this map moved; another map lets go', async () => {
+    useMapsStore.setState({ maps: store().maps.map((m) => ({ ...m, nodes: m.nodes.map((n) => (n.id === 'b' ? { ...n, taskId: m.id === 1 ? 8 : 9 } : n)) })) })
+    store().addNode({ role: 'part', text: 'Part', at: { x: 0, y: 0 } })
+    const partId = store().maps[0]?.nodes.find((n) => n.text === 'Part')?.id ?? ''
+    useUndoStore.getState().clear()
+    const ids = store().addTasks([{ id: 8, title: 'Beta' }, { id: 9, title: 'Nine' }], { parentId: partId })
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBe('b')
+    const one = await stored(1)
+    expect(one?.nodes.find((n) => n.id === 'b')?.parentId).toBe(partId)
+    expect(one?.nodes.find((n) => n.taskId === 9)).toMatchObject({ parentId: partId, text: 'Nine' })
+    expect((await stored(2))?.nodes[1]?.taskId).toBeUndefined()
+    expect(useUndoStore.getState().undoStack).toHaveLength(1)
+    await undo()
+    expect((await stored(2))?.nodes[1]?.taskId).toBe(9)
+    expect((await stored(1))?.nodes.find((n) => n.id === 'b')?.parentId).toBeNull()
+  })
+
+  it('refuses edits while a data replace holds writes', async () => {
+    const release = beginReplaceHold()
+    expect(store().addNode({ text: 'Held' })).toBeNull()
+    expect(store().renameMap(1, 'Held')).toBe(false)
+    release()
+    expect((await stored(1))?.nodes).toHaveLength(2)
+  })
+})
+
+describe('dates and timelines', () => {
+  beforeEach(async () => {
+    await db.maps.add(mapRow(1, {
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 } },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Alpha' },
+        { id: 'q', parentId: null, order: 1, role: 'part', text: 'Supplies', at: { x: 400, y: 0 } },
+      ],
+    }))
+    await store().load()
+  })
+  const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
+  const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
+
+  it('sets and clears an item’s dates, one named step each; undo puts them back', async () => {
+    expect(store().setNodeDates('a', '2027-01-04', '2027-01-08')).toBe(true)
+    expect(await nodeOf('a')).toMatchObject({ start: '2027-01-04', end: '2027-01-08' })
+    expect(store().setNodeDates('a', '2027-01-04', '2027-01-08')).toBe(false)
+    expect(store().setNodeDates('a', null, null)).toBe(true)
+    expect((await nodeOf('a'))?.start).toBeUndefined()
+    expect(names()).toEqual(['Set the dates of “Alpha”', 'Cleared the dates of “Alpha”'])
+    await undo()
+    expect(await nodeOf('a')).toMatchObject({ start: '2027-01-04', end: '2027-01-08' })
+  })
+
+  it('a new timeline is one step; Shows › toggles are one step each; Remove takes it alone', async () => {
+    const id = store().addTimeline({ x: 10.4, y: 300.6 })
+    expect(await nodeOf(id ?? '')).toEqual({ id, parentId: null, order: 2, role: 'timeline', text: 'Timeline', at: { x: 10, y: 301 } })
+    store().setTimelineShown(id ?? '', { part: 'q' }, false)
+    expect((await nodeOf(id ?? ''))?.shows).toEqual({ parts: ['p'], loose: true })
+    store().removeNode(id ?? '')
+    expect(await nodeOf(id ?? '')).toBeUndefined()
+    expect((await stored(1))?.nodes).toHaveLength(3)
+    expect(names()).toEqual(['Added timeline', 'Changed what “Timeline” shows', 'Removed “Timeline”'])
+    await undo()
+    expect((await nodeOf(id ?? ''))?.shows).toEqual({ parts: ['p'], loose: true })
+    await undo()
+    expect((await nodeOf(id ?? ''))?.shows).toBeUndefined()
+  })
+})
+
+describe('a part shown as a grid', () => {
+  beforeEach(async () => {
+    await db.maps.add(mapRow(1, {
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 } },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Alpha' },
+      ],
+    }))
+    await store().load()
+  })
+  const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
+  const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
+
+  it('Show as, a column added, renamed, moved and removed, each one named step; undo puts each back', async () => {
+    expect(store().setPartForm('p', 'grid')).toBe(true)
+    const c1 = store().addColumn('p') ?? ''
+    const c2 = store().addColumn('p') ?? ''
+    store().renameColumn('p', c1, 'Owner')
+    store().moveColumn('p', c1, 1)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column' }, { id: c1, name: 'Owner' }])
+    store().setCell('a', c1, 'Me')
+    store().removeColumn('p', c1)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column' }])
+    expect((await nodeOf('a'))?.cells).toBeUndefined()
+    expect(names()).toEqual([
+      'Showed “Plan” as a grid',
+      'Added a column to “Plan”',
+      'Added a column to “Plan”',
+      'Renamed a column of “Plan”',
+      'Moved a column of “Plan”',
+      'Edited a cell of “Alpha”',
+      'Removed column “Owner” from “Plan”',
+    ])
+    await undo()
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Me' })
+    // Back to a list keeps the columns.
+    store().setPartForm('p', 'list')
+    expect(await nodeOf('p')).toMatchObject({ columns: [{ id: c2, name: 'Column' }, { id: c1, name: 'Owner' }] })
+    expect((await nodeOf('p'))?.form).toBeUndefined()
+  })
+
+  it('typing in one cell merges into one step', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    store().setCell('a', c1, 'M')
+    store().setCell('a', c1, 'Me')
+    expect(names().filter((n) => n.startsWith('Edited a cell'))).toHaveLength(1)
+    await undo()
+    expect((await nodeOf('a'))?.cells).toBeUndefined()
+  })
+})
+
+describe('kinds', () => {
+  beforeEach(async () => {
+    // First use writes the starters; then a map.
+    await store().load()
+    await db.maps.add(mapRow(1))
+    await store().load()
+  })
+
+  it('adds, changes and reorders kinds', async () => {
+    const id = await store().addKind({ name: ' Assumption ', icon: 'idea', color: '#123456' })
+    expect(store().kinds.at(-1)).toMatchObject({ id, name: 'Assumption', sortOrder: 8 })
+    expect(await store().updateKind({ ...store().kinds.at(-1)!, color: '#654321' })).toBe(true)
+    expect((await db.mapKinds.get(id!))?.color).toBe('#654321')
+    const ids = store().kinds.map((k) => k.id)
+    expect(await store().reorderKinds([id!, ...ids.filter((k) => k !== id)])).toBe(true)
+    expect(store().kinds[0]?.id).toBe(id)
+  })
+
+  it('removing a kind takes it off every item, and its undo puts both back', async () => {
+    const question = store().kinds[0]!
+    store().setNodeKind('a', question.id)
+    expect(await store().removeKind(question.id)).toBe(true)
+    expect(store().kinds.some((k) => k.id === question.id)).toBe(false)
+    expect((await stored(1))?.nodes[0]?.kindId).toBeUndefined()
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Removed type “Question”')
+    await undo()
+    expect(store().kinds[0]).toEqual(question)
+    expect(await db.mapKinds.get(question.id)).toEqual(question)
+    expect((await stored(1))?.nodes[0]?.kindId).toBe(question.id)
+  })
+})
+
+describe('after a data replace', () => {
+  it('reads the maps again, if it had read them', async () => {
+    const stop = reloadMapsOnReplace()
+    await db.maps.add(mapRow(1))
+    await store().load()
+    const file = { [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION, todos: [], settings: [], maps: [JSON.parse(JSON.stringify(mapRow(7, { name: 'Imported' })))] }
+    const prepared = prepareImport(file)
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(await restoreFromImport(prepared.data)).toMatchObject({ status: 'done' })
+    expect(store().maps.map((m) => m.name)).toEqual(['Imported'])
+    expect(store().openMapId).toBe(7)
+    stop()
+  })
+
+  it('a file with maps and no kinds leaves no kinds: the starters are not written over it', async () => {
+    const stop = reloadMapsOnReplace()
+    await store().load()
+    expect(store().kinds).toHaveLength(MAP_STARTER_KINDS.length)
+    const file = { [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION, todos: [], settings: [], maps: [JSON.parse(JSON.stringify(mapRow(7)))], mapKinds: [] }
+    const prepared = prepareImport(file)
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(await restoreFromImport(prepared.data)).toMatchObject({ status: 'done' })
+    expect(store().maps.map((m) => m.id)).toEqual([7])
+    expect(store().kinds).toEqual([])
+    expect(await db.mapKinds.count()).toBe(0)
+    stop()
+  })
+
+  it('reads nothing when it had not', async () => {
+    const stop = reloadMapsOnReplace()
+    const prepared = prepareImport({ [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION, todos: [], settings: [] })
+    if (!prepared.ok) throw new Error(prepared.error)
+    await restoreFromImport(prepared.data)
+    expect(store().loaded).toBe(false)
+    expect(await db.mapKinds.count()).toBe(0)
+    stop()
+  })
+})

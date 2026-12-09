@@ -349,8 +349,11 @@ export function staleServerError(hotModule: string): Error {
   )
 }
 
+/** The stores the versions above the floor add (v93: the Maps tables), as `database.ts` declares them. */
+const STORES_ABOVE_FLOOR = { maps: '++id, sortOrder', mapKinds: '++id, sortOrder' }
+
 const SEED_STORE_SCHEMAS: Record<string, StoreSchemaSpec> = Object.fromEntries(
-  Object.entries(FLOOR_STORES).map(([name, spec]) => [name, parseDexieStoreSpec(spec)]),
+  Object.entries({ ...FLOOR_STORES, ...STORES_ABOVE_FLOOR }).map(([name, spec]) => [name, parseDexieStoreSpec(spec)]),
 )
 
 /**
@@ -1150,7 +1153,7 @@ const SETTINGS_PART_SECTION: Readonly<Record<string, string>> = {
 }
 
 /**
- * The Settings modal, opened with the top bar's gear unless it is already
+ * The Settings modal, opened with the sidebar's gear unless it is already
  * open (e.g. after `gotoSettingsDeepLink`); optionally switched to a section
  * by its label — or to a merged section's part (`Backups` → Database,
  * scrolled to its heading).

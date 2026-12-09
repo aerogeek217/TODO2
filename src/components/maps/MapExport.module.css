@@ -1,0 +1,189 @@
+/* A map drawn for Save picture and Print (board 5): the canvas's own parts,
+ * still, at 100%, in the light theme (the `data-theme` the stage carries), on
+ * the light theme's white. */
+
+/* The drawn map: the canvas viewport's type, a white page under it. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-popover-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  line-height: 18px;
+}
+
+/* The scaled layer's stand-in: the map at 100%, moved into the frame. */
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* The Unsorted strip, beside the map instead of over it: as long as it needs. */
+.stage .strip {
+  right: auto;
+  max-height: none;
+  overflow: visible;
+  background: var(--color-popover-bg);
+}
+
+/* Controls are not drawn in a picture or a print: a collapse chevron keeps its room (the words stay where they
+ * are), a grid's column chevron and its Add a column cell are left out. */
+.stage [data-map-control] {
+  visibility: hidden;
+}
+
+.stage th[data-map-control] {
+  display: none;
+}
+
+/* A picture being drawn: laid out off screen, never seen. */
+.offscreen {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  pointer-events: none;
+}
+
+/* ── Print ─────────────────────────────────────────────────────────────── */
+
+/* Mounted only while printing; laid out off screen until the print's own layout. */
+.printRoot {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  background: var(--color-popover-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+}
+
+/* The map fitted to its page: the box the scaled map takes. */
+.printFit {
+  overflow: hidden;
+}
+
+.printScale {
+  width: max-content;
+  transform-origin: 0 0;
+}
+
+@media print {
+  /* While a map prints, the page is the map alone: the app's own chrome is hidden. */
+  :global(html[data-map-printing]),
+  :global(html[data-map-printing] body) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    /* The page under the map is the paper, never the dark theme's canvas. */
+    color-scheme: light !important;
+    background: none !important;
+  }
+
+  :global(html[data-map-printing] body > *:not([data-map-print])) {
+    display: none !important;
+  }
+
+  .printRoot {
+    position: static;
+    left: auto;
+    color-scheme: light;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* The outline as a document. */
+.printOutline {
+  max-width: 720px;
+  padding: 0 4px;
+  font-size: var(--font-size-md);
+  line-height: 20px;
+  background: var(--color-popover-bg);
+  color: var(--color-text-primary);
+}
+
+.printTitle {
+  margin: 0 0 12px;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.printLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  padding: 1px 0;
+  break-inside: avoid;
+}
+
+.printHeading {
+  margin-top: 12px;
+  font-weight: var(--font-weight-semibold);
+  break-after: avoid;
+}
+
+.printPart {
+  font-weight: var(--font-weight-semibold);
+}
+
+.printStep {
+  min-width: 14px;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+.printKind {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+}
+
+/* A plain item's mark, as the outline drawing shows it. */
+.printDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+/* A task's square, still: open, or filled with the accent when done. */
+.printBox {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: var(--radius-checkbox);
+}
+
+.printBoxDone {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.printDone {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.printRef {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-regular);
+}

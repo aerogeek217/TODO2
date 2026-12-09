@@ -161,10 +161,10 @@ These drive [the purge notice](startup-and-data-replaces.md).
 
 ## The Settings modal
 
-On desktop Settings is a modal over the workspace. Its state is in `useUIStore`:
+On desktop Settings is a modal over either space, Tasks or Maps. Its state is in `useUIStore`:
 
 - `settingsOpen`.
-- `settingsSection: SettingsSectionId`, the section shown: `database`, `appearance`, `tasks`, `entities`, `shortcuts`, `about`.
+- `settingsSection: SettingsSectionId`, the section shown: `appearance`, `tasks`, `entities`, `maps`, `database`, `shortcuts`, `about`. `maps` (Settings › Maps, the map types: [maps](maps.md#settings--maps)) is desktop only, as Maps is.
 - `settingsPart: SettingsPartId | null`, a merged section's part to scroll to once: `theme`, `task-rows`, `ambience`, `new-tasks`, `rules`, `new-lists`, `completed`, `backup-folder`, `backups`, `import-export`, `data-integrity`. `clearSettingsPart` and `closeSettings` clear it.
 
 ### The section it opens on
@@ -176,7 +176,7 @@ On desktop Settings is a modal over the workspace. Its state is in `useUIStore`:
 ### Opening and closing
 
 - `openSettings(target?)` and `setSettingsSection(target)` take a `SettingsTarget`: a section or a part, resolved by `resolveSettingsTarget` over `SETTINGS_PART_SECTION`.
-- It is opened by the gear, `G S`, the palette's Open Settings, the storage pill (on `backup-folder`, `import-export` or `backups`) and the `#/settings` deep link.
+- It is opened by the sidebar's gear, `G S`, the palette's Open Settings (on Maps too), Map Types… (on `maps`), the storage pill in the sidebar (on `backup-folder`, `import-export` or `backups`) and the `#/settings` deep link. On Maps `G S` doesn't reach it: the Maps page keeps the app's shortcuts out.
 - An editor with changes under it is asked first ([popovers and editors](popovers-and-editors.md)).
 - `closeSettings` is every close: Esc, ×, the backdrop, and `App.tsx` at phone width, where the modal isn't shown.
 - Settings holds no unsaved work, so no close asks.

@@ -10,7 +10,7 @@ import { useTodoStore } from '../../stores/todo-store'
 import { isExportStale } from '../../utils/backup-freshness'
 import { backupIntervalMs } from '../../utils/backup-folder-settings'
 
-/** What the storage pill in the top bar (and mobile status button) shows. */
+/** What the storage pill in the sidebar (and mobile status button) shows. */
 type StoragePillKind =
   | 'local'
   | 'folder'
