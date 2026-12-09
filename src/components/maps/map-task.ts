@@ -46,14 +46,14 @@ export function openTask(id: number): void {
  * title typed in place is saved (`useInlineEdit`): trimmed, and left as it
  * was when blank or unchanged. The sync then copies the title to the item.
  */
-export function renameTask(task: MapTask, typed: string): void {
+function renameTask(task: MapTask, typed: string): void {
   const title = typed.replace(/[\r\n]+/g, ' ').trim()
   if (!task.live || title === '' || title === task.title) return
   void useTodoStore.getState().update(task.id, { title })
 }
 
 /** What a task item's field shows and does while its words are typed in place: its own draft of the task's title. */
-export interface TaskTitleDraft {
+interface TaskTitleDraft {
   /** The field's words: the draft, else the task's title. */
   value: string
   change: (text: string) => void
