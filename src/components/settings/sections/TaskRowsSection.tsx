@@ -1,17 +1,20 @@
 import { Fragment } from 'react'
 import { useSettingsStore, type RowDates } from '../../../stores/settings-store'
-import { LIST_ZOOM_SETTING_LABELS, LIST_ZOOM_SETTINGS } from '../../../utils/list-zoom'
+import { LIST_ZOOM_SETTING_LABELS, LIST_ZOOM_SETTINGS, type ListZoomSetting } from '../../../utils/list-zoom'
 import { MARKER_KEYS } from '../../../models'
 import { MARKER_LABELS } from '../../../utils/markers'
 import { PriorityRing } from '../../shared/PriorityRing'
+import { SegmentedControl, type SegmentOption } from '../../shared/SegmentedControl'
 import { SettingRow } from './SettingRow'
 import { SettingSwitch } from './SettingSwitch'
 import styles from './sections.module.css'
 
-const DATES_OPTIONS: ReadonlyArray<{ dates: RowDates; label: string }> = [
-  { dates: 'relative', label: 'Relative' },
-  { dates: 'numeric', label: 'MM/DD' },
+const DATES_OPTIONS: readonly SegmentOption<RowDates>[] = [
+  { value: 'relative', label: 'Relative' },
+  { value: 'numeric', label: 'MM/DD' },
 ]
+
+const LIST_ZOOM_OPTIONS: readonly SegmentOption<ListZoomSetting>[] = LIST_ZOOM_SETTINGS.map((zoom) => ({ value: zoom, label: LIST_ZOOM_SETTING_LABELS[zoom] }))
 
 /** The sample checkbox beside each priority's name, px. */
 const CUE_RING_SIZE = 16
@@ -85,36 +88,22 @@ export function TaskRowsSection() {
         label="Default list zoom"
         help="How a list tab draws its tasks until you zoom it (Ctrl + scroll over the list, or its tab menu): Auto is Stacked in a list narrower than 480px and Rows in a wider one, Stacked puts the details under the name, Rows one row per task, Lines the names alone."
       >
-        <div className={styles.segmented} role="radiogroup" aria-label="Default list zoom">
-          {LIST_ZOOM_SETTINGS.map((zoom) => (
-            <button
-              key={zoom}
-              type="button"
-              role="radio"
-              aria-checked={listZoom === zoom}
-              className={`${styles.segment} ${listZoom === zoom ? styles.segmentActive : ''}`}
-              onClick={() => void setListZoom(zoom)}
-            >
-              {LIST_ZOOM_SETTING_LABELS[zoom]}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={LIST_ZOOM_OPTIONS}
+          value={listZoom}
+          onChange={(zoom) => void setListZoom(zoom)}
+          look="setting"
+          aria-label="Default list zoom"
+        />
       </SettingRow>
       <SettingRow label="Dates" help="How task rows show due and follow-up dates. Relative says Today, the weekday for the next six days, else 11/20; MM/DD always says 11/20.">
-        <div className={styles.segmented} role="radiogroup" aria-label="Dates">
-          {DATES_OPTIONS.map(({ dates, label }) => (
-            <button
-              key={dates}
-              type="button"
-              role="radio"
-              aria-checked={rowDates === dates}
-              className={`${styles.segment} ${rowDates === dates ? styles.segmentActive : ''}`}
-              onClick={() => void setRowDates(dates)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={DATES_OPTIONS}
+          value={rowDates}
+          onChange={(dates) => void setRowDates(dates)}
+          look="setting"
+          aria-label="Dates"
+        />
       </SettingRow>
       <PriorityCuesSetting />
       <SettingRow label="Fade stale tasks" help={`A stale task's row is drawn faded until you point at it. ${staleWords(staleAfterDays)}`}>
