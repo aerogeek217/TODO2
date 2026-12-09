@@ -19,7 +19,7 @@ describe('menuToPalette', () => {
 
   it('takes the working entries, in title case, children as steps, checked ones marked; words of their own stay', () => {
     const out = menuToPalette(entries, 'item-a', () => {})
-    expect(out.map((e) => e.name)).toEqual(['Make a Task', 'Type', 'Details…', 'Number the Items', 'Make It a Note', 'Remove'])
+    expect(out.map((e) => e.name)).toEqual(['Make a Task', 'Type', 'Details…', 'Number the Items', 'Make it a Note', 'Remove'])
     expect(out[1]?.step?.map((e) => [e.name, e.current ?? false])).toEqual([['None', false], ['Risk', true]])
     expect(out[3]?.current).toBe(true)
     expect(new Set(out.map((e) => e.id)).size).toBe(out.length)

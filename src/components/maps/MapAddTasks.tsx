@@ -210,7 +210,8 @@ function AddTasksPanel({ mapId, to }: { mapId: number; to: TaskItemsTarget }) {
         <span className={styles.count} role="status">{picked.length > 0 ? `${picked.length} selected` : ''}</span>
         <button type="button" className={styles.cancel} onClick={close}>Cancel</button>
         <button type="button" className={styles.confirm} disabled={picked.length === 0} onClick={add} data-add-tasks-confirm="">
-          {picked.length > 1 ? `Add ${picked.length} to map` : 'Add to map'}
+          {/* Where they go, as the heading names it: a box, Unsorted, or here (a spot on the canvas). */}
+          {`Add${picked.length > 1 ? ` ${picked.length}` : ''}${partName !== null ? ` to ${partName}` : to.at ? '' : ' to Unsorted'}`}
         </button>
       </div>
       {popupOpen && ac.state.view && createPortal(

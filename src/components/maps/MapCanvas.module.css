@@ -684,9 +684,13 @@ button.kind::after {
   stroke-width: 2.5;
 }
 
-.linkLayer[data-hot] .link:not([data-lit]),
-.linkLayer[data-hot] .linkLabel:not([data-lit]) {
+.linkLayer[data-hot] .link:not([data-lit]) {
   opacity: 0.28;
+}
+
+/* A quiet line's label stays readable (its words at about 3:1 or more). */
+.linkLayer[data-hot] .linkLabel:not([data-lit]) {
+  opacity: 0.6;
 }
 
 /* The line being made: from its item to the pointer. */
@@ -713,6 +717,8 @@ button.kind::after {
   border-radius: 50%;
   pointer-events: auto;
   cursor: crosshair;
+  /* Over the lines' labels, which come after it in the layer: a label never hides a handle. */
+  z-index: 1;
 }
 
 /* A handle over another thing's content yields to it: a press there is that thing's (its click, its drag). */
@@ -829,19 +835,27 @@ button.kind::after {
   box-shadow: 0 0 0 1px var(--color-border), var(--focus-ring);
 }
 
-/* A lit line's ends: an item's words tinted, a note or a folded box ringed. The item a pick would take,
- * and the item a timeline's row is pointed at, the same. */
+/* A lit line's ends: an item's words tinted, a note or a box ringed thinly (the selection's ring is 2px). The
+ * item a timeline's row is pointed at, the same; the item a pick would take, the selection's ring. */
 .item:is([data-link-end], [data-link-candidate], [data-timeline-lit]) > :is(.words, .field) {
   border-radius: var(--radius-sm);
   background: var(--color-accent-bg);
   box-shadow: 0 0 0 2px var(--color-accent-bg);
 }
 
-.note:is([data-link-end], [data-link-candidate], [data-timeline-lit]) {
+.note:is([data-link-end], [data-timeline-lit]):not(.selected) {
+  box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-card);
+}
+
+.box:is([data-link-end], [data-timeline-lit]):not(.selected) {
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.note[data-link-candidate] {
   box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
 }
 
-.box:is([data-link-end], [data-link-candidate], [data-timeline-lit]) {
+.box[data-link-candidate] {
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 

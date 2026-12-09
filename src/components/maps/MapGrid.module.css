@@ -217,9 +217,10 @@
 }
 
 /* A task item's dates are its task's: read here, set in the task details. */
+/* A task's dates (its task's, set in the task details): read-only, and the pointer says so. */
 .locked {
   color: var(--color-text-muted);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 /* A cell being typed in: the line being typed in's fill and inset accent. */

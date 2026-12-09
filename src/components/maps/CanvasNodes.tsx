@@ -383,7 +383,7 @@ function WidthHandle({ node }: { node: MapNode }) {
   return (
     <span
       className={styles.widthHandle}
-      data-tooltip="Drag to set the width · Double-click for its own"
+      data-tooltip="Width · double-click to reset"
       {...{ [WIDTH_HANDLE_ATTR]: node.id }}
       onPointerDown={(e) => api.startResize(node.id, e)}
       onDoubleClick={(e) => {

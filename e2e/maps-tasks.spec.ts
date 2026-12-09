@@ -246,7 +246,7 @@ test.describe('Add tasks', () => {
     await panel.getByRole('option', { name: /Call the printer/ }).click()
     await panel.getByRole('option', { name: /Book the venue/ }).click({ modifiers: ['Control'] })
     await expect(panel).toContainText('2 selected')
-    await panel.getByRole('button', { name: 'Add 2 to map' }).click()
+    await panel.getByRole('button', { name: 'Add 2 to Suppliers' }).click()
     await expect(panel).toHaveCount(0)
     await poll(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'p' && n.taskId !== undefined).map((n) => n.text).sort()).toEqual(['Book the venue', 'Call the printer'])
     await poll(async () => (await storedNode(page, 'x', 2))?.taskId).toBeUndefined()

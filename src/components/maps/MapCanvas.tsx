@@ -1640,6 +1640,14 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         const r = el ? rectOf(el) : null
         if (sel.size === 1 && first !== undefined) setMenu({ kind: 'item', id: first, x: r?.left ?? 100, y: (r?.bottom ?? 100) + 4, byKey: true })
         else setMenu({ kind: 'selection', x: r?.left ?? 100, y: (r?.bottom ?? 100) + 4 })
+      } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey)) && sel.size === 0 && latest.current.line === null) {
+        // Nothing selected: the canvas's own menu, at the middle of the view (what a right-click there opens).
+        const vp = viewportRef.current?.getBoundingClientRect()
+        if (!vp) return
+        e.preventDefault()
+        const x = Math.round(vp.left + vp.width / 2)
+        const y = Math.round(vp.top + vp.height / 2)
+        setMenu({ kind: 'canvas', x, y, at: toCanvas(latest.current.view, { x: vp.width / 2, y: vp.height / 2 }) })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -2087,9 +2095,13 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       openTask: () => { const task = taskByNode.get(node.id); if (task?.live) openTask(task.id) },
       makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
       addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
-    }, openDates, showsAsChoice(node), openNodeColor).map((entry) => (
-      entry.kind === 'item' && entry.label === 'Make it a note' && isCanvasTop(node.id) ? { ...entry, onSelect: () => makeLooseNote(node) } : entry
-    ))
+    }, openDates, showsAsChoice(node), openNodeColor).map((entry) => {
+      if (entry.kind !== 'item' || !isCanvasTop(node.id)) return entry
+      if (entry.label === 'Make it a note') return { ...entry, onSelect: () => makeLooseNote(node) }
+      // A box or note on the canvas is removed by Delete once selected (the long key is a line's, being typed in).
+      if (entry.label === 'Remove') return { ...entry, kbd: 'Del' }
+      return entry
+    })
     if (!collapse || !kids.has(node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
