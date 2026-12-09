@@ -101,7 +101,8 @@ async function taskRowLook(page: Page, title: string, doneTitle: string) {
     const t = titleEl.getBoundingClientRect()
     const cs = getComputedStyle(text)
     return {
-      box: [b.width, b.height],
+      // The laid-out size: the pop a box makes when checked scales its bounding rect for a moment.
+      box: [input.offsetWidth, input.offsetHeight],
       gap: Math.round(t.left - b.right),
       color: getComputedStyle(titleEl).color,
       strike: [cs.backgroundImage !== 'none', cs.backgroundSize, cs.backgroundPositionY],
@@ -193,7 +194,7 @@ test.describe('a task item drawn as a task row', () => {
       const t = wordsEl.getBoundingClientRect()
       const cs = getComputedStyle(text)
       return {
-        box: [b.width, b.height],
+        box: [input.offsetWidth, input.offsetHeight],
         gap: Math.round(t.left - b.right),
         color: getComputedStyle(wordsEl).color,
         strike: [cs.backgroundImage !== 'none', cs.backgroundSize, cs.backgroundPositionY],
