@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -9,6 +9,8 @@ import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { copyMapAsText, exportMap } from '../../services/maps/map-export'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../shared/icons'
+import { AppIcon } from '../shared/AppIcon'
+import { hueAttr, hueColor } from '../../utils/layout-hue'
 import { MapGlyph } from './MapKindGlyph'
 import styles from './MapTabs.module.css'
 
@@ -25,9 +27,11 @@ type MenuPoint = { x: number; y: number }
  * handled as the layout tabs are: a click or Enter / Space opens a map;
  * ← → / Home / End move the focus; right-click or Shift+F10 / the
  * context-menu key opens the tab's menu (Add tasks… into its Unsorted;
- * Copy as text, Save picture, Print / Save as PDF…; Rename map…, Duplicate map…, Move
- * left / right, Remove map…); a drag sideways reorders. The open map is
- * remembered in this browser.
+ * Copy as text, Save picture, Print / Save as PDF…; Name, icon and color…,
+ * Duplicate map…, Move left / right, Remove map…); a drag sideways reorders.
+ * A tab draws its map's icon (the map glyph until one is picked; none for
+ * No icon), in the map's color while open, as a layout's tab draws its
+ * hue. The open map is remembered in this browser.
  */
 export function MapTabs() {
   const maps = useMapsStore((s) => s.maps)
@@ -88,7 +92,7 @@ export function MapTabs() {
       { kind: 'item', label: 'Save picture', disabled: empty, onSelect: () => exportMap(id, 'picture') },
       { kind: 'item', label: 'Print / Save as PDF…', onSelect: () => exportMap(id, 'print') },
       { kind: 'separator' },
-      { kind: 'item', label: 'Rename map…', icon: <PencilIcon />, onSelect: () => openDialog({ kind: 'rename', mapId: id }) },
+      { kind: 'item', label: 'Name, icon and color…', icon: <PencilIcon />, onSelect: () => openDialog({ kind: 'rename', mapId: id }) },
       { kind: 'item', label: 'Duplicate map…', icon: <CopyIcon />, onSelect: () => openDialog({ kind: 'duplicate', mapId: id }) },
       { kind: 'item', label: 'Move left', icon: <ChevronLeftIcon />, disabled: index <= 0, onSelect: () => move(id, index - 1) },
       { kind: 'item', label: 'Move right', icon: <ChevronRightIcon />, disabled: index < 0 || index >= maps.length - 1, onSelect: () => move(id, index + 1) },
@@ -168,11 +172,12 @@ function SortableMapTab({ dragId, map, active, focusable, onActivate, onOpenMenu
     <div
       ref={(el) => { setNodeRef(el); setRef(el) }}
       {...listeners}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition, '--map-hue': hueColor(map.hue) } as CSSProperties}
       role="tab"
       aria-selected={active}
       tabIndex={focusable ? 0 : -1}
       data-map-tab={map.id}
+      data-map-hue={hueAttr(map.hue)}
       className={[styles.tab, active ? styles.tabActive : '', isDragging ? styles.tabDragging : ''].join(' ')}
       data-tooltip={map.name}
       onClick={() => { if (!active) onActivate() }}
@@ -195,7 +200,9 @@ function SortableMapTab({ dragId, map, active, focusable, onActivate, onOpenMenu
         e.stopPropagation()
       }}
     >
-      <span className={styles.tabIcon}><MapGlyph /></span>
+      {map.icon?.kind !== 'none' && (
+        <span className={styles.tabIcon} data-map-tab-icon="">{map.icon ? <AppIcon icon={map.icon} size={12} /> : <MapGlyph />}</span>
+      )}
       <span className={styles.tabName}>{map.name}</span>
     </div>
   )

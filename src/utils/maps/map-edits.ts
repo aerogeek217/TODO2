@@ -619,8 +619,20 @@ export function withKindRestored(doc: MapDoc, kindId: number, ids: ReadonlySet<s
 }
 
 /** A new, empty map named `name` (its id and order are given when it is stored). */
-export function emptyMap(name: string, now: Date): Omit<MapDoc, 'id' | 'sortOrder'> {
-  return { name, view: DEFAULT_MAP_VIEW, nodes: [], links: [], createdAt: now, modifiedAt: now }
+/** A map's tab look: its icon and color (absent: the map glyph, the accent). */
+export type MapLook = Pick<MapDoc, 'icon' | 'hue'>
+
+/** `doc` with its tab look replaced by `look` (absent fields: none of its own). */
+export function withMapLook<T extends Pick<MapDoc, 'icon' | 'hue'>>(doc: T, look: MapLook): T {
+  const next: T = { ...doc }
+  delete next.icon
+  delete next.hue
+  return { ...next, ...(look.icon ? { icon: look.icon } : {}), ...(look.hue ? { hue: look.hue } : {}) }
+}
+
+export function emptyMap(name: string, now: Date, look: MapLook = {}): Omit<MapDoc, 'id' | 'sortOrder'> {
+  const doc: Omit<MapDoc, 'id' | 'sortOrder'> = { name, view: DEFAULT_MAP_VIEW, nodes: [], links: [], createdAt: now, modifiedAt: now }
+  return withMapLook(doc, look)
 }
 
 /**
@@ -628,8 +640,8 @@ export function emptyMap(name: string, now: Date): Omit<MapDoc, 'id' | 'sortOrde
  * plain items: a task sits in one place on one map, so the copy holds none
  * (the words stay).
  */
-export function duplicateMap(doc: MapDoc, name: string, now: Date): Omit<MapDoc, 'id' | 'sortOrder'> {
-  return {
+export function duplicateMap(doc: MapDoc, name: string, now: Date, look: MapLook = { icon: doc.icon, hue: doc.hue }): Omit<MapDoc, 'id' | 'sortOrder'> {
+  const copy: Omit<MapDoc, 'id' | 'sortOrder'> = {
     name,
     view: doc.view,
     nodes: doc.nodes.map(untasked),
@@ -637,4 +649,5 @@ export function duplicateMap(doc: MapDoc, name: string, now: Date): Omit<MapDoc,
     createdAt: now,
     modifiedAt: now,
   }
+  return withMapLook(copy, look)
 }

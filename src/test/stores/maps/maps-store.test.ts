@@ -133,6 +133,25 @@ describe('maps', () => {
     expect(store().maps[0]?.name).toBe('Map 1')
   })
 
+  it('sets a map’s name, icon and color in one step, carried by a duplicate and given to a new map', async () => {
+    await db.maps.add(mapRow(1))
+    await store().load()
+    expect(store().renameMap(1, 'Map 1', { icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green' })).toBe(true)
+    expect(await stored(1)).toMatchObject({ name: 'Map 1', icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green' })
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Changed map “Map 1”')
+    // The same values again change nothing.
+    expect(store().renameMap(1, 'Map 1', { icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green' })).toBe(false)
+    const copy = await store().duplicateMap(1, 'Copy')
+    expect(await stored(copy!)).toMatchObject({ icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green' })
+    const fresh = await store().createMap('Fresh', { icon: { kind: 'line', key: 'flag' }, hue: '#3a7d44' })
+    expect(await stored(fresh!)).toMatchObject({ icon: { kind: 'line', key: 'flag' }, hue: '#3a7d44' })
+    await store().openMap(1)
+    await undo()
+    const back = await stored(1)
+    expect(back?.icon).toBeUndefined()
+    expect(back?.hue).toBeUndefined()
+  })
+
   it('removes a map (no backup, as a layout), opens the next, and its undo puts it back', async () => {
     await db.maps.bulkAdd([mapRow(1), mapRow(2)])
     await store().load()

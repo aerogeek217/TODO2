@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { TaskItemsTarget } from '../../utils/maps/map-edits'
 
-/** A map dialog: New map, Rename map, Duplicate map, or the Remove map confirm. */
+/** A map dialog: New map, Name, icon and color (`rename`), Duplicate map, or the Remove map confirm. */
 type MapDialog =
   | { kind: 'new' }
   | { kind: 'rename'; mapId: number }

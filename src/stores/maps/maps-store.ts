@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
 import { MAP_NAME_MAX, type MapDoc, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
+import { sameIcon } from '../../models/icon'
 import {
   addLink,
   addNode,
@@ -36,6 +37,8 @@ import {
   withoutKind,
   withoutTask,
   withTaskTitles,
+  withMapLook,
+  type MapLook,
   type MapNodeTarget,
   type TaskItemsTarget,
   type NewMapLink,
@@ -205,11 +208,14 @@ interface MapsState {
 
   openMap: (id: number) => void
   /** A new, empty map after the others, opened; its id, or null when it wasn't stored. */
-  createMap: (name: string) => Promise<number | null>
-  /** A copy of map `id` after the others, opened (its items are plain items: a task sits on one map); its id, or null. */
-  duplicateMap: (id: number, name: string) => Promise<number | null>
-  /** Renames a map: one step. */
-  renameMap: (id: number, name: string) => boolean
+  createMap: (name: string, look?: MapLook) => Promise<number | null>
+  /**
+   * A copy of map `id` after the others, opened (its items are plain items: a task sits on one map), with its
+   * icon and color unless `look` says otherwise; its id, or null.
+   */
+  duplicateMap: (id: number, name: string, look?: MapLook) => Promise<number | null>
+  /** Renames a map, and with `look` sets its icon and color in the same write (Name, icon and color…): one step. */
+  renameMap: (id: number, name: string, look?: MapLook) => boolean
   /** Removes a map: one step (its undo puts the map back). */
   removeMap: (id: number) => Promise<boolean>
   /** Puts the maps in this order: one step. */
@@ -526,12 +532,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
       else if (!get().loaded) set({ openMapId: id })
     },
 
-    async createMap(name) {
+    async createMap(name, look) {
       const clean = cleanName(name, MAP_NAME_MAX)
       if (!clean || refusedByReplaceHold()) return null
       let stored: PersistedMapDoc
       try {
-        stored = await queueWrite(() => mapRepository.insertLast(emptyMap(clean, new Date())))
+        stored = await queueWrite(() => mapRepository.insertLast(emptyMap(clean, new Date(), look)))
       } catch (err) {
         report(`Couldn’t create map “${clean}”.`, err)
         return null
@@ -541,13 +547,13 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return stored.id
     },
 
-    async duplicateMap(id, name) {
+    async duplicateMap(id, name, look) {
       const clean = cleanName(name, MAP_NAME_MAX)
       const source = get().maps.find((m) => m.id === id)
       if (!clean || !source || refusedByReplaceHold()) return null
       let stored: PersistedMapDoc
       try {
-        stored = await queueWrite(() => mapRepository.insertLast(duplicateMap(source, clean, new Date())))
+        stored = await queueWrite(() => mapRepository.insertLast(duplicateMap(source, clean, new Date(), look ?? { icon: source.icon, hue: source.hue })))
       } catch (err) {
         report(`Couldn’t duplicate map “${source.name}”.`, err)
         return null
@@ -557,11 +563,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return stored.id
     },
 
-    renameMap(id, name) {
+    renameMap(id, name, look) {
       const clean = cleanName(name, MAP_NAME_MAX)
       const doc = get().maps.find((m) => m.id === id)
-      if (!clean || !doc || doc.name === clean || refusedByReplaceHold()) return false
-      commitStep(`Renamed map “${doc.name}”`, [doc], [{ ...doc, name: clean }], undefined)
+      if (!clean || !doc || refusedByReplaceHold()) return false
+      const next = look ? withMapLook({ ...doc, name: clean }, look) : { ...doc, name: clean }
+      const lookChanged = !sameIcon(next.icon, doc.icon) || (next.hue ?? null) !== (doc.hue ?? null)
+      if (doc.name === clean && !lookChanged) return false
+      commitStep(lookChanged ? `Changed map “${doc.name}”` : `Renamed map “${doc.name}”`, [doc], [next], undefined)
       return true
     },
 

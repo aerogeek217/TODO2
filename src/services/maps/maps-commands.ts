@@ -77,7 +77,7 @@ const DRAWINGS: readonly { view: MapView; name: string }[] = [
  *   selection — then **New Part**, **New Note** and **New Unsorted Item**.
  * - **Go to Map ›** each map, the open one marked (as Go to Layout ›): a
  *   map tab's click.
- * - **New Map…**, and for the open map **Rename Map…**, **Duplicate Map…**
+ * - **New Map…**, and for the open map **Map Name, Icon and Color…**, **Duplicate Map…**
  *   and **Remove Map…**: the map tabs' name dialogs and confirm.
  * - **Drawing ›** Canvas / Outline, the open one marked: the top row's
  *   switch.
@@ -117,7 +117,7 @@ export function createMapsCommands({ maps, openMapId, view, folds, drawing = [] 
   if (open) {
     const id = open.id
     commands.push(
-      { id: 'maps-rename', name: 'Rename Map…', category: 'maps', action: () => dialogs().openDialog({ kind: 'rename', mapId: id }) },
+      { id: 'maps-rename', name: 'Map Name, Icon and Color…', category: 'maps', action: () => dialogs().openDialog({ kind: 'rename', mapId: id }) },
       { id: 'maps-duplicate', name: 'Duplicate Map…', category: 'maps', action: () => dialogs().openDialog({ kind: 'duplicate', mapId: id }) },
       { id: 'maps-remove', name: 'Remove Map…', category: 'maps', action: () => dialogs().openDialog({ kind: 'remove', mapId: id }) },
       {

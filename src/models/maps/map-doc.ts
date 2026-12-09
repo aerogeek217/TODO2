@@ -6,6 +6,8 @@
  * (`at`), or, with no `at` either, in Unsorted.
  */
 
+import type { IconValue } from '../icon'
+
 /** How a map is drawn: as boxes and loose notes on a canvas, or as a folding outline. */
 export type MapView = 'canvas' | 'outline'
 
@@ -185,6 +187,17 @@ export interface MapLink {
 export interface MapDoc {
   id?: number
   name: string
+  /**
+   * Its tab's icon, as a layout's (`IconValue`): absent, never picked (the
+   * map glyph); `{ kind: 'none' }`, No icon. Set in Name, icon and color….
+   */
+  icon?: IconValue
+  /**
+   * Its color, as a layout's hue (`utils/layout-hue.isLayoutHue`): a preset's
+   * name or a hex; absent, the accent. Its open tab glows in it, and a line
+   * icon or a muted emoji takes it there.
+   */
+  hue?: string
   /** The map tabs' order, lowest first. */
   sortOrder: number
   view: MapView

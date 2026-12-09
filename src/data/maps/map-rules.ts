@@ -39,7 +39,8 @@ import {
   meaningOfGlyph,
   type MapKind,
 } from '../../models/maps/map-kind'
-import { isEmoji, isLineIconKey } from '../../models/icon'
+import { isEmoji, isLineIconKey, pickIconValue } from '../../models/icon'
+import { isLayoutHue } from '../../utils/layout-hue'
 import { isRecord } from '../../utils/is-record'
 import { isValidCssColor } from '../../utils/css'
 import { plural } from '../../utils/text'
@@ -572,12 +573,19 @@ export function readMap(v: Raw): { row: AllFields<MapDoc>; fixes: string[] } {
   if (!isFiniteNum(v.sortOrder)) fixes.add('order reset')
   if (!isMapView(v.view)) fixes.add('drawing reset')
   if (!isDateLike(v.createdAt) || !isDateLike(v.modifiedAt)) fixes.add('dates reset')
+  // Its tab's icon and color, in a layout's forms: one that doesn't read is dropped (the map glyph, the accent).
+  const icon = pickIconValue(v.icon)
+  if (v.icon !== undefined && v.icon !== null && icon === undefined) fixes.add('icon dropped')
+  const hue = isLayoutHue(v.hue) ? v.hue : undefined
+  if (v.hue !== undefined && v.hue !== null && hue === undefined) fixes.add('color dropped')
   const nodes = pickNodes(v.nodes, fixes)
   // A line joins items and parts, never a timeline.
   const links = pickLinks(v.links, new Set(nodes.filter((n) => n.role !== 'timeline').map((n) => n.id)), fixes)
   const row = {
     id: isRef(v.id) ? v.id : undefined,
     name: name.name,
+    icon,
+    hue,
     sortOrder: isFiniteNum(v.sortOrder) ? v.sortOrder : MAP_ORDER_RESET,
     view: isMapView(v.view) ? v.view : DEFAULT_MAP_VIEW,
     nodes,

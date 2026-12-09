@@ -435,12 +435,12 @@ test('map tabs: make the first map, add, rename, switch, remove with Undo, and a
   await expect(tabs).toHaveText(['Spring fair', 'Garden'])
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
 
-  // Rename from the tab's menu.
+  // Rename from the tab's menu (Name, icon and color…).
   await tabs.nth(1).click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Rename map…' }).click()
-  dialog = page.getByRole('dialog', { name: 'Rename map' })
+  await page.getByRole('menuitem', { name: 'Name, icon and color…' }).click()
+  dialog = page.getByRole('dialog', { name: 'Name, icon and color' })
   await dialog.getByRole('textbox').fill('Garden plan')
-  await dialog.getByRole('button', { name: 'Rename' }).click()
+  await dialog.getByRole('button', { name: 'Apply' }).click()
   await expect(tabs).toHaveText(['Spring fair', 'Garden plan'])
 
   // Something typed into one map (drawn as its outline), then switch.

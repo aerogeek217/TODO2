@@ -21,7 +21,7 @@ describe('createMapsCommands', () => {
 
   it('on the outline: the map commands and Drawing ›, no zoom', () => {
     const cmds = createMapsCommands({ maps, openMapId: 1, view: 'outline' })
-    expect(names(cmds)).toEqual(['Go to Map', 'New Map…', 'Rename Map…', 'Duplicate Map…', 'Remove Map…', 'Drawing', 'Copy Map as Text', 'Save Map Picture', 'Print Map…', 'Add Tasks…', 'Map Types…'])
+    expect(names(cmds)).toEqual(['Go to Map', 'New Map…', 'Map Name, Icon and Color…', 'Duplicate Map…', 'Remove Map…', 'Drawing', 'Copy Map as Text', 'Save Map Picture', 'Print Map…', 'Add Tasks…', 'Map Types…'])
     const goTo = cmds.find((c) => c.name === 'Go to Map')?.step ?? []
     expect(goTo.map((c) => [c.name, c.current ?? false])).toEqual([['Plan', true], ['Support', false]])
     const drawing = cmds.find((c) => c.name === 'Drawing')?.step ?? []
@@ -38,7 +38,7 @@ describe('createMapsCommands', () => {
 
   it('opens the map dialogs, Add tasks into Unsorted, and Settings › Maps', () => {
     const cmds = createMapsCommands({ maps, openMapId: 2, view: 'outline' })
-    run(cmds, 'Rename Map…')
+    run(cmds, 'Map Name, Icon and Color…')
     expect(useMapDialogsStore.getState().dialog).toEqual({ kind: 'rename', mapId: 2 })
     run(cmds, 'Remove Map…')
     expect(useMapDialogsStore.getState().dialog).toEqual({ kind: 'remove', mapId: 2 })

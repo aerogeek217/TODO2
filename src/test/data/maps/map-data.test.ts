@@ -371,6 +371,40 @@ describe('importing a grid', () => {
   })
 })
 
+describe('a map’s icon and color', () => {
+  it('round-trip through an export and an import, in a layout’s forms', async () => {
+    await db.maps.bulkAdd([
+      sampleMap({ id: 1, icon: { kind: 'emoji', emoji: '🎪', show: 'color' }, hue: 'rose' }),
+      sampleMap({ id: 2, sortOrder: 1, icon: { kind: 'line', key: 'flag' }, hue: '#3a7d44' }),
+      sampleMap({ id: 3, sortOrder: 2, icon: { kind: 'none' } }),
+    ])
+    const before = await db.maps.toArray()
+    const prepared = prepareImport(JSON.parse(JSON.stringify(await buildExportData())))
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.warnings).toEqual([])
+    await resetDb()
+    await restoreFromImportData(prepared.data)
+    expect(await db.maps.toArray()).toEqual(before)
+  })
+
+  it('a map without them reads with neither; ones that don’t read are dropped with a fix', () => {
+    const prepared = prepareImport(fileWith({ maps: [
+      sampleMap({ id: 1 }),
+      { ...sampleMap({ id: 2, sortOrder: 1 }), icon: { kind: 'line', key: 'nope' }, hue: 'plaid' },
+      { ...sampleMap({ id: 3, sortOrder: 2 }), icon: 'flag', hue: 'teal' },
+    ] }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    const [plain, bad, half] = prepared.data.maps
+    expect(plain?.icon).toBeUndefined()
+    expect(plain?.hue).toBeUndefined()
+    expect(bad?.icon).toBeUndefined()
+    expect(bad?.hue).toBeUndefined()
+    expect(half?.icon).toBeUndefined()
+    expect(half?.hue).toBe('teal')
+    expect(prepared.warnings).toEqual(['Fixed 2 maps: "Plan" (icon dropped, color dropped); "Plan" (icon dropped)'])
+  })
+})
+
 describe('importing a kind', () => {
   it('resets an unknown glyph, a bad color and a bad order, with a warning', () => {
     const prepared = prepareImport(fileWith({ mapKinds: [{ id: 2, name: 'Odd', icon: 'star', color: 'red', sortOrder: null }] }))

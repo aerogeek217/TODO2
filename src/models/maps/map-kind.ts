@@ -40,9 +40,9 @@ export function isMapKindIcon(v: unknown): v is MapKindIcon {
  * written `+` / `–` by Copy as text (and read back from a paste); a Question
  * box, or a box holding only Options, draws its items side by side.
  */
-export const MAP_KIND_MEANINGS = ['question', 'option', 'for', 'against'] as const
+const MAP_KIND_MEANINGS = ['question', 'option', 'for', 'against'] as const
 
-export type MapKindMeaning = (typeof MAP_KIND_MEANINGS)[number]
+type MapKindMeaning = (typeof MAP_KIND_MEANINGS)[number]
 
 export function isMapKindMeaning(v: unknown): v is MapKindMeaning {
   return typeof v === 'string' && (MAP_KIND_MEANINGS as readonly string[]).includes(v)

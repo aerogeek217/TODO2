@@ -173,8 +173,8 @@ test('the palette on Maps: new map, another map, rename, the drawing, zoom, Add 
   }).toBe('outline')
 
   // Rename the open map.
-  await palette(page, 'rename map', /^Rename Map…/)
-  const rename = page.getByRole('dialog', { name: 'Rename map' })
+  await palette(page, 'map name', /^Map Name, Icon and Color…/)
+  const rename = page.getByRole('dialog', { name: 'Name, icon and color' })
   await expect(rename.getByRole('textbox')).toBeFocused()
   await page.keyboard.press('Control+a')
   await page.keyboard.type('Launch event')
