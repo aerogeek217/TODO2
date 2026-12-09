@@ -1,16 +1,20 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { NEXT_FOLLOWUP_PLACEHOLDER } from '../../hooks/use-followup-input'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useSettingsStore } from '../../stores/settings-store'
 import { factDateWords } from '../../utils/fact-dates'
 import { startOfDay } from '../../utils/date'
 import { dayOf, keyOf } from '../../utils/maps/map-dates'
+import { setDatesOf } from '../../utils/maps/item-selection'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { TypedDateField } from '../task/TypedDateField'
 import { useTypedDate, type TypedDate } from '../task/use-typed-date'
 import styles from './MapDatesPopover.module.css'
 
 type Which = 'start' | 'end'
+
+const NO_OTHERS: readonly string[] = []
 
 /**
  * An item's or a part's dates, in a popover under it (the notes popover's
@@ -21,26 +25,47 @@ type Which = 'start' | 'end'
  * popover closes what was typed
  * is kept: each change one undo step (`maps-store.setNodeDates`). One date
  * alone is a start; an end before its start swaps with it.
+ *
+ * For several items (`others`, beside `nodeId`), each field shows the date
+ * they share (none when they differ) and sets it on all of them, each
+ * keeping its other date; Clear dates clears them all. One step each.
  */
-export function MapDatesPopover({ mapId, nodeId, anchor, onClose }: {
+export function MapDatesPopover({ mapId, nodeId, others = NO_OTHERS, anchor, onClose }: {
   mapId: number
   nodeId: string
+  /** More items given the same dates (a selection of items). */
+  others?: readonly string[]
   /** The line or box it opens under. */
   anchor: HTMLElement
   onClose: () => void
 }) {
   const anchorRef = useRef<HTMLElement | null>(anchor)
-  const node = useMapsStore((s) => s.maps.find((m) => m.id === mapId)?.nodes.find((n) => n.id === nodeId))
+  const ids = useMemo(() => [nodeId, ...others], [nodeId, others])
+  // The date the items share (each field), else none.
+  const shared = useMapsStore(useShallow((s) => {
+    const nodes = s.maps.find((m) => m.id === mapId)?.nodes.filter((n) => ids.includes(n.id)) ?? []
+    const one = (which: Which) => {
+      const keys = new Set(nodes.map((n) => n[which]))
+      return keys.size === 1 ? [...keys][0] : undefined
+    }
+    return { start: one('start'), end: one('end'), any: nodes.some((n) => n.start !== undefined), found: nodes.length > 0 }
+  }))
+  const node = shared.found ? shared : undefined
   const labelId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  /** Writes one field's date (null: emptied) beside the other's as stored now. */
+  /** Writes one field's date (null: emptied) beside the other's as stored now (several: on each, beside its own). */
   const write = (which: Which, date: Date | null) => {
     const { maps, openMapId } = useMapsStore.getState()
     if (openMapId !== mapId) return
+    const key = date ? keyOf(date) : null
+    if (ids.length > 1) {
+      const verb = key === null ? 'Cleared' : 'Set'
+      useMapsStore.getState().edit(`${verb} the ${which === 'start' ? 'start' : 'end'} of ${ids.length} items`, (doc) => setDatesOf(doc, ids, which, key))
+      return
+    }
     const now = maps.find((m) => m.id === mapId)?.nodes.find((n) => n.id === nodeId)
     if (!now) return
-    const key = date ? keyOf(date) : null
     const start = which === 'start' ? key : (now.start ?? null)
     const end = which === 'end' ? key : (now.end ?? null)
     useMapsStore.getState().setNodeDates(nodeId, start, end)
@@ -123,11 +148,12 @@ export function MapDatesPopover({ mapId, nodeId, anchor, onClose }: {
           <button
             type="button"
             className={styles.clear}
-            disabled={node?.start === undefined}
+            disabled={!shared.any}
             onClick={() => {
               // Nothing typed is written after it.
               cleared.current = true
-              useMapsStore.getState().setNodeDates(nodeId, null, null)
+              if (ids.length > 1) useMapsStore.getState().edit(`Cleared the dates of ${ids.length} items`, (doc) => setDatesOf(doc, ids, 'both', null))
+              else useMapsStore.getState().setNodeDates(nodeId, null, null)
               onClose()
             }}
           >

@@ -47,6 +47,8 @@ export interface CanvasState {
   editing: CanvasEditing | null
   /** The top-level nodes selected. */
   selection: ReadonlySet<string>
+  /** The items selected inside one box, note or Unsorted (each row marked as a selected task row is). */
+  picked: ReadonlySet<string>
   /** The nodes being dragged (drawn faded where they were, or lifted). */
   lifted: ReadonlySet<string>
   /** Each task item's task as drawn (`mapTaskOf`), by node id; plain items are not in it. */
@@ -70,6 +72,8 @@ export function useCanvas(): CanvasState {
 
 /** Marks what a press can lift: a top-level part or note, an item in a stack, a part in a part, an Unsorted line. */
 export const GRAB_ATTR = 'data-canvas-grab'
+/** Marks a row of an item in a selection of items. */
+export const PICKED_ATTR = 'data-item-selected'
 /** Marks a part's + line (the part's id): drawn while it is pointed at or selected, never measured. */
 export const ADD_LINE_ATTR = 'data-canvas-add'
 /** Marks the one selected part's or note's width handle (its id). */

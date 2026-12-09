@@ -156,6 +156,27 @@
   border-radius: 0 var(--radius-chip) var(--radius-chip) 0;
 }
 
+/* A row in a selection of items: a selected task row's fill (`ListWidget.module.css` `.rowSelected`), across its cells. */
+.row.picked > td,
+.row.picked:hover > td,
+.headingRow.picked > td {
+  background: var(--color-accent-bg-medium);
+}
+
+.row.picked > td:first-child,
+.headingRow.picked > td:first-child {
+  border-radius: var(--radius-chip) 0 0 var(--radius-chip);
+}
+
+.row.picked > td:last-child,
+.headingRow.picked > td:last-child {
+  border-radius: 0 var(--radius-chip) var(--radius-chip) 0;
+}
+
+.headingRow.picked > td:only-child {
+  border-radius: var(--radius-chip);
+}
+
 .itemCell {
   padding: 0;
   vertical-align: top;

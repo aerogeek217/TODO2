@@ -198,6 +198,21 @@
   cursor: auto;
 }
 
+/* An item in a selection of items: a selected task row's fill (`ListWidget.module.css` `.rowSelected`). The line with
+ * the caret keeps its ring over it, as a list's cursor sits on a selected row. */
+.item.picked,
+.item.picked:hover {
+  background: var(--color-accent-bg-medium);
+}
+
+/* A box inside a box in the selection: its title row takes the fill, reaching into the box's padding as a row does
+ * (a shadow of the fill, so nothing moves). */
+.head.picked {
+  border-radius: var(--radius-chip);
+  background: var(--color-accent-bg-medium);
+  box-shadow: 0 0 0 3px var(--color-accent-bg-medium);
+}
+
 /* Unsorted's blank New item line: a line like the rest, its caret drawn as a line being typed in. */
 .newItem {
   cursor: text;

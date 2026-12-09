@@ -20,6 +20,7 @@ import {
   GRID_CELL_ATTR,
   GRID_ROW_ATTR,
   NODE_ATTR,
+  PICKED_ATTR,
   STACK_ATTR,
   TASK_ATTR,
   focusGridCell,
@@ -454,11 +455,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
 
 /** An item's row: its Item cell (the list's line, indented by depth) and its cells. */
 function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
-  const { kids, editing, lifted, tasks, marked } = useCanvas()
+  const { kids, editing, lifted, tasks, marked, picked } = useCanvas()
   const { node, depth, step, hasChildren } = row
   const cls = [canvasStyles.item, styles.item, editing?.id === node.id ? canvasStyles.editing : '', marked === node.id ? canvasStyles.marked : ''].join(' ')
   return (
-    <tr className={`${styles.row} ${lifted.has(node.id) ? canvasStyles.ghosted : ''}`} {...{ [GRID_ROW_ATTR]: node.id }}>
+    <tr
+      className={`${styles.row} ${picked.has(node.id) ? styles.picked : ''} ${lifted.has(node.id) ? canvasStyles.ghosted : ''}`}
+      {...{ [GRID_ROW_ATTR]: node.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
+    >
       <td className={styles.itemCell}>
         <div
           className={cls}
@@ -482,11 +486,15 @@ function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
 
 /** A part inside the grid: its title as a heading row across the grid (dropping onto it puts a node at its end). */
 function HeadingRow({ row, span }: { row: GridRow; span: number }) {
-  const { kids, editing, lifted, marked } = useCanvas()
+  const { kids, editing, lifted, marked, picked } = useCanvas()
   const { node, depth, step, hasChildren } = row
   const cls = [styles.heading, editing?.id === node.id ? canvasStyles.editing : '', marked === node.id ? styles.headingMarked : ''].join(' ')
   return (
-    <tr className={`${styles.headingRow} ${lifted.has(node.id) ? canvasStyles.ghosted : ''}`} data-grid-heading={node.id}>
+    <tr
+      className={`${styles.headingRow} ${picked.has(node.id) ? styles.picked : ''} ${lifted.has(node.id) ? canvasStyles.ghosted : ''}`}
+      data-grid-heading={node.id}
+      {...{ [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
+    >
       <td colSpan={span} className={styles.headingCell}>
         <div className={cls} style={{ paddingLeft: 4 + depth * 18 }} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [BOX_ATTR]: node.id }}>
           <Chevron node={node} has={hasChildren} />

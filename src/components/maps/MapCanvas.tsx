@@ -23,6 +23,21 @@ import { childrenOf, outlineRows, outlineTop, timelinesOf } from '../../utils/ma
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, enterAt, indentNode, moveAmongSiblings, outdentNode, type OutlineEdit } from '../../utils/maps/outline-edits'
+import {
+  containerRows,
+  indentItems,
+  itemContainer,
+  itemRoots,
+  livePicks,
+  moveItems,
+  moveItemsAmong,
+  outdentItems,
+  pickClick,
+  pickExtend,
+  removeItems,
+  type ItemPicks,
+} from '../../utils/maps/item-selection'
+import { pickBarItems, pickMenuEntries } from './canvas-item-picks'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, LinkIcon, MoreIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
@@ -157,6 +172,10 @@ interface Press {
   grabEl: HTMLElement
   /** Shift, Ctrl or ⌘ held: a click toggles the node in the selection. */
   toggle: boolean
+  /** Shift held: a click on an item selects the run to it. */
+  shift: boolean
+  /** The item whose words had the caret as it was pressed (the press takes the focus from them before the click). */
+  caret: string | null
   /** Pressed on the node's own words (not its frame): a click on a selected part, note or timeline types there. */
   onWords: boolean
   dragging: boolean
@@ -186,6 +205,7 @@ type MenuState =
   | { kind: 'line'; id: string; x: number; y: number }
   | { kind: 'lineStyle' | 'lineEnds'; id: string; x: number; y: number }
   | { kind: 'selection'; x: number; y: number }
+  | { kind: 'items'; x: number; y: number }
   | { kind: 'canvas'; x: number; y: number; at: MapPoint }
   | { kind: 'zoom'; x: number; y: number }
   | { kind: 'unsorted'; x: number; y: number }
@@ -193,7 +213,7 @@ type MenuState =
 
 /** What the overlay draws while dragging: the ghost (canvas units) and the drop marker. */
 interface DragUi {
-  ghost: { node: MapNode; x: number; y: number; w: number } | null
+  ghost: { node: MapNode; x: number; y: number; w: number; count: number } | null
   marker: Marker | null
   intoUnsorted: boolean
 }
@@ -250,7 +270,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const [kindFor, setKindFor] = useState<{ ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
   /** Dates…: under its thing; `back` says where the focus goes when it closes (a bar's button, the item's words), else the page. */
-  const [datesFor, setDatesFor] = useState<{ id: string; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
+  const [datesFor, setDatesFor] = useState<{ id: string; others?: string[]; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
   /** A line being made by pointing or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
   const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean }) | null>(null)
   /** A line being made by name (the menu opened by keyboard). */
@@ -287,6 +307,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const fresh = useRef<string | null>(null)
   /** The top-level rects last measured (canvas units). */
   const rects = useRef<Map<string, CanvasRect> | null>(null)
+  /**
+   * Items just put on the canvas itself together (dropped there, brought out
+   * of a box): once drawn they are stacked from `at` by their drawn heights,
+   * clear of the boxes, in the step that put them there.
+   */
+  const restack = useRef<{ ids: string[]; at: MapPoint } | null>(null)
   /** The room (screen pixels) the Unsorted strip, open or a pill, takes on the canvas's right. */
   const stripRoom = () => (unsortedRef.current?.offsetWidth ?? 200) + STRIP_MARGIN
 
@@ -340,8 +366,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   }, [selection, top, timelines])
   // The line selected, while it is there and no part or note is selected (selecting one lets go of it).
   const lineSelected = selectedLine !== null && shownSelection.size === 0 && map.links.some((l) => l.id === selectedLine) ? selectedLine : null
-  const latest = useRef({ map, view, editing, selection: shownSelection, line: lineSelected })
-  useLayoutEffect(() => { latest.current = { map, view, editing, selection: shownSelection, line: lineSelected } })
+  // The items selected inside one box, note or Unsorted: never at once with a selection of things on the canvas.
+  const [rawPicks, setPicks] = useState<ItemPicks | null>(null)
+  const picks = useMemo(() => (shownSelection.size === 0 ? livePicks(map, rawPicks) : null), [map, rawPicks, shownSelection])
+  const pickedSet = useMemo<ReadonlySet<string>>(() => new Set(picks?.ids ?? []), [picks])
+  const latest = useRef({ map, view, editing, selection: shownSelection, line: lineSelected, picks })
+  useLayoutEffect(() => { latest.current = { map, view, editing, selection: shownSelection, line: lineSelected, picks } })
   const nodeOf = useCallback((id: string) => docNow().nodes.find((n) => n.id === id), [docNow])
 
   const edit = useCallback((id: string, caret: CanvasEditing['caret'] = 'end') => {
@@ -357,6 +387,31 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     // Not mid-drag nor mid-resize: the push follows when it is let go.
     if (!world || press.current?.dragging || resize.current) return
     const doc = docNow()
+    const stack = restack.current
+    if (stack) {
+      const els = stack.ids.map((id) => world.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`))
+      if (els.every((el) => el !== null)) {
+        restack.current = null
+        const sizes = els.map((el) => ({ w: el?.offsetWidth ?? NOTE_WIDTH, h: el?.offsetHeight ?? NEW_NODE_HEIGHT }))
+        const total = sizes.reduce((s, b) => s + b.h, 0) + NOTE_STEP * (sizes.length - 1)
+        const moving = new Set(stack.ids)
+        const boxes = [...(rects.current?.values() ?? [])].filter((r) => r.part && !moving.has(r.id))
+        const from = placeClear({ ...stack.at, w: Math.max(...sizes.map((b) => b.w)), h: total }, boxes)
+        const moves = new Map<string, MapPoint>()
+        let y = Math.round(from.y)
+        stack.ids.forEach((id, i) => {
+          const at = doc.nodes.find((n) => n.id === id)?.at
+          const to = { x: Math.round(from.x), y }
+          if (at && (at.x !== to.x || at.y !== to.y)) moves.set(id, to)
+          y += (sizes[i]?.h ?? NEW_NODE_HEIGHT) + NOTE_STEP
+        })
+        // Written into the step that put them there; drawn again, the push follows.
+        if (moves.size > 0) {
+          store().settlePlaces(moves)
+          return
+        }
+      }
+    }
     const { editing: typing } = latest.current
     const measured: CanvasRect[] = []
     for (const n of canvasTops(doc)) {
@@ -577,11 +632,152 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
    */
   const leaveWords = (id: string) => {
     setEditing(null)
+    setPicks(null)
     setItemBarHold(null)
     setTool('select')
     const t = topOf(id)
     setSelection(t && t.at !== undefined ? new Set([t.id]) : new Set())
     rootRef.current?.focus({ preventScroll: true })
+  }
+
+  // ── A selection of items ───────────────────────────────────────────────
+
+  /** Selects items `next` (null: none), letting go of the things on the canvas and of a line; the caret into `head`. */
+  const pickItems = (next: ItemPicks | null, head?: string, caret: CanvasEditing['caret'] = 'end') => {
+    setPicks(next)
+    if (next) {
+      setSelection(new Set())
+      setSelectedLine(null)
+    }
+    if (head !== undefined) edit(head, caret)
+  }
+
+  /** Removes the selected items: one step, with the undo bar; the caret to the line above the first of them, else below. */
+  const removePicks = (pk: ItemPicks) => {
+    const doc = docNow()
+    const roots = itemRoots(doc, pk.ids)
+    const container = itemContainer(doc, pk.head)
+    const rows = container === null ? [] : containerRows(doc, container)
+    const after = removeItems(doc, roots)
+    const left = new Set(after.nodes.map((n) => n.id))
+    const first = rows.findIndex((r) => !left.has(r))
+    const keep = [...rows.slice(0, Math.max(0, first)).reverse(), ...rows.slice(first + 1)].find((r) => left.has(r))
+    const only = roots.length === 1 ? roots[0] : undefined
+    if (only !== undefined) store().removeNode(only)
+    else store().edit(`Removed ${plural(roots.length, 'item')}`, (d) => removeItems(d, roots))
+    setPicks(null)
+    if (keep !== undefined) edit(keep)
+    else leaveWords(pk.head)
+  }
+
+  /**
+   * Shift+Tab on the selected items: out of their parents, together. Those
+   * that come out of a box or note onto the canvas itself become notes (a
+   * box holding items stays a box) stacked beside the box, or under the
+   * note, and are then the things selected.
+   */
+  const outdentPicks = (pk: ItemPicks) => {
+    const doc = docNow()
+    const container = itemContainer(doc, pk.head)
+    const owner = container === null ? undefined : doc.nodes.find((n) => n.id === container && n.at !== undefined)
+    const outs: { ids: string[] } = { ids: [] }
+    store().edit(`Moved ${plural(itemRoots(doc, pk.ids).length, 'item')} out`, (d) => {
+      const { doc: moved, out } = outdentItems(d, pk.ids)
+      const fromOwner = owner ? out.filter((id) => d.nodes.find((n) => n.id === id)?.parentId === owner.id) : []
+      outs.ids = fromOwner
+      return fromOwner.reduce<MapDoc>((next, id) => (owner?.role === 'item' || !next.nodes.some((n) => n.parentId === id) ? setNodeRole(next, id, 'item') : next), moved)
+    }, { quiet: true })
+    if (owner?.at && outs.ids.length > 0) {
+      const box = rects.current?.get(owner.id)
+      restack.current = {
+        ids: outs.ids,
+        at: owner.role === 'item'
+          ? { x: owner.at.x, y: Math.round(owner.at.y + (box?.h ?? NEW_NODE_HEIGHT) + NOTE_STEP) }
+          : { x: owner.at.x + (box?.w ?? 360) + CANVAS_GAP, y: owner.at.y },
+      }
+    }
+    if (outs.ids.length === itemRoots(doc, pk.ids).length && outs.ids.length > 0) {
+      // All of them out on the canvas: they are the things selected.
+      setPicks(null)
+      setEditing(null)
+      setSelection(new Set(outs.ids))
+      rootRef.current?.focus({ preventScroll: true })
+      return
+    }
+    edit(pk.head)
+  }
+
+  /**
+   * A key in the words of item `id` (caret at `caret`) that is the
+   * selection of items': whether it took the key. Esc lets go of the
+   * selection; Delete / Backspace removes it; Tab / Shift+Tab indent and
+   * outdent it; Alt+Shift+↑ / ↓ move it; Shift+↑ / ↓ extend it; Ctrl+A
+   * selects the container's items (the words first, then all of them, then
+   * every thing on the canvas); Shift+F10 opens its menu. A character, Enter
+   * or a plain arrow lets go of it and does what it does.
+   */
+  const picksKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>, id: string, caret: number): boolean => {
+    const doc = docNow()
+    const pk = latest.current.picks
+    const take = (fn: () => void) => {
+      e.preventDefault()
+      e.stopPropagation()
+      fn()
+      return true
+    }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && shiftOnly(e) && itemContainer(doc, id) !== null) {
+      return take(() => {
+        const out = pickExtend(doc, pk, id, e.key === 'ArrowUp' ? -1 : 1)
+        if (out) pickItems(out.picks, out.head)
+      })
+    }
+    if (e.key.toLowerCase() === 'a' && mod(e)) {
+      const container = itemContainer(doc, id)
+      if (container === null) return false
+      const rows = containerRows(doc, container)
+      const field = e.currentTarget
+      const allWords = field.value === '' || (field.selectionStart === 0 && field.selectionEnd === field.value.length)
+      if (!pk && !allWords) return false
+      return take(() => {
+        if (rows.length < 2 || (pk && pk.ids.length >= rows.length)) {
+          // Every item already: every box, note and timeline on the canvas.
+          setPicks(null)
+          setEditing(null)
+          setSelectedLine(null)
+          setSelection(new Set(canvasTops(doc).map((n) => n.id)))
+          rootRef.current?.focus({ preventScroll: true })
+          return
+        }
+        pickItems({ ids: rows, anchor: rows[0] ?? id, head: id }, id, caret)
+      })
+    }
+    if (!pk) return false
+    if (e.key === 'Escape' && plain(e)) return take(() => setPicks(null))
+    if ((e.key === 'Delete' || e.key === 'Backspace') && plain(e)) return take(() => removePicks(pk))
+    if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) {
+      return take(() => {
+        if (e.shiftKey) outdentPicks(pk)
+        else {
+          store().edit(`Moved ${plural(itemRoots(doc, pk.ids).length, 'item')} in`, (d) => indentItems(d, pk.ids), { quiet: true })
+          edit(pk.head, caret)
+        }
+      })
+    }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      return take(() => {
+        store().edit(`Moved ${plural(itemRoots(doc, pk.ids).length, 'item')}`, (d) => moveItemsAmong(d, pk.ids, e.key === 'ArrowUp' ? -1 : 1), { quiet: true })
+        edit(pk.head, caret)
+      })
+    }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      return take(() => {
+        const r = rectOf(e.currentTarget)
+        setMenu({ kind: 'items', x: r.left, y: r.bottom + 4 })
+      })
+    }
+    // Anything else typed in the words (a character, Enter, a plain arrow) lets go of the selection and does what it does.
+    if (!['Shift', 'Control', 'Alt', 'Meta', 'F10'].includes(e.key) && !(mod(e) || mod(e, true))) setPicks(null)
+    return false
   }
 
   const onFieldKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>, node: MapNode) => {
@@ -600,6 +796,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       e.stopPropagation()
       fn()
     }
+    if (picksKey(e, id, caret)) return
     if (e.key === 'Escape' && plain(e)) {
       // Esc leaves the words, its thing selected (an item in a part: that part); a second Esc lets go. It
       // lets go of an armed tool too.
@@ -1018,8 +1215,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   }))
 
   const state = useMemo<CanvasState>(
-    () => ({ map, kinds, kids, editing, selection: shownSelection, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api }),
-    [api, editing, kids, kinds, lifted, map, shownSelection, taskByNode, notesByNode, datesByNode, marked],
+    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api }),
+    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked],
   )
 
   // ── Pan and zoom ───────────────────────────────────────────────────────
@@ -1183,8 +1380,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const beginDrag = (p: Press) => {
     p.dragging = true
     if (latest.current.editing) setEditing(null)
-    const { view: v, selection: sel } = latest.current
+    const { view: v, selection: sel, picks: pk } = latest.current
     const doc = docNow()
+    if (p.from !== 'top' && pk?.ids.includes(p.node.id)) {
+      // A selected item dragged carries the selection: its topmost, in order.
+      p.ids = itemRoots(doc, pk.ids)
+    } else if (pk) setPicks(null)
     if (p.from === 'top' && sel.has(p.node.id) && sel.size > 1) {
       p.ids = canvasTops(doc).filter((n) => sel.has(n.id)).map((n) => n.id)
     } else if (p.from === 'top' && !sel.has(p.node.id)) {
@@ -1221,7 +1422,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       }
     }
     const c = canvasPoint(clientX, clientY)
-    const ghost = p.from === 'top' ? null : { node: p.node, x: c.x - p.offset.x, y: c.y - p.offset.y, w: p.size.w }
+    const ghost = p.from === 'top' ? null : { node: p.node, x: c.x - p.offset.x, y: c.y - p.offset.y, w: p.size.w, count: p.ids.length }
     setDragUi({
       ghost,
       marker: target && target.kind !== 'canvas' ? target.marker : null,
@@ -1276,17 +1477,31 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         store().edit(p.ids.length > 1 ? `Moved ${plural(p.ids.length, 'item')}` : `Moved ${name}`, (d) => setPlaces(d, moves), { quiet: true })
         return
       }
+      if (p.ids.length > 1) {
+        // Several items: notes in a stack from where they were let go, set by their drawn heights once drawn.
+        const places = new Map<string, MapPoint>()
+        p.ids.forEach((id, i) => places.set(id, { x: target.at.x, y: target.at.y + i * (NEW_NODE_HEIGHT + NOTE_STEP) }))
+        store().edit(`Moved ${plural(p.ids.length, 'item')} onto the canvas`, (d) => moveItems(d, p.ids, { kind: 'canvas', places }), { quiet: p.from === 'unsorted' })
+        restack.current = { ids: p.ids, at: target.at }
+        setPicks(null)
+        setSelection(new Set(p.ids))
+        rootRef.current?.focus({ preventScroll: true })
+        return
+      }
       const place = placeClear({ ...target.at, ...p.size }, partBoxes(new Set()))
       const at = { x: Math.round(place.x), y: Math.round(place.y) }
       store().edit(p.from === 'unsorted' ? `Moved ${name} out of Unsorted` : `Moved ${name} onto the canvas`, (d) => moveNode(d, p.node.id, { parentId: null, at }), { quiet: p.from === 'unsorted' })
       return
     }
+    // Several (a selection of items, or of notes) go in together, keeping their order.
+    const picked = p.from !== 'top' ? latest.current.picks : null
+    const keepPicks = () => { if (picked) pickItems(picked, picked.head) }
     if (target.kind === 'unsorted') {
       store().edit(`Moved ${p.ids.length > 1 ? plural(p.ids.length, 'item') : name} to Unsorted`, (d) => {
-        let next: MapDoc = d
-        p.ids.forEach((id, i) => { next = putInUnsorted(next, id, target.index + i) })
-        return next
+        if (p.ids.length > 1) return moveItems(d, p.ids, { kind: 'unsorted', index: target.index })
+        return putInUnsorted(d, p.node.id, target.index)
       }, { quiet: p.from === 'unsorted' })
+      keepPicks()
       return
     }
     const parent = nodeOf(target.parentId)
@@ -1294,12 +1509,12 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     store().edit(
       sameParent ? `Moved ${name}` : `Moved ${p.ids.length > 1 ? plural(p.ids.length, 'item') : name} into ${quoted(parent?.text ?? '')}`,
       (d) => {
-        let next: MapDoc = d
-        p.ids.forEach((id, i) => { next = moveNode(next, id, { parentId: target.parentId, index: target.index + i }) })
-        return next
+        if (p.ids.length > 1) return moveItems(d, p.ids, { kind: 'stack', parentId: target.parentId, index: target.index })
+        return moveNode(d, p.node.id, { parentId: target.parentId, index: target.index })
       },
       { quiet: sameParent },
     )
+    keepPicks()
   }
 
   /** Whether node `id` is a part, note or timeline on the canvas itself (what a click selects). */
@@ -1322,6 +1537,15 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
    */
   const clickNode = (p: Press, clientX: number, clientY: number) => {
     const isTop = p.from === 'top'
+    if (isTop) setPicks(null)
+    if (p.toggle && !isTop) {
+      // Ctrl-click adds or takes out an item, Shift-click selects the run from the caret's (or the last clicked) to it.
+      const next = pickClick(docNow(), latest.current.picks, p.caret, p.node.id, p.shift ? 'run' : 'toggle')
+      if (next) {
+        pickItems(next, p.node.id, caretAt(clientX, clientY, p.node))
+        return
+      }
+    }
     if (p.toggle && isTop) {
       setSelection((cur) => {
         const next = new Set(cur)
@@ -1341,6 +1565,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       rootRef.current?.focus({ preventScroll: true })
       return
     }
+    setPicks(null)
     setSelection(new Set())
     edit(p.node.id, caretAt(clientX, clientY, p.node))
   }
@@ -1426,6 +1651,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (target.closest(`[data-canvas-zoom], [${TOOLS_ATTR}]`) || (inStrip && tool !== 'select')) return
     const startBackground = (marquee: boolean) => {
       e.preventDefault()
+      setPicks(null)
       rootRef.current?.focus({ preventScroll: true })
       // A press on the empty canvas lets go of the item the palette would act on.
       useMapDialogsStore.getState().setCurrent(null)
@@ -1450,12 +1676,14 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (line) {
       if (!target.closest(`[${LINK_LABEL_ATTR}]`)) e.preventDefault()
       setMenu(null)
+      setPicks(null)
       setSelection(new Set())
       setSelectedLine(line.getAttribute(LINK_ATTR) ?? line.getAttribute(LINK_LABEL_ATTR))
       rootRef.current?.focus({ preventScroll: true })
       return
     }
     setSelectedLine(null)
+    if (tool !== 'select') setPicks(null)
     if (tool === 'part' || tool === 'note' || tool === 'timeline') {
       // An armed tool places its thing at the press.
       e.preventDefault()
@@ -1473,6 +1701,16 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       if (nodeOf(from.node)?.role === 'timeline') useUndoStore.getState().notify('A line can’t end on a timeline.')
       else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })
       return
+    }
+    // Ctrl-click in the words with the caret takes that item out of a selection of items (or adds it).
+    const caretField = target.closest(`textarea[${FIELD_ATTR}]`)?.getAttribute(FIELD_ATTR)
+    if (caretField && (e.ctrlKey || e.metaKey) && !e.shiftKey && latest.current.picks) {
+      const next = pickClick(docNow(), latest.current.picks, caretField, caretField, 'toggle')
+      if (next || itemContainer(docNow(), caretField) !== null) {
+        e.preventDefault()
+        setPicks(next)
+        return
+      }
     }
     if (target.closest('button, textarea, input, [role="menu"], [role="dialog"]')) return
     setMenu(null)
@@ -1495,6 +1733,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         from,
         grabEl,
         toggle: e.shiftKey || e.ctrlKey || e.metaKey,
+        shift: e.shiftKey,
+        caret: latest.current.editing?.id ?? null,
         onWords: frame === null && target.closest(`[${WORDS_ATTR}="${quote(id)}"]`) !== null,
         dragging: false,
         ids: [id],
@@ -1506,6 +1746,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       return
     }
     // A grid's cells keep their own presses (a click selects a cell); Unsorted's header and its blank line are its own.
+    setPicks(null)
     if (inStrip || target.closest(`[${GRID_ATTR}]`)) return
     // The empty canvas: a drag draws the selection box.
     startBackground(true)
@@ -1711,6 +1952,14 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       // The selected line: Delete / Backspace removes it (one step, the undo bar), Enter / F2 its label, Esc lets go.
       const line = latest.current.line
       const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+      // A selection of items with the focus on the page (its bar or a picker just left): Esc lets go, Delete removes it.
+      const pk = latest.current.picks
+      if (onPage && pk && bare && (e.key === 'Escape' || e.key === 'Delete' || e.key === 'Backspace')) {
+        take()
+        if (e.key === 'Escape') setPicks(null)
+        else removePicks(pk)
+        return
+      }
       if (onPage && line !== null && bare) {
         if (e.key === 'Delete' || e.key === 'Backspace') {
           take()
@@ -1819,7 +2068,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   /** Node `id`'s menu at a point, or the selection's when it is one of several selected. */
   const menuFor = (id: string, x: number, y: number) => {
     const sel = latest.current.selection
-    if (sel.has(id) && sel.size > 1) setMenu({ kind: 'selection', x, y })
+    if (latest.current.picks?.ids.includes(id)) setMenu({ kind: 'items', x, y })
+    else if (sel.has(id) && sel.size > 1) setMenu({ kind: 'selection', x, y })
     else setMenu({ kind: 'item', id, x, y })
   }
 
@@ -1865,7 +2115,9 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     // A timeline's row, or a grid's: its item's own menu (Dates… at hand).
     const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${GRID_ROW_ATTR}]`)
     if (row) {
-      setMenu({ kind: 'item', id: row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? '', x, y })
+      const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
+      if (row.hasAttribute(GRID_ROW_ATTR) && latest.current.picks?.ids.includes(rowId)) setMenu({ kind: 'items', x, y })
+      else setMenu({ kind: 'item', id: rowId, x, y })
       return
     }
     const grab = target.closest<HTMLElement>(`[${GRAB_ATTR}]`)
@@ -2107,6 +2359,44 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
   }
 
+  /** What the selection of items offers (its bar, its menu, the palette): each over all of them, one step. */
+  const pickHandlers = useRef<{ openType: (b: HTMLButtonElement) => void; openDates: (b?: HTMLButtonElement) => void; remove: () => void } | null>(null)
+  useLayoutEffect(() => {
+    pickHandlers.current = {
+      openType: (b) => { if (picks) setKindFor({ ids: [...picks.ids], anchor: b, fromBar: true, back: picks.head }) },
+      openDates: (b) => {
+        if (!picks) return
+        const [first, ...rest] = picks.ids.filter((id) => !taskByNode.has(id))
+        if (first === undefined) return
+        const anchor = b ?? worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(first)}"]`)
+          ?? unsortedRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(first)}"]`)
+        if (anchor) setDatesFor({ id: first, others: rest, anchor, back: { item: picks.head } })
+      },
+      remove: () => { if (picks) removePicks(picks) },
+    }
+  })
+  // Stable for the bar and menus built in render: each call goes to this render's handler.
+  const [pickApi] = useState(() => ({
+    openType: (b: HTMLButtonElement) => pickHandlers.current?.openType(b),
+    openDates: (b?: HTMLButtonElement) => pickHandlers.current?.openDates(b),
+    remove: () => pickHandlers.current?.remove(),
+    openMenu: (b: HTMLButtonElement) => {
+      const r = b.getBoundingClientRect()
+      setMenu({ kind: 'items', x: r.left, y: r.bottom + 4 })
+    },
+  }))
+  const pickActions = picks
+    ? {
+      ...pickApi,
+      ids: picks.ids,
+      kinds,
+      kindOf: (id: string) => map.nodes.find((n) => n.id === id)?.kindId,
+      dated: picks.ids.filter((id) => !taskByNode.has(id)),
+      typeOpen: kindFor !== null && kindFor.back === picks.head && kindFor.ids.length > 1,
+      menuOpen: menu?.kind === 'items',
+    }
+    : null
+
   // ── The palette ────────────────────────────────────────────────────────
 
   /**
@@ -2123,6 +2413,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       out.push(...menuToPalette(linkMenuEntries(line, lineActions(line.id)), `line-${line.id}`, toPage))
     } else if (shownSelection.size > 1) {
       out.push(...menuToPalette(selectionEntries(), 'selection', toPage))
+    } else if (pickActions && picks) {
+      out.push(...menuToPalette(pickMenuEntries(pickActions), 'items', () => edit(picks.head)))
     } else {
       const caretId = cur?.mapId === map.id ? cur.nodeId : null
       const id = caretId ?? [...shownSelection][0]
@@ -2334,17 +2626,19 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const kindNodes = kindFor ? map.nodes.filter((n) => kindFor.ids.includes(n.id)) : []
 
   const lifting = lifted.size > 0
-  // The item whose words have the caret (or whose bar has the focus), when it is one the item bar is for.
+  // The item whose words have the caret (or whose bar has the focus), when it is one the item bar is for; with
+  // items selected, the one last clicked.
   const itemBarNode = (() => {
-    const id = editing?.id ?? itemBarHold
+    const id = picks?.head ?? editing?.id ?? itemBarHold
     const node = id === null ? undefined : map.nodes.find((n) => n.id === id)
     if (!node || node.role === 'timeline') return undefined
     const t = topOf(node.id)
     return node.parentId !== null || t?.at === undefined ? node : undefined
   })()
   const itemBarTop = itemBarNode ? (topOf(itemBarNode.id)?.at !== undefined ? (topOf(itemBarNode.id)?.id ?? UNSORTED_KEY) : UNSORTED_KEY) : UNSORTED_KEY
-  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (typingRest || itemBarHold !== null)
-    ? { node: itemBarNode, items: itemBarItems(itemBarNode) }
+  // A selection of items has its own bar in the item bar's slot: Type · Dates… · Remove · More….
+  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (pickActions !== null || typingRest || itemBarHold !== null)
+    ? { node: itemBarNode, items: pickActions ? pickBarItems(pickActions) : itemBarItems(itemBarNode), label: pickActions ? 'Items' : itemBarNode.role === 'part' ? 'Box' : 'Item' }
     : null
   // The selection's bar: hidden while dragging, nudging, resizing, typing, drawing a box, making a line or placing a thing.
   const bar = !lifting && !nudging && resizing === null && editing === null && marquee === null && !linking && toolDrag === null && tool === 'select'
@@ -2487,7 +2781,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
             gap={itemBarTop === UNSORTED_KEY ? 8 : CLEAR_OF_HANDLES}
             beside={itemBarTop === UNSORTED_KEY}
             attr={ITEM_BAR_ATTR}
-            label={itemBar.node.role === 'part' ? 'Box' : 'Item'}
+            label={itemBar.label}
             items={itemBar.items}
             onEscape={() => edit(itemBar.node.id)}
             onLeave={() => setItemBarHold(null)}
@@ -2558,6 +2852,9 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       )}
       {labelFor && labelLine && (
         <MapLinkLabelPopover key={labelFor.id} mapId={map.id} linkId={labelFor.id} findAnchor={labelFor.find} onClose={() => setLabelFor(null)} />
+      )}
+      {menu?.kind === 'items' && pickActions && (
+        <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Items" entries={pickMenuEntries(pickActions)} restoreFocus closeOnScroll onClose={() => setMenu(null)} />
       )}
       {menu?.kind === 'selection' && (
         <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Selection" entries={selectionEntries()} restoreFocus onClose={() => setMenu(null)} />
@@ -2639,7 +2936,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           />
         ))}
       {datesFor && map.nodes.some((n) => n.id === datesFor.id) && (
-        <MapDatesPopover key={datesFor.id} mapId={map.id} nodeId={datesFor.id} anchor={datesFor.anchor} onClose={closeDates} />
+        <MapDatesPopover key={datesFor.id} mapId={map.id} nodeId={datesFor.id} others={datesFor.others} anchor={datesFor.anchor} onClose={closeDates} />
       )}
     </CanvasContext.Provider>
   )

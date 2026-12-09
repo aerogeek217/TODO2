@@ -10,6 +10,7 @@ import {
   FIELD_ATTR,
   GRAB_ATTR,
   NODE_ATTR,
+  PICKED_ATTR,
   RUN_ATTR,
   STACK_ATTR,
   TASK_ATTR,
@@ -235,9 +236,10 @@ function Children({ node }: { node: MapNode }) {
 
 /** A part's box: its title (fold, kind, words, folded count, notes) and its stack. */
 function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boolean; step?: number }) {
-  const { kids, kinds, selection, lifted, marked } = useCanvas()
+  const { kids, kinds, selection, lifted, marked, picked } = useCanvas()
   const children = kids.get(node.id) ?? []
   const has = children.length > 0
+  const isPicked = nested && picked.has(node.id)
   // Shown as a grid (a part in a list part only: inside a grid a part is a heading row, never a box).
   const grid = node.form === 'grid'
   const row = !grid && sideBySide(node, children, kinds)
@@ -266,7 +268,7 @@ function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boo
       data-selected={selection.has(node.id) ? '' : undefined}
       aria-label={node.text || 'Box'}
     >
-      <header className={styles.head} {...{ [GRAB_ATTR]: node.id }}>
+      <header className={`${styles.head} ${isPicked ? styles.picked : ''}`} {...{ [GRAB_ATTR]: node.id, [PICKED_ATTR]: isPicked ? '' : undefined }}>
         <Chevron node={node} has={has} />
         {step !== undefined && <span className={styles.step}>{step}</span>}
         <KindButton node={node} dot={false} />
@@ -313,13 +315,13 @@ function AddLine({ node }: { node: MapNode }) {
 
 /** An item in a stack: its line (fold, number, kind, words, folded count, notes), and its own items indented under it. */
 function CanvasItem({ node, step }: { node: MapNode; step?: number }) {
-  const { kids, editing, lifted, tasks, marked } = useCanvas()
+  const { kids, editing, lifted, tasks, marked, picked } = useCanvas()
   const children = kids.get(node.id) ?? []
   const has = children.length > 0
-  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
+  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', picked.has(node.id) ? styles.picked : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
   return (
     <>
-      <div className={cls} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }} {...taskLineProps(tasks.get(node.id))} data-canvas-item={node.id}>
+      <div className={cls} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }} {...taskLineProps(tasks.get(node.id))} data-canvas-item={node.id}>
         {has && <Chevron node={node} has />}
         {step !== undefined && <span className={styles.step} data-canvas-step="">{step}</span>}
         <Lead node={node} dot={!has} />
@@ -412,16 +414,16 @@ export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNo
 
 /** A line of the Unsorted strip (with any items under it, indented). */
 export function UnsortedLine({ node, depth = 0 }: { node: MapNode; depth?: number }) {
-  const { kids, editing, lifted, tasks, marked } = useCanvas()
+  const { kids, editing, lifted, tasks, marked, picked } = useCanvas()
   const children = kids.get(node.id) ?? []
   const has = children.length > 0
-  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
+  const cls = [styles.item, editing?.id === node.id ? styles.editing : '', picked.has(node.id) ? styles.picked : '', lifted.has(node.id) ? styles.ghosted : '', marked === node.id ? styles.marked : ''].join(' ')
   return (
     <>
       <div
         className={cls}
         style={depth > 0 ? { marginLeft: depth * 18 } : undefined}
-        {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [UNSORTED_ROW_ATTR]: depth === 0 ? node.id : undefined, [TASK_ATTR]: tasks.get(node.id)?.id }}
+        {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [UNSORTED_ROW_ATTR]: depth === 0 ? node.id : undefined, [TASK_ATTR]: tasks.get(node.id)?.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
         {...taskLineProps(tasks.get(node.id))}
       >
         {has && <Chevron node={node} has />}

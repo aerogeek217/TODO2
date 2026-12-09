@@ -96,7 +96,7 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
       const when = live ? taskDates(live) : task ? null : ownDates(n)
       if (when) dates.set(n.id, when)
     }
-    return { map: doc, kinds, kids, editing: null, selection: NO_SELECTION, lifted: NO_SELECTION, tasks: taskByNode, notes: new Map(), dates, marked: null, api: NO_API }
+    return { map: doc, kinds, kids, editing: null, selection: NO_SELECTION, picked: NO_SELECTION, lifted: NO_SELECTION, tasks: taskByNode, notes: new Map(), dates, marked: null, api: NO_API }
   }, [doc, kinds, taskIndex, loaded])
 
   // 1. The opened parts settled apart (as the canvas would on Expand all), once.
