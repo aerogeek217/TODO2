@@ -19,7 +19,7 @@ import {
   WORDS_ATTR,
   useCanvas,
 } from './canvas-context'
-import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
+import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass, useTaskTitleDraft } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { CanvasTimeline } from './CanvasTimeline'
@@ -40,10 +40,15 @@ const colorOf = (kinds: readonly PersistedMapKind[], node: MapNode) => node.colo
 
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
 
-/** A node's words: text, or the field while it is the line being typed in. */
+/**
+ * A node's words: text, or the field while it is the line being typed in. A
+ * task item's are its task's title, typed in place as a task row's is: a
+ * draft until the field is left, then the task's new title (Esc: as it was).
+ */
 export function Words({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
   const { editing, api, tasks } = useCanvas()
   const task = tasks.get(node.id) ?? null
+  const title = useTaskTitleDraft(task)
   const ref = useRef<HTMLTextAreaElement | null>(null)
   const typing = editing?.id === node.id
   const token = typing ? editing.token : null
@@ -71,15 +76,25 @@ export function Words({ node, placeholder, label }: { node: MapNode; placeholder
       ref={ref}
       className={`${styles.field} ${taskWordsClass(task)}`}
       rows={1}
-      value={task ? task.title : node.text}
-      readOnly={task !== null}
+      value={task ? title.value : node.text}
+      readOnly={task !== null && !task.live}
       maxLength={MAP_TEXT_MAX}
       placeholder={placeholder}
       aria-label={task ? `Task ${task.title}` : label}
       {...{ [FIELD_ATTR]: node.id, [WORDS_ATTR]: node.id }}
-      onChange={(e) => api.onFieldText(node.id, e.target.value.replace(/[\r\n]+/g, ' '))}
-      onKeyDown={(e) => api.onFieldKey(e, node)}
-      onBlur={(e) => api.onFieldBlur(node.id, e.relatedTarget)}
+      onChange={(e) => {
+        const text = e.target.value.replace(/[\r\n]+/g, ' ')
+        if (task) title.change(text)
+        api.onFieldText(node.id, text)
+      }}
+      onKeyDown={(e) => {
+        if (task && e.key === 'Escape') title.discard()
+        api.onFieldKey(e, node)
+      }}
+      onBlur={(e) => {
+        if (task) title.commit()
+        api.onFieldBlur(node.id, e.relatedTarget)
+      }}
     />
   )
 }

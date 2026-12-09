@@ -15,11 +15,6 @@
   margin-right: calc(var(--map-lead, 17px) - 18px);
 }
 
-/* The words open the task: a pointer, not a caret. */
-.taskWords {
-  cursor: pointer;
-}
-
 /* Done: a task row's completed title color (`TaskRow.module.css` `.completedTitle`). */
 .taskWords.done {
   color: var(--color-text-completed);

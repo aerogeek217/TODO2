@@ -6,7 +6,7 @@ import { formatShortcut } from '../../utils/platform'
 import { HUE_NAMES } from '../../models/workspace-layout'
 import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
 import type { MenuEntry } from '../shared/MenuPopover'
-import { CheckCircleIcon, LinkIcon, NotesIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, LinkIcon, NotesIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { ArrowGlyph, MapKindMark } from './MapKindGlyph'
 import styles from './MapItemMenu.module.css'
@@ -140,10 +140,12 @@ interface ItemMenuTasks {
   makeTask: () => void
   /** Add tasks… (a part): the panel that brings tasks into it. */
   addTasks: () => void
+  /** Open (a task item): the task details, as a double-click on it opens them. */
+  openTask?: () => void
 }
 
 /**
- * One node's menu: Make a task (a plain item) or Add tasks… (a part), Kind,
+ * One node's menu: Make a task (a plain item), Open (a task item) or Add tasks… (a part), Kind,
  * Details, Connect to… / Arrow to…, Number the items, Make it a box / a
  * note, Remove. Remove takes the item off the map; a task stays in
  * Tasks.
@@ -157,7 +159,9 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     ? []
     : node.role === 'part'
       ? [{ kind: 'item', label: 'Add tasks…', icon: <CheckCircleIcon />, onSelect: tasks.addTasks }]
-      : isTask ? [] : [{ kind: 'item', label: 'Make a task', icon: <CheckCircleIcon />, onSelect: tasks.makeTask }]
+      : isTask
+        ? (tasks.openTask ? [{ kind: 'item', label: 'Open', icon: <OpenIcon />, kbd: 'F2', onSelect: tasks.openTask }] : [])
+        : [{ kind: 'item', label: 'Make a task', icon: <CheckCircleIcon />, onSelect: tasks.makeTask }]
   // A line joins items, notes and parts; never a timeline.
   const linkEntries: MenuEntry[] = links && node.role !== 'timeline'
     ? [

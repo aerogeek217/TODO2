@@ -155,9 +155,13 @@ test.describe('one thing in two places', () => {
     expect((await storedNode(page, 'n1'))?.taskId).toBeDefined()
   })
 
-  test('a click on the words opens the task popup on the Maps page; a title edited there changes the item; Esc puts the focus back', async ({ page }) => {
+  test('a double-click on the words opens the task popup on the Maps page; a title edited there changes the item; Esc puts the focus back', async ({ page }) => {
     await seed(page, (t) => [mapRow(1, 'Event', [item('n1', null, 0, 'Hire a caterer', { taskId: t['Hire a caterer'] })])])
+    // A click puts the caret in the words, as on a plain item; nothing opens.
     await field(page, 'n1').click()
+    await expect(field(page, 'n1')).toBeFocused()
+    await expect(popup(page)).toHaveCount(0)
+    await field(page, 'n1').dblclick()
     await expect(popup(page)).toBeVisible()
     const title = popup(page).getByRole('textbox', { name: 'Task title' })
     await title.fill('Hire a caterer for 80')
@@ -166,11 +170,36 @@ test.describe('one thing in two places', () => {
     await expect(popup(page)).toHaveCount(0)
     await expect(field(page, 'n1')).toHaveValue('Hire a caterer for 80')
     await expect(field(page, 'n1')).toBeFocused()
-    // The keys of a task line: Space checks it off, F2 opens it.
-    await page.keyboard.press('Space')
-    await poll(async () => (await storedTask(page, 'Hire a caterer for 80'))?.isCompleted).toBe(true)
+    // F2 opens it too.
     await page.keyboard.press('F2')
     await expect(popup(page)).toBeVisible()
+  })
+
+  test('a task’s title typed in place renames the task when the line is left; blank is refused, Esc puts it back', async ({ page }) => {
+    await seed(page, (t) => [mapRow(1, 'Event', [item('n1', null, 0, 'Hire a caterer', { taskId: t['Hire a caterer'] }), item('n2', null, 1, 'Plain')])])
+    await field(page, 'n1').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and chairs')
+    // A draft until the line is left: the task keeps its title meanwhile.
+    expect((await storedTask(page, 'Hire a caterer'))?.title).toBe('Hire a caterer')
+    await field(page, 'n2').click()
+    await poll(async () => (await storedTask(page, 'Hire a caterer and chairs'))?.title).toBe('Hire a caterer and chairs')
+    await poll(async () => (await storedNode(page, 'n1'))?.text).toBe('Hire a caterer and chairs')
+    // Blank, as a task row's title: refused, the title back.
+    await field(page, 'n1').click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Delete')
+    await expect(field(page, 'n1')).toHaveValue('')
+    await field(page, 'n2').click()
+    await expect(field(page, 'n1')).toHaveValue('Hire a caterer and chairs')
+    expect((await storedTask(page, 'Hire a caterer and chairs'))?.title).toBe('Hire a caterer and chairs')
+    // Esc drops what was typed.
+    await field(page, 'n1').click()
+    await page.keyboard.type(' later')
+    await page.keyboard.press('Escape')
+    await expect(field(page, 'n1')).toHaveValue('Hire a caterer and chairs')
+    await field(page, 'n2').click()
+    expect((await storedTask(page, 'Hire a caterer and chairs'))?.title).toBe('Hire a caterer and chairs')
   })
 
   test('the task’s notes typed on the map are the task’s, and the reverse', async ({ page }) => {

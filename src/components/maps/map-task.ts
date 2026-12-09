@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PersistedTodoItem } from '../../models'
 import type { MapNode } from '../../models/maps/map-doc'
 import { useTodoStore } from '../../stores/todo-store'
@@ -41,23 +41,70 @@ export function openTask(id: number): void {
   useUIStore.getState().openEditPopup(id)
 }
 
+/**
+ * Renames task `task` to the words typed into its item, as a task row's
+ * title typed in place is saved (`useInlineEdit`): trimmed, and left as it
+ * was when blank or unchanged. The sync then copies the title to the item.
+ */
+export function renameTask(task: MapTask, typed: string): void {
+  const title = typed.replace(/[\r\n]+/g, ' ').trim()
+  if (!task.live || title === '' || title === task.title) return
+  void useTodoStore.getState().update(task.id, { title })
+}
+
+/** What a task item's field shows and does while its words are typed in place: its own draft of the task's title. */
+export interface TaskTitleDraft {
+  /** The field's words: the draft, else the task's title. */
+  value: string
+  change: (text: string) => void
+  /** Saves the draft as the task's title (blank or unchanged: nothing), then drops it. */
+  commit: () => void
+  /** Drops the draft: the title as it was (Esc, as a task row's title edit). */
+  discard: () => void
+}
+
+/**
+ * A task item's title typed in place: a draft held here, never written to
+ * the map (the sync keeps the item's words a copy of the title), saved as
+ * the task's title when the field is left and dropped by Esc.
+ */
+export function useTaskTitleDraft(task: MapTask | null): TaskTitleDraft {
+  const [draft, setDraft] = useState<string | null>(null)
+  // Read by `commit` in the same event that set it (Esc, then the field's blur).
+  const latest = useRef<string | null>(null)
+  const set = (text: string | null) => {
+    latest.current = text
+    setDraft(text)
+  }
+  return {
+    value: draft ?? task?.title ?? '',
+    change: (text) => set(text),
+    commit: () => {
+      const typed = latest.current
+      set(null)
+      if (task && typed !== null) renameTask(task, typed)
+    },
+    discard: () => set(null),
+  }
+}
+
+/** Whether a double-click at `target` is on a task item's own controls (its square, type, date mark, details glyph), not its words or row. */
+export function onTaskControl(target: Element): boolean {
+  return target.closest('button, input[type="checkbox"], [data-map-task-square], [data-map-date-mark]') !== null
+}
+
 /** Checks a task off, or opens it again, on its own: the workspace's selection never widens it (as the Review card's square). */
 export function toggleTask(id: number): void {
   void useTodoStore.getState().toggleComplete(id)
 }
 
 /**
- * A task item's keys while its line has the focus (its words are not typed
- * in place: the title is edited in the task's popup): Space checks it off or
- * opens it again, as on a task row; F2 or Ctrl+Enter opens the task. Whether
- * the key was taken.
+ * A task item's own keys while its words are typed in (the title, typed in
+ * place as a plain item's words are): F2 or Ctrl+Enter opens the task.
+ * Whether the key was taken.
  */
 export function taskItemKey(e: ReactKeyboardEvent, task: MapTask): boolean {
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-  if (e.key === ' ' && plain) {
-    if (task.live) toggleTask(task.id)
-    return true
-  }
   if ((e.key === 'F2' && plain) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey)) {
     if (task.live) openTask(task.id)
     return true

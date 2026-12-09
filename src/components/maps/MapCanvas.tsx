@@ -24,7 +24,7 @@ import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, enterAt, indentNode, moveAmongSiblings, outdentNode, type OutlineEdit } from '../../utils/maps/outline-edits'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
-import { CheckCircleIcon, LinkIcon, MoreIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, LinkIcon, MoreIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapNotesPopover } from './MapNotesPopover'
@@ -64,7 +64,7 @@ import { useMapPalette } from '../../hooks/maps/use-map-palette'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { parentsOf } from '../../utils/maps/map-links'
-import { mapTaskOf, openTask, taskItemKey, useMarkUntilInput, type MapTask } from './map-task'
+import { mapTaskOf, onTaskControl, openTask, taskItemKey, useMarkUntilInput, type MapTask } from './map-task'
 import {
   ADD_LINE_ATTR,
   BOX_ATTR,
@@ -629,10 +629,10 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     }
     const task = taskByNodeRef.current.get(id)
     if (task) {
-      // A task's words are its title, edited in its popup: Space, F2 / Ctrl+Enter are the task's; Enter adds
-      // a line below, never splitting the title; Backspace joins nothing.
+      // A task's words are its title, typed in place: F2 / Ctrl+Enter open the task; Enter adds a line below,
+      // never splitting the title; Backspace at its start joins nothing.
       if (taskItemKey(e, task)) return handle(() => {})
-      if ((e.key === 'Backspace' || e.key === 'Delete') && plain(e)) return handle(() => {})
+      if (e.key === 'Backspace' && plain(e) && caret === 0 && end === 0) return handle(() => {})
       if (e.key === 'Enter' && plain(e) && !isNote) {
         const len = node.text.length
         return handle(() => run('Added item', (d) => enterAt(d, id, len, len)))
@@ -913,6 +913,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     setTypingRest(false)
     window.clearTimeout(typingTimer.current)
     typingTimer.current = window.setTimeout(() => setTypingRest(true), TYPING_PAUSE)
+    // A task item's words are its task's title, saved as the field is left (`Words`); the map holds a copy.
+    if (taskByNodeRef.current.has(id)) return
     store().edit('Edited item', (doc) => setNodeText(doc, id, text), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
   }
 
@@ -1304,13 +1306,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     return n !== undefined && n.parentId === null && n.at !== undefined
   }
 
-  /** Puts the caret in selected thing `id`'s words (a task's: opens the task, where its title is edited). */
+  /** Puts the caret in selected thing `id`'s words (a task note's are its task's title, typed in place). */
   const editSelected = (id: string, caret: CanvasEditing['caret'] = 'end') => {
-    const task = taskByNodeRef.current.get(id)
-    if (task) {
-      if (task.live) openTask(task.id)
-      return
-    }
     setSelection(new Set())
     edit(id, caret)
   }
@@ -1343,12 +1340,6 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       return
     }
     setSelection(new Set())
-    // A task item's words open the task (its title is edited there).
-    const task = taskByNodeRef.current.get(p.node.id)
-    if (task) {
-      if (task.live) openTask(task.id)
-      return
-    }
     edit(p.node.id, caretAt(clientX, clientY, p.node))
   }
 
@@ -1868,12 +1859,21 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   }
 
   /**
-   * A double-click on a part, note or timeline puts the caret in its words
-   * (a task note: opens the task); on the empty canvas it makes a note there.
+   * A double-click on a task item's words or row (not its square, type, date
+   * mark or details glyph) opens the task, as on a task row; on a part, note
+   * or timeline it puts the caret in its words; on the empty canvas it makes
+   * a note there.
    */
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (tool !== 'select' || spaceHeld) return
     const target = e.target as HTMLElement
+    const taskLine = target.closest(`[${GRAB_ATTR}]`)?.getAttribute(GRAB_ATTR)
+    const task = taskLine ? taskByNodeRef.current.get(taskLine) : undefined
+    if (task && !onTaskControl(target)) {
+      setEditing(null)
+      if (task.live) openTask(task.id)
+      return
+    }
     // A double-click on a line opens its label there, whether it has one yet or not.
     const line = target.closest(`[${LINK_ATTR}]`)?.getAttribute(LINK_ATTR)
     if (line) {
@@ -2063,6 +2063,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     }, {
       isTask: taskByNode.has(node.id),
       hasNotes: notesByNode.has(node.id),
+      openTask: () => { const task = taskByNode.get(node.id); if (task?.live) openTask(task.id) },
       makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
       addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
     }, openDates, showsAsChoice(node), openNodeColor).map((entry) => (
@@ -2140,11 +2141,23 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     group: () => barHandlers.current?.group(),
   }))
 
+  /** A task item's bar's Open (the task menu's word for it): the task details, as a double-click opens them. */
+  const openTaskItem = (id: string): ActionBarItem => ({
+    id: 'open',
+    label: 'Open',
+    shortcut: 'F2',
+    icon: <OpenIcon />,
+    onPress: () => {
+      const task = taskByNode.get(id)
+      if (task?.live) openTask(task.id)
+    },
+  })
+
   /**
    * The selection's bar: a visible place for what its menu holds (no action
    * of its own). One part: Type, Color, Dates, Link, More…; one note: Type,
    * Color, Dates, Link, Make a task, More… (a task note: no Dates, no Make a
-   * task — they are its task's); several: Type, Color, Group into a box,
+   * task — they are its task's — and Open); several: Type, Color, Group into a box,
    * Remove, More…; a timeline: Shows, Remove. More… opens the menu a
    * right-click would, at the bar.
    */
@@ -2203,6 +2216,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(only.id) } satisfies ActionBarItem] : []),
           { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
           ...(isNote && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, only.id) } satisfies ActionBarItem] : []),
+          ...(isTask ? [openTaskItem(only.id)] : []),
           moreItem,
         ],
       }
@@ -2268,6 +2282,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       ...(!isTask ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: () => openDates(node.id, { item: node.id }) } satisfies ActionBarItem] : []),
       { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(node.id, false, byKey) },
       ...(node.role === 'item' && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id) } satisfies ActionBarItem] : []),
+      ...(isTask ? [openTaskItem(node.id)] : []),
       {
         id: 'more',
         label: 'More…',

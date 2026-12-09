@@ -11,7 +11,7 @@ import { CalendarIcon } from '../shared/CommandIcons'
 import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
-import { TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
+import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
 import { GRAB_ATTR, NODE_ATTR, TIMELINE_ATTR, TIMELINE_LIT_ATTR, TIMELINE_ROW_ATTR, TOP_ATTR, useCanvas } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
@@ -199,7 +199,16 @@ function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: 
       onPointerEnter={(e) => light(e, true)}
       onPointerLeave={(e) => light(e, false)}
     >
-      <span className={styles.timelineLabel} {...taskLineProps(task)}>
+      <span
+        className={styles.timelineLabel}
+        {...taskLineProps(task)}
+        // A task's words or label, double-clicked (not its square): the task details, as on a task row.
+        onDoubleClick={(e) => {
+          if (!task || (e.target instanceof Element && e.target.closest('[data-map-task-square]'))) return
+          e.stopPropagation()
+          if (task.live) openTask(task.id)
+        }}
+      >
         {row.step !== undefined && <span className={styles.step}>{row.step}</span>}
         {task && <MapTaskSquare task={task} />}
         {(kind || !task) && (

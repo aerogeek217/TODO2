@@ -228,7 +228,7 @@ test.describe('a task item drawn as a task row', () => {
     await expect(line).not.toHaveAttribute('data-map-task-done', '')
   })
 
-  test('a press on the square never drags; the words open the task; nothing moves on hover', async ({ page }) => {
+  test('a press on the square never drags; a click on the words takes the caret, a double-click opens the task; nothing moves on hover', async ({ page }) => {
     await openMap(page)
     // An item in a part: pressed on its square and dragged, it stays where it is.
     const line = canvasItem(page, 'stage')
@@ -263,8 +263,11 @@ test.describe('a task item drawn as a task row', () => {
     await box(line).hover()
     expect(await still()).toEqual(rest)
 
-    // The words open the task details.
+    // A click puts the caret in the words; a double-click opens the task details.
     await words(line).click()
+    await expect(page.locator('textarea[data-canvas-field="stage"]')).toBeFocused()
+    await expect(page.getByRole('dialog', { name: 'Edit task' })).toHaveCount(0)
+    await words(line).dblclick()
     await expect(page.getByRole('dialog', { name: 'Edit task' })).toBeVisible()
   })
 

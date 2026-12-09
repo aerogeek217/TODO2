@@ -17,7 +17,8 @@ const DATE_MARK_ATTR = 'data-map-date-mark'
  * a task item's mark shows its task's dates, quieter, and its click opens
  * the task as a click on its words does. Its due date colors it as a task
  * row colors its due date (`utils/row-date-state`): the deadline color once
- * inside Settings' "due soon" range, bold over the late tint once past.
+ * inside Settings' "due soon" range, bold over the late tint once past; a
+ * done task's stays quiet.
  */
 export function MapDateMark({ nodeId, dates, task, onOpen }: {
   nodeId: string
@@ -30,7 +31,8 @@ export function MapDateMark({ nodeId, dates, task, onOpen }: {
   const range = useSettingsStore((s) => s.urgentDueWithinDays)
   const today = startOfDay(new Date())
   const words = rowDates(dates, today, mode)
-  const level = task?.dueDate ? dueLevel(dueState({ dueDate: task.dueDate, isCompleted: task.done }, today, range)) : undefined
+  // A done task's date is quiet, as a done task row's: no due-soon or late color.
+  const level = task?.dueDate && !task.done ? dueLevel(dueState({ dueDate: task.dueDate, isCompleted: false }, today, range)) : undefined
   const full = fullDates(dates)
   return (
     <button

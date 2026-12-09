@@ -44,7 +44,7 @@ import { MapKindPicker } from './MapKindPicker'
 import { itemMenuEntries, kindEntries } from './map-item-menu'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
-import { mapTaskOf, openTask, taskItemKey, taskLineProps, taskWordsClass, useMarkUntilInput, type MapTask } from './map-task'
+import { mapTaskOf, onTaskControl, openTask, taskItemKey, taskLineProps, taskWordsClass, useMarkUntilInput, useTaskTitleDraft, type MapTask } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
@@ -192,6 +192,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
   const taskMenuOf = (node: MapNode) => ({
     isTask: taskOf(node) !== null,
     hasNotes: Boolean(notesOf(node)),
+    openTask: () => { const task = taskOf(node); if (task?.live) openTask(task.id) },
     makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
     addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
   })
@@ -349,12 +350,12 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
     }
     const task = taskOf(node)
     if (task) {
-      // A task's words are its title, edited in its popup: Space, F2 / Ctrl+Enter are the task's; Enter adds
-      // a line below, never splitting the title; Backspace joins nothing.
+      // A task's words are its title, typed in place: F2 / Ctrl+Enter open the task; Enter adds a line below,
+      // never splitting the title; Backspace at its start joins nothing.
       if (taskItemKey(e, task)) return handle(() => {})
       const len = node.text.length
       if (e.key === 'Enter' && plain(e)) return handle(() => run('Added item', (doc) => enterAt(doc, id, len, len)))
-      if ((e.key === 'Backspace' || e.key === 'Delete') && plain(e)) return handle(() => {})
+      if (e.key === 'Backspace' && plain(e) && caret === 0 && end === 0) return handle(() => {})
     }
     if (e.key === 'Enter' && plain(e)) return handle(() => run('Added item', (doc) => enterAt(doc, id, caret, end)))
     if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return handle(() => openNotes(id))
@@ -695,7 +696,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
 /** One node's line: fold, number, kind, words, folded count, notes. */
 function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRow, setField, onFocus, onText, onKeyDown, onPaste, onToggleFold, onPickKind, onOpenNotes, onMenu, refs, onGoTo, onRefMenu, onLeaveRefs }: {
   row: OutlineRow
-  /** The task the item is: its words are the task's title (read only; a click opens the task) and its square follows them. */
+  /** The task the item is: its words are the task's title (typed in place; a double-click opens the task) and its square comes before them. */
   task: MapTask | null
   /** Its notes (a task item's: the task's). */
   notes: string | undefined
@@ -726,6 +727,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
 }) {
   const { node, depth, hasChildren, section } = row
   const fieldRef = useRef<HTMLTextAreaElement | null>(null)
+  const title = useTaskTitleDraft(task)
   const heading = depth === 0 && section === 'placed' && node.role === 'part'
   const strong = heading || (hasChildren && depth > 0)
   // A task item's square stands in the bullet's column, its type's icon (if any) after it; a plain item shows its type or its dot there.
@@ -750,7 +752,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
       live = false
       observer.disconnect()
     }
-  }, [node.text, task?.title])
+  }, [node.text, task?.title, title.value])
   const keepFocus = (e: ReactMouseEvent) => e.preventDefault()
   const indent = depth + (section === 'unsorted' ? 1 : 0)
   return (
@@ -774,6 +776,11 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         if (keepsBrowserMenu(e.target)) return
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
+      }}
+      // A task's words or line, double-clicked (not its square, type, date mark or details glyph): the task details, as on a task row.
+      onDoubleClick={(e) => {
+        if (!task?.live || (e.target instanceof Element && onTaskControl(e.target))) return
+        openTask(task.id)
       }}
     >
       <span className={styles.chev}>
@@ -813,15 +820,23 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         ref={(el) => { fieldRef.current = el; setField(el) }}
         className={`${styles.field} ${taskWordsClass(task)}`}
         rows={1}
-        value={task ? task.title : node.text}
-        readOnly={task !== null}
+        value={task ? title.value : node.text}
+        readOnly={task !== null && !task.live}
         maxLength={MAP_TEXT_MAX}
         aria-label={task ? `Task ${task.title}` : heading ? 'Box' : 'Item'}
         data-outline-field={node.id}
         onFocus={onFocus}
-        onChange={(e) => onText(e.target.value.replace(/[\r\n]+/g, ' '))}
-        onClick={() => { if (task?.live) openTask(task.id) }}
-        onKeyDown={onKeyDown}
+        onChange={(e) => {
+          const text = e.target.value.replace(/[\r\n]+/g, ' ')
+          if (task) title.change(text)
+          else onText(text)
+        }}
+        onBlur={() => { if (task) title.commit() }}
+        onKeyDown={(e) => {
+          // Esc puts a task's title back as it was, as on a task row.
+          if (task && e.key === 'Escape') title.discard()
+          onKeyDown(e)
+        }}
         onPaste={onPaste}
       />
       {dates && <MapDateMark nodeId={node.id} dates={dates} task={task} onOpen={onOpenDates} />}
