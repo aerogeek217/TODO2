@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useMapsStore } from '../../stores/maps/maps-store'
@@ -19,7 +19,7 @@ import { ColorPicker } from '../shared/ColorPicker'
 import { ConfirmDialog } from '../shared/Dialog'
 import { DragHandle } from '../shared/DragHandle'
 import { TrashIcon } from '../shared/icons'
-import { IconPicker } from '../shared/IconPicker'
+import { EntityIconButton } from '../shared/EntityIconButton'
 import { plural } from '../../utils/text'
 import { MapGlyph, MapKindMark } from './MapKindGlyph'
 import { MAP_KIND_ICON_CHOICES } from './map-kind-icon-choices'
@@ -55,46 +55,28 @@ function useKindsRecentEmoji(kinds: readonly MapKindLook[]): string[] {
 
 /**
  * A kind's icon in its color, opening the app's one icon picker
- * (`shared/IconPicker`), as a status's icon does in the status editor: its
+ * (`shared/IconPicker`) through the entity lists' icon button
+ * (`shared/EntityIconButton`), as a status's icon does: its
  * Icons tab the map glyphs, then the app's line icons; its Emoji tab as
  * everywhere (Show as Muted | Color, Recent). No No icon: a kind always
  * draws a mark.
  */
 function KindIconButton({ look, name, color, recent, onChange }: { look: MapKindLook; name: string; color: string; recent: readonly string[]; onChange: (look: MapKindLook) => void }) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const words = kindIconWords(look)
   return (
-    <div className={rows.iconPickerWrap}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={rows.iconPickerBtn}
-        style={{ color }}
-        aria-label={`Icon: ${words}. Change`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        data-tooltip={words}
-      >
-        <MapKindMark kind={look} size={15} />
-      </button>
-      {open && (
-        <IconPicker
-          anchorRef={triggerRef}
-          value={mapKindIconValue(look)}
-          choices={MAP_KIND_ICON_CHOICES}
-          recent={recent}
-          allowNone={false}
-          label={name.trim() ? `Icon of “${name.trim()}”` : 'Type icon'}
-          onPick={(icon) => {
-            const next = mapKindLookAfterPick(look, icon)
-            if (next) onChange(next)
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
+    <EntityIconButton
+      mark={<MapKindMark kind={look} size={15} />}
+      words={kindIconWords(look)}
+      color={color}
+      value={mapKindIconValue(look)}
+      choices={MAP_KIND_ICON_CHOICES}
+      recent={recent}
+      allowNone={false}
+      label={name.trim() ? `Icon of “${name.trim()}”` : 'Type icon'}
+      onPick={(icon) => {
+        const next = mapKindLookAfterPick(look, icon)
+        if (next) onChange(next)
+      }}
+    />
   )
 }
 

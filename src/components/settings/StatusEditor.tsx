@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -21,7 +21,7 @@ import { ColorPicker } from '../shared/ColorPicker'
 import { ConfirmDialog } from '../shared/Dialog'
 import { DragHandle } from '../shared/DragHandle'
 import { TrashIcon } from '../shared/icons'
-import { IconPicker } from '../shared/IconPicker'
+import { EntityIconButton } from '../shared/EntityIconButton'
 import { STATUS_GLYPH_CHOICES } from '../shared/icon-picker-choices'
 import { StatusMark } from '../shared/StatusMark'
 import { useRecentEmoji } from '../../hooks/use-recent-emoji'
@@ -58,41 +58,23 @@ function withLook<S extends Status>(status: S, look: StatusLook): S {
  * draws a mark (the default glyph while it has none).
  */
 function StatusIconButton({ look, name, color, onChange }: { look: StatusLook; name: string; color: string; onChange: (look: StatusLook) => void }) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const recent = useRecentEmoji()
   const value = statusIconValue(look)
   return (
-    <div className={styles.iconPickerWrap}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={styles.iconPickerBtn}
-        style={{ color }}
-        aria-label={`Icon: ${iconDescription(value)}. Change`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        data-tooltip={iconDescription(value)}
-      >
-        <StatusMark status={look} />
-      </button>
-      {open && (
-        <IconPicker
-          anchorRef={triggerRef}
-          value={value}
-          choices={STATUS_GLYPH_CHOICES}
-          recent={recent}
-          allowNone={false}
-          label={name.trim() ? `Icon of “${name.trim()}”` : 'Status icon'}
-          onPick={(icon) => {
-            const next = statusLookAfterPick(look, icon)
-            if (next) onChange(next)
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
+    <EntityIconButton
+      mark={<StatusMark status={look} />}
+      words={iconDescription(value)}
+      color={color}
+      value={value}
+      choices={STATUS_GLYPH_CHOICES}
+      recent={recent}
+      allowNone={false}
+      label={name.trim() ? `Icon of “${name.trim()}”` : 'Status icon'}
+      onPick={(icon) => {
+        const next = statusLookAfterPick(look, icon)
+        if (next) onChange(next)
+      }}
+    />
   )
 }
 
