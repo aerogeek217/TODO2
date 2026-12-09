@@ -142,18 +142,18 @@
   border-bottom: 1px solid var(--color-border-muted);
 }
 
-/* The lists' rounded row highlight. */
+/* A task row's hover (`TaskRow.module.css` `.row:hover`): its fill and its corners. */
 .row:hover > td {
-  background: var(--color-surface-hover);
+  background: var(--color-surface-high);
 }
 
 /* Rounded only while lit, so the lines between rows run straight to the grid's edge. */
 .row:hover > td:first-child {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  border-radius: var(--radius-chip) 0 0 var(--radius-chip);
 }
 
 .row:hover > td:last-child {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-radius: 0 var(--radius-chip) var(--radius-chip) 0;
 }
 
 .itemCell {
@@ -279,7 +279,7 @@
 }
 
 .heading:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-surface-high);
 }
 
 .heading :is([data-map-words]):not(textarea) {

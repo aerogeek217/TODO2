@@ -178,18 +178,20 @@
   align-items: flex-start;
   gap: 6px;
   padding: 3px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-chip);
   min-width: 0;
   cursor: grab;
 }
 
+/* Pointed at: a task row's hover (`TaskRow.module.css` `.row:hover`), its fill and its corners. */
 .item:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-surface-high);
 }
 
+/* The line being typed in: a list's keyboard cursor (`ListWidget.module.css` `.rowCursor`), a ring and no fill. */
 .editing,
 .editing:hover {
-  background: var(--color-tint-5);
+  background: transparent;
   box-shadow: inset 0 0 0 1px var(--color-accent);
   cursor: auto;
 }
@@ -201,7 +203,7 @@
 
 .newItem:focus-within,
 .newItem:focus-within:hover {
-  background: var(--color-tint-5);
+  background: transparent;
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
@@ -977,17 +979,17 @@ button.kind::after {
   border-radius: 2px 2px 0 0;
 }
 
-/* A dated item: the stack's rounded row highlight on hover. */
+/* A dated item: a task row's hover. */
 .timelineRow {
   display: flex;
   height: var(--row-height);
   align-items: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-chip);
   font-weight: normal;
 }
 
 .timelineRow:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-surface-high);
 }
 
 .timelineRow .step,
