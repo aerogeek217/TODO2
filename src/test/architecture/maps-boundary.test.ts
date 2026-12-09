@@ -43,7 +43,7 @@ const OUTBOUND_ALLOWED: Readonly<Record<string, string>> = {
   'stores/replace-hold': 'map writes put whole rows: held during a data replace and settled before it, as layout writes are',
   'stores/note-store': '`replaceHolds`: its hold spans a whole data replace, so a replace that failed before writing ends there and the task sync comes back on',
   'services/replace-data': 'the Maps store reads again after a data replace (`onDataReplaced`)',
-  'stores/todo-store': 'task items draw their task’s title and done state from `todos` (`loaded` guards the sync); `ensureAllLoaded` on the Maps page; `toggleComplete` for the square; Add tasks lists the tasks its filter matches, and Copy as text writes a task item’s live title and state; the palette’s search finds a task item by its live title and lists the tasks on no map',
+  'stores/todo-store': 'task items draw their task’s title and done state from `todos` (`loaded` guards the sync); `ensureAllLoaded` on the Maps page; `toggleComplete` for the square; `update(id, { title })` when a task item’s words are typed in place (the map never writes the title itself: the sync copies it back); Add tasks lists the tasks its filter matches, and Copy as text writes a task item’s live title and state; the palette’s search finds a task item by its live title and lists the tasks on no map',
   'stores/ui-store': '`openEditPopup` when a task item’s words are clicked or the palette’s search picks a task;`openSettings` on Settings › Maps for the palette’s Map Types… and the Edit types… row at the foot of every Type list',
   'stores/person-store': 'Make a task: Quick Add’s people, read for its draft (`draftFromResolved`)',
   'stores/status-store': 'Make a task: the statuses, read for its draft',
