@@ -57,7 +57,7 @@ describe('loading', () => {
     await store().load()
     expect(store().loaded).toBe(true)
     expect(store().openMapId).toBeNull()
-    expect(store().kinds.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS)
+    expect(store().kinds.map(({ name, icon, meaning, color }) => ({ name, icon, meaning, color }))).toEqual(MAP_STARTER_KINDS)
   })
 
   it('opens the first map, and leaves no kinds alone while a map is there', async () => {
@@ -530,6 +530,17 @@ describe('kinds', () => {
     const ids = store().kinds.map((k) => k.id)
     expect(await store().reorderKinds([id!, ...ids.filter((k) => k !== id)])).toBe(true)
     expect(store().kinds[0]?.id).toBe(id)
+  })
+
+  it('a kind the user adds means nothing, even with the For glyph; a starter’s new glyph keeps its meaning', async () => {
+    const id = await store().addKind({ name: 'Plus', icon: 'for', color: '#123456' })
+    expect((await db.mapKinds.get(id!))?.meaning).toBeNull()
+    await store().load()
+    expect(store().kinds.find((k) => k.id === id)?.meaning).toBeNull()
+    const forKind = store().kinds.find((k) => k.name === 'For')!
+    expect(await store().updateKind({ ...forKind, icon: 'idea' })).toBe(true)
+    await store().load()
+    expect(store().kinds.find((k) => k.id === forKind.id)).toMatchObject({ icon: 'idea', meaning: 'for' })
   })
 
   it('removing a kind takes it off every item, and its undo puts both back', async () => {

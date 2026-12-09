@@ -35,6 +35,8 @@ import {
   MAP_KIND_NAME_MAX,
   NEUTRAL_MAP_KIND_COLOR,
   isMapKindIcon,
+  isMapKindMeaning,
+  meaningOfGlyph,
   type MapKind,
 } from '../../models/maps/map-kind'
 import { isEmoji, isLineIconKey } from '../../models/icon'
@@ -603,7 +605,7 @@ export function mapFixLead(n: number): string {
 
 /**
  * A `mapKinds` row: an object with a usable id and a name. Its glyph, line
- * icon, emoji, color, order and a name past `MAP_KIND_NAME_MAX` are repaired
+ * icon, emoji, meaning, color, order and a name past `MAP_KIND_NAME_MAX` are repaired
  * (`readMapKind`).
  */
 export function checkMapKind(v: unknown): CheckResult {
@@ -627,10 +629,15 @@ function readMapKind(v: Raw): { row: AllFields<MapKind>; fixes: string[] } {
   if (v.emojiShow !== undefined && v.emojiShow !== 'color' && v.emojiShow !== 'muted') fixes.push('emoji style reset')
   if (!isValidCssColor(v.color)) fixes.push('color reset')
   if (!isFiniteNum(v.sortOrder)) fixes.push('order reset')
+  // Its meaning: one of the four, or null (none). Absent (stored before kinds had one), it is what its glyph
+  // meant; one that doesn't read is dropped, and the glyph's taken in its place.
+  const meaningReads = isMapKindMeaning(v.meaning) || v.meaning === null
+  if (!meaningReads && v.meaning !== undefined) fixes.push('meaning dropped')
   const row = {
     id: isRef(v.id) ? v.id : undefined,
     name: name.slice(0, MAP_KIND_NAME_MAX),
     icon: isMapKindIcon(v.icon) ? v.icon : DEFAULT_MAP_KIND_ICON,
+    meaning: meaningReads ? (v.meaning as MapKind['meaning']) : meaningOfGlyph(v.icon),
     lineIcon,
     emoji,
     emojiShow: emoji !== undefined && v.emojiShow === 'color' ? ('color' as const) : undefined,

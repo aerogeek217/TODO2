@@ -8,7 +8,8 @@
  * is always there; an app line icon (`lineIcon`) or an emoji (`emoji`,
  * `emojiShow`) picked instead is drawn over it, and `icon` stays underneath,
  * so a build that knows neither still draws a glyph. What a kind means to
- * Maps (a question, an option, for, against) is read from `icon` alone.
+ * Maps (a question, an option, for, against) is its own `meaning`, apart
+ * from its icon: a new icon never changes what a kind does.
  */
 
 import { isEmoji, type DrawnIcon, type LineIconKey } from '../icon'
@@ -34,6 +35,34 @@ export function isMapKindIcon(v: unknown): v is MapKindIcon {
   return typeof v === 'string' && (MAP_KIND_ICONS as readonly string[]).includes(v)
 }
 
+/**
+ * What a kind means to Maps, apart from how it is drawn: For and Against are
+ * written `+` / `–` by Copy as text (and read back from a paste); a Question
+ * box, or a box holding only Options, draws its items side by side.
+ */
+export const MAP_KIND_MEANINGS = ['question', 'option', 'for', 'against'] as const
+
+export type MapKindMeaning = (typeof MAP_KIND_MEANINGS)[number]
+
+export function isMapKindMeaning(v: unknown): v is MapKindMeaning {
+  return typeof v === 'string' && (MAP_KIND_MEANINGS as readonly string[]).includes(v)
+}
+
+/**
+ * The meaning a kind stored without one has: what its glyph meant before a
+ * kind had a meaning of its own (the four glyphs of the same names), else
+ * none. Read once, as the kind is read; from then on it is the kind's.
+ */
+export function meaningOfGlyph(icon: unknown): MapKindMeaning | null {
+  return isMapKindMeaning(icon) ? icon : null
+}
+
+/** What kind `kind` means: its own meaning; one stored before kinds had one, its glyph's (as the read gives it). */
+export function mapKindMeaning(kind: Pick<MapKind, 'icon' | 'meaning'> | undefined): MapKindMeaning | null {
+  if (!kind) return null
+  return kind.meaning === undefined ? meaningOfGlyph(kind.icon) : kind.meaning
+}
+
 /** The glyph a kind whose stored one this build doesn't draw gets. */
 export const DEFAULT_MAP_KIND_ICON: MapKindIcon = 'idea'
 
@@ -52,8 +81,14 @@ export const MAP_KIND_LINE_ICON: Readonly<Record<MapKindIcon, LineIconKey>> = {
 export interface MapKind {
   id?: number
   name: string
-  /** Its map glyph: drawn when it has no line icon or emoji, kept underneath them, and what Maps reads its meaning from. */
+  /** Its map glyph: drawn when it has no line icon or emoji, kept underneath them. */
   icon: MapKindIcon
+  /**
+   * What it means to Maps (`MAP_KIND_MEANINGS`); null: nothing (every kind
+   * the user adds). Absent on a kind stored before kinds had one: it is read
+   * from the glyph then (`meaningOfGlyph`), and kept from the next write.
+   */
+  meaning?: MapKindMeaning | null
   /** An app line icon drawn instead of the glyph (never one of the map glyphs' own: those go in `icon`). */
   lineIcon?: LineIconKey
   /** An emoji drawn instead of the glyph and any line icon: muted (one color, the kind's) unless `emojiShow` is `'color'`. */
@@ -79,14 +114,14 @@ export const NEUTRAL_MAP_KIND_COLOR = '#9a9a9a'
  * carry no judgement.
  */
 export const MAP_STARTER_KINDS: readonly Omit<MapKind, 'id' | 'sortOrder'>[] = [
-  { name: 'Question', icon: 'question', color: '#5b8def' },
-  { name: 'Option', icon: 'option', color: NEUTRAL_MAP_KIND_COLOR },
-  { name: 'For', icon: 'for', color: '#4fb286' },
-  { name: 'Against', icon: 'against', color: '#e07a9a' },
-  { name: 'Risk', icon: 'risk', color: '#e9a23b' },
-  { name: 'Decision', icon: 'decision', color: '#a78bfa' },
-  { name: 'Idea', icon: 'idea', color: '#7ec4bc' },
-  { name: 'Action', icon: 'action', color: NEUTRAL_MAP_KIND_COLOR },
+  { name: 'Question', icon: 'question', meaning: 'question', color: '#5b8def' },
+  { name: 'Option', icon: 'option', meaning: 'option', color: NEUTRAL_MAP_KIND_COLOR },
+  { name: 'For', icon: 'for', meaning: 'for', color: '#4fb286' },
+  { name: 'Against', icon: 'against', meaning: 'against', color: '#e07a9a' },
+  { name: 'Risk', icon: 'risk', meaning: null, color: '#e9a23b' },
+  { name: 'Decision', icon: 'decision', meaning: null, color: '#a78bfa' },
+  { name: 'Idea', icon: 'idea', meaning: null, color: '#7ec4bc' },
+  { name: 'Action', icon: 'action', meaning: null, color: NEUTRAL_MAP_KIND_COLOR },
 ]
 
 /** What a kind is drawn with. */

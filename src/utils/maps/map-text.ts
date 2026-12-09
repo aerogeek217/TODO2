@@ -1,5 +1,5 @@
 import type { MapDoc, MapNode } from '../../models/maps/map-doc'
-import type { MapKind } from '../../models/maps/map-kind'
+import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
 import { linkRefs } from './map-links'
 import { outlineTop } from './outline'
 
@@ -32,7 +32,7 @@ export interface MapTextTask {
 }
 
 /** A kind as the text names it. */
-type MapTextKind = Pick<MapKind, 'id' | 'name' | 'icon'>
+type MapTextKind = Pick<MapKind, 'id' | 'name' | 'icon' | 'meaning'>
 
 interface MapTextOptions {
   kinds: readonly MapTextKind[]
@@ -70,7 +70,7 @@ export function mapAsText(doc: Pick<MapDoc, 'nodes' | 'links'>, { kinds, taskOf 
       ? `${step}. `
       : node.role === 'part'
         ? ''
-        : kind?.icon === 'for' ? '+ ' : kind?.icon === 'against' ? '– ' : '- '
+        : mapKindMeaning(kind) === 'for' ? '+ ' : mapKindMeaning(kind) === 'against' ? '– ' : '- '
     // For and Against are shown by the mark; any other kind, and these where a number is the mark, by name.
     const kindWord = kind && mark !== '+ ' && mark !== '– ' ? `${kind.name}: ` : ''
     const task = taskOf(node)

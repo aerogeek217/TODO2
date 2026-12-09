@@ -12,6 +12,8 @@ import {
   MAP_STARTER_KINDS,
   mapKindIconValue,
   mapKindLookAfterPick,
+  mapKindMeaning,
+  meaningOfGlyph,
   withMapKindLook,
   type PersistedMapKind,
 } from '../../../models/maps/map-kind'
@@ -59,7 +61,8 @@ describe('a type’s icon in the import', () => {
     const prepared = prepareImport(fileWith({ mapKinds: rows }))
     if (!prepared.ok) throw new Error(prepared.error)
     expect(prepared.warnings).toEqual([])
-    expect(prepared.data.mapKinds).toEqual(rows)
+    // Stored before types had a meaning: each is read with its glyph's (none for these three).
+    expect(prepared.data.mapKinds).toEqual(rows.map((r) => ({ ...r, meaning: null })))
   })
 
   it('drops what this build doesn’t draw, the glyph showing again, and says so', () => {
@@ -69,9 +72,9 @@ describe('a type’s icon in the import', () => {
     ] }))
     if (!prepared.ok) throw new Error(prepared.error)
     expect(prepared.data.mapKinds).toEqual([
-      { id: 1, name: 'Odd', icon: 'idea', color: '#7ec4bc', sortOrder: 0 },
+      { id: 1, name: 'Odd', icon: 'idea', meaning: null, color: '#7ec4bc', sortOrder: 0 },
       // A color style with no emoji means nothing: dropped quietly, as a status's is.
-      { id: 2, name: 'Muted', icon: 'for', color: '#4fb286', sortOrder: 1 },
+      { id: 2, name: 'Muted', icon: 'for', meaning: 'for', color: '#4fb286', sortOrder: 1 },
     ])
     expect(prepared.warnings).toEqual(['Fixed 1 map type: "Odd" (glyph reset, icon dropped, emoji dropped, emoji style reset)'])
   })
@@ -88,14 +91,15 @@ describe('a type’s icon in the import', () => {
     expect(prepared.warnings).toEqual([])
     await resetDb()
     await restoreFromImportData(prepared.data)
-    expect(await db.mapKinds.toArray()).toEqual(before)
+    // Each comes back with the meaning its glyph gave it, now its own.
+    expect(await db.mapKinds.toArray()).toEqual(before.map((k) => ({ ...k, meaning: meaningOfGlyph(k.icon) })))
   })
 
-  it('the repository reads a kind without adding absent keys', async () => {
+  it('the repository reads a kind without adding absent keys (its meaning, read from its glyph, is its own)', async () => {
     await db.mapKinds.add({ id: 1, name: 'Idea', icon: 'idea', color: '#7ec4bc', sortOrder: 0 })
     await db.maps.add({ id: 1, name: 'M', sortOrder: 0, view: 'outline', nodes: [], links: [], createdAt: new Date(), modifiedAt: new Date() })
     const [kind] = await mapRepository.getKinds()
-    expect(Object.keys(kind ?? {}).sort()).toEqual(['color', 'icon', 'id', 'name', 'sortOrder'])
+    expect(Object.keys(kind ?? {}).sort()).toEqual(['color', 'icon', 'id', 'meaning', 'name', 'sortOrder'])
   })
 })
 
@@ -125,7 +129,7 @@ describe('a type’s look and the icon picker', () => {
   })
 })
 
-describe('what a type means stays with its glyph', () => {
+describe('what a type means stays with it, whatever is drawn', () => {
   const n = (id: string, parentId: string | null, order: number, text: string, over: Partial<MapNode> = {}): MapNode => ({ id, parentId, order, role: 'item', text, ...over })
   const doc: MapDoc = {
     name: 'M', sortOrder: 0, view: 'canvas', createdAt: new Date(), modifiedAt: new Date(),
@@ -160,5 +164,71 @@ describe('what a type means stays with its glyph', () => {
     const start: MapDoc = { ...doc, nodes: [n('x', null, 0, '', { at: { x: 0, y: 0 } })] }
     const out = pasteBranches(start, 'x', parseOutlinePaste('+ Good\n– Bad\n') ?? [], redrawn)
     expect(out.doc.nodes.filter((x) => x.text !== '').map((x) => [x.text, x.kindId])).toEqual([['Good', 3], ['Bad', 4]])
+  })
+})
+
+describe('a type’s meaning is its own, apart from its icon', () => {
+  const n = (id: string, parentId: string | null, order: number, text: string, over: Partial<MapNode> = {}): MapNode => ({ id, parentId, order, role: 'item', text, ...over })
+  const doc: MapDoc = {
+    name: 'M', sortOrder: 0, view: 'canvas', createdAt: new Date(), modifiedAt: new Date(),
+    nodes: [
+      n('Q', null, 0, 'Which stall?', { role: 'part', kindId: 1, at: { x: 0, y: 0 } }),
+      n('O1', 'Q', 0, 'Cakes', { role: 'part', kindId: 2 }),
+      n('O2', 'Q', 1, 'Plants', { role: 'part', kindId: 2 }),
+      n('a', 'O1', 0, 'Easy to sell', { kindId: 3 }),
+      n('b', 'O1', 1, 'Needs a fridge', { kindId: 4 }),
+    ],
+    links: [],
+  }
+  // Every starter's glyph swapped for another built-in glyph: the meanings stay.
+  const reglyphed = kindsOf({
+    Question: { icon: 'idea' },
+    Option: { icon: 'risk' },
+    For: { icon: 'against' },
+    Against: { icon: 'for' },
+  })
+
+  it('the four starters carry their meaning; the others none', () => {
+    expect(MAP_STARTER_KINDS.map((k) => k.meaning)).toEqual(['question', 'option', 'for', 'against', null, null, null, null])
+  })
+
+  it('a changed glyph, another built-in one included, changes nothing a type does', () => {
+    expect(mapAsText(doc, { kinds: reglyphed })).toContain('+ Easy to sell')
+    expect(mapAsText(doc, { kinds: reglyphed })).toContain('– Needs a fridge')
+    expect(sideBySide(doc.nodes[0]!, doc.nodes.filter((x) => x.parentId === 'Q'), reglyphed)).toBe(true)
+    const start: MapDoc = { ...doc, nodes: [n('x', null, 0, '', { at: { x: 0, y: 0 } })] }
+    const out = pasteBranches(start, 'x', parseOutlinePaste('+ Good\n– Bad\n') ?? [], reglyphed)
+    expect(out.doc.nodes.filter((x) => x.text !== '').map((x) => [x.text, x.kindId])).toEqual([['Good', 3], ['Bad', 4]])
+  })
+
+  it('a type with no meaning drawn with the For glyph is not For', () => {
+    const plain = kindsOf({ For: { meaning: null }, Risk: { icon: 'for', meaning: null } })
+    expect(mapKindMeaning(plain[2])).toBeNull()
+    expect(mapKindMeaning(plain[4])).toBeNull()
+    expect(mapAsText(doc, { kinds: plain })).toContain('- For: Easy to sell')
+  })
+
+  it('a type stored before types had a meaning gets its glyph’s, on read and in the import', async () => {
+    expect(mapKindMeaning({ icon: 'against' })).toBe('against')
+    expect(mapKindMeaning({ icon: 'idea' })).toBeNull()
+    await db.mapKinds.bulkAdd([
+      { id: 1, name: 'Yes', icon: 'for', color: '#4fb286', sortOrder: 0 },
+      { id: 2, name: 'Ask', icon: 'question', lineIcon: 'flag', color: '#5b8def', sortOrder: 1 },
+      { id: 3, name: 'Hm', icon: 'risk', color: '#e9a23b', sortOrder: 2 },
+    ])
+    await db.maps.add({ id: 1, name: 'M', sortOrder: 0, view: 'outline', nodes: [], links: [], createdAt: new Date(), modifiedAt: new Date() })
+    expect((await mapRepository.getKinds()).map((k) => k.meaning)).toEqual(['for', 'question', null])
+  })
+
+  it('the import keeps a meaning, keeps none, and drops one that doesn’t read with a fix (the glyph’s then)', () => {
+    const prepared = prepareImport(fileWith({ mapKinds: [
+      { id: 1, name: 'Pro', icon: 'idea', meaning: 'for', color: '#4fb286', sortOrder: 0 },
+      { id: 2, name: 'Plain', icon: 'for', meaning: null, color: '#4fb286', sortOrder: 1 },
+      { id: 3, name: 'Odd', icon: 'against', meaning: 'maybe', color: '#e07a9a', sortOrder: 2 },
+      { id: 4, name: 'Odder', icon: 'idea', meaning: 7, color: '#7ec4bc', sortOrder: 3 },
+    ] }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.data.mapKinds.map((k) => [k.name, k.meaning])).toEqual([['Pro', 'for'], ['Plain', null], ['Odd', 'against'], ['Odder', null]])
+    expect(prepared.warnings).toEqual(['Fixed 2 map types: "Odd" (meaning dropped); "Odder" (meaning dropped)'])
   })
 })

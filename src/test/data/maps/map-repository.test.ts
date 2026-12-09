@@ -43,7 +43,7 @@ describe('mapRepository', () => {
 
   it('writes the eight starter kinds when there are no kinds and no maps, and only then', async () => {
     const kinds = await mapRepository.getKinds()
-    expect(kinds.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS)
+    expect(kinds.map(({ name, icon, meaning, color }) => ({ name, icon, meaning, color }))).toEqual(MAP_STARTER_KINDS)
     expect(kinds.map((k) => k.sortOrder)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     await db.mapKinds.delete(kinds[0]!.id)
     expect(await mapRepository.getKinds()).toHaveLength(7)

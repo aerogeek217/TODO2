@@ -1,5 +1,5 @@
 import type { MapDoc, MapNode, MapNodeRole } from '../../models/maps/map-doc'
-import type { MapKind } from '../../models/maps/map-kind'
+import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
 import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, setNodeRole, setNodeSteps, setNodeText } from './map-edits'
 import { checkLink } from './map-links'
 import { childrenOf, outlineSiblings, outlineTop, placeAfter } from './outline'
@@ -158,7 +158,7 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
 }
 
 /** The kinds a paste can name: a word before the words (`Risk: …`), or For / Against by a `+` / `–` mark. */
-type PasteKind = Pick<MapKind, 'id' | 'name' | 'icon'>
+type PasteKind = Pick<MapKind, 'id' | 'name' | 'icon' | 'meaning'>
 
 /** What a paste reads from its lines beyond their words (Copy as text writes all of it). */
 interface PasteReading {
@@ -175,8 +175,8 @@ function anyMarked(branches: readonly OutlineBranch[]): boolean {
 
 /** A branch's words and kind: a `+` / `–` mark names For / Against; a leading `Name: ` names the kind of that name. */
 function wordsAndKind(b: OutlineBranch, kinds: readonly PasteKind[]): { text: string; kindId?: number } {
-  const byIcon = b.mark === 'for' || b.mark === 'against' ? kinds.find((k) => k.icon === b.mark) : undefined
-  if (byIcon?.id !== undefined) return { text: b.text, kindId: byIcon.id }
+  const byMeaning = b.mark === 'for' || b.mark === 'against' ? kinds.find((k) => mapKindMeaning(k) === b.mark) : undefined
+  if (byMeaning?.id !== undefined) return { text: b.text, kindId: byMeaning.id }
   const m = /^([^:]{1,100}):\s+(\S.*)$/.exec(b.text)
   const named = m ? kinds.find((k) => k.name.trim().toLowerCase() === (m[1] ?? '').trim().toLowerCase()) : undefined
   return named?.id !== undefined && m ? { text: m[2] ?? b.text, kindId: named.id } : { text: b.text }

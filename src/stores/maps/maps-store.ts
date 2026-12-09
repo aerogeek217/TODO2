@@ -903,7 +903,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const name = cleanName(kind.name, MAP_KIND_NAME_MAX)
       if (!name || refusedByReplaceHold()) return null
       try {
-        const stored = await queueWrite(() => mapRepository.insertKindLast({ ...kind, name }))
+        // A kind the user adds means nothing to Maps (stored as none, so its glyph never gives it a meaning).
+        const stored = await queueWrite(() => mapRepository.insertKindLast({ ...kind, meaning: kind.meaning ?? null, name }))
         set({ kinds: [...get().kinds, stored] })
         return stored.id
       } catch (err) {

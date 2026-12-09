@@ -73,7 +73,7 @@ describe('the Maps tables in the registry', () => {
     await resetDb()
     await restoreFromImportData(prepared.data)
     expect(await db.maps.toArray()).toEqual([sampleMap()])
-    expect(await db.mapKinds.toArray()).toEqual([{ id: 1, name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 }])
+    expect(await db.mapKinds.toArray()).toEqual([{ id: 1, name: 'Question', icon: 'question', meaning: 'question', color: '#5b8def', sortOrder: 0 }])
   })
 
   it('a v92 file (no Maps tables) imports with both tables empty', async () => {
@@ -375,7 +375,7 @@ describe('importing a kind', () => {
   it('resets an unknown glyph, a bad color and a bad order, with a warning', () => {
     const prepared = prepareImport(fileWith({ mapKinds: [{ id: 2, name: 'Odd', icon: 'star', color: 'red', sortOrder: null }] }))
     if (!prepared.ok) throw new Error(prepared.error)
-    expect(prepared.data.mapKinds).toEqual([{ id: 2, name: 'Odd', icon: 'idea', color: '#9a9a9a', sortOrder: Number.MAX_SAFE_INTEGER }])
+    expect(prepared.data.mapKinds).toEqual([{ id: 2, name: 'Odd', icon: 'idea', meaning: null, color: '#9a9a9a', sortOrder: Number.MAX_SAFE_INTEGER }])
     expect(prepared.warnings).toEqual(['Fixed 1 map type: "Odd" (glyph reset, color reset, order reset)'])
   })
 
