@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { cleanup, render, screen, fireEvent } from '@testing-library/react'
-import { SegmentedControl, type SegmentOption, type SegmentSemantics } from '../../../components/shared/SegmentedControl'
+import { SegmentedControl, type SegmentOption } from '../../../components/shared/SegmentedControl'
 
 afterEach(cleanup)
 
@@ -11,7 +11,7 @@ const OPTIONS: readonly SegmentOption<Fruit>[] = [
   { value: 'plum', label: 'Plum' },
 ]
 
-function renderSwitch(semantics?: SegmentSemantics, onChange = vi.fn()) {
+function renderSwitch(semantics?: 'radio' | 'tabs' | 'toggle', onChange = vi.fn()) {
   render(<SegmentedControl options={OPTIONS} value="pear" onChange={onChange} semantics={semantics} look="setting" aria-label="Fruit" className="placed" />)
   return onChange
 }

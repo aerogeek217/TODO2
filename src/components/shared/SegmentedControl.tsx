@@ -11,14 +11,14 @@ export interface SegmentOption<T extends string> {
  * `aria-checked`), `tabs` a tab list (one `aria-selected`, for a switch
  * that changes the panel under it), `toggle` a group of pressed buttons.
  */
-export type SegmentSemantics = 'radio' | 'tabs' | 'toggle'
+type SegmentSemantics = 'radio' | 'tabs' | 'toggle'
 
 /**
  * Its size and colors: `setting` a Settings row's (28px, touch-sized and the
  * row's width on a phone), `toolbar` a top row's or a widget header's
  * (24px, quiet), `popover` one inside a popover (22px, the raised thumb).
  */
-export type SegmentLook = 'setting' | 'toolbar' | 'popover'
+type SegmentLook = 'setting' | 'toolbar' | 'popover'
 
 interface SegmentedControlProps<T extends string> {
   options: readonly SegmentOption<T>[]
