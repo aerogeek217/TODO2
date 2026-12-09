@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_MAP_KINDS, DEV_SEED_SCHEMA_VERSION, OFTEN_DELAYED_TITLES, type DevSeed } from '../../../scripts/dev-seed'
-import { MAP_STARTER_KINDS } from '../../models/maps/map-kind'
+import { MAP_STARTER_KINDS, mapKindMeaning } from '../../models/maps/map-kind'
 import { mapFixes } from '../../data/maps/map-rules'
 import { computeOftenDelayed } from '../../services/stats/often-delayed'
 import { DEFAULT_OFTEN_DELAYED_AFTER } from '../../utils/often-delayed'
@@ -216,8 +216,9 @@ describe('dev seed generator', () => {
 })
 
 describe('the dev seed’s map', () => {
-  it('holds the starter kinds, as the app writes them', () => {
-    expect(DEV_SEED_MAP_KINDS.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS)
+  it('holds the starter kinds, as the app writes them (their meanings read from their glyphs, as a kind stored without one is)', () => {
+    expect(DEV_SEED_MAP_KINDS.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS.map(({ name, icon, color }) => ({ name, icon, color })))
+    expect(DEV_SEED_MAP_KINDS.map((k) => mapKindMeaning(k))).toEqual(MAP_STARTER_KINDS.map((k) => k.meaning))
     expect(seedFor().mapKinds.map((k) => k.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 

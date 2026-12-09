@@ -253,10 +253,10 @@ function buildSeed(): Seed {
       { id: 2, listDefinitionId: 2, todoId: 1, rank: 1.5 },
     ],
     // A map: a part on the canvas with its own color holding a sequence of items (one a task, one with notes and a kind, one folded),
-    // an item in Unsorted, a cross-link with a label and an arrow.
+    // an item in Unsorted, a cross-link with a label and an arrow; the map's own tab icon and color.
     maps: [
       {
-        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas',
+        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
         nodes: [
           { id: 'p1', parentId: null, order: 0, role: 'part', text: 'What we have', color: '#7ec4bc', at: { x: 28, y: 24.5 }, steps: true, start: '2026-09-07', end: '2026-10-30' },
           { id: 'n1', parentId: 'p1', order: 0, role: 'item', text: 'Twelve neighbors signed up', kindId: 5, notes: 'From the sign-up sheet', folded: true, start: '2026-09-21' },
@@ -274,9 +274,9 @@ function buildSeed(): Seed {
       },
     ],
     mapKinds: [
-      { id: 1, name: 'Question', icon: 'question', color: '#5b8def', sortOrder: 0 },
-      { id: 5, name: 'Risk', icon: 'risk', emoji: '🔥', emojiShow: 'color', color: '#e9a23b', sortOrder: 1 },
-      { id: 6, name: 'Flagged', icon: 'idea', lineIcon: 'flag', color: '#7ec4bc', sortOrder: 2 },
+      { id: 1, name: 'Question', icon: 'question', meaning: 'question', color: '#5b8def', sortOrder: 0 },
+      { id: 5, name: 'Risk', icon: 'risk', meaning: null, emoji: '🔥', emojiShow: 'color', color: '#e9a23b', sortOrder: 1 },
+      { id: 6, name: 'Flagged', icon: 'idea', meaning: 'for', lineIcon: 'flag', color: '#7ec4bc', sortOrder: 2 },
     ],
   }
 }
