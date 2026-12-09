@@ -3,7 +3,7 @@ import { useSettingsStore, type ThemeColors, type ThemeName } from '../../stores
 import { THEME_COLOR_FOLLOWS, themeColorShown } from '../../models/theme-colors'
 import { useResolvedTheme } from '../../hooks/use-resolved-theme'
 import { ColorInput } from '../shared/ColorInput'
-import styles from './EntityEditor.module.css'
+import styles from '../shared/EntityRows.module.css'
 import settingsStyles from './modal-chrome.module.css'
 import { EditorModal } from './EditorModal'
 import editorStyles from './ThemeColorsEditor.module.css'

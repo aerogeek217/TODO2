@@ -23,6 +23,7 @@ import { IconPicker } from '../shared/IconPicker'
 import { plural } from '../../utils/text'
 import { MapGlyph, MapKindMark } from './MapKindGlyph'
 import { MAP_KIND_ICON_CHOICES } from './map-kind-icon-choices'
+import rows from '../shared/EntityRows.module.css'
 import styles from './MapKindsSettings.module.css'
 
 /** The Settings section list's icon for Maps: the map glyph, as the sidebar's Maps button and a map's tab draw it. */
@@ -64,11 +65,11 @@ function KindIconButton({ look, name, color, recent, onChange }: { look: MapKind
   const triggerRef = useRef<HTMLButtonElement>(null)
   const words = kindIconWords(look)
   return (
-    <div className={styles.iconPickerWrap}>
+    <div className={rows.iconPickerWrap}>
       <button
         ref={triggerRef}
         type="button"
-        className={styles.iconPickerBtn}
+        className={rows.iconPickerBtn}
         style={{ color }}
         aria-label={`Icon: ${words}. Change`}
         aria-haspopup="dialog"
@@ -114,15 +115,15 @@ function SortableKindRow({ kind, onEdit, onRemove }: {
 }) {
   const { attributes, listeners, setNodeRef, style, isDragging } = useSortableRow(kind.id)
   return (
-    <div ref={setNodeRef} style={style} className={`${styles.row} ${isDragging ? styles.rowDragging : ''}`} data-map-kind-row={kind.name}>
-      <DragHandle className={styles.dragHandle} attributes={attributes} listeners={listeners} ariaHidden={false} label={`Move ${kind.name}`} />
-      <div className={styles.colorSwatch} style={{ background: kind.color }} onClick={() => onEdit(kind)} />
-      <span className={styles.iconPreview} style={{ color: kind.color }} onClick={() => onEdit(kind)}>
+    <div ref={setNodeRef} style={style} className={`${rows.row} ${isDragging ? rows.rowDragging : ''}`} data-map-kind-row={kind.name}>
+      <DragHandle className={rows.dragHandle} attributes={attributes} listeners={listeners} ariaHidden={false} label={`Move ${kind.name}`} />
+      <div className={rows.colorSwatch} style={{ background: kind.color }} onClick={() => onEdit(kind)} />
+      <span className={rows.iconPreview} style={{ color: kind.color }} onClick={() => onEdit(kind)}>
         <MapKindMark kind={kind} size={15} />
       </span>
-      <span className={styles.nameEditable} onClick={() => onEdit(kind)}>{kind.name}</span>
-      <div className={styles.actions}>
-        <button type="button" className={`${styles.iconBtn} ${styles.iconBtnDanger}`} onClick={() => onRemove(kind.id)} aria-label={`Remove ${kind.name}`} data-tooltip={`Remove ${kind.name}`}><TrashIcon /></button>
+      <span className={rows.nameEditable} onClick={() => onEdit(kind)}>{kind.name}</span>
+      <div className={rows.actions}>
+        <button type="button" className={`${rows.iconBtn} ${rows.iconBtnDanger}`} onClick={() => onRemove(kind.id)} aria-label={`Remove ${kind.name}`} data-tooltip={`Remove ${kind.name}`}><TrashIcon /></button>
       </div>
     </div>
   )
@@ -130,7 +131,7 @@ function SortableKindRow({ kind, onEdit, onRemove }: {
 
 /**
  * Settings › Maps: the map items' kinds, edited as statuses are
- * (`settings/StatusEditor`, its look copied: see the CSS module): a row per kind — drag handle,
+ * (`settings/StatusEditor`, on the same shared rows, `shared/EntityRows`): a row per kind — drag handle,
  * color, icon, name — that a click turns into the edit row (icon and name,
  * then the colors with Save / Cancel; Enter saves, Esc cancels); `+ Add Kind`
  * at the foot; a drag reorders. Remove asks first, naming how many items
@@ -255,7 +256,7 @@ export function MapKindsSettings() {
       <h3 className={styles.heading}>Types</h3>
 
       <div
-        className={styles.list}
+        className={rows.list}
         role="list"
         aria-label="Types"
         onKeyDown={(e) => {
@@ -264,7 +265,7 @@ export function MapKindsSettings() {
         }}
       >
         {loaded && kinds.length === 0 && !adding && (
-          <div className={styles.empty}>No types yet</div>
+          <div className={rows.empty}>No types yet</div>
         )}
         <DndContext
           sensors={sensors}
@@ -282,11 +283,11 @@ export function MapKindsSettings() {
                 const ed = editing
                 return (
                   <div key={k.id} role="listitem">
-                    <div className={styles.editRow} onKeyDown={handleEditKeyDown}>
-                      <div className={styles.editLine}>
+                    <div className={rows.editRow} onKeyDown={handleEditKeyDown}>
+                      <div className={rows.editLine}>
                         <KindIconButton look={ed.look} name={ed.name} color={ed.color} recent={recent} onChange={(look) => setEditing({ ...ed, look })} />
                         <input
-                          className={styles.editInput}
+                          className={rows.editInput}
                           value={ed.name}
                           onChange={(e) => { setEditing({ ...ed, name: e.target.value }); setNameError('') }}
                           placeholder="Type name"
@@ -294,15 +295,15 @@ export function MapKindsSettings() {
                           autoFocus
                         />
                       </div>
-                      <div className={styles.editLine}>
+                      <div className={rows.editLine}>
                         <ColorPicker value={ed.color} onChange={(color) => setEditing({ ...ed, color })} />
-                        <div className={styles.editActions}>
-                          <button type="button" className={styles.saveBtn} onClick={() => void saveEdit()}>Save</button>
-                          <button type="button" className={styles.cancelBtn} onClick={() => { setEditing(null); setNameError('') }}>Cancel</button>
+                        <div className={rows.editActions}>
+                          <button type="button" className={rows.saveBtn} onClick={() => void saveEdit()}>Save</button>
+                          <button type="button" className={rows.cancelBtn} onClick={() => { setEditing(null); setNameError('') }}>Cancel</button>
                         </div>
                       </div>
                     </div>
-                    {nameError && <div className={styles.errorHint}>{nameError}</div>}
+                    {nameError && <div className={rows.errorHint}>{nameError}</div>}
                   </div>
                 )
               }
@@ -318,11 +319,11 @@ export function MapKindsSettings() {
 
       {adding ? (
         <div>
-          <div className={styles.editRow} style={{ marginTop: 8 }} onKeyDown={handleAddKeyDown}>
-            <div className={styles.editLine}>
+          <div className={rows.editRow} style={{ marginTop: 8 }} onKeyDown={handleAddKeyDown}>
+            <div className={rows.editLine}>
               <KindIconButton look={newLook} name={newName} color={newColor} recent={recent} onChange={setNewLook} />
               <input
-                className={styles.editInput}
+                className={rows.editInput}
                 value={newName}
                 onChange={(e) => { setNewName(e.target.value); setNameError('') }}
                 placeholder="Type name"
@@ -330,18 +331,18 @@ export function MapKindsSettings() {
                 autoFocus
               />
             </div>
-            <div className={styles.editLine}>
+            <div className={rows.editLine}>
               <ColorPicker value={newColor} onChange={setNewColor} />
-              <div className={styles.editActions}>
-                <button type="button" className={styles.saveBtn} onClick={() => void saveAdd()}>Add</button>
-                <button type="button" className={styles.cancelBtn} onClick={() => { setAdding(false); setNameError('') }}>Cancel</button>
+              <div className={rows.editActions}>
+                <button type="button" className={rows.saveBtn} onClick={() => void saveAdd()}>Add</button>
+                <button type="button" className={rows.cancelBtn} onClick={() => { setAdding(false); setNameError('') }}>Cancel</button>
               </div>
             </div>
           </div>
-          {nameError && <div className={styles.errorHint}>{nameError}</div>}
+          {nameError && <div className={rows.errorHint}>{nameError}</div>}
         </div>
       ) : (
-        <button type="button" className={styles.addBtn} onClick={startAdd}>+ Add Type</button>
+        <button type="button" className={rows.addBtn} onClick={startAdd}>+ Add Type</button>
       )}
 
       {removing && (

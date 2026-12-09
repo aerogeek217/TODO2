@@ -29,7 +29,7 @@ import { useLatestRef } from '../../hooks/use-latest-ref'
 import { useSortableRow, useSortableReorderHandler } from '../../hooks/use-sortable-row'
 import { bySortOrder } from '../../utils/sort-order'
 import { EditorModal } from './EditorModal'
-import styles from './EntityEditor.module.css'
+import styles from '../shared/EntityRows.module.css'
 
 interface EditState {
   id: number

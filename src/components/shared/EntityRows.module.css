@@ -1,0 +1,342 @@
+/*
+ * An editable list of named, colored things (statuses, tags, people, and any
+ * list edited the same way): a row per thing — drag handle, color, mark,
+ * name, a trash on hover — that a click turns into an edit row (the mark's
+ * button and the name, then the colors with Save / Cancel), a search field
+ * above and `+ Add …` at the foot.
+ *
+ * A row is `--entity-row-bg` (default `--color-surface-high`, a step off a
+ * modal's `--color-surface`), `--entity-row-hover-bg` under the pointer
+ * (default `--color-surface-hover`). A list on another background sets both
+ * on an ancestor.
+ */
+
+/* Scrollable list */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  /* Without this, `overflow-y: auto` resolves overflow-x to `auto` too;
+   * a chip-row picker that overflows the modal then produces a horizontal
+   * scrollbar that closes the picker the moment the user tries to scroll. */
+  overflow-x: hidden;
+  flex: 1;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--entity-row-bg, var(--color-surface-high));
+  border-radius: var(--radius-card);
+}
+
+.row:hover {
+  background: var(--entity-row-hover-bg, var(--color-surface-hover));
+}
+
+/* Drag handle for reordering */
+.dragHandle {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  opacity: 0;
+  flex-shrink: 0;
+  cursor: grab;
+  padding: 2px 0;
+}
+
+.row:hover .dragHandle {
+  opacity: 0.5;
+}
+
+.row:hover .dragHandle:hover {
+  opacity: 1;
+}
+
+.rowDragging {
+  opacity: 0.4;
+}
+
+.colorSwatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.row:hover .colorSwatch {
+  border-color: var(--color-text-muted);
+}
+
+.name {
+  flex: 1;
+  font-size: var(--font-size-task);
+  color: var(--color-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameEditable {
+  composes: name;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+
+.nameEditable:hover {
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+.initials {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.row:hover .actions {
+  opacity: 1;
+}
+
+/* A row's icon button (Delete, a person's Remove color — `RemoveButton`). */
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  opacity: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: var(--font-size-task);
+  border-radius: var(--radius-sm);
+  line-height: 1;
+}
+
+.iconBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.iconBtnDanger:hover {
+  color: var(--color-danger);
+}
+
+/* Inline edit mode */
+/* Two lines: the name (with a status's icon, a person's initials) the whole width, then the
+ * colours with Save / Cancel at the right — on one line the swatches left the name a few
+ * characters. */
+.editRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--entity-row-bg, var(--color-surface-high));
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-accent-alpha);
+}
+
+.editInput {
+  flex: 1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-chip);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-task);
+  font-family: inherit;
+  padding: 3px 8px;
+  outline: none;
+  min-width: 0;
+}
+
+.editInput:focus {
+  border-color: var(--color-accent);
+}
+
+.editInputSmall {
+  composes: editInput;
+  width: 48px;
+  flex: 0 0 48px;
+  text-align: center;
+}
+
+.editLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.editActions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.saveBtn {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: var(--radius-chip);
+  font-size: var(--font-size-meta);
+  font-family: inherit;
+  padding: 3px 10px;
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+}
+
+.saveBtn:hover {
+  opacity: 0.85;
+}
+
+.cancelBtn {
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-chip);
+  font-size: var(--font-size-meta);
+  font-family: inherit;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.cancelBtn:hover {
+  color: var(--color-text-secondary);
+}
+
+/* Add button */
+.addBtn {
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-meta);
+  font-family: inherit;
+  padding: 6px 14px;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.addBtn:hover {
+  color: var(--color-text-secondary);
+  border-color: var(--color-text-muted);
+}
+
+.errorHint {
+  font-size: var(--font-size-meta);
+  color: var(--color-danger);
+  padding: 2px 10px 0;
+}
+
+.empty {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  padding: 8px 10px;
+}
+
+/* Search filter */
+.searchInput {
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-chip);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-task);
+  font-family: inherit;
+  padding: 5px 10px;
+  outline: none;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+}
+
+.searchInput:focus {
+  border-color: var(--color-accent);
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* The mark's button (`EntityIconButton`) */
+.iconPickerWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.iconPickerBtn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--font-size-lg);
+  padding: 0;
+}
+
+.iconPickerBtn:hover {
+  border-color: var(--color-text-muted);
+}
+
+/* Icon preview in row */
+.iconPreview {
+  flex-shrink: 0;
+  font-size: var(--font-size-lg);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* Touch device overrides */
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+
+  .iconBtn {
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .row:hover {
+    background: var(--entity-row-bg, var(--color-surface-high));
+  }
+
+  .row:hover .colorSwatch {
+    border-color: var(--color-border);
+  }
+
+  .nameEditable:hover {
+    background: transparent;
+    color: var(--color-text-primary);
+  }
+}

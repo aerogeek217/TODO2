@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import styles from './EntityEditor.module.css'
+import styles from '../shared/EntityRows.module.css'
 import { EditorModal } from './EditorModal'
 import settingsStyles from './modal-chrome.module.css'
 
