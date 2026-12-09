@@ -55,18 +55,22 @@ History before 2026-11-19 is in the git log.
   columns of your own (the + at the end of the header row), typed in like a spreadsheet (click a cell and type,
   Enter or F2 to edit, arrows and Tab to move). Back to a list, the columns are kept.
 - Any map item can be a task: Make a task opens Quick Add on its words, and Add tasks brings existing tasks onto
-  the map, found by a filter typed as in the top bar. A task item is drawn as a task row is: its checkbox at the start of the line where a plain item has its dot, done tasks faded and struck through, its due date colored as in Tasks; checking it off checks off the task,
-  and a click opens the task. Its details open in the task's own notes popover, with its Status line. A task deleted in Tasks leaves the item on the map with the same words.
+  the map, found by a filter typed as in the top bar. A task item is drawn as a task row is: its checkbox at the start of the line where a plain item has its dot, done tasks faded and struck through with a quiet date, its due date colored as in Tasks; checking it off checks off the task.
+  Click its words to rename the task in place, as on a task row; double-click it (or Open in its menu, F2) to open the task. Its details open in the task's own notes popover, with its Status line. A task deleted in Tasks leaves the item on the map with the same words.
 - Collapse all for walking through a map on a shared screen; Copy as text, Save picture (a light PNG) and Print / Save
   as PDF from a map's tab.
 - Settings › Maps: edit the item types (name, icon, color, order) the way statuses are edited. A type's icon is
   picked with the same icon picker as a status's: one of the types' own glyphs, any of the app's icons, or an emoji.
+  What For, Against, Question and Option do (+ and – in Copy as text, options side by side) stays with the type
+  whatever icon it is given.
+- Give a map its own icon and color, as a layout has: Name, icon and color… in its tab's menu, and in New map… and
+  Duplicate map…. The open map's tab glows in its color.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
   with a tick, plus, minus, warning, light bulb and arrow.
 - A sidebar on the left picks between Tasks and Maps.
 - A task's menu has Show on map when the task is on a map: it opens the map at the item.
 - The command palette lists Go to Maps on the Tasks side, and on the Maps side its own commands for maps (new,
-  rename, the drawing, zoom, exports, Add tasks, Map types), New Box, New Note and New Unsorted Item, and
+  name, icon and color, the drawing, zoom, exports, Add tasks, Map types), New Box, New Note and New Unsorted Item, and
   everything the menu of the item that has the caret offers, with Go to Tasks. Maps' commands sit under their own
   Maps heading.
 - Search for anything from the palette on the Maps side: typing finds items on every map (boxes, items,
@@ -82,6 +86,7 @@ History before 2026-11-19 is in the git log.
 - A dated item, note or box shows a small calendar and its dates after its words, on the canvas and in the
   outline, written as your task rows write dates (a range as numbers at both ends), moving under the words when
   there is no room beside them; a click opens Dates… (a task item: the task). In Dates…, Tab goes from Start to End.
+- Map rows light up when pointed at as task rows do.
 - Drag a timeline's bars to move their dates, or an end to change one date; a single day's diamond and a box's
   bracket move too. Esc puts it back, and Ctrl+Z undoes it.
 - Drag the handle on the right edge of a selected box or note to set its width; double-click it for the
@@ -92,6 +97,11 @@ History before 2026-11-19 is in the git log.
 - The Settings gear and the storage status moved from the top bar to the foot of the sidebar. The storage status
   is its dot or warning icon there, its words in the tooltip.
 - The screen filter stays on when you go to Maps and come back.
+
+### Fixed
+
+- Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
+  that color instead of cutting it short after three.
 
 ## 2026-12-07
 
