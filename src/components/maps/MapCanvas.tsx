@@ -120,6 +120,8 @@ const TYPING_PAUSE = 900
 
 /** Where a thing placed by a tool sits from the pointer (canvas units): its words start under it. */
 const PLACE_OFFSET = { x: 12, y: 14 }
+/** How far (screen pixels) a thing placed by a tool keeps from the viewport's edges, so it lands wholly in view. */
+const VIEW_MARGIN = 16
 
 const quote = (id: string) => id.replace(/["\\]/g, '\\$&')
 
@@ -1346,9 +1348,28 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   /** Whether a press, click or right-click at `target` is on a control floating over the canvas (not the canvas's). */
   const onControl = (target: Element) => target.closest(`[${UNSORTED_ATTR}], [data-canvas-zoom], [${TOOLS_ATTR}], [${ACTION_BAR_ATTR}]`) !== null
 
-  /** Places what tool `t` makes with its top-left near canvas point `at`, its words ready to type; then back to Select. */
+  /**
+   * Top-left `at` of a new thing `w` × `h` (canvas units) moved just enough to
+   * be wholly on screen: inside the viewport, clear of the Unsorted strip's
+   * room, `VIEW_MARGIN` screen pixels from the edges (a thing larger than
+   * the view keeps its top-left in it).
+   */
+  const inView = (at: MapPoint, w: number, h: number): MapPoint => {
+    const r = viewportRef.current?.getBoundingClientRect()
+    if (!r) return at
+    const v = latest.current.view
+    const lo = toCanvas(v, { x: VIEW_MARGIN, y: VIEW_MARGIN })
+    const hi = toCanvas(v, { x: r.width - stripRoom() - VIEW_MARGIN, y: r.height - VIEW_MARGIN })
+    return {
+      x: Math.round(Math.max(lo.x, Math.min(at.x, hi.x - w))),
+      y: Math.round(Math.max(lo.y, Math.min(at.y, hi.y - h))),
+    }
+  }
+
+  /** Places what tool `t` makes with its top-left near canvas point `at` (moved to be wholly on screen), its words ready to type; then back to Select. */
   const placeTool = (t: CanvasTool, at: MapPoint) => {
-    const spot = { x: Math.round(at.x - PLACE_OFFSET.x), y: Math.round(at.y - PLACE_OFFSET.y) }
+    const near = { x: Math.round(at.x - PLACE_OFFSET.x), y: Math.round(at.y - PLACE_OFFSET.y) }
+    const spot = t === 'timeline' ? inView(near, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h) : inView(near, NOTE_WIDTH, NEW_NODE_HEIGHT)
     setTool('select')
     if (t === 'part') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part')
     else if (t === 'note') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
