@@ -104,6 +104,8 @@ History before 2026-11-19 is in the git log.
 - The Settings gear and the storage status moved from the top bar to the foot of the sidebar. The storage status
   is its dot or warning icon there, its words in the tooltip.
 - The screen filter stays on when you go to Maps and come back.
+- The command palette (Ctrl+K) lists first the results whose name contains exactly what you typed, so Enter opens
+  that task or map item instead of a command that only loosely matches the letters.
 
 ### Fixed
 

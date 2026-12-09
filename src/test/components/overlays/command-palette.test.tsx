@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+﻿import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, fireEvent } from '@testing-library/react'
 import { CommandPalette } from '../../../components/overlays/CommandPalette'
 import { createCommands, type CommandContext } from '../../../services/command-registry'
@@ -116,8 +116,10 @@ describe('CommandPalette', () => {
       expect(optionNames()).toEqual(['Open Settings'])
       type('undo')
       expect(optionNames()).toEqual(['Undo', 'Uncomplete 2 Tasks'])
+      // The one name containing `filters` first: its Filters group goes above the
+      // group of Open Filter Menu and Focus Filter Field, which match only loosely.
       type('filters')
-      expect(optionNames()).toEqual(['Open Filter Menu', 'Focus Filter Field', 'Clear All Filters', 'Pause / Resume Filter', 'Toggle Show Completed', 'Show Overdue Tasks'])
+      expect(optionNames()).toEqual(['Clear All Filters', 'Pause / Resume Filter', 'Toggle Show Completed', 'Show Overdue Tasks', 'Open Filter Menu', 'Focus Filter Field'])
       type('complete')
       expect(optionNames()).toEqual(['Complete 2 Tasks', 'Uncomplete 2 Tasks', 'Toggle Show Completed'])
       // No check-in commands: those are on the Review widget's field.
@@ -304,6 +306,90 @@ describe('CommandPalette — the active row', () => {
     expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true')
     fireEvent.change(input, { target: { value: 'alpha t' } })
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+describe('CommandPalette — exact matches first', () => {
+  const copyText = vi.fn()
+  const goToItem = vi.fn()
+  const commands = (): Command[] => [
+    { id: 'copy-text', name: 'Copy Map as Text', category: 'maps', action: copyText },
+    { id: 'contents', name: 'Show Contents', category: 'navigation', action: vi.fn() },
+    {
+      id: 'go-to-layout', name: 'Go to Layout', category: 'layout', action: vi.fn(),
+      step: [{ id: 'go-1', name: 'Tent Plans', category: 'layout', action: vi.fn() }, { id: 'go-2', name: 'Daily', category: 'layout', action: vi.fn() }],
+    },
+  ]
+  const search = (q: string): Command[] => [
+    { id: 'item-tents', name: 'Tents', hint: 'Camping', category: 'search-results', action: goToItem },
+    { id: 'item-map', name: `Notes on ${q}`, category: 'search-results', action: vi.fn() },
+  ]
+  const input = () => screen.getByRole('combobox')
+  const type = (value: string) => fireEvent.change(input(), { target: { value } })
+  const key = (k: string) => fireEvent.keyDown(input(), { key: k })
+  const optionNames = () => screen.queryAllByRole('option').map((o) => o.querySelector('span')?.textContent ?? '')
+  const groupNames = () => screen.queryAllByRole('group').map((g) => g.getAttribute('aria-label'))
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('a search result whose name contains the query goes above a command matching it loosely; Enter runs it', () => {
+    render(<CommandPalette commands={commands().filter((c) => !c.step)} onSearchDynamic={() => search('x').slice(0, 1)} onClose={vi.fn()} />)
+    type('tent')
+    expect(optionNames()[0]).toBe('Tents')
+    expect(optionNames()).toContain('Copy Map as Text')
+    expect(groupNames()[0]).toBe('Search Results')
+    key('Enter')
+    expect(goToItem).toHaveBeenCalledOnce()
+    expect(copyText).not.toHaveBeenCalled()
+  })
+
+  it('a word’s start beats inside a word; a leaf named by the query counts as exact', () => {
+    render(<CommandPalette commands={commands()} onSearchDynamic={() => search('x').slice(0, 1)} onClose={vi.fn()} />)
+    type('tent')
+    const names = optionNames()
+    expect(names.indexOf('Go to Layout › Tent Plans')).toBeLessThan(names.indexOf('Show Contents'))
+    expect(names.indexOf('Tents')).toBeLessThan(names.indexOf('Show Contents'))
+    expect(names.indexOf('Show Contents')).toBeLessThan(names.indexOf('Copy Map as Text'))
+  })
+
+  it('a command typed by its name stays on top, ahead of an exact search result', () => {
+    render(<CommandPalette commands={commands()} onSearchDynamic={search} onClose={vi.fn()} />)
+    type('copy map')
+    expect(optionNames()[0]).toBe('Copy Map as Text')
+    expect(optionNames()).toContain('Notes on copy map')
+    key('Enter')
+    expect(copyText).toHaveBeenCalledOnce()
+  })
+
+  it('the > mode lists commands only, in their usual order', () => {
+    render(<CommandPalette commands={commands()} onSearchDynamic={search} onClose={vi.fn()} />)
+    type('>tent')
+    expect(groupNames()).not.toContain('Search Results')
+    // Maps' loose match keeps its place ahead of the layout leaf's exact one.
+    expect(groupNames()[0]).toBe('Maps')
+  })
+
+  it('an empty query and an open step keep their order', () => {
+    render(<CommandPalette commands={commands()} onSearchDynamic={search} onClose={vi.fn()} />)
+    expect(optionNames()).toEqual(['Copy Map as Text', 'Show Contents', 'Go to Layout'])
+    fireEvent.click(screen.getByRole('option', { name: /Go to Layout/ }))
+    expect(optionNames()).toEqual(['Tent Plans', 'Daily'])
+  })
+
+  it('a row picked with an arrow key stays active when the rows change under the same query', () => {
+    let found: Command[] = [
+      { id: 'r1', name: 'Tents', category: 'search-results', action: vi.fn() },
+      { id: 'r2', name: 'Tent pegs', category: 'search-results', action: vi.fn() },
+    ]
+    const props = { commands: [], onClose: vi.fn() }
+    const { rerender } = render(<CommandPalette {...props} onSearchDynamic={() => found} />)
+    type('tent')
+    key('ArrowDown')
+    const active = () => document.getElementById(input().getAttribute('aria-activedescendant') ?? '')?.querySelector('span')?.textContent
+    expect(active()).toBe('Tent pegs')
+    found = [{ id: 'r0', name: 'Tent poles', category: 'search-results', action: vi.fn() }, ...found]
+    rerender(<CommandPalette {...props} onSearchDynamic={() => found} />)
+    expect(active()).toBe('Tent pegs')
   })
 })
 

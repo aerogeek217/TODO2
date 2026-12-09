@@ -288,6 +288,50 @@ test.describe('finding items and tasks', () => {
   })
 })
 
+test.describe('the order of the results', () => {
+  const field = (page: Page) => page.getByRole('combobox')
+  const optionNames = (page: Page) => page.getByRole('option').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent ?? ''))
+
+  test('an item named by what was typed goes above a command matching it loosely; Enter goes to the item', async ({ page }) => {
+    await openMap(page, 'canvas', [...SAMPLE, { ...note('tents', 560, 360, 3), text: 'Tents' }])
+    await page.keyboard.press('Control+k')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('tent')
+    await expect(page.getByRole('option').first()).toHaveText(/^Tents/)
+    const names = await optionNames(page)
+    expect(names.indexOf('Copy Map as Text')).toBeGreaterThan(0)
+    await page.keyboard.press('Enter')
+    await expect(field(page)).toHaveCount(0)
+    await expect(page.locator('[data-map-node="tents"]')).toHaveAttribute('class', /marked/)
+  })
+
+  test('a command typed by its name stays on top of an item naming it too; Enter runs it', async ({ page }) => {
+    await openMap(page, 'canvas', [...SAMPLE, { ...note('nb', 560, 360, 3), text: 'New note ideas' }])
+    await page.keyboard.press('Control+k')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('new note')
+    await expect(field(page)).toHaveValue('new note')
+    await expect(page.getByRole('option').first()).toHaveText(/^New Note/)
+    expect(await optionNames(page)).toContain('New note ideas')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Note', exact: true })).toBeFocused()
+  })
+
+  test('> lists commands only, in their usual order', async ({ page }) => {
+    await openMap(page, 'canvas', [...SAMPLE, { ...note('tents', 560, 360, 3), text: 'Tents' }])
+    await page.keyboard.press('Control+k')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('>tent')
+    await expect(field(page)).toHaveValue('>tent')
+    await expect(page.getByRole('option').first()).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Search Results' })).toHaveCount(0)
+    expect(await optionNames(page)).not.toContain('Tents')
+    // The Maps group first, as at rest.
+    const groups = await page.getByRole('listbox').getByRole('group').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+    expect(groups[0]).toBe('Maps')
+  })
+})
+
 test.describe('Unsorted’s New item line', () => {
   for (const view of ['canvas', 'outline'] as const) {
     test(`${view}: click it, type, Enter adds another; one left blank stores nothing`, async ({ page }) => {
