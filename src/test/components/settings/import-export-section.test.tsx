@@ -150,7 +150,7 @@ describe('Settings → Import / Export — Import JSON confirmation, record coun
 
     // Cancel preserves existing DB.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByText('Import cancelled — nothing changed.')).toBeInTheDocument()
+    expect(await screen.findByText('Import canceled — nothing changed.')).toBeInTheDocument()
     expect((await db.todos.toArray()).map((t) => t.title)).toEqual(['Existing task'])
 
     // Confirm replaces DB and records export/import freshness.

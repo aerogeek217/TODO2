@@ -32,7 +32,7 @@ export async function recordJsonBackupSaved(
   if (saved === 'downloaded' && onPhone) {
     const kept = await useUIStore.getState().askConfirmation({
       title: 'Did the backup save?',
-      message: `A download on a phone can be cancelled or lost. Only a kept file is a backup off this phone: ${fileName}.`,
+      message: `A download on a phone can be canceled or lost. Only a kept file is a backup off this phone: ${fileName}.`,
       confirmLabel: 'Yes, I kept it',
       cancelLabel: 'No',
     })

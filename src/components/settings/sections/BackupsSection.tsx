@@ -34,7 +34,7 @@ export function BackupsSection() {
     // restore's import pipeline: its error says why, and nothing changes.
     const result = await restoreBackup(id)
     if (result.status === 'error') showMessage(`Restore failed: ${result.error}`, 10000, true)
-    else if (result.status === 'cancelled') showMessage('Restore cancelled — nothing changed.', 4000)
+    else if (result.status === 'cancelled') showMessage('Restore canceled — nothing changed.', 4000)
     else if (result.noBackup) showMessage(`Restored. ${NO_BACKUP_NOTE}`, 8000)
     else showMessage('Restored successfully! The data it replaced was backed up first.', 5000)
   }

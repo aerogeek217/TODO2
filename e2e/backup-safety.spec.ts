@@ -114,7 +114,7 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   await page.keyboard.press('Escape')
   await expect(prompt).toBeHidden()
   await expect(settings).toBeVisible()
-  await expect(settings.getByText('Import cancelled — nothing changed.')).toBeVisible()
+  await expect(settings.getByText('Import canceled — nothing changed.')).toBeVisible()
   expect(await dbTitles(page)).toEqual(['Exported task', 'Newer task'])
 
   await settings.getByRole('button', { name: 'Import JSON' }).click()

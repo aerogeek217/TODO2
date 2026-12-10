@@ -104,7 +104,8 @@ backup the newer copy made.
 
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
   that color instead of cutting it short after three.
-- The color picker's names for screen readers are spelled in American English (Preset colors, Custom color).
+- American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in
+  the messages after a canceled import, restore, phone download or subtask drag.
 
 ## 2026-12-07
 
