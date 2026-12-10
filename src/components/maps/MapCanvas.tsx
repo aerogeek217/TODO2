@@ -2759,7 +2759,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   // The item whose words have the caret (or whose bar has the focus), when it is one the item bar is for; with
   // items selected, the one last clicked.
   const itemBarNode = (() => {
-    const id = picks?.head ?? editing?.id ?? itemBarHold
+    // A Type list opened from the bar takes the focus from the words: the bar stays under it, its button the list's anchor.
+    const id = picks?.head ?? editing?.id ?? itemBarHold ?? kindFor?.back ?? null
     const node = id === null ? undefined : map.nodes.find((n) => n.id === id)
     if (!node || node.role === 'timeline') return undefined
     const t = topOf(node.id)
@@ -2767,7 +2768,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   })()
   const itemBarTop = itemBarNode ? (topOf(itemBarNode.id)?.at !== undefined ? (topOf(itemBarNode.id)?.id ?? UNSORTED_KEY) : UNSORTED_KEY) : UNSORTED_KEY
   // A selection of items has its own bar in the item bar's slot: Type · Dates… · Remove · More….
-  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (pickActions !== null || typingRest || itemBarHold !== null)
+  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (pickActions !== null || typingRest || itemBarHold !== null || kindFor?.back !== undefined)
     ? { node: itemBarNode, items: pickActions ? pickBarItems(pickActions) : itemBarItems(itemBarNode), label: pickActions ? 'Items' : itemBarNode.role === 'part' ? 'Box' : 'Item' }
     : null
   // The selection's bar: hidden while dragging, nudging, resizing, typing, drawing a box, making a line or placing a thing.

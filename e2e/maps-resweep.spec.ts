@@ -413,7 +413,15 @@ test.describe('the item’s bar', () => {
     await expect(field(page, 'p2')).toBeFocused()
 
     await itemBar(page).locator('[data-action="type"]').click()
-    await expect(page.getByRole('menu')).toBeVisible()
+    const types = page.getByRole('menu', { name: 'Type' })
+    await expect(types).toBeVisible()
+    // The list takes the focus from the words: the bar stays under it, and the list hangs from the button pressed.
+    await expect(itemBar(page)).toBeVisible()
+    const typeButton = await box(itemBar(page).locator('[data-action="type"]'))
+    const typeList = await box(types)
+    expect(Math.abs(typeList.x - typeButton.x)).toBeLessThanOrEqual(2)
+    expect(typeList.y - (typeButton.y + typeButton.height)).toBeGreaterThanOrEqual(0)
+    expect(typeList.y - (typeButton.y + typeButton.height)).toBeLessThanOrEqual(12)
     await page.keyboard.press('Escape')
 
     await words(page, 'p2').click()
