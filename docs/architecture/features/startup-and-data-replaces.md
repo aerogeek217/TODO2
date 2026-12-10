@@ -70,8 +70,8 @@ From the write until the reload has opened the new data, a replace (not an appen
 `holdForDataReplace()` is called before every data replace takes its backup: every replace goes through `services/replace-data`.
 
 - It saves the text typed so far (`flush`, which also waits for a save already started), so the backup taken before the replace holds it. If that save fails, the text is dropped and the replace goes ahead.
-- It then holds every later save (`replaceHolds > 0`) until the returned release is called: after the stores reload, or when the replace was cancelled or failed.
-- Text typed during the hold stays pending. The reload after a replace drops it. When the replace was cancelled or failed, or after an append import, whose reload leaves the note alone, the release saves it.
+- It then holds every later save (`replaceHolds > 0`) until the returned release is called: after the stores reload, or when the replace was canceled or failed.
+- Text typed during the hold stays pending. The reload after a replace drops it. When the replace was canceled or failed, or after an append import, whose reload leaves the note alone, the release saves it.
 - Holds nest: only the outermost saves and drops, and text typed during an outer hold stays pending.
 - It waits only on note saves, which are not tracked writes, and never on a load, so it cannot deadlock with the replace.
 

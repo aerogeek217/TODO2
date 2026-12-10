@@ -138,7 +138,7 @@ While an edge tab, a toolbar's Split, a merge button or a Merge ▾ entry is hov
 
 ### Merge buttons
 
-Each neighbor that makes a rectangle with the selected card (`layout-edit-cards.mergeChoices`: it shares a whole edge, `mergeNeighbour`) carries a button, centered under its name. It is worded from the selection's side, with an arrow from the selection towards it (`mergeButtonWords`); the name is the neighbor's active widget's title:
+Each neighbor that makes a rectangle with the selected card (`layout-edit-cards.mergeChoices`: it shares a whole edge, `mergeNeighbour`) carries a button, centered under its name. It is worded from the selection's side, with an arrow from the selection toward it (`mergeButtonWords`); the name is the neighbor's active widget's title:
 
 - `↑ Merge as tabs with Tasks for…`;
 - `Merge with Overdue` when both cells hold only Numbers widgets: they make one Numbers widget of all their Numbers (its hint: `one widget, 4 Numbers`);

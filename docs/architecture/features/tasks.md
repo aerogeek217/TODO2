@@ -15,7 +15,7 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
-**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open; Android's own `contextmenu` for that press opens nothing more. A tap in the menu keeps its click.
+**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click canceled, so the menu stays and the task doesn't open; Android's own `contextmenu` for that press opens nothing more. A tap in the menu keeps its click.
 
 ## Backup freshness tracking
 
@@ -77,7 +77,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 
 `remove` and `bulkRemove` delete tasks as one undo step. The undo puts back the tasks with their people, tags, dependent rows and **event history**: the repository's delete returns the deleted `todoEvents` rows. A redo captures afresh, so the next undo brings back what the tasks had then.
 
-- More than `BULK_DELETE_SNAPSHOT_MIN` (5) tasks are backed up first (`takeSafetySnapshot`), outside the tracked write. Cancelled, nothing is deleted. Without a backup the snackbar says `Delete N tasks — no backup was taken`. A redo skips the gate.
+- More than `BULK_DELETE_SNAPSHOT_MIN` (5) tasks are backed up first (`takeSafetySnapshot`), outside the tracked write. Canceled, nothing is deleted. Without a backup the snackbar says `Delete N tasks — no backup was taken`. A redo skips the gate.
 - `opts.beforeDelete` runs only once the delete goes ahead. The bulk confirm clears the selection and closes the editor there, so a cancel keeps them.
 
 ### Confirming a bulk write
@@ -107,7 +107,7 @@ There is one take and one put-back for every way a task goes or comes back.
 
 ### Purging completed tasks
 
-`purgeCompleted(ids)` resolves a `PurgeOutcome`: `done` with `deleted` and `noBackup`, or `cancelled` when the backup failed and the user cancelled.
+`purgeCompleted(ids)` resolves a `PurgeOutcome`: `done` with `deleted` and `noBackup`, or `cancelled` when the backup failed and the user canceled.
 
 - It deletes only the given ids still completed **in the database**, re-read after the backup gate (`takeSafetySnapshot`).
 - It is called only after the purge dialog or Settings' cleanup confirms ([the purge notice](startup-and-data-replaces.md#the-purge-notice)). Expiry is keyed on `completedAt`.

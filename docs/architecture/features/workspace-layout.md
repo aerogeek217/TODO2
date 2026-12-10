@@ -151,12 +151,12 @@ Outside the layout edit mode each divider has a pill at its stretch's middle (`C
 - **A plain drag moves the whole grid line** the divider lies on, across its "+" crossings.
   - It is live, reweighting the line's two tracks.
   - View state, saved once at the drag's end; in the mode, the draft.
-  - Esc, or a cancelled pointer, puts the sizes back as they were when it started.
+  - Esc, or a canceled pointer, puts the sizes back as they were when it started.
 - **Alt + drag breaks the divider's own piece off** its line. Alt can be pressed or let go mid-drag.
   - The piece goes onto another line (a piece snapped back onto a line re-joins it), or onto a new line and track where it stops. The cells crossing that track gain a span.
   - A structural edit: saved at once, an undo step; in the mode, a step of the draft.
   - It is previewed while the drag runs: the table draws the result, every cell (the same element) at the size and place the release gives it.
-  - The preview is `workspace-store.resizePreview`, transient view state: never saved, never an undo step. Esc, or a cancelled pointer, puts the table back.
+  - The preview is `workspace-store.resizePreview`, transient view state: never saved, never an undo step. Esc, or a canceled pointer, puts the table back.
 - Either drag snaps onto any line of its axis within 8px (`EDGE_SNAP_PX`), also one that only other columns' or rows' cells lie on. A faint accent guide shows along that whole line while it holds (`SnapGuide`).
 - Neither takes a cell under its minimum.
 
