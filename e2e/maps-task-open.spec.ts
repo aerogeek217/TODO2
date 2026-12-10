@@ -195,3 +195,41 @@ test.describe('a task item: a click as a plain item’s, a double-click opens th
     await expect(popup(page)).toBeVisible()
   })
 })
+
+test('a task note that holds items: Enter adds a line under it and never splits its title', async ({ page }) => {
+  await seed(page)
+  const { todos } = await readStores(page, ['todos'])
+  const taskId = todos.find((x) => x.title === 'Paint the signs')?.id as number
+  const map: MapDoc & { id: number } = {
+    id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', links: [], createdAt: AT, modifiedAt: AT,
+    nodes: [
+      { id: 'N', parentId: null, order: 0, role: 'item', text: 'Paint the signs', taskId, at: { x: 80, y: 80 } },
+      { id: 'kid', parentId: 'N', order: 0, role: 'item', text: 'Buy brushes' },
+    ],
+  }
+  await writeStores(page, { clear: ['maps', 'mapKinds'], add: { maps: [map] } })
+  await page.evaluate(() => {
+    localStorage.setItem('todo2-maps-view-1', '{"x":0,"y":0,"zoom":1}')
+    localStorage.removeItem('todo2-maps-open-map')
+  })
+  await page.goto('/#/maps')
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+
+  // The note selected, Enter puts the caret in its words; the caret then sits inside the title.
+  await page.locator('[data-canvas-note="N"] [data-map-words]').first().click()
+  await page.keyboard.press('Enter')
+  const field = page.locator('textarea[data-canvas-field="N"]')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+
+  const stored = async () => (await readStores(page, ['maps'])).maps[0] as unknown as MapDoc
+  await expect.poll(async () => (await stored()).nodes.filter((n) => n.parentId === 'N').length).toBe(2)
+  const after = await stored()
+  expect(after.nodes.find((n) => n.id === 'N')?.text).toBe('Paint the signs')
+  expect(after.nodes.filter((n) => n.parentId === null)).toHaveLength(1)
+  const { todos: tasksAfter } = await readStores(page, ['todos'])
+  expect(tasksAfter.find((x) => x.id === taskId)?.title).toBe('Paint the signs')
+})

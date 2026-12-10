@@ -16,7 +16,7 @@ interface MapsPalette {
 /**
  * The Maps palette for the maps as they are now: the commands
  * (`createMapsCommands`), rebuilt when they change — the open drawing's own
- * (the current item's, New Part…) read from it as the palette opens — and
+ * (the current item's, New Box…) read from it as the palette opens — and
  * the search (`searchMapsCommands`) over every map's items and the tasks
  * (`todo-store`), read as it is typed.
  */

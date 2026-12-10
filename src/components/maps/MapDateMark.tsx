@@ -15,7 +15,7 @@ const DATE_MARK_ATTR = 'data-map-date-mark'
  * words (Settings' row dates, as a task row writes its dates: `12/29`, or
  * `12/09 – 12/22`), never wrapping apart. A click opens Dates… (`onOpen`);
  * a task item's mark shows its task's dates, quieter, and its click opens
- * the task as a click on its words does. Its due date colors it as a task
+ * the task as a double-click on its words does. Its due date colors it as a task
  * row colors its due date (`utils/row-date-state`): the deadline color once
  * inside Settings' "due soon" range, bold over the late tint once past; a
  * done task's stays quiet.

@@ -46,7 +46,7 @@ interface MapsCommandContext {
   view: MapView | null
   /** What Collapse All and Expand All would change on the open map (absent: neither is offered). */
   folds?: { canFold: boolean; canUnfold: boolean }
-  /** The open drawing's own commands (`map-dialogs-store.paletteSource`): the current item's, then New Part / Note / Unsorted Item. */
+  /** The open drawing's own commands (`map-dialogs-store.paletteSource`): the current item's, then New Box / Note / Timeline / Unsorted Item. */
   drawing?: readonly MapPaletteEntry[]
 }
 
@@ -74,7 +74,7 @@ const DRAWINGS: readonly { view: MapView; name: string }[] = [
  *
  * - First the open drawing's own (`drawing`): the current item's menu —
  *   the item that had the caret when the palette opened, or the canvas's
- *   selection — then **New Part**, **New Note** and **New Unsorted Item**.
+ *   selection — then **New Box**, **New Note**, **New Timeline** and **New Unsorted Item**.
  * - **Go to Map ›** each map, the open one marked (as Go to Layout ›): a
  *   map tab's click.
  * - **New Map…**, and for the open map **Map Name, Icon and Color…**, **Duplicate Map…**

@@ -851,7 +851,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       // never splitting the title; Backspace at its start joins nothing.
       if (taskItemKey(e, task)) return handle(() => {})
       if (e.key === 'Backspace' && plain(e) && caret === 0 && end === 0) return handle(() => {})
-      if (e.key === 'Enter' && plain(e) && !isNote) {
+      // (A task note that holds items too: the line goes under it, as under any note with items.)
+      if (e.key === 'Enter' && plain(e) && (!isNote || childrenOf(doc, id).length > 0)) {
         const len = node.text.length
         return handle(() => run('Added item', (d) => enterAt(d, id, len, len)))
       }
@@ -2531,7 +2532,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   /**
    * The palette's commands from the canvas: the selection's menu (several
    * selected), else the current item's — the one that had the caret, or the
-   * one node selected — then New Box, New Note and New Unsorted Item.
+   * one node selected — then New Box, New Note, New Timeline and New Unsorted Item.
    */
   const paletteEntries = (cur: MapCurrentItem | null): MapPaletteEntry[] => {
     const out: MapPaletteEntry[] = []

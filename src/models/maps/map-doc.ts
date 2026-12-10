@@ -161,7 +161,7 @@ export function isMapLinkSide(v: unknown): v is MapLinkSide {
  * cross-link, or with `arrow` an arrow from `from` to `to`. Its look is
  * stored only where it differs from what its heads imply, so a line written
  * before lines had a look reads as it always drew: a cross-link dashed with
- * no head, an arrow solid with one (`utils/maps/map-links.linkLook`).
+ * no head, an arrow solid with one (`utils/maps/link-look.linkLook`).
  */
 export interface MapLink {
   /** Unique within its map. */
