@@ -42,8 +42,8 @@ components/
 ├── review/             → the review's parts (rail, card, footer), shared by the Review widget's faces
 ├── checkin/            → the check-in dialog and the reply import
 ├── ambience/           → the top bar's sky and the workspace's light
-├── maps/               → Maps: its top row and tabs, the outline, the canvas and its lines, tasks on a map,
-│                         the kinds editor, the picture and print
+├── maps/               → Maps: its top row and tabs, the outline, the canvas, its bars, tools and lines, the
+│                         timeline and tables, tasks on a map, the types editor, the picture and print
 ├── settings/           → the Settings modal, its sections, the entity editors, the shortcut editor
 └── shared/             → one tooltip, one remove button, the dialog frame, menus, the popover root, pickers,
                           filters/, followup/, icons, the icon picker
@@ -72,7 +72,7 @@ Maps has a `maps/` folder in each layer (`models`, `utils`, `data`, `stores`, `s
 6. **Lists.** A list tab runs its definition through `useBuiltList` with the screen filter composed in. Every list belongs to one layout. Edit list edits a draft that Save writes as one undo step. Detail: [lists](architecture/features/lists.md)
 7. **Navigation.** Desktop has two spaces, Tasks (`/`, the workspace) and Maps (`/maps`), each under its own top row. The sidebar, a 44px rail, picks the space (a route change, so an editor holding changes asks first) and holds the storage pill and the Settings gear. Settings is a modal over either (the gear, `G S`, the palette, the storage pill, `#/settings`), so it never changes the route. It reopens on the section last shown, across reloads (a `localStorage` key; Appearance the first time), unless it is opened on a section or part. On a phone the bottom tab bar routes between `/` and `/settings`; nothing is unsaved, so leaving the workspace asks nothing.
 8. **Leaving an editor.** A popover saves what was typed however it closes. Edit list, the widget editors and the layout edit mode hold a copy until their Save, and nothing leaves one that holds changes without asking Save / Discard / Keep editing (`stores/editor-leave`). Detail: [popovers-and-editors](architecture/features/popovers-and-editors.md)
-9. **Maps.** A map is one row holding its nodes and lines. UI → `stores/maps/maps-store` → `data/maps/map-repository` → Dexie: each edit a pure function over the map, written at once as one undo step, never a History row. Maps reads the task side (task items, Make a task, Add tasks) and the task side reads Maps only through listed seams. Detail: [maps](architecture/features/maps.md), [maps-canvas](architecture/features/maps-canvas.md), [maps-lines](architecture/features/maps-lines.md), [maps-tasks](architecture/features/maps-tasks.md)
+9. **Maps.** A map is one row holding its nodes and lines. UI → `stores/maps/maps-store` → `data/maps/map-repository` → Dexie: each edit a pure function over the map, written at once as one undo step, never a History row. Maps reads the task side (task items, Make a task, Add tasks) and the task side reads Maps only through listed seams. Detail: [maps](architecture/features/maps.md) and the Maps files beside it
 
 ## Features
 
@@ -104,12 +104,14 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | Planner widget | [planner-widget](architecture/features/planner-widget.md) | the Planner's faces, its rows, drag feedback, menus |
 | Week load | [week-load](architecture/features/week-load.md) | where a date lands and what became of it, the usual week, the Planner's meter and its popover |
 | List board | [list-board](architecture/features/list-board.md) | a tile per list — picked from any layout, or this layout's —, squares and titles, its faces, Which lists, adding, removing and reordering, the list in the popup |
-| Command palette | [command-palette](architecture/features/command-palette.md) | what a query finds, the order of the rows (exact before loose), in both spaces |
+| Command palette | [command-palette](architecture/features/command-palette.md) | the palette in both spaces: its frame and keys, steps, what a query finds, the order of the rows (exact before loose), Maps' commands and search |
 | History | [history](architecture/features/history.md) | the top bar's History button and popover, rows from the stored log, Undo on a row, the undo bar and the New notice under the button |
 | Ambience | [ambience](architecture/features/ambience.md) | the sky, the seasons, the settings |
 | Popovers and editors | [popovers-and-editors](architecture/features/popovers-and-editors.md) | what a dismissal keeps, the editor-leave rule and everything that asks it |
-| Maps | [maps](architecture/features/maps.md) | the two spaces and the sidebar, a map and its types, writes and undo, the outline, keys, map tabs, Settings › Maps, the palette, Collapse all and the exports, the boundary, removing Maps |
-| Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | boxes, notes and Unsorted on the canvas, placing and the push, selection, the selection's and the item's bars, the tool palette, keys, pan and zoom |
+| Maps | [maps](architecture/features/maps.md) | the two spaces and the sidebar, a map and its types, writes and undo, an item's menu, keys, map tabs, Settings › Maps, Collapse all and the exports, what is remembered where, the boundary, removing Maps |
+| Maps: the outline | [maps-outline](architecture/features/maps-outline.md) | what the Outline draws, its keys, a pasted outline, references |
+| Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | boxes, notes and Unsorted on the canvas, placing and the push, alignment guides, the tool palette, the canvas's keys, right-click, pan and zoom |
+| Maps: selection and bars | [maps-selection](architecture/features/maps-selection.md) | selecting boxes, notes and timelines, Align and Distribute, the width grip, several items in one box and their keys, the selection bar, the item's bar |
 | Maps lines | [maps-lines](architecture/features/maps-lines.md) | lines and their sides, look and labels, handles, selecting a line and its bar, making a line |
 | Maps: dates and objects | [maps-objects](architecture/features/maps-objects.md) | an item's and a box's dates and Dates…, the timeline object on the canvas: its data, Boxes shown ›, what it draws, what leaves it out; a box shown as a table: its columns, cells and keys |
 | Maps: items that are tasks | [maps-tasks](architecture/features/maps-tasks.md) | a task item and what it reads, the sync, one place, Make a task, Add tasks, Show on map |

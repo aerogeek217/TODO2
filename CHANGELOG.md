@@ -20,84 +20,77 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+Data version 93. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
 ### Added
 
-- Maps: a second space beside Tasks for laying out a large problem and turning it into actionable pieces. A map
-  holds boxes (titled frames), items inside them and items inside items, notes and an Unsorted list for
-  thoughts not yet placed: Unsorted always ends with a New item line to click and type into. Desktop only.
-- Maps has two drawings of the same map: Canvas, where you drag boxes and notes anywhere and a box that grows
-  moves its neighbors out of the way, and Outline, an indented list you type like a document (Enter, Tab,
-  Shift+Tab) whose lines collapse and expand. A new map opens on the canvas with a first box ready to type. Paste
-  a bulleted or indented list to add it as a branch.
-- Give an item a type (question, option, for, against, risk, decision, idea, action), details behind it (closed by
-  their × like any popover), and number a box's items (Number the items). A box or a note takes its type's color, or
-  a color of its own from its menu's Color. Connect items, notes and boxes with a line, or draw an arrow between them, by dragging
-  from a handle on any side (Shift for an arrow; let go on a handle to land on that side) or from a menu; a click
-  on a handle makes no line, and a handle over a neighbor lets you click and drag the neighbor. Pointing at an item
-  lights its lines.
-- Click a line to select it: a bar above it sets its style (solid, dashed, dotted), its arrowheads (none, one,
-  both), its color, its label, Reverse and Remove, as its right-click menu does. Double-click a line to label it,
-  press Delete to remove it, and drag a selected line's end onto another side or another item.
-- On a map's canvas a toolbar makes boxes, notes, timelines and lines (click a tool, then the canvas, or drag it
-  out; keys V H B N T L, whether or not something is selected), and a box shows a + to add an item. A tool places
-  its thing in free room beside the click rather than moving what is there. Drag on empty canvas to select,
-  Space-drag or Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the
-  thing selected (Esc again lets go); Delete removes and the arrows nudge; Ctrl+A, Shift+1 (fit) and Shift+0
-  (100%). The toolbar moves up out of the way while the undo bar shows. Unsorted collapses to a pill, and a
-  right-click anywhere opens the menu of what is under the pointer.
-- Give a map item or a box dates with Dates… in its menu: a Start and an End, typed as in the task details ("1/18",
-  "fri", "2w") or picked from the calendar; one date alone is a single day. A timeline placed on the canvas (New
-  timeline here, or New Timeline in the palette) draws the dated items of the boxes it shows, chosen under Boxes shown ›
-  in its menu: a bar for each start and end, a diamond for a single day, grouped by box, with a line for today.
-  Pointing at a row lights its item on the map, and a click on its words takes you there. A task item's bar is its
-  task's planned day to its due date.
-- Show a map's box as a table with Show as › Table in its menu: a row per item with its Start and End dates and
-  columns of your own (the + at the end of the header row), typed in like a spreadsheet (click a cell and type,
-  Enter or F2 to edit, arrows and Tab to move). Back to a list, the columns are kept.
-- Any map item can be a task: Make a task opens Quick Add on its words, and Add tasks brings existing tasks onto
-  the map, found by a filter typed as in the top bar. A task item is drawn as a task row is: its checkbox at the start of the line where a plain item has its dot, done tasks faded and struck through with a quiet date, its due date colored as in Tasks; checking it off checks off the task.
-  Click its words to rename the task in place, as on a task row; double-click it (or Open in its menu, F2) to open the task. Its details open in the task's own notes popover, with its Status line. A task deleted in Tasks leaves the item on the map with the same words.
-- Collapse all for walking through a map on a shared screen; Copy as text, Save picture (a light PNG) and Print / Save
-  as PDF from a map's tab.
-- Settings › Maps: edit the item types (name, icon, color, order) the way statuses are edited. A type's icon is
-  picked with the same icon picker as a status's: one of the types' own glyphs, any of the app's icons, or an emoji.
-  What For, Against, Question and Option do (+ and – in Copy as text, options side by side) stays with the type
-  whatever icon it is given.
-- Give a map its own icon and color, as a layout has: Name, icon and color… in its tab's menu, and in New map… and
-  Duplicate map…. The open map's tab glows in its color.
+- **Maps**, a second space beside Tasks for laying out a large problem and turning it into pieces you can act on
+  (desktop only). A sidebar on the left picks between Tasks and Maps. A map holds boxes (titled frames), the items
+  inside them and items inside items, notes, lines between them, and an Unsorted list for thoughts not yet placed,
+  which always ends with a New item line to type into. Maps are tabs in Maps' own top bar, each with a name, an icon
+  and a color of its own as a layout has (Name, icon and color… in its tab's menu, and in New map… and Duplicate
+  map…); the open map's tab glows in its color.
+  - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
+    box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document
+    (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.
+    A new map opens on the Canvas with a first box ready to type into.
+  - **On the Canvas** a tool palette makes boxes, notes, timelines and lines: click a tool, then the canvas, or drag
+    it out (keys V, H, B, N, T, L). A tool places its thing in free room beside the click rather than moving what is
+    there, and a box shows a + to add an item. Drag on the empty canvas to select, Space-drag or Hand to pan; a click
+    selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected (Esc again lets go).
+    Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows it at 100%. A
+    right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **Alignment.** A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around
+    it, with thin guide lines; hold Alt to place it freely. Two or more selected things can be lined up or spaced
+    evenly from their menu (Align, Distribute). Drag the handle on the right edge of a selected box or note to set
+    its width (it snaps too); double-click the handle for the automatic width.
+  - **Bars.** A bar above whatever is selected puts the menu's common actions at hand: Type, Color, Dates…,
+    Connect to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove
+    for several, Boxes shown and Remove for a timeline. While you type in an item, a slim bar offers Type, Dates…,
+    Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a bar, the arrows move inside it,
+    Esc goes back.
+  - **Several items** inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or
+    Shift+Up / Down takes a run. Drag them together to another place, another box, Unsorted or onto the canvas (as a
+    tidy stack of notes); Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on all of them, and their bar sets the
+    type or the dates of all at once.
+  - **Types, colors and details.** Give an item a type (question, option, for, against, risk, decision, idea,
+    action), details behind it, and number a box's items (Number the items). A box or a note takes its type's color,
+    or any color of its own from the app's color picker (Color in its bar or menu). Settings › Maps edits the types
+    (name, icon, color, order) the way statuses are edited; a type's icon comes from the same icon picker as a
+    status's: one of the types' own glyphs, any of the app's icons, or an emoji. What For, Against, Question and
+    Option mean (+ and – in Copy as text, options side by side) stays with the type whatever icon it has. Every
+    Type list ends with Edit types…, which opens Settings › Maps.
+  - **Lines.** Connect items, notes and boxes with a line or an arrow by dragging from a handle on any side (Shift
+    for an arrow; let go on a handle to land on that side), or with Connect to… or Arrow to… from a menu. Pointing at
+    an item lights its lines. Click a line to select it: its bar sets its style (solid, dashed, dotted), its
+    arrowheads (none, one, both), its color and its label, and has Reverse and Remove, as its right-click menu does.
+    Double-click a line to label it, press Delete to remove it, and drag a selected line's end onto another side or
+    another item.
+  - **Dates and the timeline.** Dates… in a menu gives an item or a box a Start and an End, typed as in the task
+    details (`1/18`, `fri`, `2w`) or picked from the calendar; one date alone is a single day. A dated thing shows a
+    small calendar and its dates after its words, written as your task rows write dates; a click opens Dates…. A
+    timeline on the canvas draws the dated items of the boxes chosen under Boxes shown ›: a bar from start to end, a
+    diamond for a single day, grouped by box, with a line for today. Pointing at a row lights its item, a click on its
+    words takes you there, and dragging a bar, one of its ends, a diamond or a box's bracket changes the dates.
+  - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
+    at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
+    arrows and Tab to move). Back to a list, the columns are kept.
+  - **Items that are tasks.** Make a task opens Quick Add on an item's words, and Add tasks… brings existing tasks
+    onto the map, found by a filter typed as in the top bar. A task item is drawn as a task row: its checkbox where a
+    plain item has its dot, a done task struck through, its due date colored as in Tasks. Checking it off checks off
+    the task, typing over its words renames the task, and a double-click (or Open, F2) opens it; its details are the
+    task's notes. A task is on one map at most, and a task's menu in Tasks has Show on map, which opens the map at
+    the item. A task deleted in Tasks leaves the item on the map with the same words.
+  - **The command palette on Maps** has Maps' own commands under a Maps heading (new boxes, notes, timelines and
+    Unsorted items, everything the menu of the item with the caret offers, the map's name, icon and color, the
+    drawing, zoom, the exports, Add tasks…, Map Types…) and Go to Tasks; the Tasks side has Go to Maps. Typing finds
+    items on every map (the open map's first, each naming its map) and tasks on no map; picking an item opens its
+    map at it, picking a task opens its details.
+  - **Presenting and exporting.** Collapse all for walking through a map on a shared screen; Copy as text, Save
+    picture (a light PNG) and Print / Save as PDF from a map's tab or the palette.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
   with a tick, plus, minus, warning, light bulb and arrow.
-- A sidebar on the left picks between Tasks and Maps.
-- A task's menu has Show on map when the task is on a map: it opens the map at the item.
-- The command palette lists Go to Maps on the Tasks side, and on the Maps side its own commands for maps (new,
-  name, icon and color, the drawing, zoom, exports, Add tasks, Map types), New Box, New Note and New Unsorted Item, and
-  everything the menu of the item that has the caret offers, with Go to Tasks. Maps' commands sit under their own
-  Maps heading.
-- Search for anything from the palette on the Maps side: typing finds items on every map (boxes, items,
-  notes, Unsorted items; the open map's first, each naming its map) and tasks that are on no map. Picking an item
-  opens its map at it, expanded and highlighted; picking a task opens its details.
-- A bar above whatever is selected on a map's canvas puts its menu's common actions at hand: Type, Color, Dates,
-  Connect to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove
-  for several, Boxes shown and Remove for a timeline. Tab reaches it, the arrows move inside it, Esc goes back. While you
-  type in an item inside a box, a table row or Unsorted, a slim bar above it offers Type, Dates…, Connect to…, Make a
-  task and More… (Alt+F10 reaches it from the keys).
-- Color a box or a note with the app's own color picker, any color as well as the presets: from the bar, or
-  Custom color… at the foot of its Color menu. Every Type list ends with Edit types…, which opens Settings › Maps.
-- A dated item, note or box shows a small calendar and its dates after its words, on the canvas and in the
-  outline, written as your task rows write dates (a range as numbers at both ends), moving under the words when
-  there is no room beside them; a click opens Dates… (a task item: the task). In Dates…, Tab goes from Start to End.
-- Map rows light up when pointed at as task rows do.
-- Drag a timeline's bars to move their dates, or an end to change one date; a single day's diamond and a box's
-  bracket move too. Esc puts it back, and Ctrl+Z undoes it.
-- Drag the handle on the right edge of a selected box or note to set its width; double-click it for the
-  automatic width.
-- Select several items inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or
-  Shift+Up / Down takes a run. Drag them together to another place, another box, Unsorted or onto the canvas (as a
-  tidy stack of notes); Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on all of them, and their bar sets the
-  type or the dates of all at once.
-- A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around it, with thin
-  guide lines; so does a width handle. Hold Alt to place it freely. Two or more selected things can be lined up or
-  spaced evenly from their menu (Align, Distribute).
 
 ### Changed
 
@@ -111,6 +104,7 @@ History before 2026-11-19 is in the git log.
 
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
   that color instead of cutting it short after three.
+- The color picker's names for screen readers are spelled in American English (Preset colors, Custom color).
 
 ## 2026-12-07
 

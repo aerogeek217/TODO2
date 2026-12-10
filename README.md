@@ -48,7 +48,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 
 ### And also
 
-- **Maps** for thinking a big problem through: boxes, items and notes on a canvas or as an outline, typed, colored, connected and numbered, dated and drawn on a timeline, a box shown as a table, any item a task, exported as a picture, a PDF or a text outline (desktop)
+- **Maps**, a second space for thinking a big problem through (desktop): boxes, notes and the items inside them, on a free canvas or as an outline, typed, colored, joined by lines and numbered, dated and drawn on a timeline, a box shown as a table, any item a task, exported as a picture, a PDF or a text outline
 - A week and month **calendar** of due dates, follow-ups and plans, that you can drag tasks onto
 - A **Neglect map** of what is slipping and **Work clusters** of who works on what
 - Free-form **notes** that turn into tasks

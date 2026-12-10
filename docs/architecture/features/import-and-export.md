@@ -63,7 +63,7 @@ Each of these is reported in `warnings` instead of failing the import.
 - **Layouts.** A `layouts` row its check rejects is **repaired** (`ImportTableRules.repairs` / `read`) by `pickLayout`, the repair the database read and the audit use. The repaired row is what is stored, and the fixes are a warning: `Fixed 1 layout: "Plain" (tab name shortened)`. The whole file is never refused for it. A row that is no object, or whose `id` doesn't read, is still refused.
 - **Filters.** A stored predicate is rebuilt from known keys by `pickPredicate`. A malformed people / status / tag id filter, Priority (markers) filter or date clause is dropped, and a text filter over 500 characters is shortened: `Fixed N lists: "…" (people filter dropped, …)`.
 - **Initials.** A person's initials are normalized: `Fixed N people: …`.
-- **Maps.** A `maps` row is repaired, never refused, once its id reads (`data/maps/map-rules`): `Fixed N maps: …`. A `mapKinds` row needs an id and a name; the rest is repaired: `Fixed N map types: …`. A file without the two tables (one from before them) imports with both empty. An append import brings no maps: its tasks get new ids, so no map item could end up on another task ([maps](maps.md#items-that-are-tasks)).
+- **Maps.** A `maps` row is repaired, never refused, once its id reads (`data/maps/map-rules`): `Fixed N maps: …`. A `mapKinds` row needs an id and a name; the rest is repaired: `Fixed N map types: …`. A file without the two tables (one from before them) imports with both empty. An append import brings no maps: its tasks get new ids, so no map item could end up on another task ([maps-tasks](maps-tasks.md#a-task-item)).
 
 ## The audit
 

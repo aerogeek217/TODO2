@@ -148,7 +148,7 @@ Where a date lands sets what can slip:
 
 Where it shows:
 
-- The checkbox's dog-ear and the row's words ([Lists](lists.md#rows)).
+- The checkbox's dog-ear and the row's words ([Lists](lists.md#often-delayed-tasks)).
 - The filter word `often delayed` ([Filters](filters.md#the-words-that-read-settings)).
 - The Review field's Often delayed sweep ([Review](review.md)).
 - The popover's often delayed line, above.
