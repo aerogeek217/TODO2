@@ -238,7 +238,7 @@ test('check-ins: two quiet buttons while the filter names only people — Check-
   await expect(page.getByLabel('Paste the reply here')).toBeVisible()
 })
 
-test('large face: sorted by Priority unless a sort is stored; a double-click on a row opens the task; ⏎ in the update line follows up; ← / → step', async ({ page }) => {
+test('large face: sorted by Priority unless a sort is stored; a double-click on a row opens the task; ⏎ on a typed update follows up and stays, ⏎ in the empty line moves on; ← / → step', async ({ page }) => {
   await seedWorkspace(page, largeSeed())
   const w = widget(page, 'rev1')
   await pickInReview(page, 'rev1', 'Aisha')
@@ -264,10 +264,17 @@ test('large face: sorted by Priority unless a sort is stored; a double-click on 
   await line.click()
   await line.fill('Legal signed off the clause')
   await page.keyboard.press('Enter')
-  await expect(cardTitle(page, 'rev1')).toHaveValue('Onboarding checklist')
+  // The update is in the log and the task followed up; the card stays, its line empty and focused.
   await expect(railRows(page, 'rev1').first()).toHaveAttribute('data-mark', 'done')
   await expect(w.getByTestId('review-widget-progress')).toHaveText('3 left · 1 followed up')
   await expect.poll(async () => isToday((await storedTask(page, 'Vendor contract renewal'))?.lastFollowupAt)).toBe(true)
+  await expect(cardTitle(page, 'rev1')).toHaveValue('Vendor contract renewal')
+  await expect(w.locator('[data-task-updates]')).toContainText('Legal signed off the clause')
+  await expect(line).toHaveValue('')
+  await expect(line).toBeFocused()
+  // ⏎ in the empty line is Mark followed up: the next card.
+  await page.keyboard.press('Enter')
+  await expect(cardTitle(page, 'rev1')).toHaveValue('Onboarding checklist')
   await expect(w.getByLabel('Status update · today')).toBeFocused()
 
   await railRows(page, 'rev1').nth(1).focus()
@@ -410,7 +417,7 @@ test('a short cell keeps the large face: the queue scrolls, and the card’s ban
   await expect(w.locator('[data-subtasks]')).toBeInViewport()
   await expect(w.locator('[data-fact="priority"]')).toBeInViewport()
   await shot(page, 'review-widget-short-top', wsCell(page, 'rv'))
-  // Scrolled to its end: the update line; ⏎ there still follows up.
+  // Scrolled to its end: the update line; ⏎ there still follows up, and in the empty line moves on.
   const line = w.getByLabel('Status update · today')
   await line.scrollIntoViewIfNeeded()
   await expect(line).toBeInViewport({ ratio: 1 })
@@ -419,6 +426,8 @@ test('a short cell keeps the large face: the queue scrolls, and the card’s ban
   await expect(w.getByRole('textbox', { name: 'Next follow-up' })).toBeInViewport({ ratio: 1 })
   await shot(page, 'review-widget-short-end', wsCell(page, 'rv'))
   await line.fill('Short cell update')
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveValue('')
   await page.keyboard.press('Enter')
   await expect(cardTitle(page, 'rev1')).toHaveValue('Onboarding checklist')
   // The title and the footer never scroll away.

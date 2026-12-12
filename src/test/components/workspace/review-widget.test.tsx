@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DndContext } from '@dnd-kit/core'
 import { WidgetBody } from '../../../components/workspace/WidgetBody'
 import { CellControlsContext, type CellControlsValue } from '../../../components/workspace/cell-controls'
@@ -14,6 +14,7 @@ import { usePersonStore } from '../../../stores/person-store'
 import { clearReviewSessions, reviewWidgetSession } from '../../../stores/review-session'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useStatusStore } from '../../../stores/status-store'
+import { useStatusUpdateStore } from '../../../stores/status-update-store'
 import { useTagStore } from '../../../stores/tag-store'
 import { useTodoStore } from '../../../stores/todo-store'
 import { useUIStore } from '../../../stores/ui-store'
@@ -874,6 +875,33 @@ describe('the Review widget: sweeps and the footer', () => {
     // A date typed in Next: it will set one.
     fireEvent.change(screen.getByLabelText('Next follow-up'), { target: { value: '1w' } })
     expect(screen.getByRole('button', { name: /^Mark followed up/ })).toBeInTheDocument()
+  })
+
+  it('⏎ on a typed update follows up with it and the card stays; ⏎ in the empty line is Mark followed up, and the next card opens', async () => {
+    const markFollowedUp = vi.fn(() => Promise.resolve())
+    const addToMany = vi.fn(() => Promise.resolve([1]))
+    useTodoStore.setState({ markFollowedUp } as never)
+    useStatusUpdateStore.setState({ addToMany } as never)
+    renderAt('large', reviewTab({ viewState: { sort: 'queue' } }))
+    setFilter(person(1))
+    const title = () => screen.getByTestId('review-card-title')
+    const update = () => screen.getByLabelText<HTMLInputElement>('Status update · today')
+    const mark = () => screen.getByRole('button', { name: /^Mark / })
+    expect(title()).toHaveValue('Vendor contract renewal')
+    // The button's ⏎ shows while the line is empty: there ⏎ is the button.
+    expect(mark()).toHaveTextContent('⏎')
+    fireEvent.change(update(), { target: { value: 'Legal signed off' } })
+    expect(mark()).not.toHaveTextContent('⏎')
+    fireEvent.keyDown(update(), { key: 'Enter' })
+    await waitFor(() => expect(markFollowedUp).toHaveBeenCalledTimes(1))
+    expect(addToMany).toHaveBeenCalledWith([1], expect.objectContaining({ text: 'Legal signed off', followedUp: true }), expect.any(String))
+    expect(title()).toHaveValue('Vendor contract renewal')
+    // The line emptied (a follow-up written empties it), ⏎ moves on.
+    fireEvent.change(update(), { target: { value: '' } })
+    fireEvent.keyDown(update(), { key: 'Enter' })
+    expect(title()).toHaveValue('Q4 headcount plan')
+    await waitFor(() => expect(markFollowedUp).toHaveBeenCalledTimes(2))
+    expect(addToMany).toHaveBeenCalledTimes(1)
   })
 
   it('with a next follow-up proposed (Settings’ automatic one) it reads Mark followed up; cleared, Mark reviewed', () => {

@@ -342,8 +342,11 @@ test.describe('the review card', () => {
     await expect(deck.getByTestId('review-hint')).toHaveCount(0)
     await expect(followup.locator('[data-followup-help] [aria-live]').last()).toHaveText('No next follow-up')
 
-    // ⏎ keeps its meaning: the update and the follow-up, then the next card, its line focused.
+    // ⏎ on a typed update: the update and the follow-up, the card staying; ⏎ in the empty line: the next card, its line focused.
     await updateLine.fill('Legal is on it')
+    await updateLine.press('Enter')
+    await expect(updateLine).toHaveValue('')
+    await expect(card.locator('[data-task-updates]')).toContainText('Legal is on it')
     await updateLine.press('Enter')
     await expect(deck.getByTestId('review-card-title')).toHaveValue('Long running migration')
     await expect(deck.getByLabel('Status update · today')).toBeFocused()
