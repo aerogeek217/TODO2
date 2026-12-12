@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
-import { deleteCharBackward, deleteCharForward } from '@codemirror/commands'
+import { EditorView, runScopeHandlers } from '@codemirror/view'
+import { cursorCharRight, cursorLineBoundaryBackward, deleteCharBackward, deleteCharForward, history, undo } from '@codemirror/commands'
 import { commonmarkLanguage } from '@codemirror/lang-markdown'
-import { notesListMarkers } from '../../../components/task/notes/notes-list-markers'
+import { notesListMarkers, withCaretOutOfMarkers } from '../../../components/task/notes/notes-list-markers'
 
 let view: EditorView | null = null
 
@@ -16,9 +16,109 @@ afterEach(() => {
 function setup(doc: string): EditorView {
   const parent = document.createElement('div')
   document.body.appendChild(parent)
-  view = new EditorView({ state: EditorState.create({ doc, extensions: [commonmarkLanguage, notesListMarkers] }), parent })
+  const state = EditorState.create({ doc, extensions: [history(), commonmarkLanguage, notesListMarkers] })
+  view = new EditorView({ state: withCaretOutOfMarkers(state), parent })
   return view
 }
+
+/** Puts the caret at `pos` as a click or a key would, then reads where it rests. */
+function caret(v: EditorView, pos: number): number {
+  v.dispatch({ selection: { anchor: pos }, userEvent: 'select' })
+  return v.state.selection.main.head
+}
+
+/** Presses `key` in the editor (its key bindings run). */
+function press(v: EditorView, key: string, init: KeyboardEventInit = {}): void {
+  runScopeHandlers(v, new KeyboardEvent('keydown', { key, ...init }), 'editor')
+}
+
+/** Types `text` at the caret, as the keyboard does. */
+function type(v: EditorView, text: string): void {
+  const { from, to } = v.state.selection.main
+  v.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input.type' })
+}
+
+describe('the caret never rests before a marker on its line', () => {
+  it('a note that begins with a list line opens with its caret after the marker: typing goes into the item', () => {
+    const v = setup('- one\n- two')
+    expect(v.state.selection.main.head).toBe(2)
+    type(v, 'X')
+    expect(v.state.doc.toString()).toBe('- Xone\n- two')
+  })
+
+  it('a note that begins with plain text, or with a code block’s `- `, opens at its start', () => {
+    expect(setup('plain\n- two').state.selection.main.head).toBe(0)
+    view?.destroy()
+    expect(setup('```\n- code\n```').state.selection.main.head).toBe(0)
+  })
+
+  it('a caret set at a marker’s start, inside it or in the indent before it rests after the marker', () => {
+    const v = setup('- one\n  - [ ] sub\nplain')
+    expect(caret(v, 0)).toBe(2)
+    expect(caret(v, 1)).toBe(2)
+    // The nested line `  - [ ] sub` starts at 6; its marker runs from 8 to 14.
+    for (const pos of [6, 7, 8, 11]) {
+      caret(v, 16)
+      expect(caret(v, pos)).toBe(14)
+    }
+    // From just after the marker too (a click on the symbol beside the caret): it stays on its line.
+    for (const pos of [6, 8, 11]) expect(caret(v, pos)).toBe(14)
+    expect(caret(v, 15)).toBe(15)
+    expect(caret(v, 18)).toBe(18)
+  })
+
+  it('← from just after a marker goes to the end of the line above, → from there back after the marker — nested too', () => {
+    const v = setup('- one\n  - sub')
+    caret(v, 10)
+    press(v, 'ArrowLeft')
+    expect(v.state.selection.main.head).toBe(5)
+    cursorCharRight(v)
+    expect(v.state.selection.main.head).toBe(10)
+    press(v, 'ArrowLeft', { ctrlKey: true })
+    expect(v.state.selection.main.head).toBe(5)
+    // The first line has nothing above: the caret stays after its marker.
+    caret(v, 2)
+    press(v, 'ArrowLeft')
+    expect(v.state.selection.main.head).toBe(2)
+  })
+
+  it('Home at the start of an item’s text stays there', () => {
+    const v = setup('- one\n- two')
+    caret(v, 8)
+    cursorLineBoundaryBackward(v)
+    expect(v.state.selection.main.head).toBe(8)
+  })
+
+  it('whole lines deleted above a list line leave the caret after its marker', () => {
+    const v = setup('Intro\n- two')
+    select(v, 0, 8)
+    deleteCharForward(v)
+    expect(v.state.doc.toString()).toBe('- two')
+    expect(v.state.selection.main.head).toBe(2)
+    type(v, 'X')
+    expect(v.state.doc.toString()).toBe('- Xtwo')
+  })
+
+  it('an Undo that brings a marker back under the caret, and a note replaced under it, likewise', () => {
+    const v = setup('one')
+    caret(v, 0)
+    type(v, '- ')
+    v.dispatch({ selection: { anchor: 5 } })
+    undo(v)
+    expect(v.state.doc.toString()).toBe('one')
+    // The note's text replaced from outside, the caret kept at its offset (`NotesEditor`'s value sync).
+    v.dispatch({ changes: { from: 0, to: 3, insert: '- [ ] new' }, selection: { anchor: 0 } })
+    expect(v.state.selection.main.head).toBe(6)
+  })
+
+  it('a change inside a code block leaves the caret where it is', () => {
+    const v = setup('```\nx- code\n```')
+    v.dispatch({ selection: { anchor: 5 } })
+    deleteCharBackward(v)
+    expect(v.state.doc.toString()).toBe('```\n- code\n```')
+    expect(v.state.selection.main.head).toBe(4)
+  })
+})
 
 /** Selects `anchor`–`head` as a drag would, then reads the selection that rests. */
 function select(v: EditorView, anchor: number, head: number): { anchor: number; head: number } {

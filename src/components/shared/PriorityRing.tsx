@@ -41,15 +41,6 @@ function foldedEdge(size: number, r: number, half: number): string {
   return `M${r} 0H${size - r}${arc} ${size} ${r}V${n(c - size)}L${n(c - size)} ${size}H${r}${arc} 0 ${size - r}V${r}${arc} ${r} 0Z`
 }
 
-/**
- * The tints inside an Urgent / Important ring (about 14% / 12% of its colour). A split ring's fades from Urgent's, top
- * right, to Important's, bottom left.
- */
-const FILL: Partial<Record<MarkerKey, string>> = {
-  urgent: 'var(--color-marker-urgent-fill)',
-  important: 'var(--color-marker-important-fill)',
-}
-
 /** A dashed part's `pathLength`: a whole number of dash periods, so the dashes meet evenly where the path closes. */
 function dashedLength(length: number): number {
   return Math.max(1, Math.round(length / (DASH + GAP))) * (DASH + GAP)
@@ -58,10 +49,9 @@ function dashedLength(length: number): number {
 /**
  * A task's priority drawn on its checkbox, the same at every zoom:
  * Urgent and Important as an SVG ring over the box, `size` px square — one
- * thin ring in the marker's colour with a tint inside, or Urgent + Important
- * as a split ring (top-right urgent, bottom-left important) over a tint
- * that fades from the one into the other; urgent only by its due date
- * finely dashed, with no tint of its own —, and Focus as a thin solid ring
+ * thin ring in the marker's colour, or Urgent + Important as a split ring
+ * (top-right urgent, bottom-left important); urgent only by its due date
+ * finely dashed —, nothing filled inside, and Focus as a thin solid ring
  * just outside the box under a tight glow, both in the Focus colour
  * (`[data-focus-glow]`): with a priority's ring, or around the box's own
  * plain border. Nothing for no priority or a
@@ -153,14 +143,14 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
   const f = hi - FOLD
   const cut = 2 * (hi - r - f) + (Math.PI * r) / 2
   const fold = FOLD * Math.SQRT2
-  const part = (marker: MarkerKey, fill: boolean, dashed: boolean, length: number): {
+  const part = (marker: MarkerKey, dashed: boolean, length: number): {
     style: CSSProperties
     pathLength?: number
     strokeDasharray?: string
     'data-ring-part': MarkerKey
     'data-dashed'?: ''
   } => ({
-    style: { stroke: MARKER_COLOR[marker], fill: fill ? (FILL[marker] ?? 'none') : 'none' },
+    style: { stroke: MARKER_COLOR[marker], fill: 'none' },
     ...(dashed ? { pathLength: dashedLength(length), strokeDasharray: `${DASH} ${GAP}`, 'data-dashed': '' as const } : {}),
     'data-ring-part': marker,
   })
@@ -186,22 +176,10 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
     // the diagonal; important loses its run along the bottom past the fold and the arc's other half.
     const urgentLength = dogEar ? perimeter / 2 - cut / 2 + fold : perimeter / 2
     const importantLength = dogEar ? perimeter / 2 - cut / 2 : perimeter / 2
-    // The tint under both halves: Urgent's colour from the top right fading into Important's at the bottom left; urgent
-    // only by its due date brings none, so Important's fades in from nothing.
-    const fade = `${ids}-fade`
     body = (
       <>
-        <defs>
-          <linearGradient id={fade} gradientUnits="userSpaceOnUse" x1={hi} y1={lo} x2={lo} y2={hi}>
-            <stop offset="0.15" style={ring.urgentDashed ? { stopColor: FILL.important, stopOpacity: 0 } : { stopColor: FILL.urgent }} />
-            <stop offset="0.85" style={{ stopColor: FILL.important }} />
-          </linearGradient>
-        </defs>
-        {dogEar
-          ? <path d={foldedOutline} style={{ fill: `url(#${fade})`, stroke: 'none' }} data-ring-tint="" />
-          : <rect x={lo} y={lo} width={side} height={side} rx={r} style={{ fill: `url(#${fade})`, stroke: 'none' }} data-ring-tint="" />}
-        <path d={urgent} {...part('urgent', false, ring.urgentDashed, urgentLength)} />
-        <path d={important} {...part('important', false, false, importantLength)} />
+        <path d={urgent} {...part('urgent', ring.urgentDashed, urgentLength)} />
+        <path d={important} {...part('important', false, importantLength)} />
       </>
     )
     flapMarker = 'urgent'
@@ -210,9 +188,9 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
     const marker: MarkerKey = ring.kind
     const dashed = marker === 'urgent' && ring.urgentDashed
     if (dogEar) {
-      body = <path d={foldedOutline} {...part(marker, !dashed, dashed, perimeter - cut + fold)} />
+      body = <path d={foldedOutline} {...part(marker, dashed, perimeter - cut + fold)} />
     } else {
-      body = <rect x={lo} y={lo} width={side} height={side} rx={r} {...part(marker, !dashed, dashed, perimeter)} />
+      body = <rect x={lo} y={lo} width={side} height={side} rx={r} {...part(marker, dashed, perimeter)} />
     }
     flapMarker = marker
     flapDashed = dashed

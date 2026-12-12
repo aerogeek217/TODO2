@@ -1,5 +1,5 @@
 /* The Planner: a strip of day tiles over two panes of task rows (large: the
- * days on the left, the trays on a darker ground on the right), or one
+ * trays on a darker ground on the left, the days on the right), or one
  * column (medium, the phone). The strip's narrow look is a container query
  * against `.host`. */
 
@@ -341,7 +341,7 @@
 .traysPane {
   flex: 1 1 0;
   min-width: 0;
-  border-left: 1px solid var(--color-tint-12);
+  border-right: 1px solid var(--color-tint-12);
   background: var(--color-inset-deep);
 }
 
@@ -379,7 +379,7 @@
 .traysPane.dockPane {
   flex: 1 1 0;
   min-height: 0;
-  border-left: none;
+  border-right: none;
   background: transparent;
 }
 

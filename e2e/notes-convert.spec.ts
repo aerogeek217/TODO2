@@ -528,6 +528,42 @@ test.describe('notes → tasks', () => {
       await expect(editor.locator('.cm-line').last()).toHaveText('three')
     })
 
+    test('typing never goes in front of a symbol: a note opened on a list line, a line deleted above one, a click in a nested item’s indent', async ({ page }) => {
+      const editor = await writeNote(page, 'Intro\n- one\n  - two')
+      const lines = editor.locator('.cm-line')
+      // The line above a list line deleted: the caret is left after the marker.
+      await page.keyboard.press('Control+Home')
+      await page.keyboard.press('Shift+ArrowDown')
+      await page.keyboard.press('Delete')
+      await expect(lines).toHaveText(['- one', '  - two'])
+      await page.keyboard.type('A')
+      await expect(lines).toHaveText(['- Aone', '  - two'])
+      // A click in the indent before a nested item's symbol: the caret is in its text.
+      const nested = await marker(editor, 1).boundingBox()
+      const line = await lines.nth(1).boundingBox()
+      if (!nested || !line) throw new Error('no nested item')
+      expect(nested.x - line.x).toBeGreaterThan(4)
+      await page.mouse.click(line.x + 2, line.y + line.height / 2)
+      await page.keyboard.type('B')
+      await expect(lines).toHaveText(['- Aone', '  - Btwo'])
+      // ← from the start of an item's text goes to the end of the line above, → comes back.
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.type('C')
+      await expect(lines).toHaveText(['- AoneC', '  - Btwo'])
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.type('D')
+      await expect(lines).toHaveText(['- AoneC', '  - DBtwo'])
+      // Opened again, the note begins with a list line: the caret starts after its marker.
+      await expect.poll(async () => (await readStore<{ content: string }>(page, 'notes')).map((r) => r.content)).toEqual(['- AoneC\n  - DBtwo'])
+      await page.reload()
+      const reopened = page.getByRole('region', { name: 'Notes cell' }).locator('.cm-content')
+      await expect(reopened.locator('.cm-line')).toHaveText(['- AoneC', '  - DBtwo'])
+      await reopened.focus()
+      await page.keyboard.type('E')
+      await expect(reopened.locator('.cm-line')).toHaveText(['- EAoneC', '  - DBtwo'])
+    })
+
     test('the toolbar’s buttons change what a line has: the symbol follows, the caret stays in the text', async ({ page }) => {
       const editor = await writeNote(page, '- item')
       const bullet = page.getByRole('button', { name: 'Bullet list' })

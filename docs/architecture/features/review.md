@@ -146,7 +146,8 @@ Its **footer**:
 - At its right are the follow-up fields, then **Plan ▾** (the ⋯'s Plan for day ›; none for a completed task) and **Mark followed up ›**.
 - **Last** is a field: a date, never in the future. ⏎ / Tab / blur write it after the notes, as its own undo step. ⏎ hands the focus back to the update line. Esc reverts.
 - **Next** comes with the quick intervals. Its × clears it; there is no None.
-- **Mark followed up ›** is also ⏎ in the update line. Its tooltip says what it will do, and the field it reads is right beside it. It follows the follow-up popover's rules (the typed update and the follow-up as one undo step), then the next card opens. It reads **Mark reviewed** while Next is empty (nothing proposed, or cleared), and does the same.
+- **Mark followed up ›** is also ⏎ in the empty update line (the button shows ⏎ while the line is empty). Its tooltip says what it will do, and the field it reads is right beside it. It follows the follow-up popover's rules (the typed update and the follow-up as one undo step), then the next card opens. It reads **Mark reviewed** while Next is empty (nothing proposed, or cleared), and does the same.
+- **⏎ on a typed update** writes the same — the update and the follow-up, one undo step — and **the card stays**: the entry joins the log, the line empties and keeps the focus, so another can be added or the dates set before moving on.
 - In the DOM the fields, Plan ▾ and Mark followed up come before Back and Skip. So from the update line, Tab reaches Last, then (after Last's calendar) Next.
 - As the footer narrows, the quick intervals go first, then the fields' relative words, then the labels, then Plan ▾ (the ⋯ keeps Plan for day ›).
 

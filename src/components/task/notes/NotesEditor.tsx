@@ -9,7 +9,7 @@ import { NotesNlpPopup } from './NotesNlpPopup'
 import { convertHighlight } from './notes-convert-highlight'
 import { notesIndent } from './notes-indent'
 import { lineConvert } from './notes-line-convert'
-import { notesListMarkers } from './notes-list-markers'
+import { notesListMarkers, withCaretOutOfMarkers } from './notes-list-markers'
 import { useLatestRef } from '../../../hooks/use-latest-ref'
 import styles from './NotesEditor.module.css'
 import { shortcutScope } from '../../../utils/dom-contract'
@@ -178,7 +178,7 @@ export function NotesEditor({
       ],
     })
 
-    const view = new EditorView({ state, parent: hostRef.current })
+    const view = new EditorView({ state: withCaretOutOfMarkers(state), parent: hostRef.current })
     viewRef.current = view
     if (externalViewRef) externalViewRef.current = view
 

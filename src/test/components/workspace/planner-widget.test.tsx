@@ -76,13 +76,13 @@ afterEach(() => {
 })
 
 describe('the Planner — large', () => {
-  it('draws the strip over two panes: the days in one list on the left — Today, then every later day —, the trays on the right', () => {
+  it('draws the strip over two panes: the trays on the left, the days in one list on the right — Today, then every later day', () => {
     show()
     expect(root()).toHaveAttribute('data-planner-face', 'large')
     expect(root().querySelector('[data-planner-layout]')).toHaveAttribute('data-planner-layout', 'panes')
-    expect(groupNames()).toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26', 'Unplanned'])
-    // Two panes, in this order: the days, then the trays (Delayed and its Clear plans button only while Delayed holds a task).
-    expect([...root().querySelectorAll('[data-planner-pane]')].map((p) => p.getAttribute('data-planner-pane'))).toEqual(['days', 'trays'])
+    expect(groupNames()).toEqual(['Unplanned', 'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
+    // Two panes, in this order: the trays (Delayed and its Clear plans button only while Delayed holds a task), then the days.
+    expect([...root().querySelectorAll('[data-planner-pane]')].map((p) => p.getAttribute('data-planner-pane'))).toEqual(['trays', 'days'])
     const days = root().querySelector<HTMLElement>('[data-planner-pane="days"]')!
     expect([...days.querySelectorAll('[data-planner-group]')].map((g) => g.getAttribute('aria-label')))
       .toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
@@ -117,7 +117,7 @@ describe('the Planner — large', () => {
   it('Today with nothing, and Unplanned with nothing, keep their headings and say so', () => {
     useTodoStore.setState({ todos: [makeTodo({ id: 1, title: 'Monday only', dueDate: day(3) })] })
     show()
-    expect(groupNames()).toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26', 'Unplanned'])
+    expect(groupNames()).toEqual(['Unplanned', 'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
     expect(within(group('Today')).getByRole('status')).toHaveTextContent('Nothing for today')
     expect(within(group('Unplanned')).getByRole('status')).toHaveTextContent('Nothing unplanned')
     expect(group('Today')).not.toHaveAttribute('data-planner-empty')
@@ -172,7 +172,7 @@ describe('the Planner — the trays', () => {
   it('a plan whose day has passed is in Delayed, above Unplanned — never in Today', () => {
     useTodoStore.setState({ todos: withTrays() })
     show()
-    expect(groupNames()).toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26', 'Delayed', 'Unplanned'])
+    expect(groupNames()).toEqual(['Delayed', 'Unplanned', 'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
     // Due today, but planned for yesterday: it waits in Delayed.
     expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
     expect(titlesIn(group('Delayed'))).toEqual(['Older missed plan', 'Missed plan'])
@@ -210,7 +210,7 @@ describe('the Planner — the trays', () => {
 
   it('one column keeps the order: Today, the days, Delayed, the Clear plans button, Unplanned', () => {
     useTodoStore.setState({ todos: withTrays() })
-    width = 500
+    width = 460
     height = 600 // not tall enough for the portrait layout
     show()
     const column = root().querySelector('[data-planner-layout="column"]')!
@@ -341,7 +341,7 @@ describe('the Planner — the strip', () => {
       fireEvent.click(tile('2026-11-23'))
       // Mon is the fourth group: 300px into the content.
       expect(scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'smooth' })
-      expect(groupNames()).toEqual(['Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26', 'Unplanned'])
+      expect(groupNames()).toEqual(['Unplanned', 'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
       expect(tile('2026-11-23')).not.toHaveAttribute('aria-pressed')
       expect(root().querySelector('[data-picked]')).toBeNull()
       // An empty day's tile goes to its quiet heading; today's to Today.
@@ -396,7 +396,7 @@ describe('the Planner — the strip', () => {
     expect(root().querySelector('[data-today]')).toBeNull()
     // Today is still today's; the days ahead are the window's, from its first day.
     expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
-    expect(groupNames()).toEqual(['Today', 'Fri, Nov 27', 'Sat, Nov 28', 'Sun, Nov 29', 'Mon, Nov 30', 'Tue, Dec 1', 'Wed, Dec 2', 'Thu, Dec 3', 'Unplanned'])
+    expect(groupNames()).toEqual(['Unplanned', 'Today', 'Fri, Nov 27', 'Sat, Nov 28', 'Sun, Nov 29', 'Mon, Nov 30', 'Tue, Dec 1', 'Wed, Dec 2', 'Thu, Dec 3'])
     expect(titlesIn(group('Sat, Nov 28'))).toEqual(['Next week deadline'])
     // Planned for today is due on the 29th, but its plan keeps it on today.
     expect(titlesIn(group('Sun, Nov 29'))).toEqual([])
@@ -639,7 +639,7 @@ describe('the Planner — its rows’ zoom', () => {
 
 describe('the Planner — medium and small', () => {
   it('a narrow cell shows the strip over one column: Today, the days ahead, the trays', () => {
-    width = 500
+    width = 460
     height = 600 // not tall enough for the portrait layout
     show()
     expect(root()).toHaveAttribute('data-planner-face', 'medium')
@@ -766,7 +766,7 @@ describe('the Planner — portrait', () => {
   })
 
   it('only in a cell tall enough and taller than wide by 1.4: else one column', () => {
-    for (const [w, h] of [[400, 559], [500, 690], [720, 1100]] as const) {
+    for (const [w, h] of [[400, 559], [460, 640], [480, 1100]] as const) {
       width = w
       height = h
       const { unmount } = show()

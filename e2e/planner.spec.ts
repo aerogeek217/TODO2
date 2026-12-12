@@ -20,8 +20,8 @@ import { filterClear, filterField } from './fixtures/filters'
  * row is taken by the same rule; a Planner row on a calendar day is the
  * calendar's drop; one on a list does nothing.
  *
- * And its layout: the days in one list on the left (a tile's click scrolls
- * to its day), the trays on the right with the Clear plans button between
+ * And its layout: the days in one list on the right (a tile's click scrolls
+ * to its day), the trays on the left with the Clear plans button between
  * them, Reset plan, and a row's Planner marks — the corner flag, the tag
  * and its fixes, the late date, the hover Snooze / Unplan — at Rows, at
  * Stacked and on the phone.
@@ -615,11 +615,11 @@ test('the medium face: one column takes the same drops', async ({ page }) => {
     tasks: TASKS,
     layouts: [{
       name: 'Week',
-      columns: [{ id: 'c1', rows: [{ id: 'r1', cells: [
-        // About 650px wide: narrower than the panes need, not tall enough for the portrait layout.
-        { id: 'k1', weight: 9, tabs: [{ id: 'plan', kind: 'planner' }] },
-        { id: 'k2', weight: 11, tabs: [{ id: 'notes', kind: 'notes' }] },
-      ] }] }],
+      columns: [{ id: 'c1', rows: [{ id: 'r1', weight: 4, cells: [
+        // About 430px wide: narrower than the panes need — and, over a second row, not tall enough for the portrait layout.
+        { id: 'k1', weight: 3, tabs: [{ id: 'plan', kind: 'planner' }] },
+        { id: 'k2', weight: 7, tabs: [{ id: 'notes', kind: 'notes' }] },
+      ] }, wsRow({ id: 'k3', tabs: [{ id: 'cal', kind: 'calendar' }] }, { weight: 3 })] }],
     }],
   })
   await expect(planner(page)).toHaveAttribute('data-planner-face', 'medium')
@@ -695,7 +695,7 @@ test('a drag let go mid-way over a group is one drop: Esc cancels it and nothing
   expect(await newestUndoStep(page)).toBeNull()
 })
 
-// ── The layout: the days on the left, the trays on the right ────────────────
+// ── The layout: the trays on the left, the days on the right ────────────────
 
 /** A week with every Planner state: placed and not, a plan past its due date, Delayed, Unplanned by its filter. */
 const WEEK: NonNullable<WorkspaceSeed['tasks']> = [
@@ -729,10 +729,10 @@ const weekday = (page: Page, days: number) => page.evaluate((n) => {
   return d.toLocaleDateString('en-US', { weekday: 'short' })
 }, days)
 
-test('the large face: the days in one list on the left, the trays on a darker ground on the right', async ({ page }) => {
+test('the large face: the trays on a darker ground on the left, the days in one list on the right', async ({ page }) => {
   await seedWorkspace(page, ALONE)
   await expect(planner(page)).toHaveAttribute('data-planner-face', 'large')
-  // Left: Today, then every later day of the window — the empty ones quiet headings.
+  // Right: Today, then every later day of the window — the empty ones quiet headings.
   const dayGroups = daysPane(page).locator('[data-planner-group]')
   await expect(dayGroups).toHaveCount(7)
   const keys = await Promise.all([0, 1, 2, 3, 4, 5, 6].map((n) => dayKeyIn(page, n)))
@@ -740,18 +740,20 @@ test('the large face: the days in one list on the left, the trays on a darker gr
   await expect(group(page, keys[1]!)).toHaveAttribute('data-planner-empty', '')
   await expect(group(page, keys[1]!).getByTestId('planner-group-count')).toHaveCount(0)
   await expect(group(page, keys[2]!)).not.toHaveAttribute('data-planner-empty')
-  // Right: Delayed, the Clear plans button, Unplanned — top to bottom.
+  // Left: Delayed, the Clear plans button, Unplanned — top to bottom.
   expect(await traysPane(page).locator('[data-planner-group], [data-planner-clear-delayed]').evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-group') ?? 'clear')))
     .toEqual(['delayed', 'clear', 'unplanned'])
   const [left, right, delayed, button, unplanned] = await Promise.all([
-    box(daysPane(page)), box(traysPane(page)), box(delayedGroup(page)), box(clearDelayed(page)), box(unplannedGroup(page)),
+    box(traysPane(page)), box(daysPane(page)), box(delayedGroup(page)), box(clearDelayed(page)), box(unplannedGroup(page)),
   ])
   expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1)
   expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1)
+  // The panes come in the order they read: the trays first for the keyboard too.
+  expect(await planner(page).locator('[data-planner-pane]').evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-pane')))).toEqual(['trays', 'days'])
   expect(delayed.y + delayed.height).toBeLessThanOrEqual(button.y + 1)
   expect(button.y + button.height).toBeLessThanOrEqual(unplanned.y + 1)
   // The button is centered on its rule.
-  expect(Math.abs(button.x + button.width / 2 - (right.x + right.width / 2))).toBeLessThan(12)
+  expect(Math.abs(button.x + button.width / 2 - (left.x + left.width / 2))).toBeLessThan(12)
   // The trays' ground is darker than the days'.
   const ground = (pane: Locator) => pane.evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(await ground(traysPane(page))).not.toBe(await ground(daysPane(page)))
@@ -826,8 +828,9 @@ test.describe('a short Planner', () => {
     await expect(planner(page)).toHaveAttribute('data-planner-face', 'large')
     // The list scrolled to its end: its first groups lie (unseen) where the strip is.
     await daysPane(page).evaluate((el) => { el.scrollTop = el.scrollHeight })
-    const inTwo = await dayKeyIn(page, 2)
-    const to = await pointIn(tile(page, inTwo))
+    // A tile over the days' pane (the right half of the widget).
+    const inFive = await dayKeyIn(page, 5)
+    const to = await pointIn(tile(page, inFive))
     // A day's group whose box — clipped by its scroller — holds that point.
     const hidden = await planner(page).locator('[data-planner-group-kind="today"], [data-planner-group-kind="day"]').evaluateAll((groups, point) => {
       const under = groups.find((g) => {
@@ -838,16 +841,16 @@ test.describe('a short Planner', () => {
     }, to)
     expect(hidden, 'a day group lying behind the strip').not.toBeNull()
     if (!hidden) return
-    expect(hidden).not.toBe(inTwo)
+    expect(hidden).not.toBe(inFive)
 
     await drag(page, await grip(rowOf(unplannedGroup(page), 'Someday focus')), to, {
       during: async () => {
-        await expectMarked(tile(page, inTwo))
-        await expect(label(page)).toHaveText(`Plan · ${await dayWords(page, 2)}`)
+        await expectMarked(tile(page, inFive))
+        await expect(label(page)).toHaveText(`Plan · ${await dayWords(page, 5)}`)
         await expect(group(page, hidden)).not.toHaveAttribute('data-planner-drop')
       },
     })
-    await expect.poll(async () => (await stored(page, 'Someday focus')).doDate).toEqual([2, 0, 0])
+    await expect.poll(async () => (await stored(page, 'Someday focus')).doDate).toEqual([5, 0, 0])
     expect((await stored(page, 'Someday focus')).modifiedAt).toBe(STAMP_MS)
   })
 
