@@ -13,7 +13,14 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const seed = {
   tasks: [{ title: 'Chase the invoice', followupInDays: 0 }],
-  layouts: [{ name: 'Week', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 'plan', kind: 'planner' as const }] })] }] }],
+  // A narrow Planner at the left: one column of days, so Today's row is clear of the centered editor.
+  layouts: [{
+    name: 'Week',
+    columns: [
+      { id: 'c1', weight: 3, rows: [wsRow({ id: 'k1', tabs: [{ id: 'plan', kind: 'planner' as const }] })] },
+      { id: 'c2', weight: 7, rows: [wsRow({ id: 'k2', tabs: [{ id: 'n1', kind: 'notes' as const }] })] },
+    ],
+  }],
 }
 
 test('a double-click on a Planner row outside the editor panel leaves the editor open', async ({ page }) => {
