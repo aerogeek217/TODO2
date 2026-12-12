@@ -25,6 +25,12 @@ History before 2026-11-19 is in the git log.
 - Planner: Delayed and Unplanned are now the left column and the days the right one, and the two columns show from
   480px of width instead of 720px.
 
+### Fixed
+
+- Notes: typing at the start of a bullet or checkbox line could put the text in front of its dash — in a note opened
+  on a list line, after deleting the line above one, or after a click in a nested item's indent. The cursor now always
+  rests after the symbol. Left arrow from the start of an item goes to the end of the line above.
+
 ## 2026-12-07
 
 ### Changed

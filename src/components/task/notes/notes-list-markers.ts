@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
-import { EditorSelection, EditorState, Prec, RangeSetBuilder } from '@codemirror/state'
+import { EditorSelection, EditorState, Prec, RangeSetBuilder, type Transaction, type TransactionSpec } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, keymap, type Command, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { listMarker, type ListMarker } from '../../../services/note-lines'
 
@@ -34,17 +34,19 @@ function buildMarkers(view: EditorView): DecorationSet {
   return builder.finish()
 }
 
-/** Where a selection end at `pos` rests: never inside a marker, and a caret (`caret`) never at its start either. */
+/**
+ * Where a selection end at `pos` rests: never inside a marker, and a caret
+ * (`caret`) nowhere before the marker's end on its line — not at its start,
+ * nor in the indent before it.
+ */
 function outOfMarker(state: EditorState, pos: number, caret: boolean): number {
   const line = state.doc.lineAt(pos)
   const marker = markerAt(state, line.from, line.text)
   if (!marker) return pos
   const start = line.from + marker.from
   const end = line.from + marker.to
-  if (pos < start || pos >= end || (pos === start && !caret)) return pos
-  // ← from just after the marker goes on to the text before it.
-  const leaving = caret && pos === start && start > 0 && state.selection.main.head === end
-  return leaving ? start - 1 : end
+  if (pos >= end) return pos
+  return caret || pos > start ? end : pos
 }
 
 /**
@@ -69,16 +71,46 @@ function wholeLinesEnd(state: EditorState, from: number, to: number): number | n
 }
 
 /**
- * No end of the selection rests inside a marker, and a caret not at its start:
- * the symbol is drawn at the marker's start, so a caret there would show after
- * the symbol while typing went in front of it. Atomic ranges don't cover this:
+ * A change that leaves a caret before the end of its line's marker — the
+ * lines above a bullet deleted, an Undo, the note's text replaced — has it
+ * rest after the marker. The new state is asked for only when a caret is on
+ * such a line (a code block's `- ` is no marker: the syntax tree says).
+ */
+function caretsOutOfMarkersAfter(tr: Transaction): TransactionSpec | readonly TransactionSpec[] {
+  const selection = tr.newSelection
+  const before = (pos: number) => {
+    const line = tr.newDoc.lineAt(pos)
+    const marker = listMarker(line.text)
+    return marker != null && pos < line.from + marker.to
+  }
+  if (!selection.ranges.some((range) => range.empty && before(range.head))) return tr
+  const state = tr.state
+  let moved = false
+  const ranges = selection.ranges.map((range) => {
+    if (!range.empty) return range
+    const line = state.doc.lineAt(range.head)
+    const marker = markerAt(state, line.from, line.text)
+    if (!marker || range.head >= line.from + marker.to) return range
+    moved = true
+    return EditorSelection.cursor(line.from + marker.to)
+  })
+  return moved ? [tr, { selection: EditorSelection.create(ranges, selection.mainIndex), sequential: true }] : tr
+}
+
+/**
+ * No end of the selection rests inside a marker, and a caret nowhere before
+ * its end on its line: the symbol is drawn at the marker's start, so a caret
+ * there would show after the symbol while typing went in front of it, and
+ * text typed in the indent would do the same. Atomic ranges don't cover this:
  * Home and ↑ / ↓ ask for the text under a pixel, and a marker has no width, so
  * they can land anywhere in it — where typing would break its Markdown. A
  * selection of whole lines ends before the marker of the line it reaches
- * (`wholeLinesEnd`), so deleting it leaves that line's bullet.
+ * (`wholeLinesEnd`), so deleting it leaves that line's bullet — and the caret
+ * after it (`caretsOutOfMarkersAfter`).
  */
 const selectionOutOfMarkers = EditorState.transactionFilter.of((tr) => {
-  if (!tr.selection || tr.docChanged) return tr
+  if (tr.docChanged) return caretsOutOfMarkersAfter(tr)
+  if (!tr.selection) return tr
   const state = tr.startState
   let moved = false
   const ranges = tr.selection.ranges.map((range) => {
@@ -123,13 +155,36 @@ const enterAfterMarker: Command = ({ state, dispatch }) => {
 }
 
 /**
+ * ← (and the word step left) with the caret just after a marker: on to the
+ * end of the line above. The caret's own step would land before the marker,
+ * where it never rests, and come back. The first line has nothing above: the
+ * caret stays.
+ */
+const leftOfMarker: Command = ({ state, dispatch }) => {
+  const range = state.selection.main
+  if (state.selection.ranges.length > 1 || !range.empty) return false
+  const line = state.doc.lineAt(range.head)
+  const marker = markerAt(state, line.from, line.text)
+  if (!marker || range.head !== line.from + marker.to) return false
+  if (line.from > 0) dispatch(state.update({ selection: EditorSelection.cursor(line.from - 1), scrollIntoView: true, userEvent: 'select' }))
+  return true
+}
+
+const markerKeys = Prec.highest(keymap.of([
+  { key: 'Enter', run: enterAfterMarker },
+  { key: 'ArrowLeft', run: leftOfMarker },
+  { key: 'Mod-ArrowLeft', mac: 'Alt-ArrowLeft', run: leftOfMarker },
+]))
+
+/**
  * Shows a list line's marker as a symbol: `- ` as •, `- [ ] ` as ☐, `- [x] `
  * as ☑ (and the `*`, `•` and bare `[ ]` forms alike). Display only: the note's
  * text stays standard Markdown, in the DOM too (the characters are unseen and
  * have no width, the symbol is CSS), so Copy, exports, Convert, Enter and Tab
- * all read what they always did. The caret steps over a marker as one unit.
+ * all read what they always did. The caret steps over a marker as one unit,
+ * and never rests before one on its line.
  */
-export const notesListMarkers = [selectionOutOfMarkers, Prec.highest(keymap.of([{ key: 'Enter', run: enterAfterMarker }])), ViewPlugin.fromClass(class {
+export const notesListMarkers = [selectionOutOfMarkers, markerKeys, ViewPlugin.fromClass(class {
   decorations: DecorationSet
 
   constructor(view: EditorView) {
@@ -143,3 +198,12 @@ export const notesListMarkers = [selectionOutOfMarkers, Prec.highest(keymap.of([
   decorations: (plugin) => plugin.decorations,
   provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
 })]
+
+/**
+ * `state` with its caret out of any marker: a new editor's caret is at the
+ * note's start, which is before the symbol when the note begins with a list
+ * line. (A selection set goes through the filter above.)
+ */
+export function withCaretOutOfMarkers(state: EditorState): EditorState {
+  return state.update({ selection: state.selection }).state
+}
