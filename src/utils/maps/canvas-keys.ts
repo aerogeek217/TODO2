@@ -9,7 +9,8 @@
  *   nudge it by 8 canvas units (32 with Shift).
  * - With one thing selected: **Enter / F2** puts the caret in its words.
  * - A tool's letter arms it ({@link TOOL_KEYS}), whether or not anything is
- *   selected. MapCanvas handles typing a word into Unsorted.
+ *   selected. Typing a word on the bare canvas starts an Unsorted item
+ *   ({@link typeOnCanvas}).
  */
 
 /** What a press on the canvas does: select, pan, place a part / note / timeline, or start a line. */
@@ -28,6 +29,39 @@ export const TOOL_KEYS: Readonly<Record<CanvasTool, string>> = {
 const TOOL_BY_LETTER: ReadonlyMap<string, CanvasTool> = new Map(
   (Object.entries(TOOL_KEYS) as Array<[CanvasTool, string]>).map(([tool, key]) => [key.toLowerCase(), tool]),
 )
+
+/** The tool letters typed on the bare canvas so far, and when the last one was (an event's `timeStamp`, ms). */
+export interface TypedAhead {
+  text: string
+  at: number
+}
+
+/** How long after a tool's letter the next character still belongs to the same word (ms). */
+const TYPE_AHEAD_MS = 800
+
+/** The tool letters still waiting for the rest of their word at `now`: none once {@link TYPE_AHEAD_MS} has passed. */
+export function typedAhead(ahead: TypedAhead | null, now: number): string {
+  return ahead && now - ahead.at <= TYPE_AHEAD_MS ? ahead.text : ''
+}
+
+/**
+ * A character typed on the bare canvas (nothing selected, no field), after
+ * the tool letters `ahead`. `does` is what the canvas's keys make of it: a
+ * tool's letter, another of its keys (Space, a zoom), or nothing.
+ *
+ * - **A tool's letter** arms its tool as ever and is kept: several in a row
+ *   only switch tools (`H` then `V` leaves nothing behind).
+ * - **Any other character** the canvas has no use for starts an Unsorted
+ *   item (`capture`) holding the tool letters typed just before it and
+ *   itself, so a word that starts with tool letters ("the") arrives whole.
+ * - **Another canvas key** keeps its meaning and forgets the letters.
+ */
+export function typeOnCanvas(ahead: TypedAhead | null, char: string, does: 'tool' | 'other' | 'nothing', now: number): { ahead: TypedAhead | null; capture: string | null } {
+  const before = typedAhead(ahead, now)
+  if (does === 'tool') return { ahead: { text: before + char, at: now }, capture: null }
+  if (does === 'other') return { ahead: null, capture: null }
+  return { ahead: null, capture: before + char }
+}
 
 /** How far an arrow nudges the selection (canvas units): 8, with Shift 32. */
 const NUDGE = 8

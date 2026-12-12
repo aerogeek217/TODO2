@@ -66,8 +66,7 @@
   z-index: 10;
 }
 
-.focusBar button,
-.focusBar select {
+.focusBar button {
   border: 0;
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -83,13 +82,14 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.focusBar button:hover,
-.focusBar select:hover {
+.focusBar button:hover {
   background: var(--color-surface-high);
 }
 
-.focusBar select {
-  max-width: 150px;
+.focusBar button[aria-haspopup] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .focusName {

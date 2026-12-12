@@ -53,7 +53,6 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
       onPress: (b) => a.openType(b),
     },
     ...(a.dated.length > 0 ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: (b) => a.openDates(b) } satisfies ActionBarItem] : []),
-    { id: 'group', label: 'Group into a box', icon: <GroupGlyph />, onPress: a.group },
     { id: 'remove', label: 'Remove', shortcut: 'Del', icon: <TrashIcon />, danger: true, onPress: () => a.remove() },
     {
       id: 'more',

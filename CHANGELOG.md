@@ -31,14 +31,15 @@ backup the newer copy made.
   which always ends with a New item line to type into. Maps are tabs in Maps' own top bar, each with a name, an icon
   and a color of its own as a layout has (Name, icon and color… in its tab's menu, and in New map… and Duplicate
   map…); the open map's tab glows in its color.
-  - Type on an empty canvas or use Alt+I to capture a thought in Unsorted. Paste a list to keep its indentation.
+  - Type on an empty canvas or use Alt+I to capture an item in Unsorted. Paste a list to keep its indentation.
     Group selected items into a box or move them together by searching for a destination.
-  - Focus on a box to enlarge it and follow connected thoughts. Exit focus to restore the previous view.
+  - Focus on a box (in its menu) to enlarge it and follow what it connects to. Exit focus to restore the previous
+    view.
     Compare options side by side and add reasons for and against each one, risks and open questions.
     Add an option directly on the box or remove one with its ×. Undo restores the option and its contents.
-  - **Unresolved** collects questions, decisions, risks and Unsorted items. Mark thoughts resolved and reopen
-    them later. **Find in map** (Ctrl+F) searches details, connections and table cells, with type and color filters.
-  - Switch drawings to continue at the same thought. In Outline you can keep a separate reading order and
+  - **Unresolved** collects questions, decisions, risks and Unsorted items. Mark items resolved and reopen
+    them later; a resolved item shows a check after its words. **Find in map** (Ctrl+F) searches details, connections and table cells, with type and color filters.
+  - Switch drawings to continue at the same item. In Outline you can keep a separate reading order and
     move branches with Alt+Shift+↑ or ↓ without moving the boxes on Canvas.
   - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
     box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document
@@ -111,8 +112,8 @@ backup the newer copy made.
 
 ### Fixed
 
-- Joining thoughts with Backspace keeps details, dates, types and connections. When a join would lose information, both items stay in place.
-
+- Joining items with Backspace keeps details, dates, types and connections. When a join would lose information, both
+  items stay in place.
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
   that color instead of cutting it short after three.
 - American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in

@@ -100,7 +100,7 @@ test.describe('the bar over the selection', () => {
     await openMap(page, () => [part('P', 300, 300, 0), item('p1', 'P', 0), note('N', 800, 300, 1)])
     await expect(bar(page, 'Box')).toHaveCount(0)
     await selectPart(page, 'P')
-    await expect.poll(() => names(page, 'Box')).toEqual(['Type', 'Color', 'Dates…', 'Connect to…', 'Focus on box', 'Compare options…', 'More…'])
+    await expect.poll(() => names(page, 'Box')).toEqual(['Type', 'Color', 'Dates…', 'Connect to…', 'More…'])
     // Above the part, clear of its top handle's 22px target, never covering it.
     const b = await box(bar(page, 'Box'))
     const p = await box(topEl(page, 'P'))

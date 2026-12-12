@@ -66,7 +66,7 @@
 .tabs { gap: 2px; }
 .tabs button { flex: 1; padding: 0 4px; }
 
-.search, .filters select {
+.search, .filters .pick {
   border: 1px solid var(--color-border-muted);
   border-radius: var(--radius-md);
   background: var(--color-inset);
@@ -92,11 +92,18 @@
   background: transparent;
 }
 
-.filters select {
+.filters .pick {
   flex: 1;
   min-width: 0;
-  padding: 4px;
-  font-size: var(--font-size-meta);
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  font-weight: var(--font-weight-regular);
+}
+.filters .pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .colors {

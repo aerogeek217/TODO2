@@ -49,6 +49,7 @@ import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { mapTaskOf, onTaskControl, openTask, taskItemKey, taskLineProps, taskWordsClass, useMarkUntilInput, useTaskTitleDraft, type MapTask } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
+import { MapResolvedMark } from './MapResolvedMark'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import styles from './MapOutline.module.css'
@@ -864,6 +865,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         onPaste={onPaste}
       />
       {dates && <MapDateMark nodeId={node.id} dates={dates} task={task} onOpen={onOpenDates} />}
+      {node.resolved && <MapResolvedMark nodeId={node.id} />}
       {node.folded && hasChildren && <span className={styles.count} data-outline-count="">{row.descendants}</span>}
       {notes && (
         <button

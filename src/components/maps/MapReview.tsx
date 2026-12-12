@@ -7,6 +7,7 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
 import { CheckIcon, CloseIcon, SearchIcon } from '../shared/icons'
 import { MapMatches } from './map-matches'
+import { MapPickMenu } from './MapPickMenu'
 import styles from './MapReview.module.css'
 
 const groups: ReviewGroup[] = ['Questions', 'Decisions', 'Risks', 'Unsorted']
@@ -59,6 +60,11 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
   const hits = useMemo(() => mode && (filtered || mode !== 'all') ? new Set(results.map((r) => r.node.id)) : null,
     [results, filtered, mode])
   const colors = useMemo(() => [...new Set(index.map((e) => e.color).filter(Boolean))], [index])
+  const typeChoices = useMemo(() => [
+    { value: '', name: 'All types' },
+    ...kinds.map((k) => ({ value: String(k.id), name: k.name })),
+    { value: 'none', name: 'No type' },
+  ], [kinds])
 
   useLayoutEffect(() => {
     if (review) {
@@ -100,8 +106,10 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
       {map && mode && (
         <aside ref={panel} className={styles.panel} aria-label="Map review"
           onKeyDown={(e) => {
+            // A menu opened from the panel is drawn outside it: its keys are its own.
+            if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
             if (e.key === 'Escape') { e.preventDefault(); close() }
-            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.nativeEvent.isComposing && !(e.target instanceof HTMLSelectElement)) {
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.nativeEvent.isComposing) {
               const items = Array.from(panel.current?.querySelectorAll<HTMLButtonElement>('[data-map-result]') ?? [])
               const pos = items.findIndex((b) => b === e.target)
               e.preventDefault()
@@ -121,22 +129,25 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
           </div>
           <label className={styles.search}>
             <SearchIcon />
-            <input ref={input} value={query} aria-label="Search map" placeholder="Search thoughts and details"
+            <input ref={input} value={query} aria-label="Search map" placeholder="Search items and details"
               onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing && results[0]) go(results[0].node.id)
               }} />
           </label>
           <div className={styles.filters}>
-            <select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>
-              {kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-              <option value="none">No type</option>
-            </select>
+            <MapPickMenu
+              className={styles.pick}
+              label="Filter by type"
+              text={typeChoices.find((c) => c.value === type)?.name ?? 'All types'}
+              entries={typeChoices.map((c) => ({ kind: 'item' as const, label: c.name, checked: c.value === type, onSelect: () => setType(c.value) }))}
+            />
             {mode === 'open' && (
-              <select aria-label="Review category" value={group} onChange={(e) => setGroup(e.target.value as ReviewGroup | '')}>
-                <option value="">All groups</option>
-                {groups.map((g) => <option key={g} value={g}>{g}</option>)}
-              </select>
+              <MapPickMenu
+                className={styles.pick}
+                label="Filter by group"
+                text={group || 'All groups'}
+                entries={(['', ...groups] as const).map((g) => ({ kind: 'item' as const, label: g || 'All groups', checked: g === group, onSelect: () => setGroup(g) }))}
+              />
             )}
             {filtered && <button type="button" onClick={clear}>Clear</button>}
           </div>
@@ -148,10 +159,10 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
               </button>
             ))}
           </div>}
-          <div className={styles.count} role="status">{results.length} {results.length === 1 ? 'thought' : 'thoughts'}</div>
+          <div className={styles.count} role="status">{results.length} {results.length === 1 ? 'item' : 'items'}</div>
           <div className={styles.results} key={JSON.stringify([mode, type, color, query, group])}>
             {results.length === 0 && <p>{filtered ? 'No matches. Try clearing a filter.' : mode === 'open'
-              ? 'No open questions, decisions, risks or Unsorted items.' : mode === 'resolved' ? 'Resolved thoughts will appear here.' : 'This map is empty.'}</p>}
+              ? 'No open questions, decisions, risks or Unsorted items.' : mode === 'resolved' ? 'Resolved items appear here.' : 'This map is empty.'}</p>}
             {results.map(({ node, kind, parent, color: tint, groups: categories, source, snippet }) => (
               <div className={styles.result} key={node.id}>
                 <button type="button" data-map-result={node.id} className={styles.thought} onClick={() => go(node.id)}>
@@ -164,7 +175,7 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
                   <button type="button" className={styles.resolve}
                     aria-label={`${node.resolved ? 'Reopen' : 'Resolve'} ${node.text || 'Untitled'}`}
                     data-tooltip={node.resolved ? 'Reopen' : 'Mark resolved'}
-                    onClick={() => useMapsStore.getState().edit(node.resolved ? 'Reopened thought' : 'Resolved thought',
+                    onClick={() => useMapsStore.getState().edit(node.resolved ? 'Reopened item' : 'Resolved item',
                       (doc) => setResolved(doc, node.id, !node.resolved))}>
                     {node.resolved ? 'Reopen' : <CheckIcon size={15} />}
                   </button>

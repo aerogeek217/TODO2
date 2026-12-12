@@ -23,6 +23,7 @@ import {
 import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass, useTaskTitleDraft } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
+import { MapResolvedMark } from './MapResolvedMark'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
 import { countUnder, kindOf, sideBySide } from './canvas-shape'
@@ -221,6 +222,7 @@ function Run({ node, placeholder, label }: { node: MapNode; placeholder: string;
     <span className={styles.run} {...{ [RUN_ATTR]: node.id }}>
       <Words node={node} placeholder={placeholder} label={label} />
       <DateMark node={node} />
+      {node.resolved && <MapResolvedMark nodeId={node.id} />}
     </span>
   )
 }

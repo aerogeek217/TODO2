@@ -17,7 +17,7 @@ import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
 import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } from '../../utils/maps/canvas-push'
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
-import { canvasKey, type CanvasTool } from '../../utils/maps/canvas-keys'
+import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, outlineRows, outlineTop, timelinesOf } from '../../utils/maps/outline'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
@@ -55,6 +55,7 @@ import { MapNodeColorPopover } from './MapNodeColorPopover'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
 import { CompareGlyph, FocusGlyph, GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
+import { MapPickMenu } from './MapPickMenu'
 import { addOption, compareOptions, groupRows, moveRows, type CompareTarget } from '../../utils/maps/organize'
 import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
@@ -581,9 +582,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (id) edit(id, 'all')
   }
 
-  const pendingLetter = useRef('')
+  /** The tool letters typed on the bare canvas just now: a word may be starting (`typeOnCanvas`). */
+  const pendingLetter = useRef<TypedAhead | null>(null)
   const prepareCapture = () => {
-    pendingLetter.current = ''
+    pendingLetter.current = null
     setTool('select')
     setPicks(null)
     setSelectedLine(null)
@@ -2169,7 +2171,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const onBody = (target === document.body || target === document.documentElement) && isMapsKeyTarget(root, root)
       if (onBody) root?.focus({ preventScroll: true })
       const onPage = target === root || onBody
-      const onTools = target instanceof Element && target.closest(`[${TOOLS_ATTR}]`) !== null && root?.contains(target) === true
+      // The focus bar's buttons are as the tool palette's: Esc (it leaves the focus), the zooms and the tools' letters.
+      const onTools = target instanceof Element && target.closest(`[${TOOLS_ATTR}], [data-focus-bar]`) !== null && root?.contains(target) === true
       if (!onPage && !onTools && !isMapsKeyTarget(target, root)) return
       const sel = latest.current.selection
       const take = () => {
@@ -2214,16 +2217,17 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         }
       }
       const key = canvasKey(e, onPage ? sel.size : 0)
-      // A single tool letter still arms its tool. Continuing to type before a
-      // click captures the whole word, including that first letter.
-      const prefix = pendingLetter.current
-      if (e.key !== 'Shift') pendingLetter.current = ''
+      // A tool's letter arms its tool; tool letters in a row only switch tools. A word typed on the
+      // bare canvas starts an Unsorted item, the tool letters it began with included (`typeOnCanvas`).
+      const waiting = pendingLetter.current
+      if (e.key !== 'Shift') pendingLetter.current = null
       if (onPage && !sel.size && !line && !pk && !linking && !spaceHeld && !press.current &&
-        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (tool === 'select' || prefix)) {
-        if (!prefix && key?.kind === 'tool') pendingLetter.current = e.key
-        else if (!key || (prefix && (key.kind === 'tool' || key.kind === 'space'))) {
+        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (tool === 'select' || typedAhead(waiting, e.timeStamp))) {
+        const typed = typeOnCanvas(waiting, e.key, key?.kind === 'tool' ? 'tool' : key ? 'other' : 'nothing', e.timeStamp)
+        pendingLetter.current = typed.ahead
+        if (typed.capture !== null) {
           take()
-          startUnsorted(prefix + e.key)
+          startUnsorted(typed.capture)
           return
         }
       }
@@ -2289,7 +2293,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       // The arrows let go: the nudge is over, the selection's bar shows again.
       if (e.key.startsWith('Arrow')) setNudging(false)
     }
-    const clearLetter = () => { pendingLetter.current = '' }
+    const clearLetter = () => { pendingLetter.current = null }
     const onBlur = () => { clearLetter(); setSpaceHeld(false) }
     window.addEventListener('pointerdown', clearLetter, true)
     window.addEventListener('keydown', onKey, true)
@@ -2825,8 +2829,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
           ...(isNote && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, only.id) } satisfies ActionBarItem] : []),
           ...(isTask ? [openTaskItem(only.id)] : []),
-          ...(!isNote ? [{ id: 'focus', label: 'Focus on box', icon: <FocusGlyph />, onPress: () => pickApi.focus(only.id) }] : []),
-          ...(canCompare(only) ? [{ id: 'compare', label: 'Compare options…', icon: <CompareGlyph />, onPress: () => setCompare({ id: only.id }) }] : []),
           moreItem,
         ],
       }
@@ -2977,12 +2979,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             <button type="button" onClick={exitFocus} data-tooltip="Exit focus · Esc">← Exit focus</button>
             <button type="button" className={styles.focusName} onClick={() => focusBox(focused.id)} data-tooltip="Center on box">{focused.text || 'Untitled box'}</button>
             {branch.related.length > 0 && (
-              <select aria-label="Connected thoughts" value="" onChange={(e) => {
-                if (e.target.value) useMapDialogsStore.getState().revealNode(map.id, e.target.value, true)
-              }}>
-                <option value="" disabled>Connected ({branch.related.length})</option>
-                {branch.related.map((r, i) => <option key={i} value={r.id}>{r.label}</option>)}
-              </select>
+              <MapPickMenu
+                label="Connected items"
+                text={`Connected (${branch.related.length})`}
+                entries={branch.related.map((r) => ({
+                  kind: 'item' as const,
+                  label: r.label,
+                  onSelect: () => useMapDialogsStore.getState().revealNode(map.id, r.id, true),
+                }))}
+              />
             )}
           </div>
         )}

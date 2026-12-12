@@ -16,7 +16,7 @@ Boxes, notes and timelines are selected as things on the canvas; items inside on
 
 ## Several items
 
-**Group into a box** collects selected branches in reading order, with the caret ready to name the new box. Siblings stay together at the first selected position. A group made from Unsorted gets a place on the canvas. **Move to…** lets you search by box path or send items to Unsorted. The picker excludes descendants and destinations that would invalidate a link. One undo restores the whole group or move.
+**Group into a box** (the items' menu) collects selected branches in reading order, with the caret ready to name the new box. Siblings stay together at the first selected position. A group made from Unsorted gets a place on the canvas. **Move to…** lets you search by box path or send items to Unsorted. The picker excludes descendants and destinations that would invalidate a link. One undo restores the whole group or move.
 
 Items inside one box (at any depth, its nested boxes and a table's rows among them), one note's own items, or Unsorted's lines are selected together, as in an outliner: the selection lives in one container, and a click in another starts there. The pure parts are `utils/maps/item-selection`; `MapCanvas` holds the selection (never stored).
 

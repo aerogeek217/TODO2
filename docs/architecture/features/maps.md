@@ -1,8 +1,8 @@
 # Maps
 
-**Find in map** (Ctrl+F or ⌘F) filters either drawing by text, type and color. It searches folded thoughts, details, task notes, line labels, columns and cells. Click a result or press Enter to reveal it. The palette searches across maps.
+**Find in map** (Ctrl+F or ⌘F) filters either drawing by text, type and color. It searches folded items, details, task notes, line labels, columns and cells. Click a result or press Enter to reveal it. The palette searches across maps.
 
-**Unresolved** lists questions, decisions, comparisons, risks and top-level Unsorted items. Checking a result sets its optional `resolved` flag in one undo step. Reopen it from Resolved. Task status is independent.
+**Unresolved** lists questions, decisions, comparisons, risks and top-level Unsorted items. Checking a result sets its optional `resolved` flag in one undo step. Reopen it from Resolved. A resolved item shows a check after its words in both drawings (`MapResolvedMark`). Task status is independent. The panel's Type and group filters are the app's menus (`MapPickMenu`).
 
 Maps is a second space beside Tasks for laying out a problem: boxes that hold items, items that hold items, notes, and lines between them. A map is drawn on a free canvas (Canvas) or as an outline whose lines collapse (Outline). Any item can be a task. Maps is desktop only.
 

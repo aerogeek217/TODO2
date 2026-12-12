@@ -2,17 +2,17 @@
 
 A map's Canvas drawing: boxes and notes on a free canvas. Selecting things and items, and the bars over them, are in [maps-selection](maps-selection.md); its lines and handles in [maps-lines](maps-lines.md); the rest of Maps — the data, the outline, tasks, undo, the boundary — is in [maps](maps.md).
 
-## Capturing thoughts
+## Capturing items
 
-Type on the empty canvas to start an item in Unsorted. A tool letter still arms the tool. Continue typing before clicking to capture the whole word. **Alt+I** goes to the New item line, even from a box or item. Pasting on the page or into Unsorted keeps indentation, list markers, types and references as in Outline. Paste several lines into a blank row to fill it and add siblings, or into a populated row to add them after it. The whole paste is one undo step.
+Type on the empty canvas to start an item in Unsorted. A tool's letter still arms its tool, and tool letters typed one after another only switch tools; a word that starts with them is captured whole when its next character follows within 0.8 seconds (`utils/maps/canvas-keys.typeOnCanvas`). Space stays the pan key. **Alt+I** goes to the New item line, even from a box or item. Pasting on the page or into Unsorted keeps indentation, list markers, types and references as in Outline. Paste several lines into a blank row to fill it and add siblings, or into a populated row to add them after it. The whole paste is one undo step.
 
 ## Comparing options
 
-Choose **Compare options…** in the palette, on the blank canvas or on a selected list box. Give the question at least two options, one per line. Existing children become option boxes in place, keeping their text, details, branches and connections. Task rows must be inside an option first. A comparison uses the box’s optional `form` of `comparison` and works even after removing starter types. **For**, **Against**, **Risk** and **Unknown** add editable reasons under that option. Unknown uses the Question type. Missing types fall back to a text prefix. The buttons stay out of print and pictures.
+Choose **Compare options…** in the palette, the blank canvas's menu or a list box's menu. Give the question at least two options, one per line. Existing children become option boxes in place, keeping their text, details, branches and connections. Task rows must be inside an option first. A comparison uses the box’s optional `form` of `comparison` and works even after removing starter types. **For**, **Against**, **Risk** and **Unknown** add editable reasons under that option. Unknown uses the Question type. Missing types fall back to a text prefix. The buttons stay out of print and pictures.
 
 ## Focus
 
-Use **Focus on box** on a box’s bar, in its menu or via the palette. A temporary zoom and pan center it. Its branch and connecting lines stay bright, and Connected lists the other ends. Pick one to visit it, then click the focused box’s name to return. Exit focus or Esc on the canvas restores the previous view. Focus drops when leaving the drawing and changes neither the saved zoom nor the undo history.
+Use **Focus on box** in a box’s menu or the palette. A temporary zoom and pan center it. Its branch and connecting lines stay bright, and Connected (the app's menu, `MapPickMenu`) lists the other ends. Pick one to visit it, then click the focused box’s name to return. Exit focus or Esc on the canvas restores the previous view. Focus drops when leaving the drawing and changes neither the saved zoom nor the undo history.
 
 ## What is drawn
 
@@ -66,7 +66,7 @@ While a box, note or timeline is dragged (alone or with the selection), it snaps
 
 - **On the page** (or with the focus fallen to the body): all of them, by the selection — Delete, Backspace and the arrows with something selected, Enter and F2 with one thing.
 - **On a top-row control or the tool palette**: Shift+1, Shift+0, Esc and the tools' letters only.
-- Single letters arm tools. With nothing selected, typing a word captures it in Unsorted.
+- Single letters arm tools. With nothing selected, typing a word captures it in Unsorted ([Capturing items](#capturing-items)).
 - **Esc** lets go of an open popover first, then an armed tool (Hand too), then a selected line, then the selection. Selected items: [maps-selection](maps-selection.md#several-items).
 
 ## Right-click

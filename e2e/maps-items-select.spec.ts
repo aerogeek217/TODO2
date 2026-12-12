@@ -265,7 +265,7 @@ test.describe('what a selection of items does', () => {
     await selectRun(page, 'Cakes', 'Books')
     const items = bar(page, 'Items')
     await expect(items).toBeVisible()
-    await expect.poll(() => items.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Type', 'Dates…', 'Group into a box', 'Remove', 'More…'])
+    await expect.poll(() => items.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Type', 'Dates…', 'Remove', 'More…'])
     await items.getByRole('button', { name: 'Type' }).click()
     await page.getByRole('menuitemradio', { name: 'Idea' }).click()
     await stored(async () => Promise.all(['Cakes', 'Plants', 'Books', 'Lemonade'].map(async (id) => (await nodeOf(page, id))?.kindId))).toEqual([1, 1, 1, undefined])

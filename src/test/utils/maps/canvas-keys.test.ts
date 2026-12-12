@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TOOL_KEYS, canvasKey } from '../../../utils/maps/canvas-keys'
+import { TOOL_KEYS, canvasKey, typeOnCanvas, typedAhead } from '../../../utils/maps/canvas-keys'
 
 type CanvasKeyPress = Parameters<typeof canvasKey>[0]
 const NUDGE = 8
@@ -57,5 +57,37 @@ describe('canvasKey', () => {
     }
     expect(canvasKey(press('1', { code: 'Digit1' }), 0)).toBeNull()
     expect(canvasKey(press('a', { ctrlKey: true, shiftKey: true }), 0)).toBeNull()
+  })
+})
+
+describe('typing on the bare canvas (typeOnCanvas)', () => {
+  it('a character the canvas has no use for starts an item holding it', () => {
+    expect(typeOnCanvas(null, 'i', 'nothing', 0)).toEqual({ ahead: null, capture: 'i' })
+  })
+
+  it('a tool letter is kept and captures nothing: two in a row only switch tools', () => {
+    const h = typeOnCanvas(null, 'h', 'tool', 1000)
+    expect(h).toEqual({ ahead: { text: 'h', at: 1000 }, capture: null })
+    const v = typeOnCanvas(h.ahead, 'v', 'tool', 1200)
+    expect(v).toEqual({ ahead: { text: 'hv', at: 1200 }, capture: null })
+  })
+
+  it('a word that starts with tool letters arrives whole', () => {
+    const t = typeOnCanvas(null, 't', 'tool', 0)
+    const h = typeOnCanvas(t.ahead, 'h', 'tool', 90)
+    expect(typeOnCanvas(h.ahead, 'e', 'nothing', 180)).toEqual({ ahead: null, capture: 'the' })
+  })
+
+  it('tool letters wait 0.8 s for the rest of their word, then are forgotten', () => {
+    const ahead = { text: 'hv', at: 1000 }
+    expect(typedAhead(ahead, 1800)).toBe('hv')
+    expect(typedAhead(ahead, 1801)).toBe('')
+    expect(typedAhead(null, 0)).toBe('')
+    expect(typeOnCanvas(ahead, 'a', 'nothing', 5000)).toEqual({ ahead: null, capture: 'a' })
+    expect(typeOnCanvas(ahead, 'b', 'tool', 5000)).toEqual({ ahead: { text: 'b', at: 5000 }, capture: null })
+  })
+
+  it('another canvas key (Space, a zoom) keeps its meaning and forgets the letters', () => {
+    expect(typeOnCanvas({ text: 't', at: 0 }, ' ', 'other', 100)).toEqual({ ahead: null, capture: null })
   })
 })
