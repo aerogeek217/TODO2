@@ -411,7 +411,7 @@ function useFocusUpdateLineOnOpen(updateRef: RefObject<HTMLInputElement | null>,
   }, [updateRef, focusOnOpenRef])
 }
 
-/** The update line, last in Status updates: ⏎ is Mark followed up with its text. */
+/** The update line, last in Status updates: ⏎ on typed text follows up with it and stays on the card; in an empty line it is Mark followed up. */
 function ReviewUpdateLine({ followUp: f, inputRef, id, compact = false }: {
   followUp: ReviewFollowUp
   inputRef: RefObject<HTMLInputElement | null>
@@ -434,7 +434,9 @@ function ReviewUpdateLine({ followUp: f, inputRef, id, compact = false }: {
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           e.preventDefault()
-          if (!e.repeat) f.followUp()
+          if (e.repeat) return
+          if (f.hasUpdate) f.addUpdate()
+          else f.followUp()
         }}
       />
       <span className={styles.updateHint} aria-hidden="true">{compact ? '⏎ follows up' : '⏎ follows up with it'}</span>
@@ -486,7 +488,8 @@ function ReviewPlanButton({ todo, today, compact }: { todo: PersistedTodoItem; t
  * The review's footer. With the follow-up fields (the card):
  * ‹ Back and Skip › at its left end, then the fields — Last, Next and its
  * quick intervals —, Plan ▾ and Mark followed up › (its tooltip says what it will
- * do; the Next field it reads is right beside it). In the DOM the fields,
+ * do; the Next field it reads is right beside it; its ⏎ shows while the update
+ * line is empty, where ⏎ is the button). In the DOM the fields,
  * Plan ▾ and Mark followed up come first, so the update line's Tab reaches Last,
  * then Next, before Back and Skip (which the rail's ← / → also do). Without
  * them (the medium face): Open card ↗ (`onOpenCard`, the task in its
@@ -530,7 +533,7 @@ function ReviewFooter({ followUp: f, compact = false, onOpenCard, followup }: {
         dimmed={f.doneToday && !f.hasUpdate}
         disabled={f.fieldDate === 'invalid'}
         {...f.followUpTipProps}
-        adornment={compact ? <ChevronRightIcon /> : <><ChevronRightIcon /> ⏎</>}
+        adornment={compact || f.hasUpdate ? <ChevronRightIcon /> : <><ChevronRightIcon /> ⏎</>}
         onClick={f.followUp}
       />
       {f.followUpTip}

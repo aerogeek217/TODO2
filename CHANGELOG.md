@@ -107,6 +107,22 @@ backup the newer copy made.
 - American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in
   the messages after a canceled import, restore, phone download or subtask drag.
 
+## 2026-12-12
+
+### Changed
+
+- Planner: Delayed and Unplanned are now the left column and the days the right one, and the two columns show from
+  480px of width instead of 720px.
+- Review: Enter on a typed status update records it with the follow-up and stays on the task, so more can be added or
+  its dates set. Enter in the empty line, and Mark followed up, move on to the next task as before.
+- Task rows: the priority ring on a checkbox no longer has a tint inside.
+
+### Fixed
+
+- Notes: typing at the start of a bullet or checkbox line could put the text in front of its dash — in a note opened
+  on a list line, after deleting the line above one, or after a click in a nested item's indent. The cursor now always
+  rests after the symbol. Left arrow from the start of an item goes to the end of the line above.
+
 ## 2026-12-07
 
 ### Changed

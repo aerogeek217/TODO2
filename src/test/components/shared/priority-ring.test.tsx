@@ -27,18 +27,18 @@ describe('PriorityRing (D25 B)', () => {
     expect(ring({ urgent: 'flag', important: true, focus: true }, true).svg).toBeNull()
   })
 
-  it('Urgent: a solid 1.5px ring in the urgent colour with its tint', () => {
+  it('Urgent: a solid 1.5px ring in the urgent colour, nothing filled', () => {
     const { svg, parts } = ring({ urgent: 'flag' })
     expect(svg).toHaveAttribute('data-priority-ring', 'urgent')
     expect(svg).toHaveAttribute('stroke-width', '1.5')
     expect(parts).toEqual([{
-      part: 'urgent', tag: 'rect', stroke: 'var(--color-marker-urgent)', fill: 'var(--color-marker-urgent-fill)', dash: null, pathLength: null,
+      part: 'urgent', tag: 'rect', stroke: 'var(--color-marker-urgent)', fill: 'none', dash: null, pathLength: null,
     }])
   })
 
-  it('Important: the important colour with its fill; Focus alone draws no ring', () => {
+  it('Important: the important colour; Focus alone draws no ring', () => {
     expect(ring({ important: true }).parts).toEqual([{
-      part: 'important', tag: 'rect', stroke: 'var(--color-marker-important)', fill: 'var(--color-marker-important-fill)', dash: null, pathLength: null,
+      part: 'important', tag: 'rect', stroke: 'var(--color-marker-important)', fill: 'none', dash: null, pathLength: null,
     }])
     expect(ring({ focus: true }).parts).toEqual([])
   })
@@ -74,19 +74,13 @@ describe('PriorityRing (D25 B)', () => {
     expect(parts.map((p) => [p.part, p.dash])).toEqual([['urgent', '2 1.5'], ['important', null]])
   })
 
-  it('a split ring lies over one tint that fades from the top right to the bottom left; a lone ring has no gradient', () => {
-    const { svg } = ring({ urgent: 'flag', important: true })
-    const gradient = svg!.querySelector('linearGradient')!
-    // Across the box's diagonal, from the urgent corner to the important one.
-    expect([gradient.getAttribute('x1'), gradient.getAttribute('y1'), gradient.getAttribute('x2'), gradient.getAttribute('y2')]).toEqual(['17.25', '0.75', '0.75', '17.25'])
-    expect(Array.from(gradient.querySelectorAll('stop')).map((stop) => stop.getAttribute('offset'))).toEqual(['0.15', '0.85'])
-    const tint = svg!.querySelector<SVGElement>('[data-ring-tint]')!
-    expect(tint.tagName.toLowerCase()).toBe('rect')
-    expect(tint.style.fill).toContain(`#${gradient.id}`)
-    // Under the halves: drawn first.
-    expect(tint.compareDocumentPosition(svg!.querySelector('[data-ring-part]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    cleanup()
-    expect(ring({ urgent: 'flag' }).svg!.querySelector('linearGradient, [data-ring-tint]')).toBeNull()
+  it('nothing is filled inside a ring: no tint, no gradient', () => {
+    for (const summary of [{ urgent: 'flag' }, { important: true }, { urgent: 'flag', important: true }] as const) {
+      const { svg, parts } = ring(summary)
+      expect(svg!.querySelector('linearGradient, [data-ring-tint]')).toBeNull()
+      expect(parts.map((p) => p.fill)).toEqual(parts.map(() => 'none'))
+      cleanup()
+    }
   })
 
   it('Focus is a thin solid ring just outside the box under a tight glow: with a priority ring, or alone around the plain box', () => {
@@ -158,7 +152,7 @@ describe('PriorityRing — an often delayed task’s dog-ear', () => {
     return { svg, parts, flap }
   }
 
-  it('a single ring folds its bottom-right corner 6.5px up each side, its flap filled faintly in its colour', () => {
+  it('a single ring folds its bottom-right corner 6.5px up each side, its flap alone filled, faintly, in its colour', () => {
     const { svg, parts, flap } = folded({ urgent: 'flag' })
     expect(svg).toHaveAttribute('data-dog-ear')
     expect(parts).toHaveLength(1)
@@ -166,16 +160,15 @@ describe('PriorityRing — an often delayed task’s dog-ear', () => {
     expect(outline?.tagName.toLowerCase()).toBe('path')
     // lo 0.75, hi 17.25, r 4.25: the right side runs down to the fold at 10.75, then across to (10.75, 17.25).
     expect(outline?.getAttribute('d')).toContain('V10.75 L10.75 17.25')
-    expect(outline?.style.fill).toBe('var(--color-marker-urgent-fill)')
+    expect(outline?.style.fill).toBe('none')
     expect(flap[0]?.getAttribute('d')).toBe('M17.25 10.75 L10.75 10.75 L10.75 17.25 Z')
     expect(flap[0]?.style.fill).toBe('var(--color-marker-urgent)')
     expect(flap[0]?.style.fillOpacity).toBe('0.32')
     expect(flap[1]?.style.stroke).toBe('var(--color-marker-urgent)')
   })
 
-  it('a split ring: urgent runs through the fold, important starts where it ends, the flap urgent’s, the tint cut by the fold', () => {
-    const { svg, parts, flap } = folded({ urgent: 'flag', important: true })
-    expect(svg!.querySelector('[data-ring-tint]')?.getAttribute('d')).toContain('V10.75 L10.75 17.25')
+  it('a split ring: urgent runs through the fold, important starts where it ends, the flap urgent’s', () => {
+    const { parts, flap } = folded({ urgent: 'flag', important: true })
     expect(parts.map((p) => p.getAttribute('data-ring-part'))).toEqual(['urgent', 'important'])
     expect(parts[0]?.getAttribute('d')).toMatch(/V10\.75 L10\.75 17\.25$/)
     expect(parts[1]?.getAttribute('d')).toMatch(/^M10\.75 17\.25 /)

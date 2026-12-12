@@ -64,6 +64,7 @@ export async function keepPlannerRowFocus(from: Element, todoId: number, write: 
   const left = group?.isConnected ? group : null
   const rows = left ? rowsOf(left) : []
   const taker = rows[Math.min(Math.max(index, 0), rows.length - 1)]
-  const heading = (left ?? host).querySelector<HTMLElement>(`[${PLANNER_HEADING_ATTR}]`)
+  // A group that went with its last row (Delayed): Today's heading.
+  const heading = (left ?? host.querySelector('[data-planner-group-kind="today"]') ?? host).querySelector<HTMLElement>(`[${PLANNER_HEADING_ATTR}]`)
   ;(taker ? rowTarget(taker, cell) : heading)?.focus()
 }

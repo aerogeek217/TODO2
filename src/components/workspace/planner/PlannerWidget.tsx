@@ -77,7 +77,7 @@ const SCROLLERS = '[data-planner-pane], [data-planner-layout="column"]'
 
 /**
  * Scrolls the day list to the day `key` (a tile's click): its scroller —
- * the left pane, or the one column — brings the day's heading to its top,
+ * the days' pane, or the one column — brings the day's heading to its top,
  * smoothly (at once under reduced motion). A day with no group (the phone
  * leaves the empty days out) stands for the next day that has one. Where
  * the scroller has nothing to scroll, the phone's page scrolls instead
@@ -109,14 +109,14 @@ function scrollToDay(host: HTMLElement | null, key: string, page: boolean): void
  * in a widget too narrow for it, a slim bar across the top of the body) and **Reset plan** (`PlannerResetButton`; in a
  * cell of tabs the same three choices are under Reset plan › in the widget's ⋯).
  * Large — the strip of seven day tiles (`PlannerStrip`), then two panes:
- * on the left **one scrolling list of days** — Today (its rows, an `N
- * done` line, Add task), then every later day of the window in order, a
- * day with nothing on it a quiet heading —, and on the right, on a darker
- * ground, the trays: **Delayed** (planned for a day that has passed; shown
- * while it holds a task), the **Clear plans** button on a rule (every
- * Delayed task's plan cleared; with Delayed) and **Unplanned** (the tasks
- * with no plan and no date that match its filter — read back in words
- * under the heading, `PlannerFilterLine`; always there). Medium in a tall,
+ * on the left, on a darker ground, the trays: **Delayed** (planned for a
+ * day that has passed; shown while it holds a task), the **Clear plans**
+ * button on a rule (every Delayed task's plan cleared; with Delayed) and
+ * **Unplanned** (the tasks with no plan and no date that match its filter
+ * — read back in words under the heading, `PlannerFilterLine`; always
+ * there) —, and on the right **one scrolling list of days** — Today (its
+ * rows, an `N done` line, Add task), then every later day of the window in
+ * order, a day with nothing on it a quiet heading. Medium in a tall,
  * narrow cell (`plannerPortrait`): the strip over the day list,
  * and the trays **docked** under it on the darker ground (`PlannerDock`:
  * its top edge shares the height, its chevron folds it to one bar that
@@ -180,8 +180,8 @@ export function PlannerWidget({ tab: stored }: { tab: PlannerTab }) {
 }
 
 /**
- * How a Planner's body lays out its groups: `panes` — the large face's days
- * and trays side by side; `stack` — the portrait layout, the days over the
+ * How a Planner's body lays out its groups: `panes` — the large face's trays
+ * and days side by side; `stack` — the portrait layout, the days over the
  * trays dock (`PlannerDock`); `column` — one scroll (a short or squarish
  * narrow cell, the phone).
  */
@@ -376,14 +376,14 @@ function PlannerBody({ tab, layout, size, hostRef }: {
           </div>
         ) : layout === 'panes' ? (
           <div className={styles.panes} data-planner-layout="panes">
+            <div ref={trackScrollEdges} className={`${styles.pane} ${styles.traysPane}`} data-planner-pane="trays">
+              <Rows tasks={trayTasks} data={data} mobile={false}>{trays}</Rows>
+            </div>
             <div ref={trackScrollEdges} className={`${styles.pane} ${styles.daysPane}`} data-planner-pane="days">
               <Rows tasks={dayTasks} data={data} mobile={false}>
                 {today}
                 {ahead}
               </Rows>
-            </div>
-            <div ref={trackScrollEdges} className={`${styles.pane} ${styles.traysPane}`} data-planner-pane="trays">
-              <Rows tasks={trayTasks} data={data} mobile={false}>{trays}</Rows>
             </div>
           </div>
         ) : (

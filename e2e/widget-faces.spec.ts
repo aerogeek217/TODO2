@@ -252,10 +252,10 @@ test.describe('the Planner', () => {
     await expect(planner(page).locator(`[data-planner-tile="${inTwo}"] [data-mark="plan"]`)).toHaveCount(0)
     await expect(planner(page).locator(`[data-planner-tile="${today}"] [data-mark="plan"]`)).toHaveCount(1)
 
-    // Two panes side by side: Today and the six days ahead in one list on the left, Unplanned on the right.
+    // Two panes side by side: Unplanned on the left, Today and the six days ahead in one list on the right.
     await expect(plannerGroups(page)).toHaveCount(8)
-    const left = await box(planner(page).locator('[data-planner-pane="days"]'))
-    const right = await box(planner(page).locator('[data-planner-pane="trays"]'))
+    const left = await box(planner(page).locator('[data-planner-pane="trays"]'))
+    const right = await box(planner(page).locator('[data-planner-pane="days"]'))
     expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1)
     expect(Math.abs(left.y - right.y)).toBeLessThan(2)
     await expect(planner(page).locator('[data-planner-pane="days"] [data-planner-group]')).toHaveCount(7)
@@ -275,7 +275,7 @@ test.describe('the Planner', () => {
     await tile.click()
     await expect(tile).not.toHaveAttribute('aria-pressed')
     await expect(plannerGroups(page)).toHaveCount(8)
-    await expect(plannerGroups(page).nth(1)).toHaveAttribute('data-planner-group', await dayKeyIn(page, 1))
+    await expect(planner(page).locator('[data-planner-pane="days"] [data-planner-group]').nth(1)).toHaveAttribute('data-planner-group', await dayKeyIn(page, 1))
 
     // A row is the list's draggable row: it lifts, and a tile takes it — it is planned for the day, its follow-up left alone (`planner.spec.ts` has the drops).
     const row = todayGroup(page).locator('[data-row-key]').filter({ hasText: 'Chase the invoice' })

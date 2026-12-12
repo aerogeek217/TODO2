@@ -18,7 +18,8 @@ import { useReviewSession, useReviewSessionApi } from './review-session-context'
  * follow-up popover's rule), a date typed and not set kept for the task —
  * and Mark followed up: the notes first (`flushNotes`), then the follow-up
  * with the update line's text as one undo step (`markFollowedUpWithUpdate`),
- * the next card opening at once.
+ * the next card opening at once. ⏎ on a typed update (`addUpdate`) writes
+ * the same and stays on the card.
  */
 export function useReviewFollowUp(todo: PersistedTodoItem, flushNotes: () => Promise<unknown>, updateRef: RefObject<HTMLInputElement | null>) {
   const todoId = todo.id
@@ -73,12 +74,13 @@ export function useReviewFollowUp(todo: PersistedTodoItem, flushNotes: () => Pro
   }
 
   /**
-   * Mark followed up: the notes first, then the follow-up (with the update
-   * line's text: one undo step); the next card opens at once. Once the
-   * follow-up is written the task is marked and its typed text cleared — a
-   * write that fails leaves both, the text there to try again.
+   * The follow-up's write: the notes first, then the follow-up (with the
+   * update line's text: one undo step). Once the follow-up is written the
+   * task is marked and its typed text cleared — a write that fails leaves
+   * both, the text there to try again. With `stay` the card stays, showing
+   * what it wrote; else the next card opens at once (the last card stays).
    */
-  const followUp = () => {
+  const record = (stay: boolean) => {
     if (fieldDate === 'invalid') return
     const options = field.followUpNext === undefined ? {} : { next: field.followUpNext }
     const text = draft
@@ -100,13 +102,17 @@ export function useReviewFollowUp(todo: PersistedTodoItem, flushNotes: () => Pro
       if ((state.drafts[todoId] ?? '') === text) state.setDraft(todoId, '')
       if (state.nextDrafts[todoId] === nextText) state.setNextDraft(todoId, null)
     })
-    if (isLast) {
-      // The last card stays: it shows what it wrote.
+    if (isLast || stay) {
+      // The card stays: it shows what it wrote.
       if (!untouched && fieldDate) input.settle(fieldDate)
       updateRef.current?.focus()
     }
-    session.getState().next()
+    if (!stay) session.getState().next()
   }
+  /** Mark followed up (the button; ⏎ in an empty update line): the write, then the next card. */
+  const followUp = () => record(false)
+  /** ⏎ on a typed update: the same write, the card staying — more can be added, or its dates set. */
+  const addUpdate = () => record(true)
 
   // ── Last follow-up: a field, the editor's rules (a date, never in the future; ⏎ / Tab / blur
   // commit, Esc reverts) — written after the notes, its own undo step.
@@ -185,6 +191,7 @@ export function useReviewFollowUp(todo: PersistedTodoItem, flushNotes: () => Pro
     clearNext,
     onNextKeyDown,
     followUp,
+    addUpdate,
     afterNotes,
     last,
     followUpTipProps,
