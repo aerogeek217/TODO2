@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-12
+
 ### Changed
 
 - Planner: Delayed and Unplanned are now the left column and the days the right one, and the two columns show from
