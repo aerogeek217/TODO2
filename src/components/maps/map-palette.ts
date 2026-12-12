@@ -16,6 +16,9 @@ const PALETTE_NAMES: Readonly<Record<string, string>> = {
   'Make it a box': 'Make it a Box',
   'Make it a note': 'Make it a Note',
   'Group into a box': 'Group into a Box',
+  'Compare options…': 'Compare Options…',
+  'Move to…': 'Move To…',
+  'Focus on box': 'Focus on Box',
   'Edit label…': 'Edit Label…',
   'One end': 'One End',
   'Both ends': 'Both Ends',
@@ -31,7 +34,7 @@ const PALETTE_NAMES: Readonly<Record<string, string>> = {
  * (Remove at the top): the palette then leaves the focus to it.
  */
 function ownFocus(label: string, top: boolean): boolean {
-  return label.endsWith('…') || label === 'Make a task' || label === 'Group into a box' || (top && label === 'Remove')
+  return label.endsWith('…') || label === 'Make a task' || label === 'Group into a box' || label === 'Focus on box' || (top && label === 'Remove')
 }
 
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

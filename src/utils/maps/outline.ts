@@ -59,9 +59,23 @@ function isPlaced(n: MapNode): n is Placed<MapNode> {
  * in its order. A timeline is not read: the outline, Copy as text and the
  * search leave it out (`timelinesOf` lists them for the canvas).
  */
-export function outlineTop(doc: Pick<MapDoc, 'nodes'>): { placed: MapNode[]; unsorted: MapNode[] } {
+export function outlineTop(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): { placed: MapNode[]; unsorted: MapNode[] } {
   const top = childrenOf(doc, null).filter((n) => n.role !== 'timeline')
-  return { placed: readingOrder(top.filter(isPlaced)), unsorted: top.filter((n) => n.at === undefined) }
+  const placed = top.filter(isPlaced)
+  return { placed: doc.manualOrder ? placed : readingOrder(placed), unsorted: top.filter((n) => n.at === undefined) }
+}
+
+/** Start at the current reading order. Never move a box when switching order. */
+export function toggleOutlineOrder(doc: MapDoc): MapDoc {
+  if (doc.manualOrder) {
+    const next = { ...doc }
+    delete next.manualOrder
+    return next
+  }
+  const { placed } = outlineTop(doc)
+  const slots = placed.map((n) => n.order).sort((a, b) => a - b)
+  const orders = new Map(placed.map((n, i) => [n.id, slots[i]!]))
+  return { ...doc, manualOrder: true, nodes: doc.nodes.map((n) => orders.has(n.id) ? { ...n, order: orders.get(n.id)! } : n) }
 }
 
 /** The map's timelines, each with its place, in their order: what the canvas draws beside the placed parts and notes. */

@@ -62,7 +62,7 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box here', 'New note here', 'New timeline here', 'Add tasks here…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box here', 'New note here', 'New timeline here', 'Compare options…', 'Add tasks here…'])
     await page.keyboard.press('Escape')
 
     // A box: its menu, with Show as › List / Table.
@@ -85,7 +85,7 @@ test.describe('the Maps words', () => {
     // An item in a box.
     await rightClick(page, page.locator('[data-map-node="Plants"] [data-map-words]').first(), 0.3)
     const plants = await entries(page, 'Item Plants')
-    expect(plants).toEqual(['Make a task', 'Type', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Remove'])
+    expect(plants).toEqual(['Make a task', 'Type', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Move to…', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A line: its own menu, named Line.

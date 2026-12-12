@@ -1,4 +1,4 @@
-import type { MapDoc, MapNode, MapNodeRole } from '../../models/maps/map-doc'
+import { MAP_NODE_LIMIT, MAP_NOTES_MAX, MAP_TEXT_MAX, type MapDoc, type MapNode, type MapNodeRole } from '../../models/maps/map-doc'
 import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
 import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, setNodeRole, setNodeSteps, setNodeText } from './map-edits'
 import { checkLink } from './map-links'
@@ -21,6 +21,7 @@ import type { OutlineBranch, OutlineRef } from './outline-paste'
 
 export interface OutlineEdit {
   doc: MapDoc
+  notice?: string
   /** The node the caret goes to, and where in its words. */
   focus?: { id: string; caret: number }
 }
@@ -127,6 +128,9 @@ export function moveAmongSiblings(doc: MapDoc, id: string, delta: -1 | 1): MapDo
     const other = list[i + delta]
     if (!other) return doc
     if (node.at !== undefined && other.at !== undefined) {
+      if (doc.manualOrder) {
+        return { ...doc, nodes: doc.nodes.map((n) => n === node ? { ...n, order: other.order } : n === other ? { ...n, order: node.order } : n) }
+      }
       const a = node.at
       const b = other.at
       return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? { ...n, at: { ...b } } : n.id === other.id ? { ...n, at: { ...a } } : n)) }
@@ -142,6 +146,14 @@ export function moveAmongSiblings(doc: MapDoc, id: string, delta: -1 | 1): MapDo
   return moveNode(doc, id, { parentId: node.parentId, index: i + delta })
 }
 
+/** A blank title can still hold work. Explicit Remove remains available. */
+export function emptyLeaf(doc: MapDoc, node: MapNode): boolean {
+  return !node.text && !node.notes && !node.start && !node.resolved && node.taskId === undefined && node.kindId === undefined &&
+    !node.cells && !node.columns && !node.form && !node.color && !node.steps && !node.width &&
+    !doc.nodes.some((n) => n.parentId === node.id || n.shows?.parts.includes(node.id)) &&
+    !doc.links.some((l) => l.from === node.id || l.to === node.id)
+}
+
 /**
  * Backspace at the start of node `id`, with `previousId` the row drawn above
  * it: a blank node holding nothing is removed; one with words holding
@@ -152,9 +164,36 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
   const node = nodeOf(doc, id)
   const previous = previousId === null ? undefined : nodeOf(doc, previousId)
   if (!node || !previous || childrenOf(doc, id).length > 0) return { doc }
-  const caret = previous.text.length
-  const joined = node.text === '' ? doc : setNodeText(doc, previous.id, previous.text + node.text)
-  return { doc: removeNode(joined, id), focus: { id: previous.id, caret } }
+  if (node.taskId !== undefined || previous.id === id) return { doc }
+  const refuse = (reason: string) => ({ doc, notice: `Kept both items. ${reason}` })
+  if (node.resolved !== previous.resolved && !emptyLeaf(doc, node)) return refuse('Only one item is resolved.')
+  const text = previous.text + node.text
+  const notes = [previous.notes, node.notes].filter(Boolean).join('\n\n')
+  if (text.length > MAP_TEXT_MAX || notes.length > MAP_NOTES_MAX) return refuse('The combined text is too long.')
+  if (node.form || node.columns?.length || node.width || node.steps || node.role === 'timeline'
+    || doc.nodes.some((n) => n.shows?.parts.includes(id))) return refuse('Joining would lose the box’s settings.')
+  if (previous.taskId !== undefined && (node.text || node.notes || node.start)) return refuse('Joining would change a linked task.')
+  if (node.start && previous.start && (node.start !== previous.start || node.end !== previous.end)) return refuse('The dates differ.')
+  if ((node.kindId !== undefined && previous.kindId !== undefined && node.kindId !== previous.kindId)
+    || (node.color && previous.color && node.color !== previous.color)) return refuse('The types or colors differ.')
+  if (node.cells && Object.entries(node.cells).some(([key, value]) => previous.cells?.[key] && previous.cells[key] !== value)) {
+    return refuse('The table cells differ.')
+  }
+  const merged: MapNode = {
+    ...previous, text,
+    ...(notes ? { notes } : {}),
+    ...(node.kindId !== undefined ? { kindId: node.kindId } : {}),
+    ...(node.color ? { color: node.color } : {}),
+    ...(node.start ? { start: node.start, ...(node.end ? { end: node.end } : {}) } : {}),
+    ...(node.cells ? { cells: { ...previous.cells, ...node.cells } } : {}),
+  }
+  // Validate before removing either endpoint. Never turn a line into a duplicate or a self-loop.
+  const links = doc.links.map((l) => l.from === id ? { ...l, from: previous.id } : l.to === id ? { ...l, to: previous.id } : l)
+  if (links.some((l, i) => l !== doc.links[i] && checkLink(doc, l.from, l.to, l.id) !== 'ok')) {
+    return refuse('Joining would lose a connection.')
+  }
+  const joined = { ...doc, links, nodes: doc.nodes.map((n) => n === previous ? merged : n) }
+  return { doc: removeNode(joined, id), focus: { id: previous.id, caret: previous.text.length } }
 }
 
 /** The kinds a paste can name: a word before the words (`Risk: …`), or For / Against by a `+` / `–` mark. */
@@ -264,7 +303,15 @@ export function pasteBranches(doc: MapDoc, id: string, branches: readonly Outlin
   let rest = branches
   let after = node
   const first = branches[0]
-  if (first && node.text === '' && childrenOf(doc, id).length === 0) {
+  const reuse = emptyLeaf(doc, node)
+  const pending = [...branches]
+  for (const branch of pending) {
+    pending.push(...branch.children)
+    if (doc.nodes.length + pending.length - Number(reuse) > MAP_NODE_LIMIT) {
+      return { doc, notice: 'There’s no room for this many items. Try a smaller paste.' }
+    }
+  }
+  if (first && reuse) {
     next = setNodeText(next, id, wordsAndKind(first, kinds).text)
     next = readBranchInto(next, id, first, reading)
     const inner = addBranches(next, id, 0, first.children, reading)

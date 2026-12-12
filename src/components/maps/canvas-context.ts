@@ -20,7 +20,10 @@ export interface CanvasApi {
   /** Gives the focus back to the Maps page (Esc on a grid's cell). */
   toPage: () => void
   /** Adds an item at the end of part `id`'s stack, the caret in it (the part's + line). */
-  addItem: (id: string) => void
+  addItem: (id: string, kindId?: number, prefix?: string) => void
+  addOption: (id: string) => void
+  removeOption: (id: string) => void
+  interactive?: boolean
   /** Opens Dates… for node `id` (its date mark). */
   openDates: (id: string) => void
   /** A press on the width handle of placed part or note `id`: its width follows the pointer until let go. */
@@ -36,10 +39,12 @@ export const TASK_ATTR = 'data-map-task'
 export interface CanvasEditing {
   id: string
   caret: number | 'end' | 'all'
+  end?: number
   token: number
 }
 
 export interface CanvasState {
+  focusId?: string
   map: PersistedMapDoc
   kinds: readonly PersistedMapKind[]
   /** Every node's children, in order (the top level under `null`). */

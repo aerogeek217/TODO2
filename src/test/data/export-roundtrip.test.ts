@@ -256,15 +256,18 @@ function buildSeed(): Seed {
     // an item in Unsorted, a cross-link with a label and an arrow; the map's own tab icon and color.
     maps: [
       {
-        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
+        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', manualOrder: true, icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
         nodes: [
           { id: 'p1', parentId: null, order: 0, role: 'part', text: 'What we have', color: '#7ec4bc', at: { x: 28, y: 24.5 }, steps: true, start: '2026-09-07', end: '2026-10-30' },
-          { id: 'n1', parentId: 'p1', order: 0, role: 'item', text: 'Twelve neighbors signed up', kindId: 5, notes: 'From the sign-up sheet', folded: true, start: '2026-09-21' },
+          { id: 'n1', parentId: 'p1', order: 0, role: 'item', text: 'Twelve neighbors signed up', kindId: 5, notes: 'From the sign-up sheet', resolved: true, folded: true, start: '2026-09-21' },
           { id: 'n2', parentId: 'p1', order: 1, role: 'item', text: 'Book a face painter', taskId: 1 },
           { id: 'n3', parentId: 'n1', order: 0, role: 'item', text: 'Half leave at noon' },
           { id: 'n4', parentId: null, order: 1, role: 'item', text: 'A stray thought' },
           // A timeline on the canvas, collapsed, showing the part and not the loose notes.
           { id: 't1', parentId: null, order: 2, role: 'timeline', text: 'Fair timeline', at: { x: 28, y: 400 }, folded: true, shows: { parts: ['p1'], loose: false } },
+          { id: 'p2', parentId: null, order: 3, role: 'part', text: 'Where?', form: 'comparison', kindId: 1, at: { x: 440, y: 24 } },
+          { id: 'p3', parentId: 'p2', order: 0, role: 'part', text: 'Garden' },
+          { id: 'p4', parentId: 'p2', order: 1, role: 'part', text: 'Hall' },
         ],
         links: [
           { id: 'l1', from: 'n1', to: 'n4', label: 'see also' },

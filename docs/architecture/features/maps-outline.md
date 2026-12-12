@@ -4,6 +4,10 @@ A map's Outline drawing: the map as an indented list edited like a document. The
 
 ## What is drawn
 
+Switching drawings transfers a title selection or caret through the existing reveal mechanism. A Canvas selection visits its active Outline row and returns as a selection if untouched. The Outline remembers its scroll and the Canvas keeps its zoom and position, scrolling or panning as needed to show the destination. Timelines have no Outline row.
+
+With **Keep outline order independent of Canvas** enabled, placed nodes follow sibling order. Turning it on starts from their current reading order. Alt+Shift+↑ or ↓ then swaps their order values and leaves their coordinates alone. The optional map flag `manualOrder` survives reload and export. Turning it off resumes the default spatial order.
+
 `components/maps/MapOutline` draws the open map. The placed boxes and notes come first in the order read off the canvas — left to right, top to bottom, nodes starting within 48 canvas units of a row's top read as one row (`utils/maps/outline.outlineRows`) — then Unsorted, its heading counting its top-level items. A timeline is not in the Outline.
 
 - Every line is a text field, after its collapse chevron, its number in a sequence, a task item's square ([maps-tasks](maps-tasks.md#a-task-item)) and its type's icon (a button opening the type picker; a plain item without a type shows a dot), and before its date mark ([maps-objects](maps-objects.md#dates)) and, when it has details, a details glyph that opens them. A collapsed line shows how many nodes it holds.
@@ -12,6 +16,9 @@ A map's Outline drawing: the map as an indented list edited like a document. The
 - A box shown as a table is its list here (no cells), and the Outline has no Show as.
 
 ## Keys
+
+- **Alt+I** jumps to Unsorted from the page or a line. Paste directly on the page to capture in Unsorted.
+- Joining two lines keeps both sets of details, compatible dates and types, cell values and connections. A conflict, lost link or length overflow leaves both lines intact and displays the reason. The same rules apply inside Canvas boxes.
 
 - **Enter** adds a line below, splitting the words at the caret (at the start of a line with words, a blank line above). At the end of a node whose children show, the new line is its first child; at the end of a placed node, a sibling of its role (a box after a box, a note after a note) placed right after it on the canvas.
 - **Tab** moves a line in, as the last child of its previous sibling, which unfolds (holding nothing, it becomes an item); the first Unsorted item goes under the last placed node. **Shift+Tab** moves it out one level: out of a placed box or note to the top level it becomes a box placed after its parent; out of an Unsorted item it stays in Unsorted; an Unsorted item comes out onto the canvas as a box after the last placed node.

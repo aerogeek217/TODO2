@@ -41,8 +41,8 @@ export interface MapTimelineShows {
 /** The name a new timeline gets, and one left unnamed keeps. */
 export const DEFAULT_TIMELINE_NAME = 'Timeline'
 
-/** A form a part takes on the canvas other than its stacked list: a grid, one row per item. */
-export type MapPartForm = 'grid'
+/** A box can display a table or a side-by-side comparison instead of its usual list. */
+export type MapPartForm = 'grid' | 'comparison'
 
 /** A column added to a part shown as a grid (after Item, Start and End): its id (unique in its map) and name. */
 export interface MapGridColumn {
@@ -84,6 +84,8 @@ export interface MapNode {
   color?: string
   /** The notes behind it, opened on demand. */
   notes?: string
+  /** Reviewed and resolved on this map. Independent of any linked task's status. */
+  resolved?: true
   /**
    * The task this item is (`todos.id`). Optional and never named `todoId`:
    * the table registry treats a row type with a required `todoId` as a
@@ -106,7 +108,7 @@ export interface MapNode {
   end?: string
   /** A timeline's parts (absent: every top-level part and the loose notes). */
   shows?: MapTimelineShows
-  /** A part's form on the canvas: `grid`; absent = its stacked list. */
+  /** A table or an explicit side-by-side comparison. */
   form?: MapPartForm
   /** A part's added columns, in order; kept while it is shown as a list. */
   columns?: MapGridColumn[]
@@ -201,6 +203,8 @@ export interface MapDoc {
   /** The map tabs' order, lowest first. */
   sortOrder: number
   view: MapView
+  /** Read placed branches by their sibling order, independent of Canvas positions. */
+  manualOrder?: true
   nodes: MapNode[]
   links: MapLink[]
   createdAt: Date

@@ -4,7 +4,7 @@ import { MoreIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapKindMark } from './MapKindGlyph'
-import { TypeGlyph } from './MapBarGlyphs'
+import { GroupGlyph, TypeGlyph } from './MapBarGlyphs'
 import { kindEntries } from './map-item-menu'
 import type { ActionBarItem } from './MapActionBar'
 import type { AlignHow } from '../../utils/maps/canvas-snap'
@@ -32,6 +32,8 @@ interface PickActions {
   openType: (button: HTMLButtonElement) => void
   openDates: (button?: HTMLButtonElement) => void
   remove: () => void
+  group: () => void
+  move: () => void
   openMenu: (button: HTMLButtonElement, byKey: boolean) => void
   typeOpen: boolean
   menuOpen: boolean
@@ -51,6 +53,7 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
       onPress: (b) => a.openType(b),
     },
     ...(a.dated.length > 0 ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: (b) => a.openDates(b) } satisfies ActionBarItem] : []),
+    { id: 'group', label: 'Group into a box', icon: <GroupGlyph />, onPress: a.group },
     { id: 'remove', label: 'Remove', shortcut: 'Del', icon: <TrashIcon />, danger: true, onPress: () => a.remove() },
     {
       id: 'more',
@@ -70,6 +73,8 @@ export function pickMenuEntries(a: PickActions): MenuEntry[] {
   return [
     { kind: 'item', label: 'Type', children: kindEntries(a.ids, sharedKind(a.ids, a.kindOf), a.kinds), childrenWidth: 200 },
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),
+    { kind: 'item', label: 'Group into a box', icon: <GroupGlyph />, onSelect: a.group },
+    { kind: 'item', label: 'Move to…', onSelect: a.move },
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: 'Del', onSelect: a.remove },
   ]

@@ -5,6 +5,7 @@ import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { MapDialogs } from './MapDialogs'
 import { MapTabs } from './MapTabs'
 import { MapDrawingSwitch } from './MapDrawingSwitch'
+import { MapReviewTools } from './MapReview'
 import { MapFoldAll } from './MapFoldAll'
 import styles from './MapsTopBar.module.css'
 
@@ -38,6 +39,7 @@ export function MapsTopBar() {
       <AmbienceSky />
       <MapTabs />
       <MapDrawingSwitch />
+      <MapReviewTools />
       <MapFoldAll />
       <MapDialogs />
     </header>

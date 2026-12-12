@@ -5,6 +5,65 @@
   flex-direction: column;
 }
 
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 100px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.options span {
+  background: var(--color-tint-8);
+  border-radius: var(--radius-chip);
+  padding: 4px 8px;
+  font-size: var(--font-size-meta);
+  overflow-wrap: anywhere;
+}
+
+.form .label + .label,
+.options + .label {
+  margin-top: 14px;
+}
+
+.hint {
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  margin: 8px 0 0;
+}
+
+.destinations {
+  display: grid;
+  overflow-y: auto;
+  max-height: 38vh;
+  margin-top: 8px;
+}
+
+.destinations button {
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  padding: 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.destinations button:hover,
+.destinations button:focus-visible {
+  background: var(--color-tint-8);
+}
+
+.input.alternatives {
+  height: 96px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
 .label {
   display: flex;
   flex-direction: column;

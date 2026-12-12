@@ -87,6 +87,8 @@ export function UnsortedStrip({ stripRef, newItemRef, rootRef, unsorted, folded,
           value=""
           placeholder="New item"
           aria-label="New item in Unsorted"
+          aria-keyshortcuts="Alt+I"
+          data-tooltip="New item · Alt+I"
           onChange={(e) => onStart(e.target.value.replace(/[\r\n]+/g, ' '))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.preventDefault()

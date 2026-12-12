@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { shortcutScope } from '../utils/dom-contract'
 import { useKeepFocusInside } from '../hooks/maps/use-keep-focus-inside'
+import { useDrawingPosition } from '../hooks/maps/use-drawing-position'
 import { mapUndoAction } from '../hooks/maps/map-undo-keys'
 import { isMapsKeyTarget, keepsBrowserMenu } from '../hooks/maps/map-key-target'
 import { useMapsStore } from '../stores/maps/maps-store'
@@ -8,6 +9,7 @@ import { useMapDialogsStore } from '../stores/maps/map-dialogs-store'
 import { useUndoStore } from '../stores/undo-store'
 import { useUIStore } from '../stores/ui-store'
 import { MapOutline } from '../components/maps/MapOutline'
+import { MapReviewWorkspace } from '../components/maps/MapReview'
 import { MapCanvas } from '../components/maps/MapCanvas'
 import { EmptyState } from '../components/shared/EmptyState'
 import { MenuPopover } from '../components/shared/MenuPopover'
@@ -48,6 +50,7 @@ export function MapsPage() {
   useMapTaskSync()
   const loaded = useMapsStore((s) => s.loaded)
   const map = useMapsStore((s) => s.maps.find((m) => m.id === s.openMapId))
+  const rememberSelection = useDrawingPosition(rootRef, map)
   const hasMaps = useMapsStore((s) => s.maps.length > 0)
 
   useEffect(() => {
@@ -79,6 +82,7 @@ export function MapsPage() {
   }, [])
 
   return (
+    <MapReviewWorkspace map={map} rootRef={rootRef}>
     <div
       ref={rootRef}
       className={`${styles.page} ${map?.view === 'canvas' ? styles.canvas : ''}`}
@@ -103,7 +107,7 @@ export function MapsPage() {
           action={{ label: 'New map', onClick: () => useMapDialogsStore.getState().openDialog({ kind: 'new' }) }}
         />
       )}
-      {loaded && map && map.view === 'canvas' && <MapCanvas key={map.id} map={map} rootRef={rootRef} />}
+      {loaded && map && map.view === 'canvas' && <MapCanvas key={map.id} map={map} rootRef={rootRef} onSelection={rememberSelection} />}
       {loaded && map && map.view !== 'canvas' && <MapOutline key={map.id} map={map} rootRef={rootRef} onMenuFallback={setMenuFallback} />}
       {loaded && map && <MapExportHost key={`export-${map.id}`} map={map} />}
       {emptyMenu && !map && (
@@ -119,5 +123,6 @@ export function MapsPage() {
       <MapAddTasks />
       <TaskEditPopupHost />
     </div>
+    </MapReviewWorkspace>
   )
 }

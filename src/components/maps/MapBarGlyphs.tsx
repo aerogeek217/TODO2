@@ -30,3 +30,11 @@ export function GroupGlyph() {
 export function ShowsGlyph() {
   return <Glyph><path d="M3 2.5v11M5.5 5h5M7.5 8h5.5M5.5 11h3.5" /></Glyph>
 }
+
+export function CompareGlyph() {
+  return <Glyph><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M8 3v10M4 6h1.5m5 0H12M4 9h1.5m5 0H12" /></Glyph>
+}
+
+export function FocusGlyph() {
+  return <Glyph><path d="M2 6V3a1 1 0 0 1 1-1h3m4 0h3a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1h-3m-4 0H3a1 1 0 0 1-1-1v-3" /><circle cx="8" cy="8" r="2" /></Glyph>
+}

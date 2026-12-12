@@ -39,6 +39,66 @@
   transform-origin: 0 0;
 }
 
+.viewport[data-focused-box] .top:not(:has([data-in-focus], .marked, [data-selected])):not(:hover, :focus-within),
+.stack:has([data-in-focus]) > .child:not(:has([data-in-focus], .marked)):not(:hover, :focus-within),
+.viewport [data-outside-focus]:not(:hover) {
+  opacity: 0.16;
+}
+
+.box[data-in-focus] {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.focusBar {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 264px);
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-drag-overlay);
+  z-index: 10;
+}
+
+.focusBar button,
+.focusBar select {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+
+.focusBar button:first-child {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.focusBar button:hover,
+.focusBar select:hover {
+  background: var(--color-surface-high);
+}
+
+.focusBar select {
+  max-width: 150px;
+}
+
+.focusName {
+  min-width: 0;
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A top-level part or note: where it was dropped (`at`); moved by a push, it glides. */
 .top {
   position: absolute;
@@ -169,6 +229,70 @@
 /* An option shown as a grid takes the room its grid needs. */
 .stack.row > .child:has(> .box.wide) {
   max-width: none;
+}
+
+.stack.row > .child:has(.reasons) {
+  min-width: 222px;
+}
+
+.addOption,
+.removeOption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: none;
+  border-radius: var(--radius-chip);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.addOption {
+  align-self: flex-start;
+  gap: 4px;
+  padding: 5px 8px;
+  margin-top: 5px;
+  background: var(--color-tint-8);
+}
+
+.removeOption {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.addOption:hover,
+.removeOption:hover {
+  background: var(--color-tint-12);
+  color: var(--color-text-primary);
+}
+
+.reasons {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.reasons button {
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-chip);
+  padding: 4px;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-meta);
+}
+
+.reasons button:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-text-primary);
 }
 
 .child {

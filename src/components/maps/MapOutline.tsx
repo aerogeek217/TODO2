@@ -14,9 +14,11 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore, type MapCurrentItem, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
 import { useMapPalette } from '../../hooks/maps/use-map-palette'
 import { useStartUnsortedOnKey } from '../../hooks/maps/use-start-unsorted'
+import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
+import { useMapMatch } from './map-matches'
 import { keepsBrowserMenu } from '../../hooks/maps/map-key-target'
 import { addNode, setNodeText } from '../../utils/maps/map-edits'
-import { outlineRows, outlineTop, placeAfter, type OutlineRow, type OutlineSection } from '../../utils/maps/outline'
+import { outlineRows, outlineTop, placeAfter, toggleOutlineOrder, type OutlineRow, type OutlineSection } from '../../utils/maps/outline'
 import {
   addTopNode,
   backspaceAtStart,
@@ -202,12 +204,14 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
 
   /** Runs an outline edit as one step (quiet unless `description` should show the undo bar) and moves the caret where it says. */
   const run = (description: string, fn: (doc: MapDoc) => OutlineEdit, loud = false) => {
-    const result: { focus?: OutlineEdit['focus'] } = {}
+    const result: Pick<OutlineEdit, 'focus' | 'notice'> = {}
     store().edit(description, (doc) => {
       const out = fn(doc)
+      result.notice = out.notice
       result.focus = out.focus
       return out.doc
     }, { quiet: !loud })
+    if (result.notice) useUndoStore.getState().notify(result.notice)
     const { focus } = result
     if (focus) setFocusRequest({ id: focus.id, caret: focus.caret })
   }
@@ -285,8 +289,11 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
     const field = fields.current.get(id)
     if (!field) return
     useMapDialogsStore.getState().revealed(reveal.token)
-    focusField(field, 'end')
-    rowEls.current.get(id)?.scrollIntoView({ block: 'center' })
+    const pos = reveal.position
+    field.focus({ preventScroll: true })
+    const start = pos?.start ?? field.value.length
+    field.setSelectionRange(start, pos?.end ?? start)
+    rowEls.current.get(id)?.scrollIntoView({ block: pos ? 'nearest' : 'center' })
   }, [reveal, map, lines, store])
 
   // A key pressed with nothing of the map's focused — on the page itself, or
@@ -424,10 +431,16 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
     run(section === 'placed' ? 'Added box' : 'Added item', (doc) => {
       const out = addTopNode(doc, section, branches ? '' : text)
       if (!out.id) return { doc }
-      if (branches) return pasteBranches(out.doc, out.id, branches, kinds)
+      if (branches) {
+        const pasted = pasteBranches(out.doc, out.id, branches, kinds)
+        return pasted.notice ? { doc, notice: pasted.notice } : pasted
+      }
       return { doc: out.doc, focus: { id: out.id, caret: text.length } }
     }, branches !== undefined)
   }
+
+  useQuickCapture(rootRef, () => setFocusRequest({ id: GHOST.unsorted, caret: 0 }),
+    (text) => startSection('unsorted', oneLine(text), parseOutlinePaste(text) ?? undefined))
 
   const onGhostKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>, index: number) => {
     if (e.key === 'ArrowUp' && plain(e) && index > 0) {
@@ -499,6 +512,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
             value=""
             placeholder={line.section === 'placed' ? 'New box' : 'New item'}
             aria-label={line.section === 'placed' ? 'New box' : 'New item in Unsorted'}
+            aria-keyshortcuts={line.section === 'unsorted' ? 'Alt+I' : undefined}
+            data-tooltip={line.section === 'unsorted' ? 'New item · Alt+I' : undefined}
             data-outline-field=""
             onFocus={() => { lastFocus.current = { id, index } }}
             onChange={(e) => startSection(line.section, e.target.value.replace(/[\r\n]+/g, ' '))}
@@ -552,6 +567,14 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
   const unsortedCount = rows.unsorted.filter((r) => r.depth === 0).length
   return (
     <div ref={outlineRef} className={styles.outline} data-map-outline={map.id}>
+      {outlineTop(map).placed.length > 1 && (
+        <label className={styles.order}>
+          <input type="checkbox" checked={!!map.manualOrder}
+            onChange={() => store().edit('Changed outline order', toggleOutlineOrder)} />
+          Keep outline order independent of Canvas
+          {map.manualOrder && <span>Alt+Shift+↑ ↓ to reorder</span>}
+        </label>
+      )}
       {lines.slice(0, placedLines).map((l, i) => renderLine(l, i))}
       <div className={styles.unsortedHead} data-outline-unsorted="">
         <span className={styles.chev} />
@@ -761,6 +784,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
       className={[styles.row, heading ? styles.top : '', strong ? styles.strong : '', marked ? styles.marked : ''].join(' ')}
       style={{ paddingLeft: 6 + indent * 22 }}
       data-outline-row={node.id}
+      data-map-match={useMapMatch(node.id)}
       data-depth={depth}
       data-map-task={task ? task.id : undefined}
       data-map-marked={marked ? '' : undefined}

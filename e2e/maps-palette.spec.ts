@@ -111,7 +111,7 @@ test.describe('the palette on the canvas', () => {
     await page.locator('[data-map-words="a"]').click()
     await expect(page.getByRole('textbox', { name: 'Item', exact: true })).toBeFocused()
     const names = await paletteNames(page)
-    expect(names.slice(0, 7)).toEqual(['Make a Task', 'Type', 'Add Details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Remove'])
+    expect(names.slice(0, 8)).toEqual(['Make a Task', 'Type', 'Add Details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Move To…', 'Remove'])
 
     await palette(page, 'Type', 'Risk')
     await stored(async () => (await nodeOf(page, 'a'))?.kindId).toBe(5)
@@ -138,7 +138,7 @@ test.describe('the palette on the canvas', () => {
     // Nothing current (the caret let go): only what makes content.
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 700 } })
     const none = await paletteNames(page)
-    expect(none.slice(0, 4)).toEqual(['New Box', 'New Note', 'New Timeline', 'New Unsorted Item'])
+    expect(none.slice(0, 5)).toEqual(['New Box', 'New Note', 'New Timeline', 'New Unsorted Item', 'Compare Options…'])
     expect(none).not.toContain('Type')
   })
 

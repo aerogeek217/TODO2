@@ -18,11 +18,13 @@ import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRo
 import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } from '../../utils/maps/canvas-push'
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
 import { canvasKey, type CanvasTool } from '../../utils/maps/canvas-keys'
-import { fitView, stepZoom, toCanvas, zoomAround } from '../../utils/maps/canvas-view'
+import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, outlineRows, outlineTop, timelinesOf } from '../../utils/maps/outline'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
-import { addTopNode, backspaceAtStart, enterAt, indentNode, moveAmongSiblings, outdentNode, type OutlineEdit } from '../../utils/maps/outline-edits'
+import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmongSiblings, outdentNode, pasteBranches, type OutlineEdit } from '../../utils/maps/outline-edits'
+import { oneLine, parseOutlinePaste } from '../../utils/maps/outline-paste'
+import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
 import {
   containerRows,
   indentItems,
@@ -51,7 +53,9 @@ import { MapKindPicker } from './MapKindPicker'
 import { MapKindMark } from './MapKindGlyph'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
-import { GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
+import { CompareGlyph, FocusGlyph, GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
+import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
+import { addOption, compareOptions, groupRows, moveRows, type CompareTarget } from '../../utils/maps/organize'
 import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
@@ -266,9 +270,22 @@ const NEW_TIMELINE_SIZE = { w: 260, h: 64 }
  *   for a new part or note there; right-click or Shift+F10 on a node for its
  *   menu.
  */
-export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: RefObject<HTMLElement | null> }) {
+export function MapCanvas({ map, rootRef, onSelection }: {
+  map: PersistedMapDoc
+  rootRef: RefObject<HTMLElement | null>
+  onSelection?: (selected: ReadonlySet<string>, picks: ItemPicks | null) => void
+}) {
   const kinds = useMapsStore((s) => s.kinds)
-  const [view, setView, viewStored] = useCanvasView(map.id)
+  const [normalView, saveView, viewStored] = useCanvasView(map.id)
+  // Focus has its own temporary camera. Panning here never overwrites the saved map view.
+  const [focus, setFocus] = useState<{ id: string; view: CanvasView } | null>(null)
+  const focused = focus && map.nodes.find((n) => n.id === focus.id && n.role === 'part')
+  if (focus && !focused) setFocus(null)
+  const view = focus?.view ?? normalView
+  const changeFocusView = useCallback((next: CanvasView | ((v: CanvasView) => CanvasView)) => {
+    setFocus((prev) => prev && { ...prev, view: typeof next === 'function' ? next(prev.view) : next })
+  }, [])
+  const setView = focus ? changeFocusView : saveView
   const [unsortedFolded, setUnsortedFolded] = useUnsortedFolded(map.id)
   /** The tool a press on the canvas uses (Select, Hand, or one that places a thing or starts a line). */
   const [tool, setTool] = useState<CanvasTool>('select')
@@ -283,6 +300,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const [marquee, setMarquee] = useState<{ a: MapPoint; b: MapPoint } | null>(null)
   const [panning, setPanning] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const [moveIds, setMoveIds] = useState<readonly string[] | null>(null)
+  const [compare, setCompare] = useState<CompareTarget | null>(null)
   /** The type picker: under a glyph button, or the selection bar's Type (`fromBar`). */
   const [kindFor, setKindFor] = useState<{ ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
@@ -324,6 +343,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const tokens = useRef(0)
   /** A blank node this canvas just made: left without a word, it is taken back. */
   const fresh = useRef<string | null>(null)
+  const blankOption = useRef<MapNode | undefined>(undefined)
   /** The top-level rects last measured (canvas units). */
   const rects = useRef<Map<string, CanvasRect> | null>(null)
   /**
@@ -389,13 +409,14 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const [rawPicks, setPicks] = useState<ItemPicks | null>(null)
   const picks = useMemo(() => (shownSelection.size === 0 ? livePicks(map, rawPicks) : null), [map, rawPicks, shownSelection])
   const pickedSet = useMemo<ReadonlySet<string>>(() => new Set(picks?.ids ?? []), [picks])
+  useLayoutEffect(() => { onSelection?.(shownSelection, picks) }, [shownSelection, picks, onSelection])
   const latest = useRef({ map, view, editing, selection: shownSelection, line: lineSelected, picks })
   useLayoutEffect(() => { latest.current = { map, view, editing, selection: shownSelection, line: lineSelected, picks } })
   const nodeOf = useCallback((id: string) => docNow().nodes.find((n) => n.id === id), [docNow])
 
-  const edit = useCallback((id: string, caret: CanvasEditing['caret'] = 'end') => {
+  const edit = useCallback((id: string, caret: CanvasEditing['caret'] = 'end', end?: number) => {
     tokens.current += 1
-    setEditing({ id, caret, token: tokens.current })
+    setEditing({ id, caret, end, token: tokens.current })
   }, [])
 
   // ── Measuring, and the push ────────────────────────────────────────────
@@ -502,12 +523,14 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
 
   /** Runs an edit as one step and puts the caret where it says; the node it put the caret in, if any. */
   const run = useCallback((description: string, fn: (doc: MapDoc) => OutlineEdit, loud = false): string | null => {
-    const result: { focus?: OutlineEdit['focus'] } = {}
+    const result: Pick<OutlineEdit, 'focus' | 'notice'> = {}
     store().edit(description, (doc) => {
       const out = fn(doc)
+      result.notice = out.notice
       result.focus = out.focus
       return out.doc
     }, { quiet: !loud })
+    if (result.notice) useUndoStore.getState().notify(result.notice)
     if (result.focus) edit(result.focus.id, result.focus.caret)
     return result.focus?.id ?? null
   }, [edit, store])
@@ -558,27 +581,41 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (id) edit(id, 'all')
   }
 
-  /** Typing into Unsorted's New item line: an item holding it, last in Unsorted, the caret at its end. */
+  const pendingLetter = useRef('')
+  const prepareCapture = () => {
+    pendingLetter.current = ''
+    setTool('select')
+    setPicks(null)
+    setSelectedLine(null)
+    setSelection(new Set())
+    setLinking(null)
+    setUnsortedFolded(false)
+  }
   /** The caret into Unsorted's New item line, opening the strip when it is a pill. */
   const openNewItem = () => {
+    prepareCapture()
     if (!unsortedFolded) {
       newItemRef.current?.focus()
       return
     }
-    setUnsortedFolded(false)
     requestAnimationFrame(() => newItemRef.current?.focus())
   }
 
   const startUnsorted = (text: string) => {
     if (text === '') return
-    const made: { id: string | null } = { id: null }
-    store().edit('Added item', (doc) => {
-      const out = addTopNode(doc, 'unsorted', text)
-      made.id = out.id
-      return out.doc
-    }, { quiet: true })
-    if (made.id) edit(made.id)
+    prepareCapture()
+    const branches = parseOutlinePaste(text)
+    run(branches ? 'Pasted items' : 'Added item', (doc) => {
+      const out = addTopNode(doc, 'unsorted', branches ? '' : oneLine(text))
+      if (!out.id) return { doc }
+      if (branches) {
+        const pasted = pasteBranches(out.doc, out.id, branches, kinds)
+        return pasted.notice ? { doc, notice: pasted.notice } : pasted
+      }
+      return { doc: out.doc, focus: { id: out.id, caret: text.length } }
+    }, !!branches)
   }
+  useQuickCapture(rootRef, openNewItem, startUnsorted)
 
   /** The top-level node node `id` sits in (itself at the top level). */
   const topOf = useCallback((id: string): MapNode | undefined => {
@@ -799,6 +836,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     return false
   }
 
+  const handlers = useRef<CanvasApi | null>(null)
   const onFieldKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>, node: MapNode) => {
     if (e.nativeEvent.isComposing) return
     const field = e.currentTarget
@@ -859,6 +897,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     }
     if (e.key === 'Enter' && plain(e)) {
       if (node.role === 'part') {
+        if (node.form === 'comparison') return handle(() => handlers.current?.addOption(id))
         // A part's title: its first item.
         return handle(() => run('Added item', (d) => {
           const out = addNode(d, { parentId: id, index: 0, role: 'item' })
@@ -946,6 +985,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       if (childrenOf(doc, id).length > 0) return
       if (isNote || isTopPart || (isTop && node.text === '')) {
         if (node.text !== '') return
+        if (!emptyLeaf(doc, node)) return handle(() => useUndoStore.getState().notify('This item still has details or connections. Use Remove to delete it.'))
         return handle(() => {
           fresh.current = null
           run('Removed a blank item', (d) => ({ doc: removeNode(d, id) }))
@@ -1149,7 +1189,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     if (fresh.current !== id) return
     fresh.current = null
     const n = nodeOf(id)
-    if (n && n.text === '' && !n.notes && !docNow().nodes.some((c) => c.parentId === id)) store().withdrawLastStep()
+    if (n && emptyLeaf(docNow(), n === blankOption.current ? { ...n, kindId: undefined } : n)) store().withdrawLastStep()
+    blankOption.current = undefined
   }
 
   const toggleFold = (node: MapNode) => store().setNodeFolded(node.id, !node.folded)
@@ -1223,7 +1264,20 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     setResizeGuides(NO_GUIDES)
   }
 
-  const handlers = useRef<CanvasApi | null>(null)
+  /** Pan to a new option or box if it would be outside the visible area. */
+  const intoView = (id: string) => {
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+    const vp = viewportRef.current
+    if (!el || !vp) return
+    const v = rectOf(vp)
+    const r = rectOf(el)
+    const room = v.width - stripRoom()
+    if (r.left >= v.left && r.right <= v.left + room && r.top >= v.top && r.bottom <= v.bottom - TOOLS_ROOM) return
+    const dx = v.left + room / 2 - (r.left + r.width / 2)
+    const dy = r.height > v.height - TOOLS_ROOM ? v.top + 16 - r.top : v.top + (v.height - TOOLS_ROOM) / 2 - (r.top + r.height / 2)
+    setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
+  }
+
   useLayoutEffect(() => {
     handlers.current = {
       onFieldKey,
@@ -1235,11 +1289,34 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       editWords: (id, caret) => edit(id, caret),
       openItemMenu: (id, x, y) => setMenu({ kind: 'item', id, x, y, byKey: true }),
       toPage: () => rootRef.current?.focus({ preventScroll: true }),
-      addItem: (id) => {
+      addOption: (id) => {
+        setSelection(new Set())
+        setPicks(null)
+        const made = run('Added option', (doc) => addOption(doc, kinds, id))
+        if (made) {
+          fresh.current = made
+          blankOption.current = nodeOf(made)
+          requestAnimationFrame(() => intoView(made))
+        }
+      },
+      removeOption: (id) => {
+        const parentId = nodeOf(id)?.parentId
+        if (!parentId) return
+        setPicks(null)
+        setSelection(new Set())
+        fresh.current = null
+        rootRef.current?.focus({ preventScroll: true })
+        store().edit('Removed option', (doc) => {
+          const next = removeNode(doc, id)
+          return { ...next, nodes: next.nodes.map((n) => n.id === parentId ? { ...n, form: 'comparison' as const } : n) }
+        })
+        requestAnimationFrame(() => intoView(parentId))
+      },
+      addItem: (id, kindId, prefix = '') => {
         setSelection(new Set())
         run('Added item', (d) => {
-          const out = addNode(d, { parentId: id, role: 'item' })
-          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
+          const out = addNode(d, { parentId: id, role: 'item', kindId, text: prefix })
+          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: prefix.length } } : { doc: d }
         })
       },
       openDates: (id) => openDatesRef.current(id),
@@ -1249,6 +1326,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   })
   // Stable for the context: each call goes to this render's handler.
   const [api] = useState<CanvasApi>(() => ({
+    interactive: true,
     onFieldKey: (e, node) => handlers.current?.onFieldKey(e, node),
     onFieldText: (id, text) => handlers.current?.onFieldText(id, text),
     onFieldBlur: (id, to) => handlers.current?.onFieldBlur(id, to),
@@ -1258,15 +1336,17 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     editWords: (id, caret) => handlers.current?.editWords(id, caret),
     openItemMenu: (id, x, y) => handlers.current?.openItemMenu(id, x, y),
     toPage: () => handlers.current?.toPage(),
-    addItem: (id) => handlers.current?.addItem(id),
+    addItem: (id, kind, prefix) => handlers.current?.addItem(id, kind, prefix),
+    addOption: (id) => handlers.current?.addOption(id),
+    removeOption: (id) => handlers.current?.removeOption(id),
     openDates: (id) => handlers.current?.openDates(id),
     startResize: (id, e) => handlers.current?.startResize(id, e),
     resetWidth: (id) => handlers.current?.resetWidth(id),
   }))
 
   const state = useMemo<CanvasState>(
-    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api }),
-    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked],
+    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api, focusId: focus?.id }),
+    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked, focus?.id],
   )
 
   // ── Pan and zoom ───────────────────────────────────────────────────────
@@ -1297,11 +1377,56 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   // A zoom asked from the palette (the canvas holds its own pan and zoom).
   useZoomRequest(map.id, zoomToFit, zoomTo100)
 
+  const focusBox = (id: string) => {
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${BOX_ATTR}="${quote(id)}"]`)
+    const vp = viewportRef.current?.getBoundingClientRect()
+    if (!vp || !el) return
+    const box = el.getBoundingClientRect()
+    const center = toCanvas(view, { x: box.left + box.width / 2 - vp.left, y: box.top + box.height / 2 - vp.top })
+    const w = vp.width - stripRoom()
+    const zoom = Math.max(0.25, Math.min(2, (w - 80) / el.offsetWidth, (vp.height - 160) / el.offsetHeight))
+    setFocus({ id, view: { x: Math.round(w / 2 - center.x * zoom), y: Math.round(vp.height / 2 - center.y * zoom), zoom } })
+    setEditing(null)
+    setPicks(null)
+    setSelection(new Set())
+    setSelectedLine(null)
+    setTool('select')
+    rootRef.current?.focus({ preventScroll: true })
+  }
+  const exitFocus = () => {
+    setFocus(null)
+    rootRef.current?.focus({ preventScroll: true })
+  }
+  const focusId = focus?.id
+  const branch = useMemo(() => {
+    if (!focusId) return null
+    const nodes = new Set([focusId])
+    for (const id of nodes) for (const child of kids.get(id) ?? []) nodes.add(child.id)
+    const links = map.links.filter((l) => nodes.has(l.from) || nodes.has(l.to))
+    const related = links.flatMap((l) => {
+      const other = nodes.has(l.from) ? l.to : l.from
+      if (nodes.has(other)) return []
+      const text = map.nodes.find((n) => n.id === other)?.text || 'Untitled'
+      return [{ id: other, label: l.label ? `${l.label} · ${text}` : text }]
+    })
+    return { lines: new Set(links.map((l) => l.id)), related }
+  }, [focusId, kids, map])
+
   // ── Show on map ────────────────────────────────────────────────────────
 
   // An item asked for (Show on map): its folded parents unfold, it is panned into view (scrolled, in Unsorted)
   // and marked until the next press or key.
   const reveal = useMapDialogsStore((s) => (s.reveal?.mapId === map.id ? s.reveal : null))
+  // Restore the selection when the reveal is acknowledged, after any folds have opened.
+  useLayoutEffect(() => useMapDialogsStore.subscribe((current, previous) => {
+    const request = previous.reveal
+    if (!request || current.reveal || request.mapId !== map.id) return
+    const { position, nodeId } = request
+    setPicks(position?.picks ? livePicks(map, position.picks) : null)
+    setSelection(new Set(position?.selected))
+    setSelectedLine(null)
+    if (position?.picks || position?.start !== undefined) edit(nodeId, position.start, position.end)
+  }), [map, edit])
   useLayoutEffect(() => {
     if (!reveal) return
     const id = reveal.nodeId
@@ -1321,7 +1446,6 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     const vp = viewportRef.current
     if (!el || !vp) return
     useMapDialogsStore.getState().revealed(reveal.token)
-    // The canvas's words take no focus: the page does, so Maps' keys (Ctrl+Z) answer at once.
     rootRef.current?.focus({ preventScroll: true })
     if (inStrip) {
       inStrip.scrollIntoView({ block: 'center' })
@@ -1702,7 +1826,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     const under = handle?.dataset.node && viewportRef.current ? yieldsTo(viewportRef.current, e.clientX, e.clientY, handle.dataset.node) : null
     if (under instanceof HTMLElement) target = under
     // The selected line's bar is its own (its menus and picker close themselves on a press elsewhere).
-    if (target.closest(`[${ACTION_BAR_ATTR}]`)) return
+    if (target.closest(`[${ACTION_BAR_ATTR}], [data-focus-bar]`)) return
     // A press on the canvas is a click away from an open popover: the press's own default (and so
     // the `mousedown` a popover listens for) is held back below, so it is closed here (keeping what was typed).
     if (labelFor) setLabelFor(null)
@@ -2090,6 +2214,19 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         }
       }
       const key = canvasKey(e, onPage ? sel.size : 0)
+      // A single tool letter still arms its tool. Continuing to type before a
+      // click captures the whole word, including that first letter.
+      const prefix = pendingLetter.current
+      if (e.key !== 'Shift') pendingLetter.current = ''
+      if (onPage && !sel.size && !line && !pk && !linking && !spaceHeld && !press.current &&
+        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (tool === 'select' || prefix)) {
+        if (!prefix && key?.kind === 'tool') pendingLetter.current = e.key
+        else if (!key || (prefix && (key.kind === 'tool' || key.kind === 'space'))) {
+          take()
+          startUnsorted(prefix + e.key)
+          return
+        }
+      }
       if (!key) return
       switch (key.kind) {
         case 'space':
@@ -2099,6 +2236,11 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           if (!e.repeat) setSpaceHeld(true)
           return
         case 'escape':
+          if (focus && tool === 'select' && !linking) {
+            take()
+            exitFocus()
+            return
+          }
           if (tool === 'select') return
           take()
           setTool('select')
@@ -2147,12 +2289,15 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       // The arrows let go: the nudge is over, the selection's bar shows again.
       if (e.key.startsWith('Arrow')) setNudging(false)
     }
-    const onBlur = () => setSpaceHeld(false)
+    const clearLetter = () => { pendingLetter.current = '' }
+    const onBlur = () => { clearLetter(); setSpaceHeld(false) }
+    window.addEventListener('pointerdown', clearLetter, true)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('keyup', onUp, true)
     window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointerdown', clearLetter, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
     }
@@ -2452,20 +2597,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
     window.setTimeout(() => intoView(node.id), 400)
   }
 
-  /** Pans top-level node `id` into the middle of the view when any of it is out of view (clear of Unsorted). */
-  const intoView = (id: string) => {
-    const el = worldRef.current?.querySelector<HTMLElement>(`[${TOP_ATTR}="${quote(id)}"]`)
-    const vp = viewportRef.current
-    if (!el || !vp) return
-    const v = rectOf(vp)
-    const r = rectOf(el)
-    const room = v.width - stripRoom()
-    if (r.left >= v.left && r.right <= v.left + room && r.top >= v.top && r.bottom <= v.bottom - TOOLS_ROOM) return
-    const dx = v.left + room / 2 - (r.left + r.width / 2)
-    const dy = r.height > v.height - TOOLS_ROOM ? v.top + 16 - r.top : v.top + (v.height - TOOLS_ROOM) / 2 - (r.top + r.height / 2)
-    setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
-  }
-
+  const canCompare = (node: MapNode) => node.role === 'part' && node.at !== undefined && node.form !== 'grid'
   const itemEntries = (node: MapNode, byKey: boolean, collapse = false): MenuEntry[] => {
     if (node.role === 'timeline') return timelineEntries(node, collapse)
     const entries = itemMenuEntries(node, map, kinds, api.openNotes, {
@@ -2484,15 +2616,28 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       if (entry.label === 'Remove') return { ...entry, kbd: 'Del' }
       return entry
     })
+    if (canCompare(node)) entries.splice(1, 0, { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ id: node.id }) })
+    if (node.role === 'part' && topOf(node.id)?.at && !gridOwnerOf(map, node.id)) {
+      entries.splice(1, 0, { kind: 'item', label: 'Focus on box', icon: <FocusGlyph />, onSelect: () => pickApi.focus(node.id) })
+    }
+    if (!isCanvasTop(node.id)) entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveIds([node.id]) })
     if (!collapse || !kids.has(node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
   }
 
   /** What the selection of items offers (its bar, its menu, the palette): each over all of them, one step. */
-  const pickHandlers = useRef<{ openType: (b: HTMLButtonElement) => void; openDates: (b?: HTMLButtonElement) => void; remove: () => void } | null>(null)
+  const pickHandlers = useRef<{ openType: (b: HTMLButtonElement) => void; openDates: (b?: HTMLButtonElement) => void; remove: () => void; group: () => void; focus: (id: string) => void } | null>(null)
   useLayoutEffect(() => {
     pickHandlers.current = {
+      focus: focusBox,
+      group: () => {
+        if (!picks) return
+        const at = freePlaceInView(300, 160)
+        setPicks(null)
+        const id = run('Grouped items into a box', (doc) => groupRows(doc, picks.ids, at), true)
+        if (id) requestAnimationFrame(() => intoView(id))
+      },
       openType: (b) => { if (picks) setKindFor({ ids: [...picks.ids], anchor: b, fromBar: true, back: picks.head }) },
       openDates: (b) => {
         if (!picks) return
@@ -2507,6 +2652,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   })
   // Stable for the bar and menus built in render: each call goes to this render's handler.
   const [pickApi] = useState(() => ({
+    group: () => pickHandlers.current?.group(),
+    focus: (id: string) => pickHandlers.current?.focus(id),
     openType: (b: HTMLButtonElement) => pickHandlers.current?.openType(b),
     openDates: (b?: HTMLButtonElement) => pickHandlers.current?.openDates(b),
     remove: () => pickHandlers.current?.remove(),
@@ -2518,6 +2665,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
   const pickActions = picks
     ? {
       ...pickApi,
+      move: () => setMoveIds(picks.ids),
       ids: picks.ids,
       kinds,
       kindOf: (id: string) => map.nodes.find((n) => n.id === id)?.kindId,
@@ -2557,6 +2705,10 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
       { id: 'new-timeline', name: 'New Timeline', run: () => newTimelineAt(freePlaceInView(NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
       { id: 'new-unsorted', name: 'New Unsorted Item', run: openNewItem },
     )
+    if (!out.some((entry) => entry.name === 'Compare Options…')) {
+      out.push({ id: 'compare', name: 'Compare Options…', run: () => setCompare({ at: freePlaceInView(470, 155) }) })
+    }
+    if (focus) out.push({ id: 'exit-focus', name: 'Exit Focus', run: exitFocus })
     return out
   }
   // The current item: the one whose words have the caret, or whose grid cell is selected.
@@ -2673,6 +2825,8 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           { id: 'link', label: 'Connect to…', icon: <LinkIcon size={14} />, onPress: (_b, byKey) => lineApi.start(only.id, false, byKey) },
           ...(isNote && !isTask ? [{ id: 'task', label: 'Make a task', icon: <CheckCircleIcon />, onPress: () => useMapDialogsStore.getState().openMakeTask(map.id, only.id) } satisfies ActionBarItem] : []),
           ...(isTask ? [openTaskItem(only.id)] : []),
+          ...(!isNote ? [{ id: 'focus', label: 'Focus on box', icon: <FocusGlyph />, onPress: () => pickApi.focus(only.id) }] : []),
+          ...(canCompare(only) ? [{ id: 'compare', label: 'Compare options…', icon: <CompareGlyph />, onPress: () => setCompare({ id: only.id }) }] : []),
           moreItem,
         ],
       }
@@ -2793,6 +2947,20 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         ].join(' ')}
         style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         data-map-canvas={map.id}
+        data-focused-box={focus?.id}
+        onPaste={(e) => {
+          const field = e.target
+          if (e.defaultPrevented || !(field instanceof HTMLTextAreaElement)) return
+          const id = field.getAttribute(FIELD_ATTR)
+          if (field !== newItemRef.current && (!id || nodeOf(id)?.role === 'timeline')) return
+          const text = e.clipboardData.getData('text/plain')
+          const branches = parseOutlinePaste(text)
+          if (!branches) return
+          e.preventDefault()
+          if (!id) return startUnsorted(text)
+          setPicks(null)
+          run('Pasted items', (doc) => pasteBranches(doc, id, branches, kinds), true)
+        }}
         data-linking={linking ? '' : undefined}
         data-tool={tool}
         data-space={spaceHeld ? '' : undefined}
@@ -2804,6 +2972,20 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           if (label) editLabel(label.getAttribute(LINK_LABEL_ATTR) ?? '')
         }}
       >
+        {focused && branch && (
+          <div className={styles.focusBar} data-focus-bar="" onDoubleClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={exitFocus} data-tooltip="Exit focus · Esc">← Exit focus</button>
+            <button type="button" className={styles.focusName} onClick={() => focusBox(focused.id)} data-tooltip="Center on box">{focused.text || 'Untitled box'}</button>
+            {branch.related.length > 0 && (
+              <select aria-label="Connected thoughts" value="" onChange={(e) => {
+                if (e.target.value) useMapDialogsStore.getState().revealNode(map.id, e.target.value, true)
+              }}>
+                <option value="" disabled>Connected ({branch.related.length})</option>
+                {branch.related.map((r, i) => <option key={i} value={r.id}>{r.label}</option>)}
+              </select>
+            )}
+          </div>
+        )}
         <div
           ref={worldRef}
           className={styles.world}
@@ -2814,6 +2996,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
           {timelines.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
           <CanvasLinks
             map={map}
+            focusLines={branch?.lines}
             worldRef={worldRef}
             stripRef={unsortedRef}
             viewportRef={viewportRef}
@@ -2936,6 +3119,32 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
         )}
       </div>
 
+      {moveIds && (
+        <MoveRowsDialog map={map} ids={moveIds} onClose={() => setMoveIds(null)} onMove={(to) => {
+          setMoveIds(null)
+          setPicks(null)
+          setSelection(new Set())
+          const first = moveIds[0]
+          if (store().edit('Moved items', (doc) => moveRows(doc, moveIds, to)) && first) {
+            useMapDialogsStore.getState().revealNode(mapId, first, true)
+          }
+        }} />
+      )}
+      {compare && (
+        <CompareDialog map={map} id={'id' in compare ? compare.id : undefined} onClose={() => setCompare(null)}
+          onCompare={(question, names) => {
+            const result = compareOptions(docNow(), kinds, compare, question, names)
+            if (result.notice) return result.notice
+            const id = result.focus?.id
+            if (!id) return 'This box is no longer available.'
+            store().edit('Compared options', () => result.doc)
+            setCompare(null)
+            setPicks(null)
+            setEditing(null)
+            setSelection(new Set([id]))
+            requestAnimationFrame(() => intoView(id))
+          }} />
+      )}
       {menu?.kind === 'item' && menuNode && (
         <MenuPopover
           point={{ x: menu.x, y: menu.y }}
@@ -3003,6 +3212,7 @@ export function MapCanvas({ map, rootRef }: { map: PersistedMapDoc; rootRef: Ref
             { kind: 'item', label: 'New box here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
             { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
             { kind: 'item', label: 'New timeline here', onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+            { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ at: clearSpot(menu.at, 470, 155) }) },
             { kind: 'item', label: 'Add tasks here…', onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
           ]}
           onClose={() => setMenu(null)}

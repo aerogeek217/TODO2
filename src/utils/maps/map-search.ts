@@ -1,45 +1,18 @@
-import type { MapDoc, MapNode } from '../../models/maps/map-doc'
-import { childrenOf, outlineTop } from './outline'
+import type { MapDoc } from '../../models/maps/map-doc'
+import { reviewIndex } from './review'
 
 /** What the Maps palette's search reads: the maps in the tabs' order, the open one, and the tasks by id. */
 export interface MapSearchSource {
-  maps: readonly (Pick<MapDoc, 'name' | 'nodes'> & { id: number })[]
+  maps: readonly (Pick<MapDoc, 'name' | 'nodes' | 'manualOrder'> & Partial<Pick<MapDoc, 'links'>> & { id: number })[]
   openMapId: number | null
   /** Every task read, with its title. */
-  tasks: readonly { id: number; title: string }[]
+  tasks: readonly { id: number; title: string; notes?: string }[]
 }
 
 /** One thing the search found: an item of a map (a part, an item, a loose note, an Unsorted item), or a task on no map. */
 type MapSearchHit =
   | { kind: 'item'; mapId: number; mapName: string; nodeId: string; words: string }
   | { kind: 'task'; taskId: number; title: string }
-
-/**
- * A map's nodes in the outline's order, folded ones too: the placed nodes in
- * reading order, then Unsorted, each followed by what it holds, depth first.
- * A stored cycle can't loop: a node comes once.
- */
-function nodesInOrder(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
-  const kids = new Map<string, MapNode[]>()
-  for (const n of doc.nodes) {
-    if (n.parentId === null) continue
-    const list = kids.get(n.parentId)
-    if (list) list.push(n)
-    else kids.set(n.parentId, [n])
-  }
-  for (const [id, list] of kids) kids.set(id, childrenOf({ nodes: list }, id))
-  const out: MapNode[] = []
-  const seen = new Set<string>()
-  const walk = (node: MapNode) => {
-    if (seen.has(node.id)) return
-    seen.add(node.id)
-    out.push(node)
-    for (const c of kids.get(node.id) ?? []) walk(c)
-  }
-  const { placed, unsorted } = outlineTop(doc)
-  for (const n of [...placed, ...unsorted]) walk(n)
-  return out
-}
 
 /**
  * The Maps palette's search: by `query`, matched as the Tasks palette
@@ -49,22 +22,24 @@ function nodesInOrder(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
  * - **Items of every map** by their words: the open map's first, then the
  *   others in the tabs' order, each map in the outline's order. A task
  *   item is found by its task's title (as it is drawn); one whose task is
- *   not read draws, and is found by, its own words. Items with no words
- *   are skipped.
+ *   not read draws, and is found by, its own words. Details, line labels
+ *   and cell text also match.
  * - **Then tasks that sit on no map**, by title, in the tasks' order.
  */
 export function searchMaps(query: string, { maps, openMapId, tasks }: MapSearchSource): MapSearchHit[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const titles = new Map(tasks.map((t) => [t.id, t.title]))
+  const taskIndex = new Map(tasks.map((t) => [t.id, t]))
   const ordered = [...maps.filter((m) => m.id === openMapId), ...maps.filter((m) => m.id !== openMapId)]
   const hits: MapSearchHit[] = []
   const onAMap = new Set<number>()
   for (const map of ordered) {
-    for (const node of nodesInOrder(map)) {
+    for (const { node, fields } of reviewIndex(map, [], (id) => taskIndex.get(id))) {
       if (node.taskId !== undefined) onAMap.add(node.taskId)
-      const words = ((node.taskId !== undefined ? titles.get(node.taskId) : undefined) ?? node.text).trim()
-      if (words === '' || !words.toLowerCase().includes(q)) continue
+      const match = fields.find((field) => field.text.toLowerCase().includes(q))
+      if (!match) continue
+      const title = fields[0]?.text.trim() || 'Untitled'
+      const words = match.label ? `${title} · ${match.label} · ${match.text.slice(0, 100)}` : title
       hits.push({ kind: 'item', mapId: map.id, mapName: map.name, nodeId: node.id, words })
     }
   }

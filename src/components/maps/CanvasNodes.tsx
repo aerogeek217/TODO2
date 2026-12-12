@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { MAP_TEXT_MAX, type MapNode } from '../../models/maps/map-doc'
-import type { PersistedMapKind } from '../../models/maps/map-kind'
-import { ChevronDownIcon, ChevronRightIcon, NotesIcon, PlusIcon } from '../shared/icons'
+import { mapKindMeaning, type PersistedMapKind } from '../../models/maps/map-kind'
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, NotesIcon, PlusIcon } from '../shared/icons'
 import { MapKindMark } from './MapKindGlyph'
 import {
   ADD_LINE_ATTR,
@@ -26,6 +26,7 @@ import { MapDateMark } from './MapDateMark'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
 import { countUnder, kindOf, sideBySide } from './canvas-shape'
+import { useMapMatch } from './map-matches'
 import styles from './MapCanvas.module.css'
 
 /**
@@ -47,6 +48,7 @@ const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
  * draft until the field is left, then the task's new title (Esc: as it was).
  */
 export function Words({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
+  const match = useMapMatch(node.id)
   const { editing, api, tasks } = useCanvas()
   const task = tasks.get(node.id) ?? null
   const title = useTaskTitleDraft(task)
@@ -54,6 +56,7 @@ export function Words({ node, placeholder, label }: { node: MapNode; placeholder
   const typing = editing?.id === node.id
   const token = typing ? editing.token : null
   const caret = typing ? editing.caret : null
+  const end = typing ? editing.end : undefined
   useLayoutEffect(() => {
     const field = ref.current
     if (token === null || caret === null || !field) return
@@ -63,11 +66,11 @@ export function Words({ node, placeholder, label }: { node: MapNode; placeholder
       return
     }
     const at = caret === 'end' ? field.value.length : Math.min(caret, field.value.length)
-    field.setSelectionRange(at, at)
-  }, [token, caret])
+    field.setSelectionRange(at, end ?? at)
+  }, [token, caret, end])
   if (!typing) {
     return (
-      <span className={`${styles.words} ${taskWordsClass(task)}`} {...{ [WORDS_ATTR]: node.id }}>
+      <span className={`${styles.words} ${taskWordsClass(task)}`} {...{ [WORDS_ATTR]: node.id }} data-map-match={match}>
         {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : node.text === '' ? <span className={styles.placeholder}>{placeholder}</span> : node.text}
       </span>
     )
@@ -83,6 +86,7 @@ export function Words({ node, placeholder, label }: { node: MapNode; placeholder
       placeholder={placeholder}
       aria-label={task ? `Task ${task.title}` : label}
       {...{ [FIELD_ATTR]: node.id, [WORDS_ATTR]: node.id }}
+      data-map-match={match}
       onChange={(e) => {
         const text = e.target.value.replace(/[\r\n]+/g, ' ')
         if (task) title.change(text)
@@ -221,28 +225,48 @@ function Run({ node, placeholder, label }: { node: MapNode; placeholder: string;
   )
 }
 
+function OptionActions({ id }: { id: string }) {
+  const { kinds, api } = useCanvas()
+  if (!api.interactive) return null
+  return (
+    <div className={styles.reasons} data-map-control="" onPointerDown={(e) => e.stopPropagation()}>
+      {(['for', 'against', 'risk', 'question'] as const).map((meaning) => {
+        const kind = kinds.find((k) => meaning === 'risk' ? k.icon === 'risk' : mapKindMeaning(k) === meaning)
+        const label = { for: 'For', against: 'Against', risk: 'Risk', question: 'Unknown' }[meaning]
+        return (
+          <button type="button" key={meaning} aria-label={`Add ${label.toLowerCase()}`}
+            onMouseDown={keepFocus} onClick={() => api.addItem(id, kind?.id, kind ? '' : `${label}: `)}>
+            <span style={{ color: kind?.color }}>{label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** The children of a box or an item, as its stack draws them. */
-function Children({ node }: { node: MapNode }) {
+function Children({ node, options = false }: { node: MapNode; options?: boolean }) {
   const { kids } = useCanvas()
   const children = kids.get(node.id) ?? []
   return children.map((c, i) => (
     <div key={c.id} className={styles.child} {...{ [CHILD_ATTR]: c.id }}>
       {c.role === 'part'
-        ? <CanvasBox node={c} nested step={node.steps ? i + 1 : undefined} />
+        ? <CanvasBox node={c} nested option={options} step={node.steps ? i + 1 : undefined} />
         : <CanvasItem node={c} step={node.steps ? i + 1 : undefined} />}
     </div>
   ))
 }
 
 /** A part's box: its title (fold, kind, words, folded count, notes) and its stack. */
-function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boolean; step?: number }) {
-  const { kids, kinds, selection, lifted, marked, picked } = useCanvas()
+function CanvasBox({ node, nested = false, step, option = false }: { node: MapNode; nested?: boolean; step?: number; option?: boolean }) {
+  const { api, kids, kinds, selection, lifted, marked, picked, focusId } = useCanvas()
   const children = kids.get(node.id) ?? []
   const has = children.length > 0
   const isPicked = nested && picked.has(node.id)
   // Shown as a grid (a part in a list part only: inside a grid a part is a heading row, never a box).
   const grid = node.form === 'grid'
   const row = !grid && sideBySide(node, children, kinds)
+  const comparison = !grid && (row || node.form === 'comparison' || kindOf(kinds, node)?.icon === 'decision')
   const tint = colorOf(kinds, node)
   const cls = [
     styles.box,
@@ -265,6 +289,7 @@ function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boo
       style={style}
       data-tinted={tint ? '' : undefined}
       {...{ [BOX_ATTR]: node.id, [NODE_ATTR]: node.id }}
+      data-in-focus={focusId === node.id ? '' : undefined}
       data-selected={selection.has(node.id) ? '' : undefined}
       aria-label={node.text || 'Box'}
     >
@@ -275,15 +300,30 @@ function CanvasBox({ node, nested = false, step }: { node: MapNode; nested?: boo
         <Run node={node} placeholder="Box" label="Box" />
         {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
         <NotesButton node={node} />
+        {option && api.interactive && (
+          <button type="button" className={styles.removeOption} aria-label={`Remove option ${node.text || 'Untitled'}`}
+            data-tooltip={has ? 'Remove option and its contents' : 'Remove option'}
+            onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+            onMouseDown={keepFocus} onClick={() => api.removeOption(node.id)}>
+            <CloseIcon size={11} />
+          </button>
+        )}
       </header>
       {grid && !node.folded && <CanvasGrid part={node} />}
       {!grid && has && !node.folded && (
         <div className={`${styles.stack} ${row ? styles.row : ''}`} {...{ [STACK_ATTR]: node.id }} data-row={row ? '' : undefined}>
-          <Children node={node} />
+          <Children node={node} options={comparison} />
         </div>
       )}
+      {comparison && api.interactive && (
+        <button type="button" className={styles.addOption} onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()} onMouseDown={keepFocus} onClick={() => api.addOption(node.id)}>
+          <PlusIcon size={13} /> Add option
+        </button>
+      )}
       {/* A top-level list part, pointed at or selected: a quiet line at the foot of its stack that adds an item there. */}
-      {!nested && !grid && !row && !(node.folded && has) && <AddLine node={node} />}
+      {!nested && !grid && !comparison && !(node.folded && has) && <AddLine node={node} />}
+      {option && !grid && !node.folded && <OptionActions id={node.id} />}
       {!nested && !grid && !row && <WidthHandle node={node} />}
     </section>
   )

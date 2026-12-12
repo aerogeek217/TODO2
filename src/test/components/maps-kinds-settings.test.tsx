@@ -75,7 +75,8 @@ describe('Settings › Maps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(useMapsStore.getState().kinds.find((k) => k.name === 'For')).toMatchObject({ icon: 'for', lineIcon: 'flag' }))
 
-    fireEvent.click(within(list).getByText('For'))
+    // The store updates before the editor has finished saving and restored its row.
+    fireEvent.click(await within(list).findByText('For'))
     fireEvent.click(screen.getByRole('button', { name: 'Icon: Flag icon. Change' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Icon of “For”' })).getByRole('tab', { name: 'Emoji' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Emoji' }), { target: { value: '🔥' } })

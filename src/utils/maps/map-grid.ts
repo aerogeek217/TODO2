@@ -118,7 +118,7 @@ function withoutCells(doc: MapDoc, ids: ReadonlySet<string>): MapDoc {
 /** Shows part `id` as a grid or as its list (its columns and cells stay either way). */
 export function setPartForm(doc: MapDoc, id: string, form: 'list' | 'grid'): MapDoc {
   return withNode(doc, id, (n) => {
-    if (n.role !== 'part' || (n.form === 'grid') === (form === 'grid')) return n
+    if (n.role !== 'part' || (n.form ?? 'list') === form) return n
     const { form: _old, ...rest } = n
     void _old
     return form === 'grid' ? { ...rest, form: 'grid' } : rest

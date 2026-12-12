@@ -16,6 +16,8 @@ Boxes, notes and timelines are selected as things on the canvas; items inside on
 
 ## Several items
 
+**Group into a box** collects selected branches in reading order, with the caret ready to name the new box. Siblings stay together at the first selected position. A group made from Unsorted gets a place on the canvas. **Move to…** lets you search by box path or send items to Unsorted. The picker excludes descendants and destinations that would invalidate a link. One undo restores the whole group or move.
+
 Items inside one box (at any depth, its nested boxes and a table's rows among them), one note's own items, or Unsorted's lines are selected together, as in an outliner: the selection lives in one container, and a click in another starts there. The pure parts are `utils/maps/item-selection`; `MapCanvas` holds the selection (never stored).
 
 - **Clicks.** A plain click still puts the caret in one item. **Ctrl-click** adds an item (the caret's item with it the first time) or takes one out; **Shift-click** selects the run from the selection's anchor (the item last Ctrl-clicked, else the caret's) to the one clicked, across depths (`itemRun` over `containerRows`: the rows as drawn, a collapsed line's children left out). The item clicked takes the caret. **Shift+↑ / ↓** in an item's words extends the run a line at a time. With items selected, Ctrl-click in the caret's own words takes that item out or adds it back. Fewer than two rows is just the caret.

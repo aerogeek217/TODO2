@@ -59,8 +59,9 @@ export interface CanvasPicking {
  * lit with its handles shown, the one pointed at lit.
  */
 export const CanvasLinks = memo(function CanvasLinks({
-  map, worldRef, stripRef, viewportRef, zoom, picking, onStartLine, selectedLine = null, selectedNode = null, onStartReattach,
+  map, worldRef, stripRef, viewportRef, zoom, picking, onStartLine, selectedLine = null, selectedNode = null, onStartReattach, focusLines,
 }: {
+  focusLines?: ReadonlySet<string>
   map: Pick<MapDoc, 'nodes' | 'links'>
   worldRef: RefObject<HTMLElement | null>
   stripRef: RefObject<HTMLElement | null>
@@ -411,6 +412,7 @@ export const CanvasLinks = memo(function CanvasLinks({
               data-ends={look.ends}
               data-colored={look.color ? '' : undefined}
               {...{ [LINK_ATTR]: l.id }}
+              data-outside-focus={focusLines && !focusLines.has(l.id) ? '' : undefined}
             >
               <path className={styles.linkHalo} data-line="" />
               <path className={styles.linkHit} data-line="" />
@@ -468,7 +470,8 @@ export const CanvasLinks = memo(function CanvasLinks({
         <span key={l.id} className={styles.linkMid} {...{ [LINK_MID_ATTR]: l.id }} />
       ))}
       {map.links.filter((l) => l.label).map((l) => (
-        <button key={l.id} type="button" tabIndex={-1} className={styles.linkLabel} {...{ [LINK_LABEL_ATTR]: l.id }}>
+        <button key={l.id} type="button" tabIndex={-1} className={styles.linkLabel} {...{ [LINK_LABEL_ATTR]: l.id }}
+          data-outside-focus={focusLines && !focusLines.has(l.id) ? '' : undefined}>
           {l.label}
         </button>
       ))}

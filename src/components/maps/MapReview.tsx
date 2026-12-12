@@ -1,0 +1,180 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { isMapsKeyTarget } from '../../hooks/maps/map-key-target'
+import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
+import type { PersistedMapDoc } from '../../models/maps/map-doc'
+import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
+import { useMapsStore } from '../../stores/maps/maps-store'
+import { reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
+import { CheckIcon, CloseIcon, SearchIcon } from '../shared/icons'
+import { MapMatches } from './map-matches'
+import styles from './MapReview.module.css'
+
+const groups: ReviewGroup[] = ['Questions', 'Decisions', 'Risks', 'Unsorted']
+const modes = { all: 'All', open: 'Unresolved', resolved: 'Resolved' } as const
+const dialogs = useMapDialogsStore.getState
+
+export function MapReviewTools() {
+  const mapId = useMapsStore((s) => s.openMapId)
+  const mode = useMapDialogsStore((s) => s.review?.mapId === mapId ? s.review?.mode : undefined)
+  if (mapId == null) return null
+  const toggle = (next: ReviewMode) => dialogs().setReview(mode === next ? null : { mapId, mode: next })
+  return (
+    <div className={styles.tools}>
+      <button type="button" aria-label="Find in map" data-tooltip="Find in map · Ctrl+F"
+        aria-pressed={mode === 'all'} onClick={() => toggle('all')}><SearchIcon size={15} /></button>
+      <button type="button" aria-pressed={mode === 'open'} onClick={() => toggle('open')}>Unresolved</button>
+    </div>
+  )
+}
+
+type PageRef = RefObject<HTMLElement | null>
+
+/** Keep the drawing mounted and usable while reviewing, even as the panel opens and closes. */
+export function MapReviewWorkspace({ map, rootRef, children }: {
+  map?: PersistedMapDoc
+  rootRef: PageRef
+  children: ReactNode
+}) {
+  const mapId = map?.id
+  const review = useMapDialogsStore((s) => s.review)
+  const mode = review?.mapId === mapId ? review?.mode : undefined
+  const kinds = useMapsStore((s) => s.kinds)
+  const { tasks } = useTaskIndex()
+  const [query, setQuery] = useState('')
+  const [type, setType] = useState('')
+  const [color, setColor] = useState('')
+  const [group, setGroup] = useState<ReviewGroup | ''>('')
+  const input = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const clear = () => { setQuery(''); setType(''); setColor(''); setGroup('') }
+  const close = () => {
+    dialogs().setReview(null)
+    rootRef.current?.focus({ preventScroll: true })
+  }
+  const index = useMemo(() => map && mode ? reviewIndex(map, kinds, (id) => tasks.get(id)) : [],
+    [map, kinds, tasks, mode])
+  const results = useMemo(() => mode ? reviewResults(index, { mode, type, color, query, group }) : [],
+    [index, mode, type, color, query, group])
+  const filtered = Boolean(query.trim() || type || color || group)
+  const hits = useMemo(() => mode && (filtered || mode !== 'all') ? new Set(results.map((r) => r.node.id)) : null,
+    [results, filtered, mode])
+  const colors = useMemo(() => [...new Set(index.map((e) => e.color).filter(Boolean))], [index])
+
+  useLayoutEffect(() => {
+    if (review) {
+      input.current?.focus()
+      input.current?.select()
+    }
+  }, [review])
+  useEffect(() => {
+    if (mapId === undefined) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return
+      const root = rootRef.current
+      const el = e.target
+      const inMap = el instanceof Element && (panel.current?.contains(el) ||
+        (root?.contains(el) && el.closest('[data-outline-field],[data-canvas-field],[data-grid-cell]')))
+      if (!isMapsKeyTarget(inMap ? root : el, root)) return
+      e.preventDefault()
+      dialogs().setReview({ mapId, mode: 'all' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (dialogs().review?.mapId === mapId) dialogs().setReview(null)
+    }
+  }, [mapId, rootRef])
+  // A new map or a freshly opened panel starts with all its results.
+  const [previous, setPrevious] = useState({ mapId, mode })
+  if (previous.mapId !== mapId || previous.mode !== mode) {
+    setPrevious({ mapId, mode })
+    if (previous.mapId !== mapId || !mode) clear()
+    else if (mode !== 'open') setGroup('')
+  }
+
+  const go = (id: string) => {
+    if (map) dialogs().revealNode(map.id, id, true)
+  }
+  return (
+    <div className={styles.workspace}>
+      {map && mode && (
+        <aside ref={panel} className={styles.panel} aria-label="Map review"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.preventDefault(); close() }
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.nativeEvent.isComposing && !(e.target instanceof HTMLSelectElement)) {
+              const items = Array.from(panel.current?.querySelectorAll<HTMLButtonElement>('[data-map-result]') ?? [])
+              const pos = items.findIndex((b) => b === e.target)
+              e.preventDefault()
+              if (e.key === 'ArrowUp' && pos <= 0) input.current?.focus()
+              else items[pos + (e.key === 'ArrowUp' ? -1 : 1)]?.focus()
+            }
+          }}>
+          <div className={styles.header}>
+            <strong>Find in map</strong>
+            <button type="button" aria-label="Close map review" onClick={close}><CloseIcon size={13} /></button>
+          </div>
+          <div className={styles.tabs}>
+            {(['all', 'open', 'resolved'] as const).map((m) => (
+              <button type="button" key={m} aria-pressed={mode === m}
+                onClick={() => dialogs().setReview({ mapId: map.id, mode: m })}>{modes[m]}</button>
+            ))}
+          </div>
+          <label className={styles.search}>
+            <SearchIcon />
+            <input ref={input} value={query} aria-label="Search map" placeholder="Search thoughts and details"
+              onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && results[0]) go(results[0].node.id)
+              }} />
+          </label>
+          <div className={styles.filters}>
+            <select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All types</option>
+              {kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+              <option value="none">No type</option>
+            </select>
+            {mode === 'open' && (
+              <select aria-label="Review category" value={group} onChange={(e) => setGroup(e.target.value as ReviewGroup | '')}>
+                <option value="">All groups</option>
+                {groups.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            )}
+            {filtered && <button type="button" onClick={clear}>Clear</button>}
+          </div>
+          {colors.length > 0 && <div className={styles.colors} role="group" aria-label="Filter by color">
+            {colors.map((c) => (
+              <button type="button" key={c} aria-label={`Filter by color ${c}`} data-tooltip={c}
+                aria-pressed={color === c} onClick={() => setColor(color === c ? '' : c)}>
+                <span style={{ backgroundColor: c }} />
+              </button>
+            ))}
+          </div>}
+          <div className={styles.count} role="status">{results.length} {results.length === 1 ? 'thought' : 'thoughts'}</div>
+          <div className={styles.results} key={JSON.stringify([mode, type, color, query, group])}>
+            {results.length === 0 && <p>{filtered ? 'No matches. Try clearing a filter.' : mode === 'open'
+              ? 'No open questions, decisions, risks or Unsorted items.' : mode === 'resolved' ? 'Resolved thoughts will appear here.' : 'This map is empty.'}</p>}
+            {results.map(({ node, kind, parent, color: tint, groups: categories, source, snippet }) => (
+              <div className={styles.result} key={node.id}>
+                <button type="button" data-map-result={node.id} className={styles.thought} onClick={() => go(node.id)}>
+                  <small><i style={{ background: tint || undefined }} />{[node.form === 'comparison' ? 'Decision' : kind?.name, parent,
+                    categories.includes('Unsorted') && 'Unsorted'].filter(Boolean).join(' · ') || 'On canvas'}</small>
+                  <span>{node.text || 'Untitled'}</span>
+                  {snippet && <small>{source && <b>{source} · </b>}{snippet}</small>}
+                </button>
+                {(categories.length > 0 || node.resolved) && (
+                  <button type="button" className={styles.resolve}
+                    aria-label={`${node.resolved ? 'Reopen' : 'Resolve'} ${node.text || 'Untitled'}`}
+                    data-tooltip={node.resolved ? 'Reopen' : 'Mark resolved'}
+                    onClick={() => useMapsStore.getState().edit(node.resolved ? 'Reopened thought' : 'Resolved thought',
+                      (doc) => setResolved(doc, node.id, !node.resolved))}>
+                    {node.resolved ? 'Reopen' : <CheckIcon size={15} />}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
+      <MapMatches.Provider value={hits}>{children}</MapMatches.Provider>
+    </div>
+  )
+}

@@ -211,6 +211,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       kindId: isRef(v.kindId) ? v.kindId : undefined,
       color: isValidCssColor(v.color) ? v.color : undefined,
       notes: pickNotes(v.notes, fixes),
+      resolved: v.resolved === true ? true : undefined,
       taskId: isRef(v.taskId) ? v.taskId : undefined,
       at: isPoint(v.at) ? { x: v.at.x, y: v.at.y } : undefined,
       folded: v.folded === true ? true : undefined,
@@ -357,10 +358,10 @@ function repairTimelines(nodes: MapNode[], fixes: Fixes): void {
   }
 }
 
-/** A part's form as stored: `grid`, else none (its list). */
+/** A stored table or comparison. */
 function pickForm(v: unknown, fixes: Fixes): MapPartForm | undefined {
   if (v === undefined || v === null) return undefined
-  if (v === 'grid') return 'grid'
+  if (v === 'grid' || v === 'comparison') return v
   fixes.add('form dropped', 'forms dropped')
   return undefined
 }
@@ -588,6 +589,7 @@ export function readMap(v: Raw): { row: AllFields<MapDoc>; fixes: string[] } {
     hue,
     sortOrder: isFiniteNum(v.sortOrder) ? v.sortOrder : MAP_ORDER_RESET,
     view: isMapView(v.view) ? v.view : DEFAULT_MAP_VIEW,
+    manualOrder: v.manualOrder === true ? true : undefined,
     nodes,
     links,
     createdAt: isDateLike(v.createdAt) ? toDate(v.createdAt) : now,

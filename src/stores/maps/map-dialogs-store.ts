@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { TaskItemsTarget } from '../../utils/maps/map-edits'
+import type { ReviewMode } from '../../utils/maps/review'
+import type { ItemPicks } from '../../utils/maps/item-selection'
 
 /** A map dialog: New map, Name, icon and color (`rename`), Duplicate map, or the Remove map confirm. */
 type MapDialog =
@@ -13,8 +15,16 @@ interface MapReveal {
   mapId: number
   nodeId: string
   mark: boolean
+  position?: DrawingPosition
   /** Changes with each request, so the same item can be asked for twice. */
   token: number
+}
+
+export interface DrawingPosition {
+  start?: number
+  end?: number
+  selected?: string[]
+  picks?: ItemPicks
 }
 
 /** A zoom the canvas of map `mapId` is asked for (the palette's Zoom to Fit / Zoom to 100%); `token` as a reveal's. */
@@ -74,6 +84,8 @@ interface MapDialogsState {
   addTasks: { mapId: number; to: TaskItemsTarget } | null
   /** The item to bring into view (Show on map; the item a closed Quick Add was opened on). */
   reveal: MapReveal | null
+  review: { mapId: number; mode: ReviewMode } | null
+  setReview: (review: MapDialogsState['review']) => void
   /** The item Show on map came to: marked until the next press or key (`unmark`). */
   marked: { mapId: number; nodeId: string } | null
   /** A zoom asked of the canvas, which holds its pan and zoom itself. */
@@ -89,7 +101,7 @@ interface MapDialogsState {
   closeMakeTask: () => void
   openAddTasks: (mapId: number, to: TaskItemsTarget) => void
   closeAddTasks: () => void
-  revealNode: (mapId: number, nodeId: string, mark: boolean) => void
+  revealNode: (mapId: number, nodeId: string, mark: boolean, position?: DrawingPosition) => void
   /** The drawing took the request (`token`): it is not taken again, and its item is marked if it asked. */
   revealed: (token: number) => void
   unmark: () => void
@@ -132,6 +144,8 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   makeTask: null,
   addTasks: null,
   reveal: null,
+  review: null,
+  setReview: (review) => set({ review }),
   marked: null,
   canvasZoom: null,
   exportRequest: null,
@@ -143,7 +157,7 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   closeMakeTask: () => set({ makeTask: null }),
   openAddTasks: (mapId, to) => set({ addTasks: { mapId, to } }),
   closeAddTasks: () => set({ addTasks: null }),
-  revealNode: (mapId, nodeId, mark) => set({ reveal: { mapId, nodeId, mark, token: ++revealSerial } }),
+  revealNode: (mapId, nodeId, mark, position) => set({ reveal: { mapId, nodeId, mark, position, token: ++revealSerial } }),
   revealed: (token) => {
     const reveal = get().reveal
     if (reveal?.token !== token) return

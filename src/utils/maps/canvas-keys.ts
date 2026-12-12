@@ -9,7 +9,7 @@
  *   nudge it by 8 canvas units (32 with Shift).
  * - With one thing selected: **Enter / F2** puts the caret in its words.
  * - A tool's letter arms it ({@link TOOL_KEYS}), whether or not anything is
- *   selected; no other character does anything (typing needs words first).
+ *   selected. MapCanvas handles typing a word into Unsorted.
  */
 
 /** What a press on the canvas does: select, pan, place a part / note / timeline, or start a line. */

@@ -56,6 +56,173 @@ const topEl = (page: Page, id: string) => page.locator(`[data-canvas-top="${id}"
 const head = (page: Page, id: string) => page.locator(`[data-canvas-box="${id}"] > header`)
 const line = (page: Page, id: string) => page.locator(`[data-map-node="${id}"]`)
 
+test('decision controls add and remove options down to zero, with undo @smoke', async ({ page }) => {
+  await openCanvas(page, [
+    { ...part('Where', 80, 100, 0), form: 'comparison' },
+    item('Park', 'Where', 0, { role: 'part', kindId: 2 }), item('Hall', 'Where', 1, { role: 'part', kindId: 2 }),
+    item('Rent', 'Hall', 0, { notes: 'Double check' }),
+  ])
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Add option').click()
+  await expect(page.locator('[data-canvas-field="n1"]')).toBeFocused()
+  await page.keyboard.type('Garden')
+  await page.keyboard.press('Escape')
+  await expect(button('Remove option Garden')).toBeVisible()
+  await button('Remove option Hall').click()
+  await stored(() => nodeOf(page, 'Rent')).toBeUndefined()
+  await page.keyboard.press('Control+z')
+  await stored(() => nodeOf(page, 'Rent')).toMatchObject({ notes: 'Double check', parentId: 'Hall' })
+  for (const name of ['Park', 'Hall', 'Garden']) await button(`Remove option ${name}`).click()
+  await button('Add option').click()
+  await page.keyboard.type('Picnic')
+  await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Where')).toMatchObject([{ text: 'Picnic', role: 'part', kindId: 2 }])
+})
+
+test('review open thoughts and find folded details, connections and colors in both drawings @smoke', async ({ page }) => {
+  await openCanvas(page, [
+    { ...part('Plans', 50, 140, 0), folded: true },
+    item('Weather', 'Plans', 0, { kindId: 1, notes: 'Check forecast' }),
+    item('Parking', null, 1),
+  ], { links: [{ id: 'l1', from: 'Parking', to: 'Weather', label: 'access' }] })
+  const panel = page.getByRole('complementary', { name: 'Map review' })
+  const results = panel.locator('[data-map-result]')
+  await page.getByRole('button', { name: 'Unresolved', exact: true }).click()
+  await expect(results).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Resolve Weather' }).click()
+  await expect(results).toHaveCount(1)
+  await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBe(true)
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+  await page.keyboard.press('Control+f')
+  const input = panel.getByRole('textbox', { name: 'Search map' })
+  await expect(input).toBeFocused()
+  await input.fill('ACCESS')
+  await expect(results).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Filter by color #5b8def' }).click()
+  await expect(results).toHaveCount(1)
+  await input.fill('forecast')
+  await expect(results).toContainText('Check forecast')
+  await results.click()
+  await expect(page.locator('[data-map-words="Weather"]')).toHaveAttribute('data-map-match', '')
+  await page.getByRole('button', { name: 'Outline', exact: true }).click()
+  await expect(page.locator('[data-outline-row="Weather"]')).toHaveAttribute('data-map-match', '')
+  await expect(page.locator('[data-outline-field="Weather"]')).toBeFocused()
+  await panel.getByRole('button', { name: 'Resolved', exact: true }).click()
+  await panel.getByRole('button', { name: 'Reopen Weather' }).click()
+  await expect(results).toHaveCount(0)
+  await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBeUndefined()
+})
+
+test('drawing switch carries a text range, selected box and independent outline order @smoke', async ({ page }) => {
+  await openCanvas(page, [part('A', 60, 180, 0), item('Question', 'A', 0), part('B', 600, 180, 1)])
+  const draw = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await page.locator('[data-map-words="Question"]').click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+ArrowRight')
+  const check = async (attr: string) => {
+    const field = page.locator(`[data-${attr}-field="Question"]`)
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 1])
+  }
+  await draw('Outline')
+  await check('outline')
+  await draw('Canvas')
+  await check('canvas')
+  await head(page, 'B').click()
+  await draw('Outline')
+  await expect(page.locator('[data-outline-field="B"]')).toBeFocused()
+  await draw('Canvas')
+  await expect(page.locator('[data-canvas-box="B"]')).toHaveAttribute('data-selected', '')
+  await draw('Outline')
+  await page.getByRole('checkbox', { name: /Keep outline order/ }).check()
+  await page.locator('[data-outline-field="B"]').click()
+  await page.keyboard.press('Alt+Shift+ArrowUp')
+  await expect(page.locator('[data-outline-row]').first()).toHaveAttribute('data-outline-row', 'B')
+  await stored(() => placeOf(page, 'B')).toEqual({ x: 600, y: 180 })
+  await page.reload()
+  await expect(page.locator('[data-outline-row]').first()).toHaveAttribute('data-outline-row', 'B')
+})
+
+test('Alt+I and multiline paste preserve nesting, and Unsorted groups and moves keep whole branches @smoke', async ({ page }) => {
+  await openCanvas(page, [part('Topics', 40, 80, 0)])
+  const strip = page.getByRole('group', { name: 'Unsorted' })
+  await strip.getByRole('button', { name: 'Collapse' }).click()
+  await page.keyboard.press('Alt+i')
+  const input = page.getByRole('textbox', { name: 'New item in Unsorted' })
+  await expect(input).toBeFocused()
+  await input.evaluate((el) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'Weather\nVenue\n  Check capacity')
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  const words = (id: string) => page.locator(`[data-map-words="${id}"]`).first()
+  await expect(words('n3')).toBeFocused()
+  await words('n1').click()
+  await words('n2').click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Group into a box' }).click()
+  await expect(words('n4')).toBeFocused()
+  await page.keyboard.type('Planning')
+  await page.keyboard.press('Escape')
+  await stored(async () => (await nodeOf(page, 'n3'))?.parentId).toBe('n2')
+  await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('n4')
+  await words('n1').click()
+  await words('n2').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Shift+F10')
+  await page.getByRole('menuitem', { name: 'Move to…' }).click()
+  await page.getByRole('textbox', { name: 'Find a box' }).fill('Top')
+  await page.keyboard.press('Enter')
+  await stored(async () => (await nodeOf(page, 'n1'))?.parentId).toBe('Topics')
+  await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('Topics')
+  await stored(async () => (await nodeOf(page, 'n3'))?.parentId).toBe('n2')
+  await page.keyboard.press('Control+z')
+  await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('n4')
+})
+
+test('compare existing options, add a reason, focus a branch and restore the exact view @smoke', async ({ page }) => {
+  await openCanvas(page, [
+    part('Where', 90, 160, 0), item('Garden', 'Where', 0), item('Hall', 'Where', 1, { notes: 'Covered' }),
+    part('Budget', 820, 280, 1),
+  ], { links: [{ id: 'l', from: 'Budget', to: 'Hall', label: 'rent', arrow: true }] })
+  await head(page, 'Where').click()
+  await page.getByRole('button', { name: 'Compare options…' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await expect(page.locator('[data-row] [data-canvas-box]')).toHaveCount(2)
+  await stored(async () => (await nodeOf(page, 'Hall'))?.notes).toBe('Covered')
+  await page.getByRole('button', { name: 'Add unknown' }).first().click()
+  await page.keyboard.type('Is there shade?')
+  await page.keyboard.press('Escape')
+  await stored(async () => (await nodeOf(page, 'n1'))?.kindId).toBe(1)
+  const world = page.locator('[data-canvas-world]')
+  const transform = await world.evaluate((el) => el.style.transform)
+  await page.getByRole('button', { name: 'Focus on box' }).click()
+  await expect(page.locator('[data-focused-box="Where"]')).toBeVisible()
+  await expect.poll(() => world.evaluate((el) => el.style.transform)).not.toEqual(transform)
+  await expect(page.getByRole('combobox', { name: 'Connected thoughts' })).toContainText('rent · Budget')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => world.evaluate((el) => el.style.transform)).toEqual(transform)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Add risk' })).toHaveCount(2)
+  await expect(page.locator('[data-map-words="n1"]')).toHaveText('Is there shade?')
+})
+
+for (const view of ['canvas', 'outline'] as const) {
+  test(`${view} Backspace preserves details and arrows, undo restores both items`, async ({ page }) => {
+    const link = { id: 'l', from: 'B', to: 'Plan', label: 'first', arrow: true } as const
+    await openCanvas(page, [
+      part('Ask', 60, 120, 0), item('A', 'Ask', 0), item('B', 'Ask', 1, { kindId: 1, notes: 'Confirm', start: '2026-12-20' }),
+      part('Plan', 800, 160, 1),
+    ], { view, links: [link] })
+    await page.locator(view === 'canvas' ? '[data-map-words="B"]' : '[data-outline-field="B"]').click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Backspace')
+    await stored(async () => nodeOf(page, 'A')).toMatchObject({ text: 'AB', notes: 'Confirm', kindId: 1, start: '2026-12-20' })
+    await stored(async () => (await storedMap(page)).links).toMatchObject([{ ...link, from: 'A' }])
+    await page.keyboard.press('Control+z')
+    await stored(async () => nodeOf(page, 'B')).toMatchObject({ text: 'B', notes: 'Confirm' })
+    await stored(async () => (await storedMap(page)).links).toMatchObject([link])
+  })
+}
+
 /** A point inside a locator: `fx`, `fy` as fractions of its box (default its middle). */
 async function pointIn(loc: Locator, fx = 0.5, fy = 0.5): Promise<{ x: number; y: number }> {
   const b = await loc.boundingBox()
@@ -361,16 +528,18 @@ test('a part’s items are typed on the canvas by keyboard: Enter, Tab, Shift+Ta
   }).toBe(['Plan', '  Measure', '  Agree', '    Targets', '  Draft it'].join('\n'))
 })
 
-test('a key with nothing focused on the canvas starts nothing: typing needs words first (Unsorted’s New item line takes it)', async ({ page }) => {
+test('typing on the empty canvas captures an idea, including a word starting with a tool shortcut', async ({ page }) => {
   await openCanvas(page, [part('A', 40, 40, 0)])
   await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
   await page.keyboard.type('idea')
   await page.keyboard.press('Escape')
-  await page.getByRole('textbox', { name: 'New item in Unsorted' }).click()
-  await page.keyboard.type('idea')
+  await page.keyboard.type('bring snacks')
   await page.keyboard.press('Escape')
-  await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === null && !n.at).map((n) => n.text)).toEqual(['idea'])
-  await expect(page.locator('[data-canvas-unsorted] [data-canvas-unsorted-row]')).toHaveText(['idea'])
+  await page.getByRole('textbox', { name: 'New item in Unsorted' }).click()
+  await page.keyboard.type('third')
+  await page.keyboard.press('Escape')
+  await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === null && !n.at).map((n) => n.text)).toEqual(['idea', 'bring snacks', 'third'])
+  await expect(page.locator('[data-canvas-unsorted] [data-canvas-unsorted-row]')).toHaveText(['idea', 'bring snacks', 'third'])
 })
 
 test('double-clicking the canvas makes a note there; left blank, it is taken back without an undo step', async ({ page }) => {
