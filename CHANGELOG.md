@@ -24,6 +24,7 @@ History before 2026-11-19 is in the git log.
 
 - Planner: Delayed and Unplanned are now the left column and the days the right one, and the two columns show from
   480px of width instead of 720px.
+- Task rows: the priority ring on a checkbox no longer has a tint inside.
 
 ### Fixed
 
