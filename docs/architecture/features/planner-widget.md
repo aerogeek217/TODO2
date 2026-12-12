@@ -8,8 +8,8 @@ How the [Planner](planner.md) is drawn: its faces, its rows, the feedback during
 
 | Face | When |
 |---|---|
-| Large: the strip, then two panes | from 720 × 300px |
-| Medium, the portrait layout | a tall, narrow cell (`utils/widget-face.plannerPortrait`: under 720px wide, at least 560px tall and 1.4 × as tall as wide; not the phone) |
+| Large: the strip, then two panes | from 480 × 300px |
+| Medium, the portrait layout | a tall, narrow cell (`utils/widget-face.plannerPortrait`: under 480px wide, at least 560px tall and 1.4 × as tall as wide; not the phone) |
 | Medium: the strip over one column — Today, the days ahead, Delayed, the Clear plans button, Unplanned, in that order in one scroll | narrower or shorter, not tall; the phone |
 | Small: its name and `Today N`, a click opening it larger | as every widget's |
 
@@ -28,8 +28,8 @@ How the [Planner](planner.md) is drawn: its faces, its rows, the feedback during
 
 ### Large: two panes
 
-- On the left, **one scrolling list of days**: Today, then every later day of the window in order. A day with nothing on it is a quiet heading (its name muted, no count) that still takes a drop.
-- On the right, on a darker ground (`--color-inset-deep`), the trays in a scroll of their own:
+- On the right, **one scrolling list of days**: Today, then every later day of the window in order. A day with nothing on it is a quiet heading (its name muted, no count) that still takes a drop.
+- On the left, on a darker ground (`--color-inset-deep`), the trays in a scroll of their own:
   - **Delayed**, only while it holds a task;
   - the **Clear plans** button, centered on a hairline rule, shown with Delayed, named `Clear Delayed plans`, its tooltip `Clear the plan of every Delayed task: each goes back to where its own dates put it` ([what it writes](planner.md#clear-delayed-plans-and-reset-plan));
   - **Unplanned**, always there, reading `Nothing unplanned` while empty, its [filter line](#the-unplanned-filters-editor) under its heading.

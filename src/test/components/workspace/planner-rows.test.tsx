@@ -72,9 +72,11 @@ function show(host: WidgetFaceHost = {}, tab: PlannerTab = PLANNER) {
 const root = () => document.querySelector<HTMLElement>('[data-planner="plan"]')!
 /** A task's row in the Planner: its box (the row and its flag). */
 const rowOf = (title: string) => root().querySelector(`[data-task-title="${title}"]`)!.closest<HTMLElement>('[data-planner-row]')!
+/** The titles of the rows with a corner flag, in alphabetical order (whichever pane or group each is in). */
 const flagged = () => [...root().querySelectorAll('[data-planner-row]')]
   .filter((row) => row.querySelector('[data-planner-flag]'))
   .map((row) => row.querySelector('[data-task-title]')?.getAttribute('data-task-title'))
+  .sort()
 const tagOf = (title: string) => rowOf(title).querySelector<HTMLElement>('[data-planner-tag]')
 const tags = () => Object.fromEntries([...root().querySelectorAll('[data-planner-row]')]
   .filter((row) => row.querySelector('[data-planner-tag]'))
@@ -114,7 +116,7 @@ afterEach(() => {
 describe('the corner flag', () => {
   it('is on every row with a plan — a planned day, Delayed — and on no other: never on a row in Unplanned', () => {
     show()
-    expect(flagged()).toEqual(PLACED)
+    expect(flagged()).toEqual([...PLACED].sort())
     // There by its own date, or in Unplanned by Focus alone: no flag.
     for (const title of ['Due today', 'Monday deadline', 'Someday focus']) {
       expect(rowOf(title)).not.toHaveAttribute('data-planner-placed')
@@ -165,12 +167,12 @@ describe('the corner flag', () => {
     width = 400
     show({ forced: 'large' })
     expect(root().querySelector('[data-zoom]')).toHaveAttribute('data-zoom', 'stacked')
-    expect(flagged()).toEqual(PLACED)
+    expect(flagged()).toEqual([...PLACED].sort())
     cleanup()
     useSettingsStore.setState({ listZoom: 'lines' })
     show({ forced: 'large' })
     expect(root().querySelector('[data-zoom]')).toHaveAttribute('data-zoom', 'lines')
-    expect(flagged()).toEqual(PLACED)
+    expect(flagged()).toEqual([...PLACED].sort())
   })
 
   it('leaves a row that lingers after its completion, with its tag and its hover buttons', () => {
@@ -580,7 +582,7 @@ describe('on the phone', () => {
 
   it('a placed row has its flag and its tag (on a line under it), a passed date is drawn late — and there are no hover buttons', () => {
     show({ heightFree: true })
-    expect(flagged()).toEqual(PLACED)
+    expect(flagged()).toEqual([...PLACED].sort())
     expect(tags()).toMatchObject({ 'Missed plan': 'Wed', 'Past its due date': '1 day after due' })
     expect(root().querySelector('[data-planner-actions]')).toBeNull()
     expect(rowOf('Past its due date').querySelector('[data-row-part="due"]')).toHaveAttribute('data-date-level', 'late')

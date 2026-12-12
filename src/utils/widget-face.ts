@@ -115,13 +115,16 @@ export function taskMapFaceFor(size: { width: number; height: number }): WidgetF
   return height <= TASK_MAP_MEDIUM_MAX_HEIGHT_PX || width <= TASK_MAP_MEDIUM_MAX_WIDTH_PX ? 'medium' : 'large'
 }
 
-/** A Planner's body narrower than this (and not small) shows its medium face, one column: its two panes of task rows need the width. */
-const PLANNER_PANES_MIN_WIDTH_PX = 720
+/**
+ * A Planner's body narrower than this (and not small) shows its medium face, one column: under it a pane (half the
+ * width) has no room for a Stacked row with a title of usual length.
+ */
+const PLANNER_PANES_MIN_WIDTH_PX = 480
 /** A Planner's body shorter than this (and not small) shows its medium face: under it the strip leaves the panes no room. */
 const PLANNER_PANES_MIN_HEIGHT_PX = 300
 
 /**
- * A Planner's face (2026-11-20): small as every widget's; medium — one
+ * A Planner's face: small as every widget's; medium — one
  * column: Today, the days ahead, Delayed, Unplanned — while the body is too
  * narrow or too short for its two panes (`PLANNER_PANES_MIN_*`); else
  * large. Unmeasured is `large`.
@@ -141,7 +144,7 @@ const PLANNER_PORTRAIT_MIN_RATIO = 1.4
 
 /**
  * Whether a Planner of `size` draws its medium face in the **portrait
- * layout** (2026-11-21): the days scrolling on top, the trays
+ * layout**: the days scrolling on top, the trays
  * docked under them. A tall, narrow cell — under the panes' width
  * (`PLANNER_PANES_MIN_WIDTH_PX`), at least 560px tall and 1.4 × as tall
  * as wide. Unmeasured, no.

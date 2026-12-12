@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Changed
+
+- Planner: Delayed and Unplanned are now the left column and the days the right one, and the two columns show from
+  480px of width instead of 720px.
+
 ## 2026-12-07
 
 ### Changed

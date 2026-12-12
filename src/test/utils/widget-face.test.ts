@@ -81,13 +81,13 @@ describe('plannerFaceFor', () => {
     expect(plannerFaceFor({ width: SMALL_FACE_MAX_WIDTH_PX, height: 900 })).toBe('small')
   })
 
-  it('is large from 720 × 300: room for its two panes', () => {
-    expect(plannerFaceFor({ width: 720, height: 300 })).toBe('large')
+  it('is large from 480 × 300: room for its two panes', () => {
+    expect(plannerFaceFor({ width: 480, height: 300 })).toBe('large')
     expect(plannerFaceFor({ width: 1400, height: 860 })).toBe('large')
   })
 
   it('is medium, one column, while narrower or shorter', () => {
-    expect(plannerFaceFor({ width: 719, height: 900 })).toBe('medium')
+    expect(plannerFaceFor({ width: 479, height: 900 })).toBe('medium')
     expect(plannerFaceFor({ width: 1400, height: 299 })).toBe('medium')
     expect(plannerFaceFor({ width: SMALL_FACE_MAX_WIDTH_PX + 1, height: SMALL_FACE_MAX_HEIGHT_PX + 1 })).toBe('medium')
   })
@@ -124,16 +124,16 @@ describe('plannerStripFits', () => {
 })
 
 describe('plannerPortrait (board R1)', () => {
-  it('a tall, narrow cell: under 720px wide, at least 560px tall and 1.4 × as tall as wide', () => {
+  it('a tall, narrow cell: under 480px wide, at least 560px tall and 1.4 × as tall as wide', () => {
     expect(plannerPortrait({ width: 340, height: 800 })).toBe(true)
     expect(plannerPortrait({ width: 400, height: 560 })).toBe(true)
-    expect(plannerPortrait({ width: 500, height: 700 })).toBe(true)
+    expect(plannerPortrait({ width: 460, height: 644 })).toBe(true)
   })
 
   it('not when short, squarish, wide enough for the panes or unmeasured', () => {
     expect(plannerPortrait({ width: 300, height: 559 })).toBe(false)
-    expect(plannerPortrait({ width: 500, height: 699 })).toBe(false)
-    expect(plannerPortrait({ width: 720, height: 1200 })).toBe(false)
+    expect(plannerPortrait({ width: 460, height: 643 })).toBe(false)
+    expect(plannerPortrait({ width: 480, height: 1200 })).toBe(false)
     expect(plannerPortrait({ width: 0, height: 900 })).toBe(false)
   })
 })
