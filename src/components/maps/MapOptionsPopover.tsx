@@ -122,6 +122,12 @@ export function MapOptionsPopover({ mapId, partId, column, anchor, onClose }: {
     const list = doc ? foundOptions(doc, partId, column.id) : []
     return list.length > 0 ? list : null
   })
+  /** The same list, read as the popover closes: a write on the way out has not been drawn yet. */
+  const foundRef = useRef(found)
+  const dropFound = () => {
+    foundRef.current = null
+    setFound(null)
+  }
   const pending = column.options === undefined && found !== null
   const options: readonly string[] = column.options ?? found ?? []
   /** The option being added at the end: its name as typed (null: none). */
@@ -142,10 +148,10 @@ export function MapOptionsPopover({ mapId, partId, column, anchor, onClose }: {
   }
   const set = (next: readonly string[]) => {
     store()?.setColumnOptions(partId, column.id, next)
-    setFound(null)
+    dropFound()
   }
   const rename = (from: string, to: string) => {
-    if (store()?.renameColumnOption(partId, column.id, from, to, pending ? options : undefined)) setFound(null)
+    if (store()?.renameColumnOption(partId, column.id, from, to, pending ? options : undefined)) dropFound()
   }
 
   // It opens on Add an option, or, with no options yet, on the first one's name.
@@ -170,7 +176,10 @@ export function MapOptionsPopover({ mapId, partId, column, anchor, onClose }: {
   const close = (byKey: boolean, keepFound: boolean) => {
     if (done.current) return
     done.current = true
-    if (keepFound && pending) store()?.setColumnOptions(partId, column.id, options)
+    // The list found is stored now, unless a change already stored it (the column as the store has it says).
+    const s = store()
+    const now = s?.maps.find((m) => m.id === mapId)?.nodes.find((n) => n.id === partId)?.columns?.find((c) => c.id === column.id)
+    if (keepFound && foundRef.current && now && now.options === undefined) s?.setColumnOptions(partId, column.id, foundRef.current)
     onClose(byKey)
   }
 

@@ -130,6 +130,18 @@ describe('the texts found in a column without options', () => {
     expect(cellsNow()).toEqual(['Floor', 'Top'])
   })
 
+  it('a name typed and left by a press elsewhere is kept with the list, in one step', async () => {
+    await seed(PLAIN, [{ c1: 'floor' }, { c1: 'Top' }])
+    const { onClose } = open()
+    fireEvent.change(field('floor'), { target: { value: 'Ground' } })
+    field('floor').focus()
+    await pressElsewhere()
+    expect(optionsNow()).toEqual(['Ground', 'Top'])
+    expect(cellsNow()).toEqual(['Ground', 'Top'])
+    expect(steps()).toEqual(['Renamed option “floor” to “Ground”'])
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
   it('a rename among them stores the list and rewrites the cells in one step', async () => {
     await seed(PLAIN, [{ c1: 'floor' }, { c1: 'Top' }, { c1: 'Floor' }])
     open()
