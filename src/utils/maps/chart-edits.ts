@@ -1,0 +1,118 @@
+import {
+  DEFAULT_CHART_NAME,
+  MAP_CHART_BANDS_MAX,
+  MAP_CHART_BANDS_MIN,
+  MAP_CHART_CORNER_MAX,
+  type MapChart,
+  type MapChartBands,
+  type MapDoc,
+  type MapNode,
+  type MapPoint,
+} from '../../models/maps/map-doc'
+import { chartDefaults, chartKids, chartTable, defaultAxes, shadeColumns } from './map-chart'
+import { addNode } from './map-edits'
+import { columnsOf } from './map-grid'
+
+/**
+ * A chart's edits, each pure over the map document: placing one, and
+ * picking its table, its columns, its bands and its corners' names. The
+ * same map comes back when nothing changes.
+ */
+
+/** A setting of a chart that names a column of its table. */
+export type ChartColumnKey = 'x' | 'y' | 'colorBy' | 'shadeBy'
+
+/** `doc` with chart `id` given `fn`'s settings (none left: no settings); the same `doc` when it is no chart or nothing changes. */
+function withChart(doc: MapDoc, id: string, fn: (chart: MapChart, node: MapNode) => MapChart): MapDoc {
+  const node = doc.nodes.find((n) => n.id === id)
+  if (!node || node.role !== 'chart') return doc
+  const before = node.chart ?? {}
+  const after = fn(before, node)
+  if (JSON.stringify(after) === JSON.stringify(before)) return doc
+  const { chart: _old, ...rest } = node
+  void _old
+  const next: MapNode = Object.keys(after).length > 0 ? { ...rest, chart: after } : rest
+  return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
+}
+
+/** `chart` without the settings `keys`. */
+function without(chart: MapChart, ...keys: (keyof MapChart)[]): MapChart {
+  const next = { ...chart }
+  for (const key of keys) delete next[key]
+  return next
+}
+
+/** `chart` without a column to shade by that its axes no longer allow (`table`: what it reads). */
+function shadeKept(chart: MapChart, table: MapNode | null): MapChart {
+  if (chart.shadeBy === undefined) return chart
+  const allowed = table !== null && shadeColumns(table, chart.x, chart.y).some((c) => c.id === chart.shadeBy)
+  return allowed ? chart : without(chart, 'shadeBy')
+}
+
+/**
+ * Adds a chart named `name` at `at` on the canvas; the map and its id. On a
+ * map with exactly one table it reads that table, its first two columns of
+ * numbers across and up (`map-chart.chartDefaults`); otherwise it reads
+ * nothing yet.
+ */
+export function addChart(doc: MapDoc, at: MapPoint, name = DEFAULT_CHART_NAME): { doc: MapDoc; id: string | null } {
+  const out = addNode(doc, { parentId: null, role: 'chart', text: name, at })
+  if (out.id === null) return out
+  const picks = chartDefaults(doc)
+  if (picks.reads === undefined) return out
+  return { doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, ...picks } : n)) }, id: out.id }
+}
+
+/**
+ * Has chart `id` read table `tableId` (a part shown as a grid; null: none).
+ * Its columns were the old table's, so they go, and the new table's first
+ * two columns of numbers are drawn across and up. Its bands and its
+ * corners' names stay.
+ */
+export function setChartTable(doc: MapDoc, id: string, tableId: string | null): MapDoc {
+  const node = doc.nodes.find((n) => n.id === id)
+  if (!node || node.role !== 'chart' || (node.reads ?? null) === tableId) return doc
+  const table = tableId === null ? null : chartTable(doc, { reads: tableId })
+  if (tableId !== null && !table) return doc
+  const { reads: _reads, chart: _chart, ...rest } = node
+  void _reads
+  void _chart
+  const kept = without(node.chart ?? {}, 'x', 'y', 'colorBy', 'shadeBy')
+  const chart: MapChart = { ...(table ? defaultAxes(table, chartKids(doc)) : {}), ...kept }
+  const next: MapNode = { ...rest, ...(table ? { reads: table.id } : {}), ...(Object.keys(chart).length > 0 ? { chart } : {}) }
+  return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
+}
+
+/**
+ * Sets one of chart `id`'s columns (`key`) to column `columnId` of its
+ * table; null takes it off. A column that is not the table's changes
+ * nothing. A column to shade by that the new axes do not allow goes with
+ * the change.
+ */
+export function setChartColumn(doc: MapDoc, id: string, key: ChartColumnKey, columnId: string | null): MapDoc {
+  return withChart(doc, id, (chart, node) => {
+    const table = chartTable(doc, node)
+    if (columnId !== null && !(table && columnsOf(table).some((c) => c.id === columnId))) return chart
+    const next: MapChart = columnId === null ? without(chart, key) : { ...chart, [key]: columnId }
+    return shadeKept(next, table)
+  })
+}
+
+/** How many bands `count` asks for, held within what a chart has. */
+function bandCount(count: number): number {
+  return Math.max(MAP_CHART_BANDS_MIN, Math.min(MAP_CHART_BANDS_MAX, Math.round(Number.isFinite(count) ? count : MAP_CHART_BANDS_MIN)))
+}
+
+/** Cuts chart `id` into `bands` across and up (each held from `MAP_CHART_BANDS_MIN` to `MAP_CHART_BANDS_MAX`); null: no bands. */
+export function setChartBands(doc: MapDoc, id: string, bands: MapChartBands | null): MapDoc {
+  return withChart(doc, id, (chart) => (bands === null ? without(chart, 'bands') : { ...chart, bands: { x: bandCount(bands.x), y: bandCount(bands.y) } }))
+}
+
+/** Names corner `index` of chart `id` (0 top left, 1 top right, 2 bottom left, 3 bottom right; cut to `MAP_CHART_CORNER_MAX`, blank: unnamed). */
+export function setChartCorner(doc: MapDoc, id: string, index: number, name: string): MapDoc {
+  if (!Number.isInteger(index) || index < 0 || index > 3) return doc
+  return withChart(doc, id, (chart) => {
+    const corners = [0, 1, 2, 3].map((i) => (i === index ? name.trim().slice(0, MAP_CHART_CORNER_MAX) : chart.corners?.[i] ?? ''))
+    return corners.some((c) => c !== '') ? { ...chart, corners } : without(chart, 'corners')
+  })
+}

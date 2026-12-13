@@ -16,6 +16,12 @@ const press = (key: string, extra: Partial<CanvasKeyPress> = {}): CanvasKeyPress
 })
 
 describe('canvasKey', () => {
+  it('each tool has a letter of its own, the chart’s C', () => {
+    expect(TOOL_KEYS).toEqual({ select: 'V', hand: 'H', part: 'B', note: 'N', timeline: 'T', chart: 'C', line: 'L' })
+    expect(new Set(Object.values(TOOL_KEYS)).size).toBe(Object.keys(TOOL_KEYS).length)
+    expect(canvasKey(press('c'), 0)).toEqual({ kind: 'tool', tool: 'chart' })
+  })
+
   it('arms a tool by its letter with nothing, one or several selected, and not with a modifier', () => {
     for (const [tool, key] of Object.entries(TOOL_KEYS)) {
       expect(canvasKey(press(key.toLowerCase()), 0)).toEqual({ kind: 'tool', tool })

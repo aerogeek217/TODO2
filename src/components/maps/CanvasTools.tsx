@@ -32,7 +32,7 @@ function liftOver(tools: HTMLElement): number {
 }
 
 /** The tools that place a thing: a click arms them, a drag drops one where it is let go. */
-const PLACING: ReadonlySet<CanvasTool> = new Set(['part', 'note', 'timeline'])
+const PLACING: ReadonlySet<CanvasTool> = new Set(['part', 'note', 'timeline', 'chart'])
 
 function Glyph({ children }: { children: ReactNode }) {
   return (
@@ -46,7 +46,8 @@ function Glyph({ children }: { children: ReactNode }) {
 /**
  * The glyphs the app's icon family has no word for, drawn in its line style
  * (16×16, stroke 1.6, round): the pointer, the hand and a part's titled box.
- * A note is the Notes widget's page, a timeline the calendar, a line the link.
+ * A note is the Notes widget's page, a timeline the calendar, a chart the
+ * scatter plot, a line the link.
  */
 const ICONS: Readonly<Record<CanvasTool, ReactNode>> = {
   select: <Glyph><path d="M4 2.5v10.25l2.75-2.6 1.9 4.1 1.75-.8-1.9-4.05h3.75z" /></Glyph>,
@@ -59,6 +60,7 @@ const ICONS: Readonly<Record<CanvasTool, ReactNode>> = {
   // A sticky note, its corner turned: never mistaken for a part's titled box.
   note: <Glyph><path d="M3 2.5h10v7l-4 4H3z" /><path d="M13 9.5H9v4" /></Glyph>,
   timeline: <WidgetKindIcon kind="calendar" />,
+  chart: <WidgetKindIcon kind="neglect" />,
   line: <LinkIcon size={14} />,
 }
 
@@ -68,16 +70,17 @@ const NAMES: Readonly<Record<CanvasTool, string>> = {
   part: 'Box',
   note: 'Note',
   timeline: 'Timeline',
+  chart: 'Chart',
   line: 'Line',
 }
 
-const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'timeline', 'line']]
+const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'timeline', 'chart', 'line']]
 
 /**
  * The Canvas's tool palette, floating at its bottom center: Select and Hand,
- * then Box, Note, Timeline and Line. Each is an icon button whose tooltip
- * names it and its key; the tool armed shows pressed. A click on Box, Note
- * or Timeline arms it (the canvas places one at the next press), and a press
+ * then Box, Note, Timeline, Chart and Line. Each is an icon button whose
+ * tooltip names it and its key; the tool armed shows pressed. A click on
+ * Box, Note, Timeline or Chart arms it (the canvas places one at the next press), and a press
  * dragged out from it drops one where it is let go (`onDrag` follows the
  * pointer, `onDrop` places it). Line arms Connect to…'s pointing mode. While
  * the app's undo bar shows over it, it lifts clear of the bar (a short

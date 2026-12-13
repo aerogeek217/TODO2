@@ -24,6 +24,7 @@ import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass, useTaskTitleD
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { MapResolvedMark } from './MapResolvedMark'
+import { CanvasChart } from './CanvasChart'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
 import { countUnder, kindOf, sideBySide } from './canvas-shape'
@@ -446,7 +447,7 @@ function WidthHandle({ node }: { node: MapNode }) {
   )
 }
 
-/** A top-level part or note, where it sits on the canvas. */
+/** A top-level part, note or object (a timeline, a chart), where it sits on the canvas. */
 export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNode; lifted: boolean }) {
   const at = node.at ?? { x: 0, y: 0 }
   return (
@@ -455,7 +456,7 @@ export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNo
       style={{ left: at.x, top: at.y }}
       {...{ [TOP_ATTR]: node.id }}
     >
-      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : <CanvasNote node={node} />}
+      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : node.role === 'chart' ? <CanvasChart node={node} /> : <CanvasNote node={node} />}
     </div>
   )
 })

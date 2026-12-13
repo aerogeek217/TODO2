@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
-import { DEFAULT_TIMELINE_NAME, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_OBJECT_NAMES, isMapObjectRole, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
@@ -20,6 +20,7 @@ import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces
 import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, objectsOf, outlineRows, outlineTop } from '../../utils/maps/outline'
+import { chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmongSiblings, outdentNode, pasteBranches, type OutlineEdit } from '../../utils/maps/outline-edits'
@@ -52,6 +53,8 @@ import { MapDatesPopover } from './MapDatesPopover'
 import { MapKindPicker } from './MapKindPicker'
 import { MapKindMark } from './MapKindGlyph'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
+import { MapChartBandsPopover } from './MapChartBandsPopover'
+import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from './map-chart-menu'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
 import { CompareGlyph, FocusGlyph, GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
@@ -100,7 +103,8 @@ import {
   GRID_ROW_ATTR,
   NODE_ATTR,
   STACK_ATTR,
-  TIMELINE_ATTR,
+  OBJECT_ATTR,
+  CHART_DOT_ATTR,
   focusGridCell,
   nodeIdOf,
   TIMELINE_ROW_ATTR,
@@ -110,6 +114,7 @@ import {
   WORDS_ATTR,
   type CanvasApi,
   type CanvasEditing,
+  type ChartPick,
   type CanvasState,
   type ClientBox,
   boxOfTops,
@@ -223,6 +228,7 @@ type MenuState =
   | { kind: 'zoom'; x: number; y: number }
   | { kind: 'unsorted'; x: number; y: number }
   | { kind: 'shows'; id: string; x: number; y: number }
+  | { kind: 'chart'; id: string; pick: ChartPick; x: number; y: number }
 
 /** What the overlay draws while dragging: the ghost (canvas units) and the drop marker. */
 interface DragUi {
@@ -245,13 +251,16 @@ function rectOf(el: Element): DOMRect {
   return el.getBoundingClientRect()
 }
 
-/** What sits on the canvas at the top level: the placed parts and notes in reading order, then the timelines. */
+/** What sits on the canvas at the top level: the placed parts and notes in reading order, then the objects (timelines, charts). */
 function canvasTops(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
   return [...outlineTop(doc).placed, ...objectsOf(doc)]
 }
 
 /** A timeline's size before it is drawn (canvas units): its header and the empty line. */
 const NEW_TIMELINE_SIZE = { w: 260, h: 64 }
+/** About the room a new chart takes: one that draws its plot at once (the map's one table read), and one with picks still to make. */
+const NEW_CHART_SIZE = { w: 490, h: 390 }
+const NEW_CHART_EMPTY_SIZE = { w: 260, h: 64 }
 
 /**
  * A map drawn on a free canvas (board 2). Parts are titled boxes that stack
@@ -318,6 +327,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** The line selected (a click on it): lit, with its bar. Never at once with a selection of parts and notes. */
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [colorFor, setColorFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
+  /** Bands › Other… of a chart: under its bar's Bands button, else its title. */
+  const [bandsFor, setBandsFor] = useState<{ id: string } | null>(null)
   /** The color picker of parts and notes (the selection bar's Color, or the menu's Custom color…). */
   const [nodeColorFor, setNodeColorFor] = useState<{ ids: readonly string[]; find: () => HTMLElement | null } | null>(null)
   /** The selection being nudged with the arrows (the bar hides until they are let go or the pointer moves). */
@@ -376,7 +387,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     return out
   }, [map])
   const top = useMemo(() => outlineTop(map), [map])
-  const timelines = useMemo(() => objectsOf(map), [map])
+  const objects = useMemo(() => objectsOf(map), [map])
   const { tasks: taskIndex, loaded: tasksLoaded } = useTaskIndex()
   // Each task item's task as drawn, each node's notes as its glyph shows them, and each node's dates (a task item's: its task's).
   const { taskByNode, notesByNode, datesByNode } = useMemo(() => {
@@ -399,11 +410,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** The item Show on map came to, marked until the next press or key. */
   const marked = useMapDialogsStore((s) => (s.marked?.mapId === map.id ? s.marked.nodeId : null))
   useMarkUntilInput(marked !== null)
-  // The selection holds only what is still on the canvas: parts, notes and timelines.
+  // The selection holds only what is still on the canvas: parts, notes and objects.
   const shownSelection = useMemo<ReadonlySet<string>>(() => {
-    const ids = new Set([...top.placed, ...timelines].map((n) => n.id))
+    const ids = new Set([...top.placed, ...objects].map((n) => n.id))
     return [...selection].every((id) => ids.has(id)) ? selection : new Set([...selection].filter((id) => ids.has(id)))
-  }, [selection, top, timelines])
+  }, [selection, top, objects])
   // The line selected, while it is there and no part or note is selected (selecting one lets go of it).
   const lineSelected = selectedLine !== null && shownSelection.size === 0 && map.links.some((l) => l.id === selectedLine) ? selectedLine : null
   // The items selected inside one box, note or Unsorted: never at once with a selection of things on the canvas.
@@ -579,6 +590,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** A new timeline at `at`, named `Timeline` with its name selected, so typing renames it (left unnamed, it keeps it). */
   const newTimelineAt = (at: MapPoint) => {
     const id = store().addTimeline(at)
+    if (id) edit(id, 'all')
+  }
+
+  /** The room a chart placed now would take: its plot's when it would read the map's one table, else its empty line's. */
+  const newChartSize = () => (chartDefaults(map).chart?.y !== undefined ? NEW_CHART_SIZE : NEW_CHART_EMPTY_SIZE)
+
+  /** A new chart at `at`, named `Chart` with its name selected, as a new timeline is. */
+  const newChartAt = (at: MapPoint) => {
+    const id = store().addChart(at)
     if (id) edit(id, 'all')
   }
 
@@ -866,8 +886,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const button = viewportRef.current?.querySelector<HTMLButtonElement>(`[${ITEM_BAR_ATTR}]:not([hidden]) button[tabindex="0"]`)
       if (button) return handle(() => button.focus())
     }
-    if (node.role === 'timeline') {
-      // A timeline's name: Enter leaves it; Ctrl+↑ ↓ collapse and expand it; its menu; nothing else of the outline's.
+    if (isMapObjectRole(node.role)) {
+      // An object's name: Enter leaves it; Ctrl+↑ ↓ collapse and expand it; its menu; nothing else of the outline's.
       if (e.key === 'Enter' || e.key === 'Tab') {
         return handle(() => {
           if (e.key === 'Enter' && e.shiftKey) return
@@ -1029,7 +1049,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const name = (id: string) => quoted(nodeOf(id)?.text ?? '')
     const notify = useUndoStore.getState().notify
     if (refused === 'linked') notify(`${name(from)} and ${name(to)} are already connected.`)
-    else if (refused === 'timeline') notify('A line can’t end on a timeline.')
+    else if (refused === 'timeline' || refused === 'chart') notify(`A line can’t end on a ${refused}.`)
     else if (refused === 'inside') notify('A line can’t join a box to what is inside it.')
   }
 
@@ -1185,9 +1205,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     // Into the item's own bar (Alt+F10): the bar stays while the focus is in it.
     setItemBarHold(to instanceof Element && to.closest(`[${ITEM_BAR_ATTR}]`) ? id : null)
     const left = nodeOf(id)
-    // A timeline left without a name keeps its own, in the same step as its typing.
-    if (left?.role === 'timeline' && left.text.trim() === '') {
-      store().edit('Edited item', (doc) => setNodeText(doc, id, DEFAULT_TIMELINE_NAME), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
+    // An object left without a name keeps its own, in the same step as its typing.
+    if (left && isMapObjectRole(left.role) && left.text.trim() === '') {
+      const name = MAP_OBJECT_NAMES[left.role]
+      store().edit('Edited item', (doc) => setNodeText(doc, id, name), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
     }
     if (fresh.current !== id) return
     fresh.current = null
@@ -1325,6 +1346,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       openDates: (id) => openDatesRef.current(id),
       startResize,
       resetWidth: (id) => { store().setNodeWidth(id, null) },
+      openChartPick: (id, pick, anchor) => {
+        const r = rectOf(anchor)
+        setMenu({ kind: 'chart', id, pick, x: r.left, y: r.bottom + 4 })
+      },
     }
   })
   // Stable for the context: each call goes to this render's handler.
@@ -1345,6 +1370,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     openDates: (id) => handlers.current?.openDates(id),
     startResize: (id, e) => handlers.current?.startResize(id, e),
     resetWidth: (id) => handlers.current?.resetWidth(id),
+    openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
   }))
 
   const state = useMemo<CanvasState>(
@@ -1796,11 +1822,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** Places what tool `t` makes with its top-left near canvas point `at` (moved to be wholly on screen), its words ready to type; then back to Select. */
   const placeTool = (t: CanvasTool, at: MapPoint) => {
     const near = { x: Math.round(at.x - PLACE_OFFSET.x), y: Math.round(at.y - PLACE_OFFSET.y) }
-    const spot = t === 'timeline' ? inView(near, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h) : inView(near, NOTE_WIDTH, NEW_NODE_HEIGHT)
+    const size = t === 'timeline' ? NEW_TIMELINE_SIZE : t === 'chart' ? newChartSize() : { w: NOTE_WIDTH, h: NEW_NODE_HEIGHT }
+    const spot = inView(near, size.w, size.h)
     setTool('select')
     if (t === 'part') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part')
     else if (t === 'note') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
-    else if (t === 'timeline') newTimelineAt(clearSpot(spot, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h))
+    else if (t === 'timeline') newTimelineAt(clearSpot(spot, size.w, size.h))
+    else if (t === 'chart') newChartAt(clearSpot(spot, size.w, size.h))
   }
 
   /** A tool dragged out of the palette and let go: placed there when it is over the canvas itself. */
@@ -1811,11 +1839,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     placeTool(t, canvasPoint(clientX, clientY))
   }
 
-  /** The part or timeline whose frame `target` is (a part's padding, a timeline's body), when it is not an item's. */
+  /** The part or object whose frame `target` is (a part's padding, a timeline's or a chart's body), when it is not an item's. */
   const frameAt = (target: Element): string | null => {
     if (target.closest(`[${GRID_ATTR}]`)) return null
-    const timeline = target.closest(`[${TIMELINE_ATTR}]`)
-    if (timeline) return timeline.getAttribute(TIMELINE_ATTR)
+    const object = target.closest(`[${OBJECT_ATTR}]`)
+    if (object) return object.getAttribute(OBJECT_ATTR)
     const box = target.closest(`[${BOX_ATTR}]`)
     if (!box) return null
     const top = topOf(box.getAttribute(BOX_ATTR) ?? '')
@@ -1886,7 +1914,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
     setSelectedLine(null)
     if (tool !== 'select') setPicks(null)
-    if (tool === 'part' || tool === 'note' || tool === 'timeline') {
+    if (tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'chart') {
       // An armed tool places its thing at the press.
       e.preventDefault()
       setMenu(null)
@@ -1900,7 +1928,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       setTool('select')
       const from = viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
       if (from === null) return
-      if (nodeOf(from.node)?.role === 'timeline') useUndoStore.getState().notify('A line can’t end on a timeline.')
+      const role = nodeOf(from.node)?.role
+      if (role !== undefined && isMapObjectRole(role)) useUndoStore.getState().notify(`A line can’t end on a ${role}.`)
       else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })
       return
     }
@@ -2167,7 +2196,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const root = rootRef.current
       const target = e.target
       // Esc belongs to an open popover or picker first (the innermost thing closes, nothing else).
-      if (e.key === 'Escape' && (colorFor || nodeColorFor || labelFor || notesFor || datesFor || kindFor || pickerFor || menu)) return
+      if (e.key === 'Escape' && (colorFor || nodeColorFor || labelFor || notesFor || datesFor || kindFor || pickerFor || bandsFor || menu)) return
       // The focus fallen to the page's body (a popover closed under it) is the page's.
       const onBody = (target === document.body || target === document.documentElement) && isMapsKeyTarget(root, root)
       if (onBody) root?.focus({ preventScroll: true })
@@ -2365,10 +2394,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       menuFor(handle.dataset.node, x, y)
       return
     }
-    // A timeline's row, or a grid's: its item's own menu (Dates… at hand).
-    const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${GRID_ROW_ATTR}]`)
+    // A timeline's row, a chart's dot, or a grid's row: its item's own menu (Dates… at hand).
+    const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${CHART_DOT_ATTR}], [${GRID_ROW_ATTR}]`)
     if (row) {
-      const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
+      const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(CHART_DOT_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
       if (row.hasAttribute(GRID_ROW_ATTR) && latest.current.picks?.ids.includes(rowId)) setMenu({ kind: 'items', x, y })
       else setMenu({ kind: 'item', id: rowId, x, y })
       return
@@ -2382,9 +2411,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       setMenu({ kind: 'unsorted', x, y })
       return
     }
-    const timeline = target.closest(`[${TIMELINE_ATTR}]`)
-    const box = timeline ? null : target.closest(`[${BOX_ATTR}]`)
-    const owner = timeline?.getAttribute(TIMELINE_ATTR) ?? box?.getAttribute(BOX_ATTR)
+    const object = target.closest(`[${OBJECT_ATTR}]`)
+    const box = object ? null : target.closest(`[${BOX_ATTR}]`)
+    const owner = object?.getAttribute(OBJECT_ATTR) ?? box?.getAttribute(BOX_ATTR)
     if (owner) {
       menuFor(owner, x, y)
       return
@@ -2395,8 +2424,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /**
    * A double-click on a task item's words or row (not its square, type, date
    * mark or details glyph) opens the task, as on a task row; on a part, note
-   * or timeline it puts the caret in its words; on the empty canvas it makes
-   * a note there.
+   * or object it puts the caret in its words (never on a chart's dot, which
+   * a click has already answered); on the empty canvas it makes a note there.
    */
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (tool !== 'select' || spaceHeld) return
@@ -2416,14 +2445,14 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       editLabel(line, canvasPoint(e.clientX, e.clientY))
       return
     }
-    if (onControl(target) || target.closest(`[${LINK_LABEL_ATTR}], [${GRID_ATTR}], button, textarea, input`)) return
+    if (onControl(target) || target.closest(`[${LINK_LABEL_ATTR}], [${GRID_ATTR}], [${CHART_DOT_ATTR}], button, textarea, input`)) return
     const grabbed = target.closest(`[${GRAB_ATTR}]`)?.getAttribute(GRAB_ATTR) ?? frameAt(target)
     if (grabbed) {
       const node = nodeOf(grabbed)
       if (node && isCanvasTop(grabbed)) editSelected(grabbed, caretAt(e.clientX, e.clientY, node))
       return
     }
-    if (target.closest(`[${BOX_ATTR}], [${TIMELINE_ATTR}]`)) return
+    if (target.closest(`[${BOX_ATTR}], [${OBJECT_ATTR}]`)) return
     newAt(clearSpot(canvasPoint(e.clientX, e.clientY), NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
   }
 
@@ -2556,6 +2585,26 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ]
   }
 
+  /**
+   * A chart's menu: its six picks (`map-chart-menu`), each naming its choice
+   * and opening its rows, and Remove (the object alone; its table stays as
+   * it is). Its name is typed in place.
+   */
+  const chartEntries = (node: MapNode, collapse = false): MenuEntry[] => [
+    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id })),
+    ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
+  ]
+
+  const chartNode = (id: string): MapNode | undefined => map.nodes.find((n) => n.id === id && n.role === 'chart')
+
+  /** The rows of one pick of chart `id` (its bar's menus, and a pick named in its empty state). */
+  const chartPickRows = (id: string, pick: ChartPick): MenuEntry[] => {
+    const node = chartNode(id)
+    return node ? chartPickEntries(map, kids, node, pick, () => setBandsFor({ id })) : []
+  }
+
   /** Timeline `id`'s Boxes shown › rows (its bar's Boxes shown menu). */
   const showsEntries = (id: string): MenuEntry[] => {
     const node = map.nodes.find((n) => n.id === id)
@@ -2605,6 +2654,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const canCompare = (node: MapNode) => node.role === 'part' && node.at !== undefined && node.form !== 'grid'
   const itemEntries = (node: MapNode, byKey: boolean, collapse = false): MenuEntry[] => {
     if (node.role === 'timeline') return timelineEntries(node, collapse)
+    if (node.role === 'chart') return chartEntries(node, collapse)
     const entries = itemMenuEntries(node, map, kinds, api.openNotes, {
       start: (arrow) => lineApi.start(node.id, arrow, byKey),
       lines: linesEntry(map, node.id, lineActions),
@@ -2685,7 +2735,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /**
    * The palette's commands from the canvas: the selection's menu (several
    * selected), else the current item's — the one that had the caret, or the
-   * one node selected — then New Box, New Note, New Timeline and New Unsorted Item.
+   * one node selected — then New Box, New Note, New Timeline, New Chart and New Unsorted Item.
    */
   const paletteEntries = (cur: MapCurrentItem | null): MapPaletteEntry[] => {
     const out: MapPaletteEntry[] = []
@@ -2708,6 +2758,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       { id: 'new-part', name: 'New Box', run: () => newInView('part') },
       { id: 'new-note', name: 'New Note', run: () => newInView('item') },
       { id: 'new-timeline', name: 'New Timeline', run: () => newTimelineAt(freePlaceInView(NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+      { id: 'new-chart', name: 'New Chart', run: () => { const size = newChartSize(); newChartAt(freePlaceInView(size.w, size.h)) } },
       { id: 'new-unsorted', name: 'New Unsorted Item', run: openNewItem },
     )
     if (!out.some((entry) => entry.name === 'Compare Options…')) {
@@ -2818,6 +2869,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         ],
       }
     }
+    if (only?.role === 'chart') {
+      return {
+        label: 'Chart',
+        items: [
+          ...chartBarItems(menu?.kind === 'chart' && menu.id === only.id ? menu.pick : bandsFor?.id === only.id ? 'bands' : null, (pick, b) => setMenu({ kind: 'chart', id: only.id, pick, x: below(b).left, y: below(b).bottom + 4 })),
+          { ...removeItem, divided: true },
+        ],
+      }
+    }
     if (only) {
       const isTask = taskByNode.has(only.id)
       const isNote = only.role === 'item'
@@ -2920,7 +2980,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     // A Type list opened from the bar takes the focus from the words: the bar stays under it, its button the list's anchor.
     const id = picks?.head ?? editing?.id ?? itemBarHold ?? kindFor?.back ?? null
     const node = id === null ? undefined : map.nodes.find((n) => n.id === id)
-    if (!node || node.role === 'timeline') return undefined
+    if (!node || isMapObjectRole(node.role)) return undefined
     const t = topOf(node.id)
     return node.parentId !== null || t?.at === undefined ? node : undefined
   })()
@@ -2935,7 +2995,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     : null
   const dots = 24 * view.zoom
   const handHeld = tool === 'hand' || spaceHeld
-  const placing = tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'line'
+  const placing = tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'chart' || tool === 'line'
   return (
     <CanvasContext.Provider value={state}>
       <div
@@ -2955,7 +3015,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           const field = e.target
           if (e.defaultPrevented || !(field instanceof HTMLTextAreaElement)) return
           const id = field.getAttribute(FIELD_ATTR)
-          if (field !== newItemRef.current && (!id || nodeOf(id)?.role === 'timeline')) return
+          const role = id ? nodeOf(id)?.role : undefined
+          if (field !== newItemRef.current && (role === undefined || isMapObjectRole(role))) return
           const text = e.clipboardData.getData('text/plain')
           const branches = parseOutlinePaste(text)
           if (!branches) return
@@ -2999,7 +3060,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           data-canvas-world=""
         >
           {top.placed.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
-          {timelines.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
+          {objects.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
           <CanvasLinks
             map={map}
             focusLines={branch?.lines}
@@ -3026,10 +3087,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             // A tool dragged out of the palette: where its thing would land.
             <div
               className={`${styles.ghost} ${toolDrag.tool === 'note' ? styles.note : styles.box} ${styles.toolGhost}`}
-              style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'timeline' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
+              style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'timeline' || toolDrag.tool === 'chart' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
               data-canvas-tool-ghost={toolDrag.tool}
             >
-              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Box' : toolDrag.tool === 'note' ? 'Note' : 'Timeline'}</span>
+              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Box' : toolDrag.tool === 'note' ? 'Note' : toolDrag.tool === 'chart' ? 'Chart' : 'Timeline'}</span>
             </div>
           )}
           {marquee && (
@@ -3117,7 +3178,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             viewportRef={viewportRef}
             worldRef={worldRef}
             ids={[...shownSelection]}
-            handles={shownSelection.size === 1 && !timelines.some((t) => shownSelection.has(t.id))}
+            handles={shownSelection.size === 1 && !objects.some((t) => shownSelection.has(t.id))}
             label={bar.label}
             items={bar.items}
             onEscape={() => rootRef.current?.focus({ preventScroll: true })}
@@ -3218,6 +3279,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             { kind: 'item', label: 'New box here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
             { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
             { kind: 'item', label: 'New timeline here', onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+            { kind: 'item', label: 'New chart here', onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
             { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ at: clearSpot(menu.at, 470, 155) }) },
             { kind: 'item', label: 'Add tasks here…', onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
           ]}
@@ -3258,6 +3320,32 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           restoreFocus
           closeOnScroll
           onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'chart' && chartNode(menu.id) && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={220}
+          label={CHART_PICKS.find((p) => p.pick === menu.pick)?.label ?? 'Chart'}
+          entries={chartPickRows(menu.id, menu.pick)}
+          focusChecked
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {bandsFor && chartNode(bandsFor.id) && (
+        <MapChartBandsPopover
+          key={bandsFor.id}
+          mapId={map.id}
+          chartId={bandsFor.id}
+          bands={chartNode(bandsFor.id)?.chart?.bands}
+          findAnchor={() => viewportRef.current?.querySelector<HTMLElement>(`[${SELECTION_BAR_ATTR}] [data-action="chart-bands"]`)
+            ?? worldRef.current?.querySelector<HTMLElement>(`[${OBJECT_ATTR}="${quote(bandsFor.id)}"] > header`) ?? null}
+          onClose={() => {
+            setBandsFor(null)
+            rootRef.current?.focus({ preventScroll: true })
+          }}
         />
       )}
       {nodeColorFor && map.nodes.some((n) => nodeColorFor.ids.includes(n.id)) && (

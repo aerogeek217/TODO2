@@ -661,6 +661,75 @@ describe('a part shown as a table', () => {
   })
 })
 
+describe('a chart', () => {
+  beforeEach(async () => {
+    await db.maps.add(mapRow(1, {
+      view: 'canvas',
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Beds', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Yield' }, { id: 'c3', name: 'Load', formula: '=Rows * Yield', colors: { kind: 'rules', rules: [{ test: 'atLeast', value: '6', color: '#e07a9a' }] } }] },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Alpha', cells: { c1: '2', c2: '3' } },
+      ],
+    }))
+    await store().load()
+  })
+
+  const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
+  const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
+
+  it('a new chart is one step, reading the map’s one table; each pick is one named step; undo puts each back', async () => {
+    const id = store().addChart({ x: 10.4, y: 300.6 }) ?? ''
+    expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 10, y: 301 }, reads: 'p', chart: { x: 'c1', y: 'c2' } })
+    expect(store().setChartColumn(id, 'x', 'c2')).toBe(true)
+    expect(store().setChartColumn(id, 'y', 'c1')).toBe(true)
+    expect(store().setChartColumn(id, 'colorBy', 'c3')).toBe(true)
+    expect(store().setChartBands(id, { x: 2, y: 2 })).toBe(true)
+    expect(store().setChartColumn(id, 'shadeBy', 'c3')).toBe(true)
+    expect(store().setChartCorner(id, 0, 'Thin')).toBe(true)
+    expect((await nodeOf(id))?.chart).toEqual({ x: 'c2', y: 'c1', colorBy: 'c3', bands: { x: 2, y: 2 }, shadeBy: 'c3', corners: ['Thin', '', '', ''] })
+    expect(store().setChartBands(id, null)).toBe(true)
+    expect(store().setChartTable(id, null)).toBe(true)
+    expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 10, y: 301 }, chart: { corners: ['Thin', '', '', ''] } })
+    expect(names()).toEqual([
+      'Added chart',
+      'Changed what “Chart” draws across',
+      'Changed what “Chart” draws up',
+      'Changed what colors “Chart”',
+      'Set the bands of “Chart”',
+      'Changed what shades “Chart”',
+      'Named a corner of “Chart”',
+      'Removed the bands of “Chart”',
+      'Changed the table of “Chart”',
+    ])
+    await undo()
+    expect((await nodeOf(id))?.reads).toBe('p')
+    await undo()
+    expect((await nodeOf(id))?.chart?.bands).toEqual({ x: 2, y: 2 })
+    await redo()
+    expect((await nodeOf(id))?.chart?.bands).toBeUndefined()
+  })
+
+  it('a pick that changes nothing is no step; Remove takes the chart alone and undo brings it back', async () => {
+    const id = store().addChart({ x: 0, y: 300 }) ?? ''
+    expect(store().setChartColumn(id, 'x', 'c1')).toBe(false)
+    expect(store().setChartColumn(id, 'shadeBy', 'c1')).toBe(false)
+    expect(store().setChartBands(id, null)).toBe(false)
+    expect(store().setChartTable(id, 'p')).toBe(false)
+    expect(store().setChartCorner(id, 2, '')).toBe(false)
+    store().removeNode(id)
+    expect(await nodeOf(id)).toBeUndefined()
+    expect((await stored(1))?.nodes).toHaveLength(2)
+    expect(names()).toEqual(['Added chart', 'Removed “Chart”'])
+    await undo()
+    expect(await nodeOf(id)).toMatchObject({ role: 'chart', reads: 'p' })
+  })
+
+  it('no line is made to a chart', async () => {
+    const id = store().addChart({ x: 0, y: 300 }) ?? ''
+    expect(store().linkItems({ from: 'a', to: id })).toEqual({ refused: 'chart' })
+    expect((await stored(1))?.links).toEqual([])
+  })
+})
+
 describe('kinds', () => {
   beforeEach(async () => {
     // First use writes the starters; then a map.

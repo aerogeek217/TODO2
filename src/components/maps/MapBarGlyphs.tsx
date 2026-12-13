@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 /**
  * The selection bar's glyphs the app's icon family has no word for, in its
  * line style (16×16, stroke 1.6, round): a type (a tag), notes grouped into
- * a part (two notes in a titled box), and what a timeline shows (rows of
- * bars).
+ * a part (two notes in a titled box), what a timeline shows (rows of
+ * bars), and a chart's two axes and its bands.
  */
 
 function Glyph({ children }: { children: ReactNode }) {
@@ -29,6 +29,21 @@ export function GroupGlyph() {
 /** Rows of bars on an axis: what a timeline shows. */
 export function ShowsGlyph() {
   return <Glyph><path d="M3 2.5v11M5.5 5h5M7.5 8h5.5M5.5 11h3.5" /></Glyph>
+}
+
+/** An arrow along the bottom: the column a chart draws across. */
+export function AcrossGlyph() {
+  return <Glyph><path d="M2.5 3v9.5h11" opacity=".45" /><path d="M5.5 8.5h7M10 6l2.5 2.5L10 11" /></Glyph>
+}
+
+/** An arrow up the side: the column a chart draws up. */
+export function UpGlyph() {
+  return <Glyph><path d="M2.5 3v9.5h11" opacity=".45" /><path d="M7.5 10V3.5M5 6l2.5-2.5L10 6" /></Glyph>
+}
+
+/** A plot cut in four: a chart's bands. */
+export function BandsGlyph() {
+  return <Glyph><rect x="2.5" y="2.5" width="11" height="11" rx="2" /><path d="M8 2.5v11M2.5 8h11" strokeDasharray="1.6 2" /></Glyph>
 }
 
 export function CompareGlyph() {

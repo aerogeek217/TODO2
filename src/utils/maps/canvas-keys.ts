@@ -13,8 +13,8 @@
  *   ({@link typeOnCanvas}).
  */
 
-/** What a press on the canvas does: select, pan, place a part / note / timeline, or start a line. */
-export type CanvasTool = 'select' | 'hand' | 'part' | 'note' | 'timeline' | 'line'
+/** What a press on the canvas does: select, pan, place a part / note / timeline / chart, or start a line. */
+export type CanvasTool = 'select' | 'hand' | 'part' | 'note' | 'timeline' | 'chart' | 'line'
 
 /** Each tool's key, as its button's tooltip names it. */
 export const TOOL_KEYS: Readonly<Record<CanvasTool, string>> = {
@@ -23,6 +23,7 @@ export const TOOL_KEYS: Readonly<Record<CanvasTool, string>> = {
   part: 'B',
   note: 'N',
   timeline: 'T',
+  chart: 'C',
   line: 'L',
 }
 

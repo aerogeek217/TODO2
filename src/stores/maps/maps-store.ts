@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -45,6 +45,7 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
+import { addChart, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setPartForm } from '../../utils/maps/map-grid'
 import { setColumnColors } from '../../utils/maps/map-colors'
 import type { MapDates } from '../../utils/maps/map-dates'
@@ -236,7 +237,7 @@ interface MapsState {
   /** The open map's edits, each one step (`utils/maps/map-edits` says what each does). */
   addNode: (spec?: NewMapNode) => string | null
   setNodeText: (id: string, text: string) => boolean
-  setNodeRole: (id: string, role: Exclude<MapNodeRole, 'timeline'>) => boolean
+  setNodeRole: (id: string, role: Exclude<MapNodeRole, MapObjectRole>) => boolean
   setNodeKind: (id: string, kindId: number | null) => boolean
   /** Sets an item's or a part's dates (`YYYY-MM-DD`; null and null clear them): one step, `Set the dates of “…”`. */
   setNodeDates: (id: string, start: string | null, end: string | null) => boolean
@@ -244,6 +245,16 @@ interface MapsState {
   addTimeline: (at: MapPoint) => string | null
   /** Shows or hides a part (or the loose notes) in timeline `id`: one step. */
   setTimelineShown: (id: string, key: TimelineShowKey, on: boolean) => boolean
+  /** A new chart at `at` on the canvas, named `Chart`, reading the map's table when it has exactly one: one quiet step; its id. */
+  addChart: (at: MapPoint) => string | null
+  /** Has chart `id` read table `tableId` (null: none), its first two columns of numbers across and up: one step. */
+  setChartTable: (id: string, tableId: string | null) => boolean
+  /** Sets the column chart `id` draws across (`x`) or up (`y`), colors its dots by or shades its bands by (null: none): one step. */
+  setChartColumn: (id: string, key: ChartColumnKey, columnId: string | null) => boolean
+  /** Cuts chart `id` into bands across and up (null: none): one step. */
+  setChartBands: (id: string, bands: MapChartBands | null) => boolean
+  /** Names corner `index` of chart `id` (blank: unnamed): one step. */
+  setChartCorner: (id: string, index: number, name: string) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   setPartForm: (id: string, form: 'list' | 'grid') => boolean
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
@@ -292,7 +303,7 @@ interface MapsState {
    * or an arrow (from `from` to `to`), keeping to the sides asked for: one
    * step, named `Connected “A” to “B”` or `Drew an arrow from “A” to “B”`. The
    * new line's id, or why there is none (two nodes are joined by one line at
-   * most; never a timeline, nor a part and what is inside it).
+   * most; never an object, nor a part and what is inside it).
    */
   linkItems: (spec: NewMapLink) => { id: string } | { refused: Exclude<LinkCheck, 'ok'> }
   /** Sets a line's label: merged into the step that made the line while that is the newest step. */
@@ -716,6 +727,34 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setTimelineShown(id, key, on) {
       return get().edit(`Changed what ${nodeName(id)} shows`, (doc) => setTimelineShown(doc, id, key, on))
+    },
+
+    addChart(at) {
+      // Quiet, as a new timeline is: its name takes the caret.
+      let id: string | null = null
+      get().edit('Added chart', (doc) => {
+        const out = addChart(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        id = out.id
+        return out.doc
+      }, { quiet: true })
+      return id
+    },
+
+    setChartTable(id, tableId) {
+      return get().edit(`Changed the table of ${nodeName(id)}`, (doc) => setChartTable(doc, id, tableId))
+    },
+
+    setChartColumn(id, key, columnId) {
+      const what = key === 'x' ? `what ${nodeName(id)} draws across` : key === 'y' ? `what ${nodeName(id)} draws up` : key === 'colorBy' ? `what colors ${nodeName(id)}` : `what shades ${nodeName(id)}`
+      return get().edit(`Changed ${what}`, (doc) => setChartColumn(doc, id, key, columnId))
+    },
+
+    setChartBands(id, bands) {
+      return get().edit(`${bands === null ? 'Removed' : 'Set'} the bands of ${nodeName(id)}`, (doc) => setChartBands(doc, id, bands))
+    },
+
+    setChartCorner(id, index, name) {
+      return get().edit(`Named a corner of ${nodeName(id)}`, (doc) => setChartCorner(doc, id, index, name))
     },
 
     setPartForm(id, form) {

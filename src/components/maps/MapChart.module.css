@@ -1,0 +1,369 @@
+/* A chart on the canvas: a box whose body is a plot of fixed size — the name of the column up beside it, its
+ * ticks, the plot (bands, shades, dots and their words), the ticks and the name of the column across, a key. */
+
+.chart {
+  /* A dot with no color of its own. */
+  --chart-neutral: var(--color-text-secondary);
+}
+
+/* The title bar's menu button: quiet until the chart is pointed at, selected or holds the focus. */
+.more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.chart:hover .more,
+.chart[data-selected] .more,
+.more:focus-visible,
+.more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.more:hover,
+.more[aria-expanded='true'] {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.body {
+  padding: 4px 4px 0;
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+  cursor: grab;
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: 16px auto auto;
+  grid-template-rows: auto 18px 18px;
+}
+
+/* The name of the column up: read bottom to top beside the plot. */
+.upName {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  max-height: 100%;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.acrossName {
+  grid-column: 3;
+  grid-row: 3;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.upTicks {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.acrossTicks {
+  position: relative;
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.tick {
+  position: absolute;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.upTicks > .tick {
+  right: 6px;
+  max-width: calc(100% - 6px);
+  transform: translateY(50%);
+}
+
+.acrossTicks > .tick {
+  top: 3px;
+  transform: translateX(-50%);
+}
+
+.plot {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.plot > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.axisLine {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
+.edge {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.bandLine {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+}
+
+.shade {
+  fill-opacity: 0.26;
+  stroke: none;
+}
+
+.dot {
+  cursor: pointer;
+}
+
+.dot > .mark {
+  fill: var(--dot, var(--chart-neutral));
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+/* What a press or the pointer lands on: wider than the mark. */
+.dot > .hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.dot > .ring {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  opacity: 0;
+}
+
+.dot[data-chart-lit] > .ring {
+  opacity: 1;
+}
+
+/* A dot's words, beside it. */
+.label {
+  position: absolute;
+  overflow: hidden;
+  height: 14px;
+  margin-top: -7px;
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Over shaded bands the words are the text's own color, to read on any shade. */
+.plot[data-chart-shaded] > .label {
+  color: var(--color-text-primary);
+}
+
+.label[data-side='left'] {
+  text-align: right;
+}
+
+.label[data-chart-lit] {
+  background: var(--color-accent-bg);
+  color: var(--color-text-primary);
+}
+
+/* A corner's name at 2 by 2, typed in place. */
+.corner {
+  position: absolute;
+  max-width: 45%;
+  height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+
+.corner:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* A corner with no name: a quiet place to type one, shown while the chart is pointed at or selected. */
+.corner[data-unnamed] {
+  opacity: 0;
+  font-weight: normal;
+}
+
+.chart:hover .corner[data-unnamed],
+.chart[data-selected] .corner[data-unnamed],
+.corner[data-unnamed]:focus-visible {
+  opacity: 0.8;
+}
+
+.cornerField {
+  position: absolute;
+  width: 45%;
+  height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  outline: none;
+  user-select: text;
+}
+
+.cornerField:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* The key under the plot: what colors the dots, then what shades the bands. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  justify-content: space-between;
+  padding: 4px 0 0 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.keyName {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.keyEntry {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 160px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.keyDot,
+.keySwatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--chart-neutral));
+}
+
+.keySwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  opacity: 0.6;
+}
+
+.keyScale {
+  width: 56px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+.keyScale[data-shade] {
+  opacity: 0.6;
+}
+
+/* Nothing to plot: a quiet line, the pick it waits for in it. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 4px 0 18px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+}
+
+.pick {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 220px;
+  height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pick > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pick:hover,
+.pick[aria-expanded='true'] {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}

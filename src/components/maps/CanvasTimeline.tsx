@@ -12,10 +12,8 @@ import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
 import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
-import { GRAB_ATTR, NODE_ATTR, TIMELINE_ATTR, TIMELINE_LIT_ATTR, TIMELINE_ROW_ATTR, TOP_ATTR, useCanvas } from './canvas-context'
+import { GRAB_ATTR, OBJECT_ATTR, TIMELINE_ATTR, TIMELINE_ROW_ATTR, lightNode, useCanvas } from './canvas-context'
 import styles from './MapCanvas.module.css'
-
-const quote = (id: string) => id.replace(/["\\]/g, '\\$&')
 
 /**
  * A timeline on the canvas: a titled box among the parts and notes (dragged
@@ -39,7 +37,7 @@ export function CanvasTimeline({ node }: { node: MapNode }) {
   const axis = useMemo(() => timelineAxis(groups, dayOf(today), weekStartsOn), [groups, today, weekStartsOn])
   const cls = [styles.box, styles.timeline, node.folded ? styles.folded : '', selection.has(node.id) ? styles.selected : ''].join(' ')
   return (
-    <section className={cls} {...{ [TIMELINE_ATTR]: node.id }} data-selected={selection.has(node.id) ? '' : undefined} aria-label={node.text || 'Timeline'}>
+    <section className={cls} {...{ [OBJECT_ATTR]: node.id, [TIMELINE_ATTR]: node.id }} data-selected={selection.has(node.id) ? '' : undefined} aria-label={node.text || 'Timeline'}>
       <header className={styles.head} {...{ [GRAB_ATTR]: node.id }}>
         <Chevron node={node} has />
         <span className={styles.timelineIcon} aria-hidden="true"><CalendarIcon /></span>
@@ -185,12 +183,7 @@ function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: 
   const at = placeOnAxis(axis, task ? row.dates : grip.dates)
   const tint = color ? ({ '--bar': color } as CSSProperties) : undefined
   // Lights the item where it sits (or the box it is collapsed into), as a lit line's end.
-  const light = (e: ReactPointerEvent<HTMLElement>, on: boolean) => {
-    const world = e.currentTarget.closest(`[${TOP_ATTR}]`)?.parentElement
-    if (!world) return
-    for (const el of world.querySelectorAll(`[${TIMELINE_LIT_ATTR}]`)) el.removeAttribute(TIMELINE_LIT_ATTR)
-    if (on) world.querySelector(`[${NODE_ATTR}="${quote(shownEnd(map, item.id))}"]`)?.setAttribute(TIMELINE_LIT_ATTR, '')
-  }
+  const light = (e: ReactPointerEvent<HTMLElement>, on: boolean) => lightNode(e.currentTarget, on ? shownEnd(map, item.id) : null)
   return (
     <div
       className={styles.timelineRow}

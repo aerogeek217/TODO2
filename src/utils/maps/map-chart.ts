@@ -1,0 +1,510 @@
+import type { MapChart, MapColorTest, MapDoc, MapGridColumn, MapNode } from '../../models/maps/map-doc'
+import { cellNumber, formatCellNumber, gridValues, type GridValues } from './map-cells'
+import { cellColor, columnColorer, scaleColor } from './map-colors'
+import { evaluateFormula, formulaColumns, isFormulaFault, parseFormula, roundTo, type FormulaNode } from './map-formula'
+import { columnsOf, optionIndex } from './map-grid'
+import { outlineTop } from './outline'
+
+/**
+ * What a chart on the canvas draws, pure: the rows of one table (a part
+ * shown as a grid) as dots, placed by two of its columns.
+ *
+ * **An axis** is a column. One with options has a place per option, in the
+ * list's order, and a row whose text is none of them has no dot. Any other
+ * column is read as numbers and runs from its lowest to its highest number
+ * among the table's item rows, with room at each end: half a unit for whole
+ * numbers (so 1 to 5 is drawn from 0.5 to 5.5), a twenty-fifth of the range
+ * otherwise, and half a unit either side of a single value. Its ticks are
+ * round numbers (1, 2 or 5 times a power of ten).
+ *
+ * **Bands** cut the plot into cells. A number axis is cut into as many
+ * equal bands as asked for, over the axis as drawn (so five bands over 1 to
+ * 5 are centered on 1, 2, 3, 4, 5). An axis of options has one band per
+ * option, however many are asked for.
+ *
+ * **Shade by** colors each cell by a column of the table that has colors
+ * and a formula naming only the axes' columns. The formula is worked out at
+ * the cell's middle: each axis's column reads the value at the middle of
+ * its band (on an axis of options, the number its option is, if it is one),
+ * and a function across the rows (`sum(Name)`) still works across the
+ * table's own rows. The result takes the column's color as a cell of the
+ * table would (`columnColorer`).
+ *
+ * **Color by** is a column (each dot the color its row's cell has there) or,
+ * with none picked, the box: the nearest box round the row that has a color
+ * of its own, the table's included.
+ */
+
+// ── What a chart reads ───────────────────────────────────────────────────
+
+/** Every node's children, in order (the top level under `null`). */
+type Kids = ReadonlyMap<string | null, readonly MapNode[]>
+
+/** `doc`'s nodes by parent, each list in order. */
+export function chartKids(doc: Pick<MapDoc, 'nodes'>): Map<string | null, MapNode[]> {
+  const kids = new Map<string | null, MapNode[]>()
+  for (const n of doc.nodes) {
+    const list = kids.get(n.parentId)
+    if (list) list.push(n)
+    else kids.set(n.parentId, [n])
+  }
+  for (const list of kids.values()) list.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
+  return kids
+}
+
+/** Whether `node` is a table: a part shown as a grid. */
+function isTable(node: MapNode | undefined): boolean {
+  return node !== undefined && node.role === 'part' && node.form === 'grid'
+}
+
+/** The map's tables (its parts shown as grids), in reading order: what a chart can read. */
+export function chartTables(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids = chartKids(doc)): MapNode[] {
+  const out: MapNode[] = []
+  const seen = new Set<string>()
+  const walk = (n: MapNode) => {
+    if (seen.has(n.id)) return
+    seen.add(n.id)
+    if (isTable(n)) {
+      // A box inside a table is one of its rows, never a table itself.
+      out.push(n)
+      return
+    }
+    for (const c of kids.get(n.id) ?? []) walk(c)
+  }
+  const top = outlineTop(doc)
+  for (const n of [...top.placed, ...top.unsorted]) walk(n)
+  return out
+}
+
+/** The table chart `node` reads; null when it reads none (none picked, or what it names is no table now). */
+export function chartTable(doc: Pick<MapDoc, 'nodes'>, node: Pick<MapNode, 'reads'>): MapNode | null {
+  if (node.reads === undefined) return null
+  const part = doc.nodes.find((n) => n.id === node.reads)
+  return part && isTable(part) ? part : null
+}
+
+/** How a column is read along an axis: by its options' places, or as numbers. */
+type ChartAxisKind = 'options' | 'number'
+
+/** How column `column` of the table `values` was worked out for can be an axis; null when it cannot (no options, and no number in any row). */
+function axisKind(column: MapGridColumn, values: GridValues): ChartAxisKind | null {
+  if ((column.options?.length ?? 0) > 0) return 'options'
+  return values.items.some((id) => values.number(id, column.id) !== null) ? 'number' : null
+}
+
+/** The columns of `table` that can be an axis: one with options, or one that shows a number in some row. */
+export function axisColumns(table: Pick<MapNode, 'columns'>, values: GridValues): MapGridColumn[] {
+  return columnsOf(table).filter((c) => axisKind(c, values) !== null)
+}
+
+/** Column `column`'s formula as read, when the column can shade a chart whose axes are columns `x` and `y`; else null. */
+function shadeFormula(column: MapGridColumn, columns: readonly MapGridColumn[], x: string | undefined, y: string | undefined): FormulaNode | null {
+  if (column.colors === undefined || column.formula === undefined) return null
+  const parsed = parseFormula(column.formula, columns)
+  if (isFormulaFault(parsed)) return null
+  const named = formulaColumns(parsed)
+  return named.length > 0 && named.every((id) => id === x || id === y) ? parsed : null
+}
+
+/**
+ * The columns of `table` a chart with axes `x` and `y` can be shaded by:
+ * each has colors, and a formula that reads and names only the axes'
+ * columns (one of them at least).
+ */
+export function shadeColumns(table: Pick<MapNode, 'columns'>, x: string | undefined, y: string | undefined): MapGridColumn[] {
+  const columns = columnsOf(table)
+  return columns.filter((c) => shadeFormula(c, columns, x, y) !== null)
+}
+
+/** What a chart reading table `table` draws before anything is picked: its first two columns of numbers, across and up. */
+export function defaultAxes(table: MapNode, kids: Kids): Pick<MapChart, 'x' | 'y'> {
+  const values = gridValues(kids, table)
+  const [x, y] = columnsOf(table).filter((c) => axisKind(c, values) === 'number')
+  return { ...(x ? { x: x.id } : {}), ...(y ? { y: y.id } : {}) }
+}
+
+/**
+ * What a chart placed on `doc` reads at first: the map's table when it has
+ * exactly one, and that table's first two columns of numbers. Nothing when
+ * the map has no table, or several.
+ */
+export function chartDefaults(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): Pick<MapNode, 'reads' | 'chart'> {
+  const kids = chartKids(doc)
+  const tables = chartTables(doc, kids)
+  const [only] = tables
+  if (tables.length !== 1 || !only) return {}
+  const axes = defaultAxes(only, kids)
+  return { reads: only.id, ...(axes.x !== undefined ? { chart: axes } : {}) }
+}
+
+// ── Axes ─────────────────────────────────────────────────────────────────
+
+/** A mark along an axis: where (0 at the axis's start, 1 at its end) and what it says. */
+interface ChartTick {
+  at: number
+  label: string
+}
+
+/** One band of an axis: where it runs (0 to 1 along the axis), and the number at its middle (null on an option that is no number). */
+interface ChartBand {
+  from: number
+  to: number
+  middle: number | null
+}
+
+/** A column drawn as an axis. */
+export interface ChartAxis {
+  column: MapGridColumn
+  kind: ChartAxisKind
+  ticks: ChartTick[]
+  /** Its bands, first to last along it; none when the chart has no bands. */
+  bands: ChartBand[]
+}
+
+/** About how many ticks a number axis has. */
+const TICKS_WANTED = 5
+
+/** The round step (1, 2 or 5 times a power of ten) nearest above `raw`. */
+function niceStep(raw: number): number {
+  if (!(raw > 0) || !Number.isFinite(raw)) return 1
+  const power = 10 ** Math.floor(Math.log10(raw))
+  const lead = raw / power
+  return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power
+}
+
+/** The ends a number axis is drawn between, for numbers running from `lo` to `hi` (`whole`: every one a whole number). */
+function axisEnds(lo: number, hi: number, whole: boolean): { from: number; to: number } {
+  const span = hi - lo
+  const room = span === 0 ? 0.5 : whole ? Math.max(0.5, span / 25) : span / 25
+  return { from: lo - room, to: hi + room }
+}
+
+/** The round numbers marked between `from` and `to` (`whole`: never a fraction). */
+function axisTicks(from: number, to: number, whole: boolean): ChartTick[] {
+  const span = to - from
+  if (!(span > 0)) return []
+  const step = Math.max(whole ? 1 : 0, niceStep(span / TICKS_WANTED))
+  const decimals = Math.max(0, -Math.floor(Math.log10(step)))
+  const out: ChartTick[] = []
+  for (let i = Math.ceil(from / step - 1e-9); i * step <= to + step * 1e-9; i++) {
+    const value = roundTo(i * step, decimals)
+    out.push({ at: (value - from) / span, label: formatCellNumber(value, decimals) })
+  }
+  return out
+}
+
+/** A number axis and where a number sits on it; null when the column shows no number. */
+function numberAxis(column: MapGridColumn, values: GridValues, bands: number | null): { axis: ChartAxis; place: (rowId: string) => number | null } | null {
+  const numbers: number[] = []
+  for (const id of values.items) {
+    const n = values.number(id, column.id)
+    if (n !== null) numbers.push(n)
+  }
+  if (numbers.length === 0) return null
+  const whole = numbers.every((n) => Number.isInteger(n))
+  const { from, to } = axisEnds(Math.min(...numbers), Math.max(...numbers), whole)
+  const span = to - from
+  const cut: ChartBand[] = []
+  for (let i = 0; bands !== null && i < bands; i++) {
+    cut.push({ from: i / bands, to: (i + 1) / bands, middle: roundTo(from + ((i + 0.5) / bands) * span, 10) })
+  }
+  return {
+    axis: { column, kind: 'number', ticks: axisTicks(from, to, whole), bands: cut },
+    place: (rowId) => {
+      const n = values.number(rowId, column.id)
+      return n === null ? null : (n - from) / span
+    },
+  }
+}
+
+/** An axis of options (a place and, with bands, a band per option) and where a row's option sits on it. */
+function optionsAxis(column: MapGridColumn, values: GridValues, banded: boolean): { axis: ChartAxis; place: (rowId: string) => number | null } {
+  const options = column.options ?? []
+  const count = options.length
+  return {
+    axis: {
+      column,
+      kind: 'options',
+      ticks: options.map((label, i) => ({ at: (i + 0.5) / count, label })),
+      bands: banded ? options.map((option, i) => ({ from: i / count, to: (i + 1) / count, middle: cellNumber(option) })) : [],
+    },
+    place: (rowId) => {
+      const at = optionIndex(column, values.shown(rowId, column.id))
+      return at < 0 ? null : (at + 0.5) / count
+    },
+  }
+}
+
+// ── The chart as read ────────────────────────────────────────────────────
+
+/** A row drawn as a dot. */
+interface ChartDot {
+  /** The row's item. */
+  id: string
+  /** The item's words. */
+  label: string
+  /** Where it sits: 0 to 1 across (left to right) and up (bottom to top). */
+  x: number
+  y: number
+  /** What its cells show in the two columns, as the table writes them. */
+  xText: string
+  yText: string
+  /** Its color (a hex); null for none of its own. */
+  color: string | null
+}
+
+/** One shaded cell: its band across and up (each counted from 0), and its color (a hex). */
+interface ChartShade {
+  x: number
+  y: number
+  color: string
+}
+
+/** One line of a chart's key: a color (null: none) and what has it. */
+interface ChartKeyEntry {
+  label: string
+  color: string | null
+}
+
+/** A chart's key to one of its colorings: what it is of, and its entries or (a scale) its ends. */
+export interface ChartKey {
+  /** The column's name; none for the boxes. */
+  name?: string
+  entries: ChartKeyEntry[]
+  /** A scale: its colors low to high, and what its ends say. */
+  scale?: { colors: string[]; from: string; to: string }
+}
+
+/** Why a chart draws no plot, or the plot it draws. */
+export type ChartRead =
+  /** It reads no table. */
+  | { state: 'table' }
+  /** Its table, with a column across or up still to pick. */
+  | { state: 'columns'; table: MapNode; x: MapGridColumn | null; y: MapGridColumn | null }
+  /** Its table and both columns, and no row with a value in both. */
+  | { state: 'rows'; table: MapNode; x: MapGridColumn; y: MapGridColumn }
+  | {
+    state: 'drawn'
+    table: MapNode
+    x: ChartAxis
+    y: ChartAxis
+    dots: ChartDot[]
+    /** The shaded cells (none without bands or a column to shade by). */
+    shades: ChartShade[]
+    /** The column it is shaded by, when it is. */
+    shadeBy: MapGridColumn | null
+    /** The names of its four corners (top left, top right, bottom left, bottom right; blank: unnamed) at 2 by 2; else null. */
+    corners: [string, string, string, string] | null
+    colorKey: ChartKey | null
+    shadeKey: ChartKey | null
+  }
+
+const TEST_WORDS: Readonly<Record<MapColorTest, string>> = { is: '', atLeast: 'at least ', over: 'over ', atMost: 'at most ', under: 'under ' }
+
+/** The key to column `column`'s colors: a line per rule, or a scale's colors and ends. Null for a column without colors. */
+function columnKey(column: MapGridColumn, values: GridValues): ChartKey | null {
+  const colors = column.colors
+  if (colors === undefined) return null
+  if (colors.kind === 'rules') {
+    return { name: column.name, entries: colors.rules.filter((r) => r.value.trim() !== '').map((r) => ({ label: `${TEST_WORDS[r.test]}${r.value.trim()}`, color: r.color })) }
+  }
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => scaleColor(colors, t))
+  const options = column.options
+  if (options !== undefined && options.length > 0) return { name: column.name, entries: [], scale: { colors: stops, from: options[0] ?? '', to: options.at(-1) ?? '' } }
+  let lowest: number | null = null
+  let highest: number | null = null
+  for (const id of values.items) {
+    const n = values.number(id, column.id)
+    if (n === null) continue
+    lowest = lowest === null ? n : Math.min(lowest, n)
+    highest = highest === null ? n : Math.max(highest, n)
+  }
+  const from = colors.from ?? lowest
+  const to = colors.to ?? highest
+  if (from === null || to === null) return null
+  const written = (n: number) => formatCellNumber(n, Number.isInteger(n) ? 0 : values.decimals(column.id) || 2)
+  return { name: column.name, entries: [], scale: { colors: stops, from: written(from), to: written(to) } }
+}
+
+/**
+ * Reads chart `node` of `doc` (`kids`: every node's children in order;
+ * `wordsOf`: a row's words as drawn, its task's title for a task item).
+ * `values`: its table's values, when the caller has worked them out.
+ */
+export function readChart(
+  doc: Pick<MapDoc, 'nodes'>,
+  kids: Kids,
+  node: Pick<MapNode, 'reads' | 'chart'>,
+  wordsOf: (item: MapNode) => string = (item) => item.text,
+  values?: GridValues,
+): ChartRead {
+  const table = chartTable(doc, node)
+  if (!table) return { state: 'table' }
+  const chart = node.chart ?? {}
+  const columns = columnsOf(table)
+  const column = (id: string | undefined) => (id === undefined ? null : columns.find((c) => c.id === id) ?? null)
+  const xColumn = column(chart.x)
+  const yColumn = column(chart.y)
+  if (!xColumn || !yColumn) return { state: 'columns', table, x: xColumn, y: yColumn }
+  const cells = values ?? gridValues(kids, table)
+  const banded = chart.bands !== undefined
+  const across = (xColumn.options?.length ?? 0) > 0 ? optionsAxis(xColumn, cells, banded) : numberAxis(xColumn, cells, chart.bands?.x ?? null)
+  const up = (yColumn.options?.length ?? 0) > 0 ? optionsAxis(yColumn, cells, banded) : numberAxis(yColumn, cells, chart.bands?.y ?? null)
+  const none: ChartRead = { state: 'rows', table, x: xColumn, y: yColumn }
+  if (!across || !up) return none
+
+  const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+  const colorColumn = column(chart.colorBy)
+  /** The box a row is in: the nearest part round it, the table itself for a row directly in it. */
+  const boxOf = (item: MapNode): MapNode => {
+    const seen = new Set<string>()
+    for (let n: MapNode | undefined = item; n && n.id !== table.id && n.parentId !== null && !seen.has(n.id);) {
+      seen.add(n.id)
+      n = byId.get(n.parentId)
+      if (n?.role === 'part') return n
+    }
+    return table
+  }
+  /** A box's color: its own, else that of the nearest box round it that has one, the table's last. */
+  const boxColor = (box: MapNode): string | null => {
+    const seen = new Set<string>()
+    for (let n: MapNode | undefined = box; n && !seen.has(n.id);) {
+      if (n.color !== undefined) return n.color
+      if (n.id === table.id || n.parentId === null) return null
+      seen.add(n.id)
+      n = byId.get(n.parentId)
+    }
+    return null
+  }
+
+  const dots: ChartDot[] = []
+  const boxes: MapNode[] = []
+  for (const id of cells.items) {
+    const item = byId.get(id)
+    const x = across.place(id)
+    const y = up.place(id)
+    if (!item || x === null || y === null) continue
+    let color: string | null
+    if (colorColumn) {
+      color = cellColor(colorColumn, cells, id)
+    } else {
+      const box = boxOf(item)
+      if (!boxes.includes(box)) boxes.push(box)
+      color = boxColor(box)
+    }
+    dots.push({ id, label: wordsOf(item), x, y, xText: cells.shown(id, xColumn.id), yText: cells.shown(id, yColumn.id), color })
+  }
+  if (dots.length === 0) return none
+
+  const shadeColumn = banded ? column(chart.shadeBy) : null
+  const formula = shadeColumn ? shadeFormula(shadeColumn, columns, xColumn.id, yColumn.id) : null
+  const shades: ChartShade[] = []
+  if (shadeColumn && formula) {
+    const colorOf = columnColorer(shadeColumn, cells)
+    const rows = new Map<string, readonly (number | null)[]>()
+    across.axis.bands.forEach((bx, ix) => up.axis.bands.forEach((by, iy) => {
+      const value = evaluateFormula(formula, {
+        cell: (id) => (id === xColumn.id ? bx.middle : id === yColumn.id ? by.middle : null),
+        rows: (id) => {
+          let all = rows.get(id)
+          if (!all) rows.set(id, all = cells.items.map((row) => cells.number(row, id)))
+          return all
+        },
+      })
+      const color = isFormulaFault(value) ? null : colorOf(value)
+      if (color !== null) shades.push({ x: ix, y: iy, color })
+    }))
+  }
+
+  const corners = across.axis.bands.length === 2 && up.axis.bands.length === 2
+    ? ([0, 1, 2, 3].map((i) => chart.corners?.[i] ?? '') as [string, string, string, string])
+    : null
+  // The boxes tell the dots apart only when the rows are in more than one.
+  const colorKey = colorColumn
+    ? columnKey(colorColumn, cells)
+    : boxes.length > 1 ? { entries: boxes.map((b) => ({ label: b.text.trim() || 'Box', color: boxColor(b) })) } : null
+  return {
+    state: 'drawn',
+    table,
+    x: across.axis,
+    y: up.axis,
+    dots,
+    shades,
+    shadeBy: formula ? shadeColumn : null,
+    corners,
+    colorKey,
+    shadeKey: shadeColumn && formula && shades.length > 0 ? columnKey(shadeColumn, cells) : null,
+  }
+}
+
+// ── Placing the dots ─────────────────────────────────────────────────────
+
+/** The plot's size on the canvas: a chart is as wide and as tall as this draws, with no width of its own. */
+export const CHART_PLOT = { w: 420, h: 300 } as const
+/** A dot's radius, how far apart the dots of one spot are stacked, and the room between a dot and its words. */
+export const CHART_DOT_RADIUS = 4.5
+const STACK_PITCH = 14
+export const CHART_LABEL_GAP = 5
+/** The most room a dot's words take, and about how wide a character of them is. */
+export const CHART_LABEL_MAX = 128
+const CHARACTER_WIDTH = 6.1
+const LABEL_HEIGHT = 14
+
+/** A dot where it is drawn. */
+export interface ChartMark extends ChartDot {
+  /** Its center in the plot, from the plot's top left. */
+  px: number
+  py: number
+  /** Which side of it its words are on. */
+  side: 'left' | 'right'
+}
+
+/** About how wide words `label` are drawn beside a dot. */
+function labelWidth(label: string): number {
+  return Math.min(CHART_LABEL_MAX, Math.ceil(label.length * CHARACTER_WIDTH))
+}
+
+/**
+ * Where each dot is drawn in a plot of `plot`'s size. Dots on one spot are
+ * stacked down it, a row each, centered on the spot (and kept inside the
+ * plot), so their words read as a list. A dot's words go to its right, or
+ * to its left where the right would run out of the plot or cover another
+ * dot and the left does neither.
+ */
+export function placeDots(dots: readonly ChartDot[], plot: { w: number; h: number } = CHART_PLOT): ChartMark[] {
+  const spots = new Map<string, ChartDot[]>()
+  for (const dot of dots) {
+    const key = `${Math.round(dot.x * plot.w * 2)}:${Math.round(dot.y * plot.h * 2)}`
+    const list = spots.get(key)
+    if (list) list.push(dot)
+    else spots.set(key, [dot])
+  }
+  const marks: ChartMark[] = []
+  for (const stack of spots.values()) {
+    const [first] = stack
+    if (!first) continue
+    const px = first.x * plot.w
+    const tall = (stack.length - 1) * STACK_PITCH
+    const spot = (1 - first.y) * plot.h
+    // The stack centered on the spot, moved to stay inside the plot.
+    const top = Math.max(CHART_DOT_RADIUS, Math.min(plot.h - CHART_DOT_RADIUS - tall, spot - tall / 2))
+    stack.forEach((dot, i) => marks.push({ ...dot, px, py: stack.length === 1 ? spot : top + i * STACK_PITCH, side: 'right' }))
+  }
+  const reach = CHART_DOT_RADIUS + CHART_LABEL_GAP
+  /** Whether the words of `mark` on side `side` would cover another dot. */
+  const covers = (mark: ChartMark, side: 'left' | 'right', width: number): boolean => {
+    const x0 = side === 'right' ? mark.px + reach : mark.px - reach - width
+    return marks.some((other) => other !== mark
+      && other.px > x0 - CHART_DOT_RADIUS && other.px < x0 + width + CHARACTER_WIDTH
+      && Math.abs(other.py - mark.py) < LABEL_HEIGHT / 2 + CHART_DOT_RADIUS)
+  }
+  for (const mark of marks) {
+    const width = labelWidth(mark.label)
+    const rightBad = mark.px + reach + width > plot.w || covers(mark, 'right', width)
+    const leftBad = mark.px - reach - width < 0 || covers(mark, 'left', width)
+    if (rightBad && !leftBad) mark.side = 'left'
+    // Neither side is clear: the side with more room.
+    else if (rightBad && leftBad && mark.px + reach + width > plot.w && mark.px > plot.w / 2) mark.side = 'left'
+  }
+  return marks
+}

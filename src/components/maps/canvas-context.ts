@@ -30,7 +30,12 @@ export interface CanvasApi {
   startResize: (id: string, e: ReactPointerEvent<HTMLElement>) => void
   /** A double-click on that handle: its own width again. */
   resetWidth: (id: string) => void
+  /** Opens one of chart `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
+  openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
 }
+
+/** What a chart's menu picks: its table, the column across or up, what colors its dots, its bands, what shades them. */
+export type ChartPick = 'table' | 'x' | 'y' | 'colorBy' | 'bands' | 'shadeBy'
 
 /** Marks a task item's node (its task's id). */
 export const TASK_ATTR = 'data-map-task'
@@ -100,11 +105,30 @@ export const UNSORTED_ATTR = 'data-canvas-unsorted'
 export const UNSORTED_ROW_ATTR = 'data-canvas-unsorted-row'
 /** Marks a field being typed in on the canvas. */
 export const FIELD_ATTR = 'data-canvas-field'
+/** Marks an object on the canvas (a timeline, a chart: its id): its body is its frame, and no line ends on it. */
+export const OBJECT_ATTR = 'data-map-object'
 /** Marks a timeline (its id), and each of its rows (the item's id). */
 export const TIMELINE_ATTR = 'data-map-timeline'
 export const TIMELINE_ROW_ATTR = 'data-timeline-row'
-/** Marks the item a timeline's row is pointed at: drawn as a lit line's end. */
-export const TIMELINE_LIT_ATTR = 'data-timeline-lit'
+/** Marks the item a timeline's row or a chart's dot is pointed at: drawn as a lit line's end. */
+const TIMELINE_LIT_ATTR = 'data-timeline-lit'
+/** Marks a chart (its id), and each of its dots (the item's id). */
+export const CHART_ATTR = 'data-map-chart'
+export const CHART_DOT_ATTR = 'data-chart-dot'
+
+/**
+ * Lights node `id` where it is drawn on the canvas `from` is on, as a lit
+ * line's end (`TIMELINE_LIT_ATTR`), and puts out whatever was lit before;
+ * null lights nothing. What an object's row or dot does while it is
+ * pointed at.
+ */
+export function lightNode(from: Element, id: string | null): void {
+  const world = from.closest(`[${TOP_ATTR}]`)?.parentElement
+  if (!world) return
+  for (const el of world.querySelectorAll(`[${TIMELINE_LIT_ATTR}]`)) el.removeAttribute(TIMELINE_LIT_ATTR)
+  if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(TIMELINE_LIT_ATTR, '')
+}
+
 /**
  * Marks a part drawn as a grid (its table: the part's id), each row (an item's or, for a heading row, a part's
  * id), and each cell (its column: `start`, `end`, `c:<column id>`; a heading row has the added columns' only).

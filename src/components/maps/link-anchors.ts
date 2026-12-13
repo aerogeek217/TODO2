@@ -1,6 +1,6 @@
 import { isMapLinkSide, type MapLinkSide, type MapPoint } from '../../models/maps/map-doc'
 import type { LinkEnds } from '../../utils/maps/link-path'
-import { BOX_ATTR, NODE_ATTR, RUN_ATTR, TIMELINE_ATTR, TOP_ATTR, UNSORTED_ATTR, WORDS_ATTR, nodeIdOf } from './canvas-context'
+import { BOX_ATTR, NODE_ATTR, OBJECT_ATTR, RUN_ATTR, TOP_ATTR, UNSORTED_ATTR, WORDS_ATTR, nodeIdOf } from './canvas-context'
 
 /**
  * Where a line meets a node drawn on the canvas, read from the page: the
@@ -226,15 +226,16 @@ function textLines(words: HTMLElement): DOMRect[] {
 
 /**
  * The node a pointer at a client point is over, on the canvas or in Unsorted
- * (none over a menu, the zoom readout, the tool palette or a line's bar). A
- * timeline is named too, so a line pointed at one can say why it won't go.
+ * (none over a menu, the zoom readout, the tool palette or a line's bar). An
+ * object (a timeline, a chart) is named too, so a line pointed at one can
+ * say why it won't go.
  */
 function nodeIdAt(viewport: HTMLElement, clientX: number, clientY: number): string | null {
   for (const el of document.elementsFromPoint(clientX, clientY)) {
     if (!viewport.contains(el)) continue
     if (el.closest('[data-canvas-zoom], [data-map-link-label], [data-canvas-tools], [data-map-action-bar]')) return null
-    const timeline = el.closest(`[${TIMELINE_ATTR}]`)
-    if (timeline) return timeline.getAttribute(TIMELINE_ATTR)
+    const object = el.closest(`[${OBJECT_ATTR}]`)
+    if (object) return object.getAttribute(OBJECT_ATTR)
     // A grid's row counts as its item, any cell of it.
     const node = nodeIdOf(el)
     if (node !== null) return node
