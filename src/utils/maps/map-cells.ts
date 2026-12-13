@@ -34,7 +34,7 @@ import { columnsOf } from './map-grid'
  */
 
 /** What a cell shows, and where it came from. */
-export type GridCell =
+type GridCell =
   | { kind: 'blank' }
   /** Its own text; `number` when the text is one. */
   | { kind: 'text'; text: string; number: number | null }
@@ -44,7 +44,7 @@ export type GridCell =
   | { kind: 'fault'; reason: string; from: 'cell' | 'column' }
 
 /** The cells of one table, worked out as they are asked for. */
-export interface GridValues {
+interface GridValues {
   /** What the cell of row `rowId` (an item or a box inside the table) in column `columnId` shows. */
   cell: (rowId: string, columnId: string) => GridCell
   /** The number in that cell, typed or worked out; null when it shows none. */

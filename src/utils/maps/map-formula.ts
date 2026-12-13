@@ -24,7 +24,7 @@ import { MAP_FORMULA_MAX, type MapGridColumn } from '../../models/maps/map-doc'
  */
 
 /** The functions a formula can call. */
-export type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
+type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
 
 const FUNCTIONS: readonly FormulaFunction[] = ['sum', 'min', 'max', 'avg', 'count', 'round']
 
@@ -74,7 +74,7 @@ export function isStoredFormula(v: unknown): v is string {
 // ── Reading ──────────────────────────────────────────────────────────────
 
 /** A piece of a formula and where it is in its text (`end` exclusive). */
-export type FormulaToken = { start: number; end: number } & (
+type FormulaToken = { start: number; end: number } & (
   | { kind: 'number'; value: number }
   | { kind: 'mark'; mark: Mark }
   | { kind: 'function'; name: FormulaFunction }
