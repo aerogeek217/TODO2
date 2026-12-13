@@ -4,6 +4,8 @@ import {
   MAP_COLUMN_LIMIT,
   MAP_COLUMN_NAME_MAX,
   MAP_FORMULA_MAX,
+  MAP_OPTION_LIMIT,
+  MAP_OPTION_MAX,
   type MapDoc,
   type MapGridColumn,
   type MapNode,
@@ -22,6 +24,10 @@ import { formulaWithColumnRenamed, isFormula, storedFormula } from './map-formul
  * the grid has cells too, in its heading row. A part going back to its list
  * keeps its columns and its items' cells. What a cell shows — its text, or
  * a formula's result — is `map-cells.gridValues`.
+ *
+ * A column can have options: what its cells can say, in order. A cell's
+ * text is one of them without regard to case or the space around it
+ * (`optionIndex`); text that is none is kept and shown as it is.
  */
 
 function nodeOf(doc: Pick<MapDoc, 'nodes'>, id: string): MapNode | undefined {
@@ -82,6 +88,62 @@ export function gridGroups(kids: ReadonlyMap<string | null, readonly MapNode[]>,
 /** Part `node`'s added columns (none: empty). */
 export function columnsOf(node: Pick<MapNode, 'columns'>): readonly MapGridColumn[] {
   return node.columns ?? []
+}
+
+/** Where `text` is among `column`'s options, without regard to case or the space around it; -1 when it is none of them. */
+export function optionIndex(column: Pick<MapGridColumn, 'options'>, text: string): number {
+  const want = text.trim().toLowerCase()
+  return want === '' ? -1 : (column.options ?? []).findIndex((o) => o.toLowerCase() === want)
+}
+
+/** An option as stored: trimmed and cut to `MAP_OPTION_MAX`. */
+function optionText(text: string): string {
+  return text.trim().slice(0, MAP_OPTION_MAX).trim()
+}
+
+/** Options as stored: each trimmed and cut, none blank, each once without regard to case, the first `MAP_OPTION_LIMIT`. */
+function storedOptions(options: readonly string[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const o of options) {
+    const text = optionText(o)
+    const key = text.toLowerCase()
+    if (text === '' || seen.has(key) || out.length >= MAP_OPTION_LIMIT) continue
+    seen.add(key)
+    out.push(text)
+  }
+  return out
+}
+
+/**
+ * The texts the cells of column `columnId` hold down table `id`, each once
+ * without regard to case, in the order its rows are read: what Options…
+ * starts from on a column that has text and no options. Formulas are left
+ * out, and a text longer than an option can be.
+ */
+export function foundOptions(doc: Pick<MapDoc, 'nodes'>, id: string, columnId: string): string[] {
+  const kids = new Map<string, MapNode[]>()
+  for (const n of doc.nodes) {
+    if (n.parentId === null) continue
+    const list = kids.get(n.parentId)
+    if (list) list.push(n)
+    else kids.set(n.parentId, [n])
+  }
+  const found: string[] = []
+  const seen = new Set<string>([id])
+  const walk = (parentId: string) => {
+    const children = [...(kids.get(parentId) ?? [])].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
+    for (const child of children) {
+      if (seen.has(child.id) || child.role === 'timeline') continue
+      seen.add(child.id)
+      const stored = child.cells?.[columnId]
+      const text = stored?.trim() ?? ''
+      if (text !== '' && !isFormula(stored) && text.length <= MAP_OPTION_MAX) found.push(text)
+      walk(child.id)
+    }
+  }
+  walk(id)
+  return storedOptions(found)
 }
 
 // ── Edits ────────────────────────────────────────────────────────────────
@@ -209,7 +271,8 @@ export function renameColumn(doc: MapDoc, id: string, columnId: string, name: st
 /**
  * Sets the formula of column `columnId` of part `id` from what was typed
  * (`map-formula.storedFormula`: its `=` added when left out), or takes it
- * off (null, or a blank one). The same map for one past `MAP_FORMULA_MAX`.
+ * off (null, or a blank one). The same map for one past `MAP_FORMULA_MAX`,
+ * and for a column with options: it has no formula.
  */
 export function setColumnFormula(doc: MapDoc, id: string, columnId: string, formula: string | null): MapDoc {
   const blank = formula === null || formula.trim().replace(/^=/, '').trim() === ''
@@ -217,7 +280,7 @@ export function setColumnFormula(doc: MapDoc, id: string, columnId: string, form
   if (!blank && next === null) return doc
   return withNode(doc, id, (n) => {
     const cols = columnsOf(n)
-    if (n.role !== 'part' || !cols.some((c) => c.id === columnId && (c.formula ?? null) !== next)) return n
+    if (n.role !== 'part' || !cols.some((c) => c.id === columnId && (c.formula ?? null) !== next && (next === null || c.options === undefined))) return n
     return withColumns(n, cols.map((c) => {
       if (c.id !== columnId) return c
       const { formula: _old, ...rest } = c
@@ -225,6 +288,66 @@ export function setColumnFormula(doc: MapDoc, id: string, columnId: string, form
       return next === null ? rest : { ...rest, formula: next }
     }))
   })
+}
+
+/** `column` with its options `options` (none: the key dropped). */
+function withOptions(column: MapGridColumn, options: readonly string[]): MapGridColumn {
+  const { options: _old, ...rest } = column
+  void _old
+  return options.length === 0 ? rest : { ...rest, options: [...options] }
+}
+
+/**
+ * Sets the options of column `columnId` of part `id`, in the order given
+ * (`storedOptions`), or takes them off (null, or none): an option added,
+ * removed or moved. The cells are left as they are: one holding an option
+ * that is gone shows its text still. The same map for a column with a
+ * formula: it has no options.
+ */
+export function setColumnOptions(doc: MapDoc, id: string, columnId: string, options: readonly string[] | null): MapDoc {
+  const next = options === null ? [] : storedOptions(options)
+  return withNode(doc, id, (n) => {
+    const cols = columnsOf(n)
+    const column = cols.find((c) => c.id === columnId)
+    if (n.role !== 'part' || !column || column.formula !== undefined) return n
+    const was = column.options ?? []
+    if (was.length === next.length && was.every((o, i) => o === next[i])) return n
+    return withColumns(n, cols.map((c) => (c.id === columnId ? withOptions(c, next) : c)))
+  })
+}
+
+/**
+ * Renames option `from` of column `columnId` of part `id` to `to`, and with
+ * it, in the same edit, every cell that holds it and every color rule of
+ * the column whose value it is. With `base` the column's options are set to
+ * that list first (the list Options… found, not yet stored). The same map
+ * when `from` is no option, `to` is blank or another option's name, or
+ * nothing would change.
+ */
+export function renameColumnOption(doc: MapDoc, id: string, columnId: string, from: string, to: string, base?: readonly string[]): MapDoc {
+  const seeded = base ? setColumnOptions(doc, id, columnId, base) : doc
+  const column = columnsOf(nodeOf(seeded, id) ?? {}).find((c) => c.id === columnId)
+  const name = optionText(to)
+  const at = column ? optionIndex(column, from) : -1
+  const was = column?.options?.[at]
+  if (!column || was === undefined || name === '' || was === name) return doc
+  const other = optionIndex(column, name)
+  if (other >= 0 && other !== at) return doc
+  const old = was.toLowerCase()
+  const renamed = (c: MapGridColumn): MapGridColumn => {
+    const next = withOptions(c, (c.options ?? []).map((o, i) => (i === at ? name : o)))
+    if (c.colors?.kind !== 'rules' || !c.colors.rules.some((r) => r.value.trim().toLowerCase() === old)) return next
+    return { ...next, colors: { kind: 'rules', rules: c.colors.rules.map((r) => (r.value.trim().toLowerCase() === old ? { ...r, value: name } : r)) } }
+  }
+  return {
+    ...seeded,
+    nodes: seeded.nodes.map((n) => {
+      if (n.id === id) return withColumns(n, columnsOf(n).map((c) => (c.id === columnId ? renamed(c) : c)))
+      const text = n.cells?.[columnId]
+      if (text === undefined || text.trim().toLowerCase() !== old || text === name) return n
+      return withCells(n, { ...n.cells, [columnId]: name })
+    }),
+  }
 }
 
 /** Moves column `columnId` of part `id` one place left (-1) or right (1); the same map at an end. */

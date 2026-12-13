@@ -2,16 +2,20 @@ import { describe, it, expect } from 'vitest'
 import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import {
   addColumn,
+  foundOptions,
   gridGroups,
   gridOwnerOf,
   moveColumn,
+  optionIndex,
   removeColumn,
   renameColumn,
+  renameColumnOption,
   setCell,
   setColumnFormula,
+  setColumnOptions,
   setPartForm,
 } from '../../../utils/maps/map-grid'
-import { MAP_FORMULA_MAX } from '../../../models/maps/map-doc'
+import { MAP_FORMULA_MAX, MAP_OPTION_LIMIT, MAP_OPTION_MAX } from '../../../models/maps/map-doc'
 import { moveNode, setNodeRole } from '../../../utils/maps/map-edits'
 import { rowDay } from '../../../utils/maps/map-dates'
 
@@ -199,5 +203,124 @@ describe('a day in the user’s row-date words', () => {
     expect(rowDay('2026-12-29', today, 'relative')).toBe('12/29')
     expect(rowDay('2026-12-09', today, 'numeric')).toBe('12/09')
     expect(rowDay('2028-03-01', today, 'numeric')).toBe('03/01')
+  })
+})
+
+describe('a column’s options', () => {
+  /** A table of crates with a Shelf column, two boxes inside it. */
+  const crates = (): MapDoc => doc([
+    { id: 'p', parentId: null, order: 0, role: 'part', text: 'Crates', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Shelf' }, { id: 'c2', name: 'Weight' }] },
+    { id: 'h', parentId: 'p', order: 0, role: 'part', text: 'Cold', cells: { c1: 'floor' } },
+    { id: 'a', parentId: 'h', order: 0, role: 'item', text: 'Pears', cells: { c1: ' Top ', c2: '12' } },
+    { id: 'b', parentId: 'h', order: 1, role: 'item', text: 'Plums', cells: { c1: 'Floor', c2: '=1 + 1' } },
+    { id: 'c', parentId: 'p', order: 1, role: 'item', text: 'Jars', cells: { c1: 'top' } },
+    { id: 'c1x', parentId: 'c', order: 0, role: 'item', text: 'Lids', cells: { c1: 'Middle' } },
+    { id: 'd', parentId: 'p', order: 2, role: 'item', text: 'Tins', cells: { c1: '=Weight', c2: 'x'.repeat(MAP_OPTION_MAX + 1) } },
+    { id: 'z', parentId: null, order: 1, role: 'item', text: 'Loose', at: { x: 400, y: 0 }, cells: { c1: 'Elsewhere' } },
+  ])
+
+  it('finds the texts a column holds, each once without regard to case, in the order its rows are read', () => {
+    // The heading row's first, then the rows under it; a formula is no text, nor is a row outside the table.
+    expect(foundOptions(crates(), 'p', 'c1')).toEqual(['floor', 'Top', 'Middle'])
+    // A number is text here; a formula and a text longer than an option are left out.
+    expect(foundOptions(crates(), 'p', 'c2')).toEqual(['12'])
+    expect(foundOptions(crates(), 'p', 'c9')).toEqual([])
+    expect(foundOptions(crates(), 'nobody', 'c1')).toEqual([])
+  })
+
+  it('finds at most as many as a column can have', () => {
+    const many = doc([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Bay' }] },
+      ...Array.from({ length: MAP_OPTION_LIMIT + 5 }, (_, i): MapNode => ({ id: `i${i}`, parentId: 'p', order: i, role: 'item', text: `I${i}`, cells: { c1: `Bay ${i}` } })),
+    ])
+    expect(foundOptions(many, 'p', 'c1')).toHaveLength(MAP_OPTION_LIMIT)
+  })
+
+  it('says where a text is among them, without regard to case or the space around it', () => {
+    const column = { options: ['Top', 'Middle', 'Floor'] }
+    expect(optionIndex(column, 'Top')).toBe(0)
+    expect(optionIndex(column, ' floor ')).toBe(2)
+    expect(optionIndex(column, 'MIDDLE')).toBe(1)
+    expect(optionIndex(column, 'Attic')).toBe(-1)
+    expect(optionIndex(column, '')).toBe(-1)
+    expect(optionIndex({}, 'Top')).toBe(-1)
+  })
+
+  it('sets them trimmed, each once, in the order given, and takes them off', () => {
+    const d = crates()
+    const set = setColumnOptions(d, 'p', 'c1', [' Top ', 'Middle', 'top', '', 'x'.repeat(MAP_OPTION_MAX + 20), 'Floor'])
+    expect(nodeOf(set, 'p')?.columns?.[0]).toEqual({ id: 'c1', name: 'Shelf', options: ['Top', 'Middle', 'x'.repeat(MAP_OPTION_MAX), 'Floor'] })
+    // The cells stay as they were, the one that is no option too.
+    expect(set.nodes.slice(1)).toEqual(d.nodes.slice(1))
+    expect(setColumnOptions(set, 'p', 'c1', ['Top', 'Middle', 'x'.repeat(MAP_OPTION_MAX), 'Floor'])).toBe(set)
+    const moved = setColumnOptions(set, 'p', 'c1', ['Floor', 'Top', 'Middle'])
+    expect(nodeOf(moved, 'p')?.columns?.[0]?.options).toEqual(['Floor', 'Top', 'Middle'])
+    for (const none of [null, [], ['  ']]) expect(nodeOf(setColumnOptions(set, 'p', 'c1', none), 'p')?.columns).toEqual(nodeOf(d, 'p')?.columns)
+    expect(setColumnOptions(d, 'p', 'c1', null)).toBe(d)
+    expect(nodeOf(setColumnOptions(d, 'p', 'c1', Array.from({ length: MAP_OPTION_LIMIT + 3 }, (_, i) => `Bay ${i}`)), 'p')?.columns?.[0]?.options).toHaveLength(MAP_OPTION_LIMIT)
+    // Not on a column or a part that is not there, nor on an item.
+    expect(setColumnOptions(d, 'p', 'c9', ['Top'])).toBe(d)
+    expect(setColumnOptions(d, 'nobody', 'c1', ['Top'])).toBe(d)
+    expect(setColumnOptions(d, 'a', 'c1', ['Top'])).toBe(d)
+  })
+
+  it('a column has a formula or options, never both', () => {
+    const withFormula = setColumnFormula(crates(), 'p', 'c2', '=1 + 1')
+    expect(setColumnOptions(withFormula, 'p', 'c2', ['Light', 'Heavy'])).toBe(withFormula)
+    const withOptions = setColumnOptions(crates(), 'p', 'c1', ['Top', 'Floor'])
+    expect(setColumnFormula(withOptions, 'p', 'c1', '=Weight')).toBe(withOptions)
+    // Taking a formula off is always allowed.
+    expect(setColumnFormula(withOptions, 'p', 'c1', null)).toBe(withOptions)
+  })
+
+  it('renaming one rewrites the cells that hold it and the color rules on it, in the same edit', () => {
+    let d = setColumnOptions(crates(), 'p', 'c1', ['Top', 'Middle', 'Floor'])
+    d = {
+      ...d,
+      nodes: d.nodes.map((n) => (n.id !== 'p' ? n : {
+        ...n,
+        columns: n.columns?.map((c) => (c.id !== 'c1' ? c : {
+          ...c,
+          colors: { kind: 'rules' as const, rules: [{ test: 'is' as const, value: 'top', color: '#4fb286' }, { test: 'under' as const, value: 'Floor', color: '#e07a9a' }] },
+        })),
+      })),
+    }
+    const out = renameColumnOption(d, 'p', 'c1', 'top', ' Upper ')
+    expect(nodeOf(out, 'p')?.columns?.[0]).toEqual({
+      id: 'c1',
+      name: 'Shelf',
+      options: ['Upper', 'Middle', 'Floor'],
+      colors: { kind: 'rules', rules: [{ test: 'is', value: 'Upper', color: '#4fb286' }, { test: 'under', value: 'Floor', color: '#e07a9a' }] },
+    })
+    expect(nodeOf(out, 'a')?.cells).toEqual({ c1: 'Upper', c2: '12' })
+    expect(nodeOf(out, 'c')?.cells).toEqual({ c1: 'Upper' })
+    // The others stay: another option's cells, a formula, a row outside the table that holds something else.
+    for (const id of ['h', 'b', 'c1x', 'd', 'z']) expect(nodeOf(out, id), id).toBe(nodeOf(d, id))
+    // A change of case alone is a rename too, and puts the cells in the new case.
+    const cased = renameColumnOption(d, 'p', 'c1', 'Floor', 'FLOOR')
+    expect(nodeOf(cased, 'p')?.columns?.[0]?.options).toEqual(['Top', 'Middle', 'FLOOR'])
+    expect(nodeOf(cased, 'h')?.cells).toEqual({ c1: 'FLOOR' })
+    expect(nodeOf(cased, 'b')?.cells).toEqual({ c1: 'FLOOR', c2: '=1 + 1' })
+  })
+
+  it('a rename that is none changes nothing', () => {
+    const d = setColumnOptions(crates(), 'p', 'c1', ['Top', 'Middle', 'Floor'])
+    // Blank, the same name, another option's name, an option or a column that is not there.
+    expect(renameColumnOption(d, 'p', 'c1', 'Top', '  ')).toBe(d)
+    expect(renameColumnOption(d, 'p', 'c1', 'Top', 'Top')).toBe(d)
+    expect(renameColumnOption(d, 'p', 'c1', 'Top', 'floor')).toBe(d)
+    expect(renameColumnOption(d, 'p', 'c1', 'Attic', 'Loft')).toBe(d)
+    expect(renameColumnOption(d, 'p', 'c9', 'Top', 'Loft')).toBe(d)
+    expect(renameColumnOption(d, 'nobody', 'c1', 'Top', 'Loft')).toBe(d)
+  })
+
+  it('a rename with a list sets the options to it in the same edit', () => {
+    const d = crates()
+    const out = renameColumnOption(d, 'p', 'c1', 'floor', 'Ground', ['floor', 'Top', 'Middle'])
+    expect(nodeOf(out, 'p')?.columns?.[0]?.options).toEqual(['Ground', 'Top', 'Middle'])
+    expect(nodeOf(out, 'h')?.cells).toEqual({ c1: 'Ground' })
+    expect(nodeOf(out, 'b')?.cells).toEqual({ c1: 'Ground', c2: '=1 + 1' })
+    // Refused, nothing is set either.
+    expect(renameColumnOption(d, 'p', 'c1', 'floor', 'top', ['floor', 'Top', 'Middle'])).toBe(d)
   })
 })
