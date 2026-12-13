@@ -5,7 +5,7 @@ import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from '
 import type { MenuEntry } from '../../components/shared/MenuPopover'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUndoStore } from '../../stores/undo-store'
-import { chartKids } from '../../utils/maps/map-chart'
+import { kidsByParent } from '../../utils/maps/map-tables'
 import { db } from '../../data/database'
 import type { MapChart, MapChartBands, MapNode } from '../../models/maps/map-doc'
 import { resetDb } from '../helpers'
@@ -55,7 +55,7 @@ const steps = () => useUndoStore.getState().undoStack.map((e) => e.description)
 
 type Item = Extract<MenuEntry, { kind: 'item' }>
 const items = (entries: readonly MenuEntry[]) => entries.filter((e): e is Item => e.kind === 'item')
-const rows = (pick: (typeof CHART_PICKS)[number]['pick'], other = () => {}) => items(chartPickEntries(mapNow(), chartKids(mapNow()), chartNow(), pick, other))
+const rows = (pick: (typeof CHART_PICKS)[number]['pick'], other = () => {}) => items(chartPickEntries(mapNow(), kidsByParent(mapNow()), chartNow(), pick, other))
 const labels = (list: readonly Item[]) => list.map((e) => `${e.checked ? '✓ ' : ''}${e.label}${e.disabled ? ' (off)' : ''}`)
 const select = (list: readonly Item[], label: string) => list.find((e) => e.label === label)?.onSelect?.()
 
@@ -72,14 +72,14 @@ afterEach(() => {
 describe('a chart’s menu', () => {
   it('has its six picks in order, each naming its choice', async () => {
     await seed({ x: 'c2', y: 'c3', colorBy: 'c1', bands: { x: 5, y: 5 }, shadeBy: 'c4' })
-    const menu = items(chartMenuEntries(mapNow(), chartKids(mapNow()), chartNow(), () => {}))
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}))
     expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Across', 'Rows'], ['Up', 'Yield'], ['Color by', 'Kind'], ['Bands', '5 by 5'], ['Shade by', 'Load']])
     expect(menu.every((e) => e.children !== undefined && !e.disabled)).toBe(true)
   })
 
   it('with nothing picked: None, Box, and the columns waiting for a table', async () => {
     await seed(undefined, null)
-    const menu = items(chartMenuEntries(mapNow(), chartKids(mapNow()), chartNow(), () => {}))
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}))
     expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
       ['Table', 'None', false], ['Across', 'None', true], ['Up', 'None', true], ['Color by', 'Box', true], ['Bands', 'None', false], ['Shade by', 'None', true],
     ])
@@ -87,7 +87,7 @@ describe('a chart’s menu', () => {
 
   it('Shade by waits for bands', async () => {
     await seed({ x: 'c2', y: 'c3' })
-    const shade = items(chartMenuEntries(mapNow(), chartKids(mapNow()), chartNow(), () => {})).find((e) => e.label === 'Shade by')
+    const shade = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {})).find((e) => e.label === 'Shade by')
     expect([shade?.disabled, shade?.children]).toEqual([true, undefined])
   })
 })

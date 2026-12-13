@@ -1,8 +1,9 @@
 import type { MapChartBands, MapDoc, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { gridValues } from '../../utils/maps/map-cells'
-import { axisColumns, chartTable, chartTables, shadeColumns } from '../../utils/maps/map-chart'
+import { axisColumns, shadeColumns } from '../../utils/maps/map-chart'
 import { columnsOf } from '../../utils/maps/map-grid'
+import { mapTables, readTable } from '../../utils/maps/map-tables'
 import { LineIcon } from '../shared/icons'
 import type { MenuEntry } from '../shared/MenuPopover'
 import type { ChartPick } from './canvas-context'
@@ -48,10 +49,10 @@ const nothing = (label: string): MenuEntry => ({ kind: 'item', label, disabled: 
  */
 export function chartPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids, node: MapNode, pick: ChartPick, otherBands: () => void): MenuEntry[] {
   const store = () => useMapsStore.getState()
-  const table = chartTable(map, node)
+  const table = readTable(map, node)
   const chart = node.chart ?? {}
   if (pick === 'table') {
-    const tables = chartTables(map, kids)
+    const tables = mapTables(map, kids)
     if (tables.length === 0) return [nothing('No tables yet')]
     return tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setChartTable(node.id, t.id) } }))
   }
@@ -87,7 +88,7 @@ export function chartPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kid
 
 /** What chart `node` has picked for `pick`, as its menu row says it. */
 function pickedName(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: ChartPick): string {
-  const table = chartTable(map, node)
+  const table = readTable(map, node)
   const chart = node.chart ?? {}
   if (pick === 'table') return table ? tableName(table) : 'None'
   if (pick === 'bands') return chart.bands ? bandsName(chart.bands) : 'None'
@@ -102,7 +103,7 @@ function pickedName(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: ChartPick):
 /** Whether `pick` has nothing to choose from yet: a column before a table is picked, a shade before there are bands. */
 function pickWaits(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: ChartPick): boolean {
   if (pick === 'table' || pick === 'bands') return false
-  if (!chartTable(map, node)) return true
+  if (!readTable(map, node)) return true
   return pick === 'shadeBy' && node.chart?.bands === undefined
 }
 

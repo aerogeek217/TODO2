@@ -3,7 +3,7 @@ import { cellNumber, formatCellNumber, gridValues, type GridValues } from './map
 import { cellColor, columnColorer, scaleColor } from './map-colors'
 import { evaluateFormula, formulaColumns, isFormulaFault, parseFormula, roundTo, type FormulaNode } from './map-formula'
 import { columnsOf, optionIndex } from './map-grid'
-import { outlineTop } from './outline'
+import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
 
 /**
  * What a chart on the canvas draws, pure: the rows of one table (a part
@@ -36,52 +36,6 @@ import { outlineTop } from './outline'
  */
 
 // ── What a chart reads ───────────────────────────────────────────────────
-
-/** Every node's children, in order (the top level under `null`). */
-type Kids = ReadonlyMap<string | null, readonly MapNode[]>
-
-/** `doc`'s nodes by parent, each list in order. */
-export function chartKids(doc: Pick<MapDoc, 'nodes'>): Map<string | null, MapNode[]> {
-  const kids = new Map<string | null, MapNode[]>()
-  for (const n of doc.nodes) {
-    const list = kids.get(n.parentId)
-    if (list) list.push(n)
-    else kids.set(n.parentId, [n])
-  }
-  for (const list of kids.values()) list.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
-  return kids
-}
-
-/** Whether `node` is a table: a part shown as a grid. */
-function isTable(node: MapNode | undefined): boolean {
-  return node !== undefined && node.role === 'part' && node.form === 'grid'
-}
-
-/** The map's tables (its parts shown as grids), in reading order: what a chart can read. */
-export function chartTables(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids = chartKids(doc)): MapNode[] {
-  const out: MapNode[] = []
-  const seen = new Set<string>()
-  const walk = (n: MapNode) => {
-    if (seen.has(n.id)) return
-    seen.add(n.id)
-    if (isTable(n)) {
-      // A box inside a table is one of its rows, never a table itself.
-      out.push(n)
-      return
-    }
-    for (const c of kids.get(n.id) ?? []) walk(c)
-  }
-  const top = outlineTop(doc)
-  for (const n of [...top.placed, ...top.unsorted]) walk(n)
-  return out
-}
-
-/** The table chart `node` reads; null when it reads none (none picked, or what it names is no table now). */
-export function chartTable(doc: Pick<MapDoc, 'nodes'>, node: Pick<MapNode, 'reads'>): MapNode | null {
-  if (node.reads === undefined) return null
-  const part = doc.nodes.find((n) => n.id === node.reads)
-  return part && isTable(part) ? part : null
-}
 
 /** How a column is read along an axis: by its options' places, or as numbers. */
 type ChartAxisKind = 'options' | 'number'
@@ -117,7 +71,7 @@ export function shadeColumns(table: Pick<MapNode, 'columns'>, x: string | undefi
 }
 
 /** What a chart reading table `table` draws before anything is picked: its first two columns of numbers, across and up. */
-export function defaultAxes(table: MapNode, kids: Kids): Pick<MapChart, 'x' | 'y'> {
+export function defaultAxes(table: MapNode, kids: MapKids): Pick<MapChart, 'x' | 'y'> {
   const values = gridValues(kids, table)
   const [x, y] = columnsOf(table).filter((c) => axisKind(c, values) === 'number')
   return { ...(x ? { x: x.id } : {}), ...(y ? { y: y.id } : {}) }
@@ -129,8 +83,8 @@ export function defaultAxes(table: MapNode, kids: Kids): Pick<MapChart, 'x' | 'y
  * the map has no table, or several.
  */
 export function chartDefaults(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): Pick<MapNode, 'reads' | 'chart'> {
-  const kids = chartKids(doc)
-  const tables = chartTables(doc, kids)
+  const kids = kidsByParent(doc)
+  const tables = mapTables(doc, kids)
   const [only] = tables
   if (tables.length !== 1 || !only) return {}
   const axes = defaultAxes(only, kids)
@@ -333,12 +287,12 @@ function columnKey(column: MapGridColumn, values: GridValues): ChartKey | null {
  */
 export function readChart(
   doc: Pick<MapDoc, 'nodes'>,
-  kids: Kids,
+  kids: MapKids,
   node: Pick<MapNode, 'reads' | 'chart'>,
   wordsOf: (item: MapNode) => string = (item) => item.text,
   values?: GridValues,
 ): ChartRead {
-  const table = chartTable(doc, node)
+  const table = readTable(doc, node)
   if (!table) return { state: 'table' }
   const chart = node.chart ?? {}
   const columns = columnsOf(table)

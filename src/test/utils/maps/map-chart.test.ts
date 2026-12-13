@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import type { MapChart, MapColumnColors, MapDoc, MapGridColumn, MapNode } from '../../../models/maps/map-doc'
 import { gridValues } from '../../../utils/maps/map-cells'
 import { mixColors } from '../../../utils/maps/map-colors'
-import { CHART_PLOT, axisColumns, chartDefaults, chartKids, chartTable, chartTables, defaultAxes, placeDots, readChart, shadeColumns, type ChartRead } from '../../../utils/maps/map-chart'
+import { kidsByParent, mapTables, readTable } from '../../../utils/maps/map-tables'
+import { CHART_PLOT, axisColumns, chartDefaults, defaultAxes, placeDots, readChart, shadeColumns, type ChartRead } from '../../../utils/maps/map-chart'
 
 /** What a chart reads of a table: its axes, dots, bands, shades, corners and keys, and where the dots are drawn. */
 
@@ -48,7 +49,7 @@ const withCells = (d: MapDoc, id: string, cells: Record<string, string>): MapDoc
   ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, cells: { ...n.cells, ...cells } } : n)) })
 
 const chartOf = (d: MapDoc) => d.nodes.find((n) => n.role === 'chart') as MapNode
-const read = (d: MapDoc): ChartRead => readChart(d, chartKids(d), chartOf(d))
+const read = (d: MapDoc): ChartRead => readChart(d, kidsByParent(d), chartOf(d))
 function drawn(d: MapDoc): Extract<ChartRead, { state: 'drawn' }> {
   const out = read(d)
   if (out.state !== 'drawn') throw new Error(`not drawn: ${out.state}`)
@@ -67,27 +68,27 @@ describe('what a chart can read', () => {
       { id: 'c', parentId: null, order: 4, role: 'part', text: 'Compared', at: { x: 800, y: 0 }, form: 'comparison' },
       { id: 't', parentId: null, order: 3, role: 'timeline', text: 'T', at: { x: 0, y: 900 } },
     ])
-    expect(chartTables(d).map((n) => n.id)).toEqual(['a1', 'b'])
+    expect(mapTables(d).map((n) => n.id)).toEqual(['a1', 'b'])
   })
 
   it('reads the table it names while that is a box shown as a table; else none', () => {
     const d = seedlings()
-    expect(chartTable(d, { reads: 'p' })?.id).toBe('p')
-    expect(chartTable(d, {})).toBeNull()
-    expect(chartTable(d, { reads: 'gone' })).toBeNull()
-    expect(chartTable(d, { reads: 'basil' })).toBeNull()
+    expect(readTable(d, { reads: 'p' })?.id).toBe('p')
+    expect(readTable(d, {})).toBeNull()
+    expect(readTable(d, { reads: 'gone' })).toBeNull()
+    expect(readTable(d, { reads: 'basil' })).toBeNull()
     const compared = { ...d, nodes: d.nodes.map((n): MapNode => (n.id === 'p' ? { ...n, form: 'comparison' } : n)) }
-    expect(chartTable(compared, { reads: 'p' })).toBeNull()
+    expect(readTable(compared, { reads: 'p' })).toBeNull()
     const asList = { ...d, nodes: d.nodes.map((n): MapNode => (n.id === 'p' ? { id: n.id, parentId: n.parentId, order: n.order, role: n.role, text: n.text, columns: n.columns } : n)) }
-    expect(chartTable(asList, { reads: 'p' })).toBeNull()
+    expect(readTable(asList, { reads: 'p' })).toBeNull()
   })
 
   it('offers as an axis a column with options, or one that shows a number in some row', () => {
     const d = seedlings()
     const table = d.nodes[0] as MapNode
-    expect(axisColumns(table, gridValues(chartKids(d), table)).map((c) => c.name)).toEqual(['Days', 'Height', 'Bed', 'Score'])
+    expect(axisColumns(table, gridValues(kidsByParent(d), table)).map((c) => c.name)).toEqual(['Days', 'Height', 'Bed', 'Score'])
     const empty = { ...table, columns: [{ id: 'c9', name: 'Options, none', options: [] }, { id: 'c5', name: 'Remark' }] }
-    expect(axisColumns(empty, gridValues(chartKids(d), empty))).toEqual([])
+    expect(axisColumns(empty, gridValues(kidsByParent(d), empty))).toEqual([])
   })
 
   it('offers to shade by a column that has colors and a formula of the axes alone', () => {
@@ -112,7 +113,7 @@ describe('what a chart can read', () => {
   it('a chart placed on a map with one table reads it, its first two columns of numbers across and up', () => {
     const d = seedlings()
     expect(chartDefaults(d)).toEqual({ reads: 'p', chart: { x: 'c1', y: 'c2' } })
-    expect(defaultAxes(d.nodes[0] as MapNode, chartKids(d))).toEqual({ x: 'c1', y: 'c2' })
+    expect(defaultAxes(d.nodes[0] as MapNode, kidsByParent(d))).toEqual({ x: 'c1', y: 'c2' })
   })
 
   it('reads the one table with what numbers it has; nothing on a map with no table or with several', () => {
@@ -129,8 +130,8 @@ describe('what a chart can read', () => {
 describe('why a chart draws nothing', () => {
   it('reads no table', () => {
     const d = seedlings()
-    expect(readChart(d, chartKids(d), {})).toEqual({ state: 'table' })
-    expect(readChart(d, chartKids(d), { reads: 'gone', chart: { x: 'c1', y: 'c2' } })).toEqual({ state: 'table' })
+    expect(readChart(d, kidsByParent(d), {})).toEqual({ state: 'table' })
+    expect(readChart(d, kidsByParent(d), { reads: 'gone', chart: { x: 'c1', y: 'c2' } })).toEqual({ state: 'table' })
   })
 
   it('has a column still to pick: none picked, one picked, or one that names no column of the table', () => {
@@ -234,13 +235,13 @@ describe('dots', () => {
 
   it('takes its words from the caller where it is given (a task item’s title)', () => {
     const d = seedlings()
-    const out = readChart(d, chartKids(d), chartOf(d), (n) => (n.id === 'mint' ? 'Water the mint' : n.text))
+    const out = readChart(d, kidsByParent(d), chartOf(d), (n) => (n.id === 'mint' ? 'Water the mint' : n.text))
     expect(out.state === 'drawn' && out.dots.map((dot) => dot.label)).toEqual(['basil', 'Water the mint', 'sage', 'thyme'])
   })
 
   it('reads the table’s values it is handed, as it would work them out', () => {
     const d = seedlings()
-    const kids = chartKids(d)
+    const kids = kidsByParent(d)
     expect(readChart(d, kids, chartOf(d), undefined, gridValues(kids, d.nodes[0] as MapNode))).toEqual(read(d))
   })
 })

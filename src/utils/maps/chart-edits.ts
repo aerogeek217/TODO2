@@ -9,9 +9,10 @@ import {
   type MapNode,
   type MapPoint,
 } from '../../models/maps/map-doc'
-import { chartDefaults, chartKids, chartTable, defaultAxes, shadeColumns } from './map-chart'
+import { chartDefaults, defaultAxes, shadeColumns } from './map-chart'
 import { addNode } from './map-edits'
 import { columnsOf } from './map-grid'
+import { kidsByParent, readTable } from './map-tables'
 
 /**
  * A chart's edits, each pure over the map document: placing one, and
@@ -72,13 +73,13 @@ export function addChart(doc: MapDoc, at: MapPoint, name = DEFAULT_CHART_NAME): 
 export function setChartTable(doc: MapDoc, id: string, tableId: string | null): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
   if (!node || node.role !== 'chart' || (node.reads ?? null) === tableId) return doc
-  const table = tableId === null ? null : chartTable(doc, { reads: tableId })
+  const table = tableId === null ? null : readTable(doc, { reads: tableId })
   if (tableId !== null && !table) return doc
   const { reads: _reads, chart: _chart, ...rest } = node
   void _reads
   void _chart
   const kept = without(node.chart ?? {}, 'x', 'y', 'colorBy', 'shadeBy')
-  const chart: MapChart = { ...(table ? defaultAxes(table, chartKids(doc)) : {}), ...kept }
+  const chart: MapChart = { ...(table ? defaultAxes(table, kidsByParent(doc)) : {}), ...kept }
   const next: MapNode = { ...rest, ...(table ? { reads: table.id } : {}), ...(Object.keys(chart).length > 0 ? { chart } : {}) }
   return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
 }
@@ -91,7 +92,7 @@ export function setChartTable(doc: MapDoc, id: string, tableId: string | null): 
  */
 export function setChartColumn(doc: MapDoc, id: string, key: ChartColumnKey, columnId: string | null): MapDoc {
   return withChart(doc, id, (chart, node) => {
-    const table = chartTable(doc, node)
+    const table = readTable(doc, node)
     if (columnId !== null && !(table && columnsOf(table).some((c) => c.id === columnId))) return chart
     const next: MapChart = columnId === null ? without(chart, key) : { ...chart, [key]: columnId }
     return shadeKept(next, table)

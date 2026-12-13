@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { MAP_CHART_CORNER_MAX, type MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, chartTables, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartRead } from '../../utils/maps/map-chart'
+import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartRead } from '../../utils/maps/map-chart'
 import { gridValues } from '../../utils/maps/map-cells'
 import { shownEnd } from '../../utils/maps/map-links'
+import { mapTables } from '../../utils/maps/map-tables'
 import { MoreIcon, WidgetKindIcon } from '../shared/icons'
 import { Chevron, Words } from './CanvasNodes'
 import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, useCanvas, type ChartPick } from './canvas-context'
@@ -98,7 +99,7 @@ function ChartEmpty({ node, chart, canPick }: { node: MapNode; chart: Exclude<Ch
   if (chart.state === 'table') {
     return (
       <div className={styles.empty} data-chart-empty="table">
-        {chartTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
+        {mapTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
       </div>
     )
   }
