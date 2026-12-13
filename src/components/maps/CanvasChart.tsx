@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { MAP_CHART_CORNER_MAX, type MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartRead } from '../../utils/maps/map-chart'
+import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartRead } from '../../utils/maps/map-chart'
 import { gridValues } from '../../utils/maps/map-cells'
 import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
@@ -278,7 +278,7 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
               className={styles.label}
               style={{
                 top: mark.py,
-                maxWidth: CHART_LABEL_MAX,
+                maxWidth: mark.room,
                 ...(mark.side === 'right' ? { left: mark.px + reach - 2 } : { right: w - mark.px + reach - 2 }),
               }}
               data-chart-label={mark.id}

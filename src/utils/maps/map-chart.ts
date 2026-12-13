@@ -400,9 +400,11 @@ export const CHART_DOT_RADIUS = 4.5
 const STACK_PITCH = 14
 export const CHART_LABEL_GAP = 5
 /** The most room a dot's words take, and about how wide a character of them is. */
-export const CHART_LABEL_MAX = 128
+const CHART_LABEL_MAX = 128
 const CHARACTER_WIDTH = 6.1
 const LABEL_HEIGHT = 14
+/** The room kept between a dot's words and another dot or its words. */
+const WORDS_APART = 4
 
 /** A dot where it is drawn. */
 export interface ChartMark extends ChartDot {
@@ -411,6 +413,8 @@ export interface ChartMark extends ChartDot {
   py: number
   /** Which side of it its words are on. */
   side: 'left' | 'right'
+  /** The most room its words take: up to the plot's edge, the next dot on their line or the words of another. */
+  room: number
 }
 
 /** About how wide words `label` are drawn beside a dot. */
@@ -418,12 +422,22 @@ function labelWidth(label: string): number {
   return Math.min(CHART_LABEL_MAX, Math.ceil(label.length * CHARACTER_WIDTH))
 }
 
+/** The words of a dot as placed: where they run across the plot, and their line. */
+interface PlacedWords {
+  mark: ChartMark
+  x0: number
+  x1: number
+}
+
 /**
  * Where each dot is drawn in a plot of `plot`'s size. Dots on one spot are
  * stacked down it, a row each, centered on the spot (and kept inside the
  * plot), so their words read as a list. A dot's words go to its right, or
- * to its left where the right would run out of the plot or cover another
- * dot and the left does neither.
+ * to its left where the right has no room for them and the left has: room
+ * ends at the plot's edge, at another dot on their line and at the words of
+ * a dot placed before. With room on neither side they stay on the right,
+ * unless the left has half as much room again, and are cut short (`room`),
+ * so no words run over a dot or over each other.
  */
 export function placeDots(dots: readonly ChartDot[], plot: { w: number; h: number } = CHART_PLOT): ChartMark[] {
   const spots = new Map<string, ChartDot[]>()
@@ -442,23 +456,36 @@ export function placeDots(dots: readonly ChartDot[], plot: { w: number; h: numbe
     const spot = (1 - first.y) * plot.h
     // The stack centered on the spot, moved to stay inside the plot.
     const top = Math.max(CHART_DOT_RADIUS, Math.min(plot.h - CHART_DOT_RADIUS - tall, spot - tall / 2))
-    stack.forEach((dot, i) => marks.push({ ...dot, px, py: stack.length === 1 ? spot : top + i * STACK_PITCH, side: 'right' }))
+    stack.forEach((dot, i) => marks.push({ ...dot, px, py: stack.length === 1 ? spot : top + i * STACK_PITCH, side: 'right', room: 0 }))
   }
   const reach = CHART_DOT_RADIUS + CHART_LABEL_GAP
-  /** Whether the words of `mark` on side `side` would cover another dot. */
-  const covers = (mark: ChartMark, side: 'left' | 'right', width: number): boolean => {
-    const x0 = side === 'right' ? mark.px + reach : mark.px - reach - width
-    return marks.some((other) => other !== mark
-      && other.px > x0 - CHART_DOT_RADIUS && other.px < x0 + width + CHARACTER_WIDTH
-      && Math.abs(other.py - mark.py) < LABEL_HEIGHT / 2 + CHART_DOT_RADIUS)
+  const placed: PlacedWords[] = []
+  /** The room for the words of `mark` on side `side`, past every other dot on their line and the words in `others`. */
+  const roomOn = (mark: ChartMark, side: 'left' | 'right', others: readonly PlacedWords[]): number => {
+    let edge = side === 'right' ? plot.w : 0
+    for (const other of marks) {
+      if (other === mark || Math.abs(other.py - mark.py) >= LABEL_HEIGHT / 2 + CHART_DOT_RADIUS) continue
+      if (side === 'right' && other.px > mark.px) edge = Math.min(edge, other.px - CHART_DOT_RADIUS - WORDS_APART)
+      if (side === 'left' && other.px < mark.px) edge = Math.max(edge, other.px + CHART_DOT_RADIUS + WORDS_APART)
+    }
+    for (const words of others) {
+      if (words.mark === mark || Math.abs(words.mark.py - mark.py) >= LABEL_HEIGHT) continue
+      if (side === 'right' && words.x1 > mark.px) edge = Math.min(edge, words.x0 - WORDS_APART)
+      if (side === 'left' && words.x0 < mark.px) edge = Math.max(edge, words.x1 + WORDS_APART)
+    }
+    return side === 'right' ? edge - (mark.px + reach) : mark.px - reach - edge
   }
   for (const mark of marks) {
     const width = labelWidth(mark.label)
-    const rightBad = mark.px + reach + width > plot.w || covers(mark, 'right', width)
-    const leftBad = mark.px - reach - width < 0 || covers(mark, 'left', width)
-    if (rightBad && !leftBad) mark.side = 'left'
-    // Neither side is clear: the side with more room.
-    else if (rightBad && leftBad && mark.px + reach + width > plot.w && mark.px > plot.w / 2) mark.side = 'left'
+    const right = roomOn(mark, 'right', placed)
+    const left = roomOn(mark, 'left', placed)
+    if (right < width && (left >= width || left > right * 1.5)) mark.side = 'left'
+    const taken = Math.max(0, Math.min(width, mark.side === 'right' ? right : left))
+    placed.push(mark.side === 'right'
+      ? { mark, x0: mark.px + reach, x1: mark.px + reach + taken }
+      : { mark, x0: mark.px - reach - taken, x1: mark.px - reach })
   }
+  // Words are drawn in what room is theirs: about their own width, and what is free past it.
+  for (const mark of marks) mark.room = Math.max(0, Math.min(CHART_LABEL_MAX, roomOn(mark, mark.side, placed)))
   return marks
 }
