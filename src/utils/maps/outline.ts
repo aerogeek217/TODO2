@@ -1,4 +1,4 @@
-import { MAP_COORD_MAX, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
+import { MAP_COORD_MAX, isMapObjectRole, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 
 /**
  * How a map reads as an outline, and where a top-level node made from the
@@ -51,16 +51,17 @@ export function childrenOf(doc: Pick<MapDoc, 'nodes'>, parentId: string | null):
 }
 
 function isPlaced(n: MapNode): n is Placed<MapNode> {
-  return n.parentId === null && n.at !== undefined && n.role !== 'timeline'
+  return n.parentId === null && n.at !== undefined && !isMapObjectRole(n.role)
 }
 
 /**
  * The top level: the placed parts and notes in reading order, and Unsorted
- * in its order. A timeline is not read: the outline, Copy as text and the
- * search leave it out (`timelinesOf` lists them for the canvas).
+ * in its order. An object (a timeline, a chart) is not read: the outline,
+ * Copy as text and the search leave it out (`objectsOf` lists them for the
+ * canvas).
  */
 export function outlineTop(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): { placed: MapNode[]; unsorted: MapNode[] } {
-  const top = childrenOf(doc, null).filter((n) => n.role !== 'timeline')
+  const top = childrenOf(doc, null).filter((n) => !isMapObjectRole(n.role))
   const placed = top.filter(isPlaced)
   return { placed: doc.manualOrder ? placed : readingOrder(placed), unsorted: top.filter((n) => n.at === undefined) }
 }
@@ -78,9 +79,9 @@ export function toggleOutlineOrder(doc: MapDoc): MapDoc {
   return { ...doc, manualOrder: true, nodes: doc.nodes.map((n) => orders.has(n.id) ? { ...n, order: orders.get(n.id)! } : n) }
 }
 
-/** The map's timelines, each with its place, in their order: what the canvas draws beside the placed parts and notes. */
-export function timelinesOf(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
-  return childrenOf(doc, null).filter((n) => n.role === 'timeline' && n.at !== undefined)
+/** The map's objects (its timelines and charts), each with its place, in their order: what the canvas draws beside the placed parts and notes. */
+export function objectsOf(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
+  return childrenOf(doc, null).filter((n) => isMapObjectRole(n.role) && n.at !== undefined)
 }
 
 /** The top level as the outline lists it: the placed nodes, then Unsorted. */

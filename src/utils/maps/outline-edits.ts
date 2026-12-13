@@ -1,4 +1,4 @@
-import { MAP_NODE_LIMIT, MAP_NOTES_MAX, MAP_TEXT_MAX, type MapDoc, type MapNode, type MapNodeRole } from '../../models/maps/map-doc'
+import { MAP_NODE_LIMIT, MAP_NOTES_MAX, MAP_TEXT_MAX, isMapObjectRole, type MapDoc, type MapNode, type MapNodeRole } from '../../models/maps/map-doc'
 import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
 import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, setNodeRole, setNodeSteps, setNodeText } from './map-edits'
 import { checkLink } from './map-links'
@@ -170,7 +170,7 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
   const text = previous.text + node.text
   const notes = [previous.notes, node.notes].filter(Boolean).join('\n\n')
   if (text.length > MAP_TEXT_MAX || notes.length > MAP_NOTES_MAX) return refuse('The combined text is too long.')
-  if (node.form || node.columns?.length || node.width || node.steps || node.role === 'timeline'
+  if (node.form || node.columns?.length || node.width || node.steps || isMapObjectRole(node.role)
     || doc.nodes.some((n) => n.shows?.parts.includes(id))) return refuse('Joining would lose the box’s settings.')
   if (previous.taskId !== undefined && (node.text || node.notes || node.start)) return refuse('Joining would change a linked task.')
   if (node.start && previous.start && (node.start !== previous.start || node.end !== previous.end)) return refuse('The dates differ.')
@@ -255,8 +255,8 @@ function addBranches(doc: MapDoc, parentId: string, index: number, branches: rea
  */
 function resolveRef(doc: MapDoc, made: ReadonlySet<string>, text: string): { to: string; label?: string } | null {
   const find = (words: string) => {
-    // An item first, then a part (a line may end on either), never a timeline.
-    const all = doc.nodes.filter((n) => n.role !== 'timeline' && n.text === words)
+    // An item first, then a part (a line may end on either), never an object.
+    const all = doc.nodes.filter((n) => !isMapObjectRole(n.role) && n.text === words)
     const items = all.filter((n) => n.role === 'item')
     const matches = items.length > 0 ? items : all
     return (matches.find((n) => made.has(n.id)) ?? matches[0])?.id

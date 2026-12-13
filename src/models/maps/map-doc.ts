@@ -22,14 +22,24 @@ export const DEFAULT_MAP_VIEW: MapView = 'canvas'
 
 /**
  * A part is a titled box that holds items; an item is a line of text, which
- * can hold items too. A timeline is an object placed on the canvas that
- * draws the dates of the items of the parts it shows: always at the top
- * level with a place, holding nothing, and not in the outline.
+ * can hold items too. A timeline and a chart are objects placed on the
+ * canvas (`isMapObjectRole`): always at the top level with a place, holding
+ * nothing, and not in the outline. A timeline draws the dates of the items
+ * of the parts it shows; a chart draws the rows of one table as dots, by two
+ * of its columns.
  */
-export type MapNodeRole = 'part' | 'item' | 'timeline'
+export type MapNodeRole = 'part' | 'item' | 'timeline' | 'chart'
 
 export function isMapNodeRole(v: unknown): v is MapNodeRole {
-  return v === 'part' || v === 'item' || v === 'timeline'
+  return v === 'part' || v === 'item' || v === 'timeline' || v === 'chart'
+}
+
+/** The roles that are objects on the canvas. */
+export type MapObjectRole = 'timeline' | 'chart'
+
+/** Whether a node of role `role` is an object on the canvas: placed at the top level, holding nothing, read by no outline, the end of no line. */
+export function isMapObjectRole(role: MapNodeRole): role is MapObjectRole {
+  return role === 'timeline' || role === 'chart'
 }
 
 /** Which parts a timeline shows: the top-level parts named (by id), and the loose notes or not. */
@@ -40,6 +50,40 @@ export interface MapTimelineShows {
 
 /** The name a new timeline gets, and one left unnamed keeps. */
 export const DEFAULT_TIMELINE_NAME = 'Timeline'
+
+/** The name a new chart gets, and one left unnamed keeps. */
+export const DEFAULT_CHART_NAME = 'Chart'
+
+/** The name an object of role `role` gets, and keeps when left unnamed. */
+export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timeline: DEFAULT_TIMELINE_NAME, chart: DEFAULT_CHART_NAME }
+
+/** How many bands a chart is cut into, across and up. */
+export interface MapChartBands {
+  x: number
+  y: number
+}
+
+/** The fewest and the most bands a chart has either way, and the longest name of one of its corners. */
+export const MAP_CHART_BANDS_MIN = 2
+export const MAP_CHART_BANDS_MAX = 12
+export const MAP_CHART_CORNER_MAX = 60
+
+/**
+ * What a chart draws of its table (`MapNode.reads`), each column by its id:
+ * the column across and the column up, the column its dots are colored by
+ * (absent: by the box inside the table each row is in), its bands (absent:
+ * none), the column its bands are shaded by (absent: lines only), and the
+ * names of its four corners at 2 by 2 (top left, top right, bottom left,
+ * bottom right; a blank one unnamed).
+ */
+export interface MapChart {
+  x?: string
+  y?: string
+  colorBy?: string
+  bands?: MapChartBands
+  shadeBy?: string
+  corners?: string[]
+}
 
 /** A box can display a table or a side-by-side comparison instead of its usual list. */
 export type MapPartForm = 'grid' | 'comparison'
@@ -161,6 +205,10 @@ export interface MapNode {
   end?: string
   /** A timeline's parts (absent: every top-level part and the loose notes). */
   shows?: MapTimelineShows
+  /** A chart's table: the id of a part shown as a grid. Absent, or naming none: the chart reads nothing. */
+  reads?: string
+  /** What a chart draws of its table. */
+  chart?: MapChart
   /** A table or an explicit side-by-side comparison. */
   form?: MapPartForm
   /** A part's added columns, in order; kept while it is shown as a list. */
@@ -212,7 +260,7 @@ export function isMapLinkSide(v: unknown): v is MapLinkSide {
 }
 
 /**
- * A line between two nodes (items, notes or parts; never a timeline): a
+ * A line between two nodes (items, notes or parts; never an object): a
  * cross-link, or with `arrow` an arrow from `from` to `to`. Its look is
  * stored only where it differs from what its heads imply, so a line written
  * before lines had a look reads as it always drew: a cross-link dashed with

@@ -478,6 +478,104 @@ describe('importing a grid', () => {
   })
 })
 
+describe('importing a chart', () => {
+  function importMaps(maps: unknown[]) {
+    const prepared = prepareImport(fileWith({ maps }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    return { map: prepared.data.maps[0], warnings: prepared.warnings }
+  }
+
+  const TABLE = { id: 'p', parentId: null, order: 0, role: 'part', text: 'Beds', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Yield' }] }
+  const chartMap = (chart: Record<string, unknown>, others: unknown[] = []) =>
+    sampleMap({ nodes: [TABLE, { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', cells: { c1: '2', c2: '3' } }, ...others, { id: 'k', parentId: null, order: 5, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, ...chart }] as never, links: [] })
+  const chartOf = (map: MapDoc | undefined) => map?.nodes.find((n) => n.id === 'k')
+
+  it('takes a chart as it is: its table, its columns, its bands and its corners’ names; and one with nothing picked', () => {
+    const full = chartMap({ reads: 'p', folded: true, chart: { x: 'c1', y: 'c2', colorBy: 'c2', shadeBy: 'c1', bands: { x: 2, y: 12 }, corners: ['Few', '', '', 'Many'] } })
+    expect(importMaps([full])).toEqual({ map: full, warnings: [] })
+    const bare = chartMap({})
+    expect(importMaps([bare])).toEqual({ map: bare, warnings: [] })
+    const tableOnly = chartMap({ reads: 'p' })
+    expect(importMaps([tableOnly])).toEqual({ map: tableOnly, warnings: [] })
+  })
+
+  it('keeps a chart at the top with a place, holding nothing, no line to it, without what only items and boxes have', () => {
+    const doc = sampleMap({
+      nodes: [
+        TABLE,
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A' },
+        { id: 'k', parentId: 'p', order: 1, role: 'chart', text: 'Chart', kindId: 1, color: '#5b8def', width: 300, start: '2027-01-04', cells: { c1: 'x' }, shows: { parts: ['p'], loose: true }, reads: 'p' },
+        { id: 'x', parentId: 'k', order: 0, role: 'item', text: 'In it', at: { x: 1, y: 1 } },
+      ] as never,
+      links: [{ id: 'l1', from: 'a', to: 'k' }],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(chartOf(map)).toEqual({ id: 'k', parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 0, y: 0 }, reads: 'p' })
+    expect(map?.nodes.find((n) => n.id === 'x')).toEqual({ id: 'x', parentId: null, order: 0, role: 'item', text: 'In it' })
+    expect(map?.links).toEqual([])
+    for (const fix of ['chart moved to the top', 'chart placed', 'item in a chart moved to Unsorted', 'chart’s item fields dropped', 'timeline’s boxes dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
+  })
+
+  it('drops a table that names no box, and with it the columns', () => {
+    for (const reads of ['gone', 'a', 7]) {
+      const { map, warnings } = importMaps([chartMap({ reads, chart: { x: 'c1', y: 'c2', bands: { x: 3, y: 3 } } })])
+      expect(chartOf(map), String(reads)).toEqual({ id: 'k', parentId: null, order: 5, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, chart: { bands: { x: 3, y: 3 } } })
+      expect(warnings[0]).toContain('chart’s table dropped')
+      expect(warnings[0]).toContain('2 chart’s columns dropped')
+    }
+  })
+
+  it('drops a column that names no column of its table, or does not read', () => {
+    const other = { id: 'q', parentId: null, order: 1, role: 'part', text: 'Sheds', at: { x: 500, y: 0 }, form: 'grid', columns: [{ id: 'd1', name: 'Width' }] }
+    const { map, warnings } = importMaps([chartMap({ reads: 'p', chart: { x: 'c1', y: 'd1', colorBy: 'gone', shadeBy: 9 } }, [other])])
+    expect(chartOf(map)?.chart).toEqual({ x: 'c1' })
+    expect(warnings[0]).toContain('3 chart’s columns dropped')
+    // The last column gone leaves no settings.
+    expect(chartOf(importMaps([chartMap({ reads: 'p', chart: { y: 'gone' } })]).map)).toEqual({ id: 'k', parentId: null, order: 5, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, reads: 'p' })
+  })
+
+  it('drops bands outside 2 to 12, not whole, or not both there', () => {
+    for (const bands of [{ x: 1, y: 3 }, { x: 3, y: 13 }, { x: 2.5, y: 3 }, { x: 3 }, { x: '3', y: '3' }, 'five', [3, 3]]) {
+      const { map, warnings } = importMaps([chartMap({ reads: 'p', chart: { x: 'c1', y: 'c2', bands } })])
+      expect(chartOf(map)?.chart, JSON.stringify(bands)).toEqual({ x: 'c1', y: 'c2' })
+      expect(warnings[0]).toContain('chart’s bands dropped')
+    }
+    for (const bands of [{ x: 2, y: 2 }, { x: 12, y: 2 }]) {
+      expect(importMaps([chartMap({ reads: 'p', chart: { bands } })]).warnings).toEqual([])
+    }
+  })
+
+  it('keeps four corner names, each trimmed and cut to its limit; drops what is no name, and names all blank', () => {
+    const long = 'n'.repeat(70)
+    const { map, warnings } = importMaps([chartMap({ reads: 'p', chart: { corners: [' Few ', 4, long, 'Many', 'Extra'] } })])
+    expect(chartOf(map)?.chart?.corners).toEqual(['Few', '', 'n'.repeat(60), 'Many'])
+    for (const fix of ['chart’s corner name dropped', 'chart’s corner name shortened']) expect(warnings[0], fix).toContain(fix)
+    expect(chartOf(importMaps([chartMap({ reads: 'p', chart: { corners: ['', ' '] } })]).map)?.chart).toBeUndefined()
+    expect(importMaps([chartMap({ reads: 'p', chart: { corners: 'Few' } })]).warnings[0]).toContain('chart’s corner names dropped')
+    // A short list is filled out to four.
+    expect(chartOf(importMaps([chartMap({ reads: 'p', chart: { corners: ['Few'] } })]).map)?.chart?.corners).toEqual(['Few', '', '', ''])
+  })
+
+  it('drops a chart’s settings that do not read, and those on what is no chart', () => {
+    expect(importMaps([chartMap({ chart: 'scatter' })]).warnings[0]).toContain('chart’s settings dropped')
+    const { map, warnings } = importMaps([sampleMap({ nodes: [{ ...TABLE, reads: 'p', chart: { x: 'c1' } }] as never, links: [] })])
+    expect(map?.nodes[0]).toEqual(TABLE)
+    expect(warnings[0]).toContain('chart’s settings dropped')
+  })
+
+  it('round-trips through an export and an import', async () => {
+    const doc = chartMap({ reads: 'p', chart: { x: 'c1', y: 'c2', bands: { x: 5, y: 5 }, corners: ['', 'Keep', '', ''] } })
+    await db.maps.add(doc)
+    const file = JSON.parse(JSON.stringify(await buildExportData()))
+    const prepared = prepareImport(file)
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.warnings).toEqual([])
+    expect(prepared.data.maps[0]?.nodes).toEqual(doc.nodes)
+  })
+})
+
 describe('a map’s icon and color', () => {
   it('round-trip through an export and an import, in a layout’s forms', async () => {
     await db.maps.bulkAdd([

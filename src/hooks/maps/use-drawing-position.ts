@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
-import type { PersistedMapDoc } from '../../models/maps/map-doc'
+import { isMapObjectRole, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useMapDialogsStore, type DrawingPosition } from '../../stores/maps/map-dialogs-store'
 import type { ItemPicks } from '../../utils/maps/item-selection'
 
@@ -87,7 +87,7 @@ export function useDrawingPosition(rootRef: RefObject<HTMLElement | null>, map?:
     }
     if (!place && mark?.mapId === map.id) place = { id: mark.nodeId }
     caret.current = null
-    if (!place || !map.nodes.some((n) => n.id === place.id && n.role !== 'timeline')) return
+    if (!place || !map.nodes.some((n) => n.id === place.id && !isMapObjectRole(n.role))) return
     dialogs.revealNode(map.id, place.id, true, place)
   }, [map, mapId, view, rootRef])
   return rememberSelection

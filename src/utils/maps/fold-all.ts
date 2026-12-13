@@ -1,4 +1,4 @@
-import type { MapDoc } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc } from '../../models/maps/map-doc'
 
 /**
  * Collapse all and Expand all, for walking a map through on a shared screen:
@@ -8,8 +8,9 @@ import type { MapDoc } from '../../models/maps/map-doc'
  * Collapse all folds every top-level node that holds others (each part, a loose
  * note with items under it, an Unsorted item with items), leaving what is
  * folded inside them as it was, so a part opened while talking shows itself
- * as it was last left. Expand all opens every node, at every depth. A
- * timeline is left alone: it holds nothing, and Expand all does not open it.
+ * as it was last left. Expand all opens every node, at every depth. An
+ * object (a timeline, a chart) is left alone: it holds nothing, and Expand
+ * all does not open it.
  */
 
 /** The top-level nodes Collapse all folds: those holding others. */
@@ -26,7 +27,7 @@ export function canFoldAll(doc: Pick<MapDoc, 'nodes'>): boolean {
 
 /** Whether Expand all has anything to open. */
 export function canUnfoldAll(doc: Pick<MapDoc, 'nodes'>): boolean {
-  return doc.nodes.some((n) => n.folded && n.role !== 'timeline')
+  return doc.nodes.some((n) => n.folded && !isMapObjectRole(n.role))
 }
 
 /**
@@ -44,13 +45,13 @@ export function foldAll<T extends Pick<MapDoc, 'nodes'>>(doc: T): T {
   return { ...doc, nodes: doc.nodes.map((n) => (tops.has(n.id) && !n.folded ? { ...n, folded: true as const } : n)) }
 }
 
-/** Every node unfolded (a timeline left as it is); the same map when none is folded. */
+/** Every node unfolded (an object left as it is); the same map when none is folded. */
 export function unfoldAll<T extends Pick<MapDoc, 'nodes'>>(doc: T): T {
   if (!canUnfoldAll(doc)) return doc
   return {
     ...doc,
     nodes: doc.nodes.map((n) => {
-      if (!n.folded || n.role === 'timeline') return n
+      if (!n.folded || isMapObjectRole(n.role)) return n
       const { folded: _old, ...rest } = n
       void _old
       return rest

@@ -5,7 +5,7 @@ import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { settleCanvas, type CanvasRect } from '../../utils/maps/canvas-push'
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { unfoldAll } from '../../utils/maps/fold-all'
-import { outlineTop, timelinesOf } from '../../utils/maps/outline'
+import { objectsOf, outlineTop } from '../../utils/maps/outline'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { CanvasTop, UnsortedLine } from './CanvasNodes'
 import { CanvasLinks } from './CanvasLinks'
@@ -80,7 +80,7 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
   const doc = useMemo((): PersistedMapDoc => (places && places.size > 0 ? { ...setPlaces(opened, places), id: opened.id } : opened), [opened, places])
   const top = useMemo(() => outlineTop(doc), [doc])
   // The timelines as they are (Expand all leaves a collapsed one so), among the parts and notes.
-  const tops = useMemo(() => [...top.placed, ...timelinesOf(doc)], [top, doc])
+  const tops = useMemo(() => [...top.placed, ...objectsOf(doc)], [top, doc])
   const state = useMemo<CanvasState>(() => {
     const kids = new Map<string | null, MapNode[]>()
     for (const n of doc.nodes) {

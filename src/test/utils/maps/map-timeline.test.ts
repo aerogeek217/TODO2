@@ -3,7 +3,7 @@ import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import { normalDates, ownDates, taskDates, isDayKey, type MapDates } from '../../../utils/maps/map-dates'
 import { placeOnAxis, timelineAxis, timelineChoices, timelineGroups } from '../../../utils/maps/map-timeline'
 import { addNode, addTimeline, duplicateMap, moveNode, setNodeDates, setNodeRole, setNodeTask, setTimelineShown } from '../../../utils/maps/map-edits'
-import { outlineRows, outlineTop, timelinesOf } from '../../../utils/maps/outline'
+import { objectsOf, outlineRows, outlineTop } from '../../../utils/maps/outline'
 import { mapAsText } from '../../../utils/maps/map-text'
 import { searchMaps } from '../../../utils/maps/map-search'
 import { checkLink, linkTargets } from '../../../utils/maps/map-links'
@@ -149,7 +149,7 @@ describe('what leaves a timeline out', () => {
   it('the outline’s reading order and rows; the canvas lists it apart', () => {
     expect(outlineTop(SAMPLE).placed.map((n) => n.id)).toEqual(['A', 'B', 'N'])
     expect([...outlineRows(SAMPLE).placed, ...outlineRows(SAMPLE).unsorted].map((r) => r.node.id)).not.toContain('T')
-    expect(timelinesOf(SAMPLE).map((n) => n.id)).toEqual(['T'])
+    expect(objectsOf(SAMPLE).map((n) => n.id)).toEqual(['T'])
   })
 
   it('Copy as text and the search', () => {

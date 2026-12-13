@@ -1,4 +1,4 @@
-import type { MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapNode } from '../../models/maps/map-doc'
 import {
   FORMULA_CYCLE,
   evaluateFormula,
@@ -110,7 +110,7 @@ export function gridValues(kids: ReadonlyMap<string | null, readonly MapNode[]>,
   const under = new Map<string, string[]>()
   const walk = (node: MapNode, boxes: readonly string[]) => {
     for (const child of kids.get(node.id) ?? []) {
-      if (child.id === part.id || rows.has(child.id) || child.role === 'timeline') continue
+      if (child.id === part.id || rows.has(child.id) || isMapObjectRole(child.role)) continue
       rows.set(child.id, child)
       if (child.role === 'part') {
         under.set(child.id, [])

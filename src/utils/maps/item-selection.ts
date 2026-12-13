@@ -1,4 +1,4 @@
-import type { MapDoc, MapNode, MapPoint } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { moveNode, removeNode, setNodeDates } from './map-edits'
 import { childrenOf, outlineSiblings, outlineTop } from './outline'
 import { indentNode, moveAmongSiblings, outdentNode } from './outline-edits'
@@ -21,8 +21,8 @@ const find = (doc: Pick<MapDoc, 'nodes'>, id: string): MapNode | undefined => do
 /**
  * The container item `id` is selected in: the box or note on the canvas it
  * is under, or Unsorted (`UNSORTED_ITEMS`); null for what is not an item
- * there — a box, note or timeline on the canvas itself, anything under a
- * timeline, a node not in the map.
+ * there — a box, note or object on the canvas itself, anything under an
+ * object, a node not in the map.
  */
 export function itemContainer(doc: Pick<MapDoc, 'nodes'>, id: string): string | null {
   let n = find(doc, id)
@@ -37,7 +37,7 @@ export function itemContainer(doc: Pick<MapDoc, 'nodes'>, id: string): string | 
     n = parent
   }
   if (n.at === undefined) return UNSORTED_ITEMS
-  if (!under || n.role === 'timeline') return null
+  if (!under || isMapObjectRole(n.role)) return null
   return n.id
 }
 

@@ -1,4 +1,4 @@
-import type { MapDoc, MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUIStore } from '../../stores/ui-store'
@@ -163,8 +163,8 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
       : isTask
         ? (tasks.openTask ? [{ kind: 'item', label: 'Open', icon: <OpenIcon />, kbd: 'F2', onSelect: tasks.openTask }] : [])
         : [{ kind: 'item', label: 'Make a task', icon: <CheckCircleIcon />, onSelect: tasks.makeTask }]
-  // A line joins items, notes and parts; never a timeline.
-  const linkEntries: MenuEntry[] = links && node.role !== 'timeline'
+  // A line joins items, notes and parts; never an object.
+  const linkEntries: MenuEntry[] = links && !isMapObjectRole(node.role)
     ? [
       { kind: 'item', label: 'Connect to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
       { kind: 'item', label: 'Arrow to…', icon: <ArrowGlyph />, onSelect: () => links.start(true) },

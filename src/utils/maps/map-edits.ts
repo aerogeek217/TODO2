@@ -8,6 +8,7 @@ import {
   MAP_NODE_WIDTH_MIN,
   MAP_NOTES_MAX,
   MAP_TEXT_MAX,
+  isMapObjectRole,
   type MapDoc,
   type MapLink,
   type MapLinkEnds,
@@ -15,6 +16,7 @@ import {
   type MapLinkStyle,
   type MapNode,
   type MapNodeRole,
+  type MapObjectRole,
   type MapPoint,
 } from '../../models/maps/map-doc'
 import { linkLook, sameLook, withLook, type LinkLook } from './link-look'
@@ -101,9 +103,9 @@ function renumber(nodes: MapNode[], parents: ReadonlySet<string | null>, ordered
   })
 }
 
-/** Whether node `node` can hold nodes: a part or an item (a timeline holds nothing). */
+/** Whether node `node` can hold nodes: a part or an item (an object holds nothing). */
 function holds(node: MapNode | undefined): node is MapNode {
-  return node !== undefined && node.role !== 'timeline'
+  return node !== undefined && !isMapObjectRole(node.role)
 }
 
 /** `text` as stored on a node: cut to `MAP_TEXT_MAX`. */
@@ -131,8 +133,8 @@ export interface NewMapNode {
 export function addNode(doc: MapDoc, spec: NewMapNode = {}): { doc: MapDoc; id: string | null } {
   const parentId = spec.parentId ?? null
   if (parentId !== null && !holds(nodeOf(doc, parentId))) return { doc, id: null }
-  // A timeline sits on the canvas, at the top level.
-  if (spec.role === 'timeline' && (parentId !== null || !spec.at)) return { doc, id: null }
+  // An object sits on the canvas, at the top level.
+  if (spec.role !== undefined && isMapObjectRole(spec.role) && (parentId !== null || !spec.at)) return { doc, id: null }
   const id = freshNodeId(doc)
   const siblings = childrenOf(doc, parentId).map((n) => n.id)
   const index = Math.max(0, Math.min(siblings.length, spec.index ?? siblings.length))
@@ -156,26 +158,26 @@ export function setNodeText(doc: MapDoc, id: string, text: string): MapDoc {
   return withNode(doc, id, (n) => (n.text === next ? n : { ...n, text: next }))
 }
 
-/** Makes a node a part or an item (a timeline stays one; nothing becomes one). An item has no grid: its form, columns and their cells go. */
-export function setNodeRole(doc: MapDoc, id: string, role: Exclude<MapNodeRole, 'timeline'>): MapDoc {
-  const next = withNode(doc, id, (n) => (n.role === role || n.role === 'timeline' ? n : { ...n, role }))
+/** Makes a node a part or an item (an object stays one; nothing becomes one). An item has no grid: its form, columns and their cells go. */
+export function setNodeRole(doc: MapDoc, id: string, role: Exclude<MapNodeRole, MapObjectRole>): MapDoc {
+  const next = withNode(doc, id, (n) => (n.role === role || isMapObjectRole(n.role) ? n : { ...n, role }))
   return next !== doc && role === 'item' ? withoutGrid(next, id) : next
 }
 
-/** Sets a node's kind; null = none. A timeline has none. */
+/** Sets a node's kind; null = none. An object has none. */
 export function setNodeKind(doc: MapDoc, id: string, kindId: number | null): MapDoc {
-  return withNode(doc, id, (n) => ((n.kindId ?? null) === kindId || n.role === 'timeline' ? n : withKindOf(n, kindId)))
+  return withNode(doc, id, (n) => ((n.kindId ?? null) === kindId || isMapObjectRole(n.role) ? n : withKindOf(n, kindId)))
 }
 
 /**
  * Sets an item's or a part's dates (`map-dates.normalDates`: one date alone
  * is a start; an end before its start swaps with it); null and null clear
- * them. A task item (its dates are its task's) and a timeline have none.
+ * them. A task item (its dates are its task's) and an object have none.
  */
 export function setNodeDates(doc: MapDoc, id: string, start: string | null, end: string | null): MapDoc {
   const next = normalDates(start, end)
   return withNode(doc, id, (n) => {
-    if (n.role === 'timeline' || n.taskId !== undefined) return n
+    if (isMapObjectRole(n.role) || n.taskId !== undefined) return n
     if ((n.start ?? null) === (next?.start ?? null) && (n.end ?? null) === (next?.end ?? null)) return n
     return { ...withoutDates(n), ...(next ? { start: next.start } : {}), ...(next?.end ? { end: next.end } : {}) }
   })
@@ -230,7 +232,7 @@ function withKindOf(node: MapNode, kindId: number | null): MapNode {
 
 /** Gives each of nodes `ids` its own color (a hex); null = its type's again. */
 export function setNodesColor(doc: MapDoc, ids: readonly string[], color: string | null): MapDoc {
-  const wanted = new Set(doc.nodes.filter((n) => ids.includes(n.id) && n.role !== 'timeline').map((n) => n.id))
+  const wanted = new Set(doc.nodes.filter((n) => ids.includes(n.id) && !isMapObjectRole(n.role)).map((n) => n.id))
   if (!doc.nodes.some((n) => wanted.has(n.id) && (n.color ?? null) !== color)) return doc
   return {
     ...doc,
@@ -251,12 +253,12 @@ export function clampNodeWidth(w: number): number {
 /**
  * Sets a placed part's or note's width (canvas units, held between
  * `MAP_NODE_WIDTH_MIN` and `MAP_NODE_WIDTH_MAX`); null = its own width
- * again. A node in a parent, in Unsorted, or a timeline has none.
+ * again. A node in a parent, in Unsorted, or an object has none.
  */
 export function setNodeWidth(doc: MapDoc, id: string, width: number | null): MapDoc {
   const next = width === null || !Number.isFinite(width) ? null : clampNodeWidth(width)
   return withNode(doc, id, (n) => {
-    if (n.role === 'timeline' || n.parentId !== null || n.at === undefined) return n
+    if (isMapObjectRole(n.role) || n.parentId !== null || n.at === undefined) return n
     if ((n.width ?? null) === next) return n
     const { width: _old, ...rest } = n
     void _old
@@ -319,8 +321,8 @@ export function moveNode(doc: MapDoc, id: string, to: MapNodeTarget): MapDoc {
   const node = nodeOf(doc, id)
   if (!node) return doc
   if (to.parentId !== null && (!holds(nodeOf(doc, to.parentId)) || branchIds(doc, id).has(to.parentId))) return doc
-  // A timeline stays on the canvas: never into a part or Unsorted.
-  if (node.role === 'timeline' && (to.parentId !== null || to.at === null)) return doc
+  // An object stays on the canvas: never into a part or Unsorted.
+  if (isMapObjectRole(node.role) && (to.parentId !== null || to.at === null)) return doc
   const siblings = childrenOf(doc, to.parentId).map((n) => n.id).filter((s) => s !== id)
   const index = Math.max(0, Math.min(siblings.length, to.index ?? siblings.length))
   siblings.splice(index, 0, id)
@@ -506,7 +508,7 @@ function untasked(node: MapNode): MapNode {
  */
 export function setNodeTask(doc: MapDoc, id: string, taskId: number | null): MapDoc {
   const node = nodeOf(doc, id)
-  if (!node || (node.role === 'timeline' && taskId !== null)) return doc
+  if (!node || (isMapObjectRole(node.role) && taskId !== null)) return doc
   if ((node.taskId ?? null) === taskId && (taskId === null || doc.nodes.every((n) => n.id === id || n.taskId !== taskId))) return doc
   const nodes = doc.nodes.map((n) => {
     // A task item's dates are its task's: its own go.

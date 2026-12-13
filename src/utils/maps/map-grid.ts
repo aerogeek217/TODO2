@@ -6,6 +6,7 @@ import {
   MAP_FORMULA_MAX,
   MAP_OPTION_LIMIT,
   MAP_OPTION_MAX,
+  isMapObjectRole,
   type MapDoc,
   type MapGridColumn,
   type MapNode,
@@ -134,7 +135,7 @@ export function foundOptions(doc: Pick<MapDoc, 'nodes'>, id: string, columnId: s
   const walk = (parentId: string) => {
     const children = [...(kids.get(parentId) ?? [])].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
     for (const child of children) {
-      if (seen.has(child.id) || child.role === 'timeline') continue
+      if (seen.has(child.id) || isMapObjectRole(child.role)) continue
       seen.add(child.id)
       const stored = child.cells?.[columnId]
       const text = stored?.trim() ?? ''
@@ -376,13 +377,13 @@ export function removeColumn(doc: MapDoc, id: string, columnId: string): MapDoc 
 /**
  * Sets node `id`'s text in column `columnId` (cut to `MAP_CELL_MAX`); blank
  * clears it, which in an item's row brings the column's formula back. An
- * item has cells, and so has a part (its heading row in a grid); a timeline
+ * item has cells, and so has a part (its heading row in a grid); an object
  * has none.
  */
 export function setCell(doc: MapDoc, id: string, columnId: string, text: string): MapDoc {
   const value = text.trim() === '' ? undefined : text.slice(0, MAP_CELL_MAX)
   return withNode(doc, id, (n) => {
-    if (n.role === 'timeline' || n.cells?.[columnId] === value) return n
+    if (isMapObjectRole(n.role) || n.cells?.[columnId] === value) return n
     const cells = { ...(n.cells ?? {}) }
     if (value === undefined) delete cells[columnId]
     else cells[columnId] = value

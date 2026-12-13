@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
-import type { MapDoc, MapLinkSide, MapPoint } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapLinkSide, type MapPoint } from '../../models/maps/map-doc'
 import { linkShape, type LinkEnds } from '../../utils/maps/link-path'
 import { linkLook } from '../../utils/maps/link-look'
 import { checkLink, shownEnd } from '../../utils/maps/map-links'
@@ -91,11 +91,11 @@ export const CanvasLinks = memo(function CanvasLinks({
   const candidate = useRef<{ node: string; side: MapLinkSide | null } | null>(null)
   const pointer = useRef<MapPoint | null>(null)
 
-  /** Whether node `id` may show handles: a node drawn here that can be a line's end (never a timeline). */
+  /** Whether node `id` may show handles: a node drawn here that can be a line's end (never an object). */
   const canEnd = useCallback((id: string | null): id is string => {
     if (id === null) return false
     const n = latest.current.map.nodes.find((x) => x.id === id)
-    return n !== undefined && n.role !== 'timeline'
+    return n !== undefined && !isMapObjectRole(n.role)
   }, [])
 
   /**

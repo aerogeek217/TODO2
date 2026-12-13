@@ -1,4 +1,4 @@
-import type { MapDoc, MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import { gridValues } from './map-cells'
 import { ownDates, type MapDates } from './map-dates'
 import { columnsOf, optionIndex } from './map-grid'
@@ -102,7 +102,7 @@ export function sortGrid(
   const orders = new Map<string, number>()
   const seen = new Set<string>([part.id])
   const walk = (parent: MapNode) => {
-    const children = (kids.get(parent.id) ?? []).filter((c) => !seen.has(c.id) && c.role !== 'timeline')
+    const children = (kids.get(parent.id) ?? []).filter((c) => !seen.has(c.id) && !isMapObjectRole(c.role))
     for (const c of children) seen.add(c.id)
     const items = children.filter((c) => c.role === 'item').sort(compare)
     const boxes = children.filter((c) => c.role === 'part')

@@ -19,7 +19,7 @@ import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } f
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
 import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
-import { childrenOf, outlineRows, outlineTop, timelinesOf } from '../../utils/maps/outline'
+import { childrenOf, objectsOf, outlineRows, outlineTop } from '../../utils/maps/outline'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmongSiblings, outdentNode, pasteBranches, type OutlineEdit } from '../../utils/maps/outline-edits'
@@ -247,7 +247,7 @@ function rectOf(el: Element): DOMRect {
 
 /** What sits on the canvas at the top level: the placed parts and notes in reading order, then the timelines. */
 function canvasTops(doc: Pick<MapDoc, 'nodes'>): MapNode[] {
-  return [...outlineTop(doc).placed, ...timelinesOf(doc)]
+  return [...outlineTop(doc).placed, ...objectsOf(doc)]
 }
 
 /** A timeline's size before it is drawn (canvas units): its header and the empty line. */
@@ -376,7 +376,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     return out
   }, [map])
   const top = useMemo(() => outlineTop(map), [map])
-  const timelines = useMemo(() => timelinesOf(map), [map])
+  const timelines = useMemo(() => objectsOf(map), [map])
   const { tasks: taskIndex, loaded: tasksLoaded } = useTaskIndex()
   // Each task item's task as drawn, each node's notes as its glyph shows them, and each node's dates (a task item's: its task's).
   const { taskByNode, notesByNode, datesByNode } = useMemo(() => {

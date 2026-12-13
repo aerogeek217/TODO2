@@ -3,6 +3,9 @@ import {
   DEFAULT_MAP_NAME,
   DEFAULT_MAP_VIEW,
   MAP_CELL_MAX,
+  MAP_CHART_BANDS_MAX,
+  MAP_CHART_BANDS_MIN,
+  MAP_CHART_CORNER_MAX,
   MAP_COLOR_RULE_LIMIT,
   MAP_COLOR_VALUE_MAX,
   MAP_COLUMN_LIMIT,
@@ -24,7 +27,9 @@ import {
   isMapLinkSide,
   isMapLinkStyle,
   isMapNodeRole,
+  isMapObjectRole,
   isMapView,
+  type MapChart,
   type MapColorRule,
   type MapColumnColors,
   type MapDoc,
@@ -227,6 +232,8 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       start: dates?.start,
       end: dates?.end,
       shows: pickShows(v.shows, fixes),
+      reads: pickReads(v.reads, fixes),
+      chart: pickChart(v.chart, fixes),
       form: pickForm(v.form, fixes),
       columns: pickColumns(v.columns, fixes),
       cells: pickCells(v.cells, fixes),
@@ -272,8 +279,9 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
     delete n.at
     delete n.width
   }
-  repairTimelines(nodes, fixes)
+  repairObjects(nodes, fixes)
   repairGrids(nodes, fixes)
+  repairCharts(nodes, fixes)
   // A task item's dates are its task's.
   for (const n of nodes) {
     if (n.taskId !== undefined && n.start !== undefined) {
@@ -320,39 +328,100 @@ function pickShows(v: unknown, fixes: Fixes): MapTimelineShows | undefined {
   return { parts, loose: v.loose }
 }
 
+/** A chart's table as stored: a node's id; anything else is dropped (`repairCharts` checks that it names a part). */
+function pickReads(v: unknown, fixes: Fixes): string | undefined {
+  if (v === undefined || v === null) return undefined
+  if (isMapId(v)) return v
+  fixes.add('chart’s table dropped')
+  return undefined
+}
+
+/** Whether `v` is a count of bands a chart can have one way. */
+function isBandCount(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= MAP_CHART_BANDS_MIN && (v as number) <= MAP_CHART_BANDS_MAX
+}
+
 /**
- * Timelines as the canvas draws them: at the top level with a place, holding
- * nothing, naming only top-level parts; what only items and parts have
- * (a type, a color, notes, a task, steps, dates) dropped. A node that sat in
- * a timeline goes to Unsorted; a node that is no timeline shows nothing.
+ * What a chart draws as stored: its columns each an id (`repairCharts`
+ * checks them against its table), its bands two whole numbers from
+ * `MAP_CHART_BANDS_MIN` to `MAP_CHART_BANDS_MAX`, its corners four names
+ * each cut to `MAP_CHART_CORNER_MAX` (all blank: none). What does not read
+ * is dropped; nothing left is no settings.
  */
-function repairTimelines(nodes: MapNode[], fixes: Fixes): void {
-  const timelines = new Set(nodes.filter((n) => n.role === 'timeline').map((n) => n.id))
+function pickChart(v: unknown, fixes: Fixes): MapChart | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v)) {
+    fixes.add('chart’s settings dropped')
+    return undefined
+  }
+  const out: MapChart = {}
+  for (const key of CHART_COLUMN_KEYS) {
+    const id = v[key]
+    if (isMapId(id)) out[key] = id
+    else if (id !== undefined && id !== null) fixes.add('chart’s column dropped', 'chart’s columns dropped')
+  }
+  const bands = v.bands
+  if (isRecord(bands) && isBandCount(bands.x) && isBandCount(bands.y)) out.bands = { x: bands.x, y: bands.y }
+  else if (bands !== undefined && bands !== null) fixes.add('chart’s bands dropped')
+  if (Array.isArray(v.corners)) {
+    const raw = v.corners as unknown[]
+    if (raw.length > 4 || raw.some((c) => typeof c !== 'string')) fixes.add('chart’s corner name dropped', 'chart’s corner names dropped')
+    const corners = [0, 1, 2, 3].map((i) => {
+      const c = raw[i]
+      const text = typeof c === 'string' ? c.trim() : ''
+      if (text.length > MAP_CHART_CORNER_MAX) fixes.add('chart’s corner name shortened', 'chart’s corner names shortened')
+      return text.slice(0, MAP_CHART_CORNER_MAX)
+    })
+    if (corners.some((c) => c !== '')) out.corners = corners
+  } else if (v.corners !== undefined && v.corners !== null) {
+    fixes.add('chart’s corner names dropped')
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/** The fields of a chart's settings that name a column of its table. */
+const CHART_COLUMN_KEYS = ['x', 'y', 'colorBy', 'shadeBy'] as const
+
+/**
+ * The objects as the canvas draws them (a timeline, a chart): at the top
+ * level with a place, holding nothing; what only items and parts have (a
+ * type, a color, notes, a task, steps, dates, cells, a width) dropped. A
+ * node that sat in one goes to Unsorted. Only a timeline shows parts, and
+ * only top-level ones; only a chart reads a table.
+ */
+function repairObjects(nodes: MapNode[], fixes: Fixes): void {
+  const objects = new Map(nodes.filter((n) => isMapObjectRole(n.role)).map((n) => [n.id, n.role]))
   for (const n of nodes) {
-    if (n.role !== 'timeline') {
-      if (n.shows !== undefined) {
-        delete n.shows
-        fixes.add('timeline’s boxes dropped')
-      }
-      if (n.parentId !== null && timelines.has(n.parentId)) {
+    if (n.role !== 'timeline' && n.shows !== undefined) {
+      delete n.shows
+      fixes.add('timeline’s boxes dropped')
+    }
+    if (n.role !== 'chart' && (n.reads !== undefined || n.chart !== undefined)) {
+      delete n.reads
+      delete n.chart
+      fixes.add('chart’s settings dropped')
+    }
+    if (!isMapObjectRole(n.role)) {
+      const holder = n.parentId === null ? undefined : objects.get(n.parentId)
+      if (holder !== undefined) {
         n.parentId = null
         delete n.at
-        fixes.add('item in a timeline moved to Unsorted', 'items in a timeline moved to Unsorted')
+        fixes.add(`item in a ${holder} moved to Unsorted`, `items in a ${holder} moved to Unsorted`)
       }
       continue
     }
     if (n.parentId !== null) {
       n.parentId = null
-      fixes.add('timeline moved to the top')
+      fixes.add(`${n.role} moved to the top`)
     }
     if (n.at === undefined) {
       n.at = { x: 0, y: 0 }
-      fixes.add('timeline placed')
+      fixes.add(`${n.role} placed`)
     }
     const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width'] as const).filter((k) => n[k] !== undefined)
     if (extra.length > 0) {
       for (const k of extra) delete n[k]
-      fixes.add('timeline’s item fields dropped')
+      fixes.add(`${n.role}’s item fields dropped`)
     }
   }
   // Only top-level parts are shown (after every parent is repaired).
@@ -363,6 +432,32 @@ function repairTimelines(nodes: MapNode[], fixes: Fixes): void {
     if (kept.length === n.shows.parts.length) continue
     n.shows = { parts: kept, loose: n.shows.loose }
     fixes.add('timeline’s box dropped', 'timeline’s boxes dropped')
+  }
+}
+
+/**
+ * Charts as the canvas draws them, after the grids are repaired: a chart
+ * reads a part of its map (one naming anything else reads nothing), and
+ * each column it draws is a column of that part.
+ */
+function repairCharts(nodes: MapNode[], fixes: Fixes): void {
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  for (const n of nodes) {
+    if (n.role !== 'chart') continue
+    const table = n.reads === undefined ? undefined : byId.get(n.reads)
+    if (n.reads !== undefined && table?.role !== 'part') {
+      delete n.reads
+      fixes.add('chart’s table dropped')
+    }
+    if (n.chart === undefined) continue
+    const columns = new Set((n.reads === undefined ? [] : table?.columns ?? []).map((c) => c.id))
+    for (const key of CHART_COLUMN_KEYS) {
+      const id = n.chart[key]
+      if (id === undefined || columns.has(id)) continue
+      delete n.chart[key]
+      fixes.add('chart’s column dropped', 'chart’s columns dropped')
+    }
+    if (Object.keys(n.chart).length === 0) delete n.chart
   }
 }
 
@@ -520,8 +615,8 @@ function pickCells(v: unknown, fixes: Fixes): Record<string, string> | undefined
  * Grids as the canvas draws them: a form and columns on parts only, each
  * column id once in the map (a later part's repeat is dropped), and a cell
  * only under a column some part of the map still has. An item keeps its
- * cells and so does a part (its heading row in a grid); a timeline's were
- * dropped before this (`repairTimelines`).
+ * cells and so does a part (its heading row in a grid); an object's were
+ * dropped before this (`repairObjects`).
  */
 function repairGrids(nodes: MapNode[], fixes: Fixes): void {
   const columnIds = new Set<string>()
@@ -678,8 +773,8 @@ export function readMap(v: Raw): { row: AllFields<MapDoc>; fixes: string[] } {
   const hue = isLayoutHue(v.hue) ? v.hue : undefined
   if (v.hue !== undefined && v.hue !== null && hue === undefined) fixes.add('color dropped')
   const nodes = pickNodes(v.nodes, fixes)
-  // A line joins items and parts, never a timeline.
-  const links = pickLinks(v.links, new Set(nodes.filter((n) => n.role !== 'timeline').map((n) => n.id)), fixes)
+  // A line joins items and parts, never an object.
+  const links = pickLinks(v.links, new Set(nodes.filter((n) => !isMapObjectRole(n.role)).map((n) => n.id)), fixes)
   const row = {
     id: isRef(v.id) ? v.id : undefined,
     name: name.name,

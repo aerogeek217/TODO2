@@ -1,4 +1,4 @@
-import type { MapDoc, MapLink, MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapLink, type MapNode, type MapObjectRole } from '../../models/maps/map-doc'
 import { lineBetween } from './map-edits'
 
 /**
@@ -7,12 +7,12 @@ import { lineBetween } from './map-edits'
  * the references the outline shows after a node's words.
  *
  * A line joins items, notes and parts (at any depth, folded or not), never
- * a timeline, nor a part and what is inside it; two nodes are joined by one
+ * an object (a timeline, a chart), nor a part and what is inside it; two nodes are joined by one
  * line at most.
  */
 
-/** Why a line from one node to another can't be drawn, or `ok`. */
-export type LinkCheck = 'ok' | 'self' | 'inside' | 'timeline' | 'linked' | 'missing'
+/** Why a line from one node to another can't be drawn (an end that is an object: its role), or `ok`. */
+export type LinkCheck = 'ok' | 'self' | 'inside' | MapObjectRole | 'linked' | 'missing'
 
 /** Whether a line may join `from` and `to` (`except`: as line `except` would, moved there). */
 export function checkLink(doc: Pick<MapDoc, 'nodes' | 'links'>, from: string, to: string, except?: string): LinkCheck {
@@ -20,7 +20,8 @@ export function checkLink(doc: Pick<MapDoc, 'nodes' | 'links'>, from: string, to
   const b = doc.nodes.find((n) => n.id === to)
   if (!a || !b) return 'missing'
   if (from === to) return 'self'
-  if (a.role === 'timeline' || b.role === 'timeline') return 'timeline'
+  if (isMapObjectRole(a.role)) return a.role
+  if (isMapObjectRole(b.role)) return b.role
   if (parentsOf(doc, from).some((p) => p.id === to) || parentsOf(doc, to).some((p) => p.id === from)) return 'inside'
   return lineBetween(doc, from, to, except) ? 'linked' : 'ok'
 }
