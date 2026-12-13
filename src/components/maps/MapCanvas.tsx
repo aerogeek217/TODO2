@@ -1049,8 +1049,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const name = (id: string) => quoted(nodeOf(id)?.text ?? '')
     const notify = useUndoStore.getState().notify
     if (refused === 'linked') notify(`${name(from)} and ${name(to)} are already connected.`)
-    else if (refused === 'timeline' || refused === 'chart') notify(`A line can’t end on a ${refused}.`)
     else if (refused === 'inside') notify('A line can’t join a box to what is inside it.')
+    else if (refused !== 'self' && refused !== 'missing') notify(`A line can’t end on a ${refused}.`)
   }
 
   /** Makes the line (one step) and leaves it selected, its bar at hand; says why when there is none. */

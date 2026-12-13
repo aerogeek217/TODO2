@@ -576,6 +576,97 @@ describe('importing a chart', () => {
   })
 })
 
+describe('importing a board', () => {
+  function importMaps(maps: unknown[]) {
+    const prepared = prepareImport(fileWith({ maps }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    return { map: prepared.data.maps[0], warnings: prepared.warnings }
+  }
+
+  const TABLE = { id: 'p', parentId: null, order: 0, role: 'part', text: 'Beds', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Stage', options: ['Sown', 'Picked'] }] }
+  const BOARD = { id: 'b', parentId: null, order: 5, role: 'board', text: 'Board', at: { x: 0, y: 400 } }
+  const boardMap = (board: Record<string, unknown>, others: unknown[] = []) =>
+    sampleMap({ nodes: [TABLE, { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', cells: { c2: 'Sown' } }, ...others, { ...BOARD, ...board }] as never, links: [] })
+  const boardOf = (map: MapDoc | undefined) => map?.nodes.find((n) => n.id === 'b')
+
+  it('takes a board as it is: its table, its lanes’ column and its rows; and one with nothing picked', () => {
+    const full = boardMap({ reads: 'p', folded: true, board: { lanes: 'c2', rows: 'none' } })
+    expect(importMaps([full])).toEqual({ map: full, warnings: [] })
+    const bare = boardMap({})
+    expect(importMaps([bare])).toEqual({ map: bare, warnings: [] })
+    const tableOnly = boardMap({ reads: 'p' })
+    expect(importMaps([tableOnly])).toEqual({ map: tableOnly, warnings: [] })
+    // A column without options is still a column of the table: kept, and the board draws no lanes.
+    const plain = boardMap({ reads: 'p', board: { lanes: 'c1' } })
+    expect(importMaps([plain])).toEqual({ map: plain, warnings: [] })
+  })
+
+  it('keeps a board at the top with a place, holding nothing, no line to it, without what only items and boxes have', () => {
+    const doc = sampleMap({
+      nodes: [
+        TABLE,
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A' },
+        { id: 'b', parentId: 'p', order: 1, role: 'board', text: 'Board', kindId: 1, color: '#5b8def', width: 300, start: '2027-01-04', cells: { c1: 'x' }, shows: { parts: ['p'], loose: true }, reads: 'p', chart: { x: 'c1' } },
+        { id: 'x', parentId: 'b', order: 0, role: 'item', text: 'In it', at: { x: 1, y: 1 } },
+      ] as never,
+      links: [{ id: 'l1', from: 'a', to: 'b' }],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(boardOf(map)).toEqual({ id: 'b', parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 0, y: 0 }, reads: 'p' })
+    expect(map?.nodes.find((n) => n.id === 'x')).toEqual({ id: 'x', parentId: null, order: 0, role: 'item', text: 'In it' })
+    expect(map?.links).toEqual([])
+    for (const fix of ['board moved to the top', 'board placed', 'item in a board moved to Unsorted', 'board’s item fields dropped', 'timeline’s boxes dropped', 'chart’s settings dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
+  })
+
+  it('drops a table that names no box, and with it the lanes’ column', () => {
+    for (const reads of ['gone', 'a', 7]) {
+      const { map, warnings } = importMaps([boardMap({ reads, board: { lanes: 'c2', rows: 'none' } })])
+      expect(boardOf(map), String(reads)).toEqual({ ...BOARD, board: { rows: 'none' } })
+      expect(warnings[0]).toContain('board’s table dropped')
+      expect(warnings[0]).toContain('board’s column dropped')
+    }
+  })
+
+  it('drops a lanes’ column that names no column of its table, or does not read', () => {
+    const other = { id: 'q', parentId: null, order: 1, role: 'part', text: 'Sheds', at: { x: 500, y: 0 }, form: 'grid', columns: [{ id: 'd1', name: 'Roof', options: ['Flat'] }] }
+    for (const lanes of ['d1', 'gone', 9]) {
+      const { map, warnings } = importMaps([boardMap({ reads: 'p', board: { lanes } }, [other])])
+      expect(boardOf(map), String(lanes)).toEqual({ ...BOARD, reads: 'p' })
+      expect(warnings[0]).toContain('board’s column dropped')
+    }
+  })
+
+  it('reads rows that are not None as the boxes', () => {
+    for (const rows of ['boxes', 'lanes', 3, true]) {
+      const { map, warnings } = importMaps([boardMap({ reads: 'p', board: { lanes: 'c2', rows } })])
+      expect(boardOf(map)?.board, String(rows)).toEqual({ lanes: 'c2' })
+      expect(warnings[0]).toContain('board’s rows reset')
+    }
+  })
+
+  it('drops a board’s settings that do not read, and those on what is no board', () => {
+    expect(importMaps([boardMap({ board: 'lanes' })]).warnings[0]).toContain('board’s settings dropped')
+    const onTable = importMaps([sampleMap({ nodes: [{ ...TABLE, board: { lanes: 'c2' } }] as never, links: [] })])
+    expect(onTable.map?.nodes[0]).toEqual(TABLE)
+    expect(onTable.warnings[0]).toContain('board’s settings dropped')
+    const onChart = importMaps([sampleMap({ nodes: [TABLE, { id: 'k', parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, reads: 'p', board: { lanes: 'c2' } }] as never, links: [] })])
+    expect(onChart.map?.nodes[1]).toEqual({ id: 'k', parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, reads: 'p' })
+    expect(onChart.warnings[0]).toContain('board’s settings dropped')
+  })
+
+  it('round-trips through an export and an import', async () => {
+    const doc = boardMap({ reads: 'p', board: { lanes: 'c2', rows: 'none' } })
+    await db.maps.add(doc)
+    const file = JSON.parse(JSON.stringify(await buildExportData()))
+    const prepared = prepareImport(file)
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.warnings).toEqual([])
+    expect(prepared.data.maps[0]?.nodes).toEqual(doc.nodes)
+  })
+})
+
 describe('a map’s icon and color', () => {
   it('round-trip through an export and an import, in a layout’s forms', async () => {
     await db.maps.bulkAdd([
