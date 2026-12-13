@@ -47,7 +47,7 @@ import {
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
-import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setPartForm } from '../../utils/maps/map-grid'
+import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
 import { setColumnColors } from '../../utils/maps/map-colors'
 import type { MapDates } from '../../utils/maps/map-dates'
 import { sortGrid, type GridSortBy } from '../../utils/maps/map-sort'
@@ -296,6 +296,8 @@ interface MapsState {
   sortGrid: (id: string, by: GridSortBy, direction: 'asc' | 'desc', dates?: ReadonlyMap<string, MapDates>) => boolean
   /** Moves a column of part `id` one place left or right: one quiet step. */
   moveColumn: (id: string, columnId: string, delta: -1 | 1) => boolean
+  /** Resizes a table column (`item`, `start`, `end` or `{ columnId }`), or resets to auto (`null`): one step. */
+  setColumnWidth: (id: string, key: GridColumnWidthKey, width: number | null, mergeKey?: string) => boolean
   /** Removes a column of part `id` and every cell under it: one step. */
   removeColumn: (id: string, columnId: string) => boolean
   /** Sets node `id`'s text in column `columnId` (blank clears it): one quiet step, merged with the next to the same cell. */
@@ -848,6 +850,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     moveColumn(id, columnId, delta) {
       return get().edit(`Moved a column of ${nodeName(id)}`, (doc) => moveColumn(doc, id, columnId, delta), { quiet: true })
+    },
+
+    setColumnWidth(id, key, width, mergeKey) {
+      const label = typeof key === 'string'
+        ? (key === 'item' ? 'Item' : key === 'start' ? 'Start' : 'End')
+        : (openColumn(id, key.columnId)?.name ?? 'Column')
+      const description = width === null ? `Reset width of column ${quoted(label)}` : `Resized column ${quoted(label)}`
+      return get().edit(description, (doc) => setColumnWidth(doc, id, key, width), mergeKey ? { mergeKey } : undefined)
     },
 
     removeColumn(id, columnId) {

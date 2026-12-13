@@ -149,7 +149,7 @@ export function moveAmongSiblings(doc: MapDoc, id: string, delta: -1 | 1): MapDo
 /** A blank title can still hold work. Explicit Remove remains available. */
 export function emptyLeaf(doc: MapDoc, node: MapNode): boolean {
   return !node.text && !node.notes && !node.start && !node.resolved && node.taskId === undefined && node.kindId === undefined &&
-    !node.cells && !node.columns && !node.form && !node.color && !node.steps && !node.width &&
+    !node.cells && !node.columns && !node.columnWidths && !node.form && !node.color && !node.steps && !node.width &&
     !doc.nodes.some((n) => n.parentId === node.id || n.shows?.parts.includes(node.id)) &&
     !doc.links.some((l) => l.from === node.id || l.to === node.id)
 }
@@ -170,7 +170,7 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
   const text = previous.text + node.text
   const notes = [previous.notes, node.notes].filter(Boolean).join('\n\n')
   if (text.length > MAP_TEXT_MAX || notes.length > MAP_NOTES_MAX) return refuse('The combined text is too long.')
-  if (node.form || node.columns?.length || node.width || node.steps || isMapObjectRole(node.role)
+  if (node.form || node.columns?.length || node.columnWidths || node.width || node.steps || isMapObjectRole(node.role)
     || doc.nodes.some((n) => n.shows?.parts.includes(id))) return refuse('Joining would lose the box’s settings.')
   if (previous.taskId !== undefined && (node.text || node.notes || node.start)) return refuse('Joining would change a linked task.')
   if (node.start && previous.start && (node.start !== previous.start || node.end !== previous.end)) return refuse('The dates differ.')

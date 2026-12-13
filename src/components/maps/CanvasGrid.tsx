@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WIDTH_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
@@ -8,13 +8,14 @@ import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { gridValues } from '../../utils/maps/map-cells'
 import { cellColor } from '../../utils/maps/map-colors'
-import { columnsOf, gridGroups, optionIndex, type GridRow } from '../../utils/maps/map-grid'
+import { clampColumnWidth, columnWidthMin, columnWidthOf, columnsOf, gridGroups, optionIndex, type GridColumnWidthKey, type GridRow } from '../../utils/maps/map-grid'
 import type { GridSortBy } from '../../utils/maps/map-sort'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { pointBelow } from '../shared/filters/popover-point'
 import { ChevronDownIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { MapColorRulesPopover } from './MapColorRulesPopover'
+import { MapColumnWidthPopover } from './MapColumnWidthPopover'
 import { MapFormulaField } from './MapFormulaField'
 import { MapFormulaPopover } from './MapFormulaPopover'
 import { MapOptionsPopover } from './MapOptionsPopover'
@@ -42,6 +43,8 @@ const ITEM = 'item'
 const START = 'start'
 const END = 'end'
 const columnKey = (id: string) => `c:${id}`
+const widthKeyOf = (key: string): GridColumnWidthKey => (key === ITEM || key === START || key === END ? key : { columnId: key.slice(2) })
+const colWidthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w })
 
 /** What a date cell's typing says when it does not read. */
 const BAD_DATE = 'Try 2w, fri, 1/18 or Jan 18'
@@ -126,6 +129,12 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const [colMenu, setColMenu] = useState<{ key: string; head: HTMLElement; x: number; y: number } | null>(null)
   /** The column whose formula, options or color rules are open in a popover under its header. */
   const [popover, setPopover] = useState<{ kind: 'formula' | 'options' | 'colors'; id: string; anchor: HTMLElement } | null>(null)
+  /** Column width popover opened from a column header's menu (Item, Start, End or an added column). */
+  const [widthPopover, setWidthPopover] = useState<{ key: string; label: string; currentWidth: number; anchor: HTMLElement } | null>(null)
+  /** Live column width preview during a resize-handle drag (never written until commit). */
+  const [resizePreview, setResizePreview] = useState<{ key: string; width: number } | null>(null)
+  const colResizeRef = useRef<{ key: string; pointerId: number; startX: number; startW: number; width: number; moved: boolean } | null>(null)
+  const suppressHeadClick = useRef(false)
   /** The list of a cell in a column with options, open under the cell (`typed`: the key that opened it). */
   const [optionMenu, setOptionMenu] = useState<{ row: string; col: string; point: ReturnType<typeof pointBelow>; typed: string | null } | null>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -138,6 +147,72 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const rowMode = useSettingsStore((s) => s.rowDates)
   const today = startOfDay(new Date())
   const nodeNow = (id: string) => store().maps.find((m) => m.id === map.id)?.nodes.find((n) => n.id === id)
+
+  /** Effective width (preview while dragging, else persisted, else undefined for auto). */
+  const effectiveWidth = (key: string): number | undefined => {
+    if (resizePreview?.key === key) return resizePreview.width
+    return columnWidthOf(part, widthKeyOf(key))
+  }
+  const itemW = effectiveWidth(ITEM)
+  const startW = effectiveWidth(START)
+  const endW = effectiveWidth(END)
+  const headingMaxWidth = itemW !== undefined || startW !== undefined || endW !== undefined
+    ? (itemW ?? 340) + (startW ?? 64) + (endW ?? 64)
+    : undefined
+
+  // Track pointer drag & Esc cancel while resizing a column header handle.
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const r = colResizeRef.current
+      if (!r || r.pointerId !== e.pointerId) return
+      if (!r.moved && Math.abs(e.clientX - r.startX) < 2) return
+      e.preventDefault()
+      r.moved = true
+      const next = clampColumnWidth(widthKeyOf(r.key), r.startW + (e.clientX - r.startX) / api.getZoom())
+      r.width = next
+      setResizePreview({ key: r.key, width: next })
+      requestAnimationFrame(() => api.emitFrame())
+    }
+    const finish = (e: PointerEvent) => {
+      const r = colResizeRef.current
+      if (!r || r.pointerId !== e.pointerId) return
+      const { key, width, moved } = r
+      colResizeRef.current = null
+      setResizePreview(null)
+      api.setColumnResizing(false)
+      if (!moved) return
+      suppressHeadClick.current = true
+      window.setTimeout(() => { suppressHeadClick.current = false }, 0)
+      if (e.type === 'pointerup') store().setColumnWidth(part.id, widthKeyOf(key), width)
+      else requestAnimationFrame(() => api.emitFrame())
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !colResizeRef.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      colResizeRef.current = null
+      setResizePreview(null)
+      api.setColumnResizing(false)
+      requestAnimationFrame(() => api.emitFrame())
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', finish)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [api, part.id, store])
+
+  useEffect(() => () => {
+    if (colResizeRef.current) {
+      colResizeRef.current = null
+      api.setColumnResizing(false)
+    }
+  }, [api])
 
   // A cell opened for typing takes the caret at its end.
   const editKey = edit ? `${edit.row}|${edit.col}` : null
@@ -346,9 +421,22 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     { kind: 'item', label: 'Sort descending', onSelect: () => { store().sortGrid(part.id, by, 'desc', dates) } },
   ]
 
-  /** A column's menu: the two sorts for Item, Start and End; an added column's own entries round them. */
+  /** Width and Reset width entries shared by built-in and added column menus. */
+  const widthEntries = (key: string, label: string, head: HTMLElement): MenuEntry[] => {
+    const wKey = widthKeyOf(key)
+    const hasWidth = columnWidthOf(part, wKey) !== undefined
+    return [
+      { kind: 'item', label: 'Column width…', onSelect: () => setWidthPopover({ key, label, currentWidth: head.offsetWidth || columnWidthMin(wKey), anchor: head }) },
+      { kind: 'item', label: 'Reset width', disabled: !hasWidth, onSelect: () => { store().setColumnWidth(part.id, wKey, null) } },
+    ]
+  }
+
+  /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
-    if (key === ITEM || key === START || key === END) return sortEntries(key)
+    if (key === ITEM || key === START || key === END) {
+      const label = key === ITEM ? 'Item' : key === START ? 'Start' : 'End'
+      return [...sortEntries(key), { kind: 'separator' }, ...widthEntries(key, label, head)]
+    }
     const i = columns.findIndex((c) => columnKey(c.id) === key)
     const column = columns[i]
     if (!column) return []
@@ -373,6 +461,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       { kind: 'separator' },
       ...sortEntries({ columnId: id }),
       { kind: 'separator' },
+      ...widthEntries(key, name, head),
+      { kind: 'separator' },
       { kind: 'item', label: 'Move left', disabled: i <= 0, onSelect: () => { store().moveColumn(part.id, id, -1) } },
       { kind: 'item', label: 'Move right', disabled: i >= columns.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
       { kind: 'separator' },
@@ -391,6 +481,71 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     setColMenu({ key, head, x: r.left, y: r.bottom + 4 })
   }
 
+  /** Starts a column resize drag from a header's edge handle. */
+  const startColumnResize = (key: string, e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || api.isPanningTool()) return
+    const th = e.currentTarget.closest('th')
+    if (!th) return
+    e.preventDefault()
+    e.stopPropagation()
+    setColMenu(null)
+    const startW = th.offsetWidth
+    colResizeRef.current = { key, pointerId: e.pointerId, startX: e.clientX, startW, width: startW, moved: false }
+    api.setColumnResizing(true)
+  }
+
+  /** Keyboard-accessible resize handle on the right edge of a column header. */
+  const resizeHandle = (key: string, name: string) => {
+    if (!api.interactive) return null
+    const wKey = widthKeyOf(key)
+    const min = columnWidthMin(wKey)
+    const now = effectiveWidth(key)
+    return (
+      <span
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Resize ${name} column`}
+        aria-valuemin={min}
+        aria-valuemax={MAP_GRID_COL_WIDTH_MAX}
+        aria-valuenow={now}
+        tabIndex={0}
+        className={`${styles.colResize} ${resizePreview?.key === key ? styles.colResizing : ''}`}
+        data-grid-resize={key}
+        data-map-control=""
+        data-tooltip="Resize · double-click to reset"
+        onPointerDown={(e) => startColumnResize(key, e)}
+        onMouseDown={(e) => { if (!api.isPanningTool()) e.stopPropagation() }}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          store().setColumnWidth(part.id, wKey, null)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault()
+            e.stopPropagation()
+            const th = e.currentTarget.closest('th')
+            const base = effectiveWidth(key) ?? th?.offsetWidth ?? min
+            const step = e.shiftKey ? 32 : 16
+            const next = clampColumnWidth(wKey, base + (e.key === 'ArrowRight' ? step : -step))
+            store().setColumnWidth(part.id, wKey, next, `maps:colw:${map.id}:${part.id}:${key}`)
+          } else if (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Home' || e.key === '0') {
+            e.preventDefault()
+            e.stopPropagation()
+            store().setColumnWidth(part.id, wKey, null)
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            api.toPage()
+          }
+        }}
+      >
+        <span className={styles.colResizeBar} aria-hidden="true" />
+      </span>
+    )
+  }
+
   /** The small chevron at a header's right: its menu's button. */
   const menuButton = (key: string, name: string) => (
     <button
@@ -400,8 +555,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       aria-label={`Column ${name}`}
       aria-haspopup="menu"
       data-map-control=""
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => { if (!api.isPanningTool()) e.preventDefault() }}
       onClick={(e) => {
+        if (api.isPanningTool() || suppressHeadClick.current) return
         e.stopPropagation()
         if (e.detail > 1) return
         openColumnMenu(key, e.currentTarget.closest('th') ?? e.currentTarget)
@@ -411,24 +567,35 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     </button>
   )
 
-  /** The header of Item, Start or End: its name, and a menu holding the two sorts (a click anywhere on it, or a right-click). */
-  const fixedHead = (key: string, name: string) => (
-    <th
-      className={`${styles.head} ${styles.menuHead} ${key === ITEM ? '' : styles.dateHead}`}
-      scope="col"
-      data-grid-head={key}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        openColumnMenu(key, e.currentTarget)
-      }}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => openColumnMenu(key, e.currentTarget)}
-    >
-      <span className={styles.headName}>{name}</span>
-      {menuButton(key, name)}
-    </th>
-  )
+  /** The header of Item, Start or End: its name, menu (sorts + width), and resize handle. */
+  const fixedHead = (key: string, name: string) => {
+    const w = effectiveWidth(key)
+    return (
+      <th
+        className={`${styles.head} ${styles.menuHead} ${key === ITEM ? '' : styles.dateHead}`}
+        style={colWidthStyle(w)}
+        scope="col"
+        data-grid-head={key}
+        data-col-sized={w !== undefined ? '' : undefined}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          openColumnMenu(key, e.currentTarget)
+        }}
+        onMouseDown={(e) => { if (!api.isPanningTool()) e.preventDefault() }}
+        onClick={(e) => {
+          if (api.isPanningTool() || suppressHeadClick.current) return
+          openColumnMenu(key, e.currentTarget)
+        }}
+      >
+        <span className={styles.headInner}>
+          <span className={styles.headName}>{name}</span>
+          {menuButton(key, name)}
+        </span>
+        {resizeHandle(key, name)}
+      </th>
+    )
+  }
 
   /** The list of the cell whose options are open: an entry per option, the cell's own checked. */
   const optionColumn = optionMenu ? columnOf(optionMenu.col) : undefined
@@ -457,6 +624,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const number = value?.kind === 'text' ? value.number !== null : value?.kind === 'result' && value.value !== null
     const column = date ? undefined : columnOf(col)
     const tint = column ? cellColor(column, values, node.id) : null
+    const w = effectiveWidth(col)
+    const cellStyle: CSSProperties | undefined = tint || w !== undefined
+      ? { ...(tint ? { '--cell-tint': tint } : {}), ...(colWidthStyle(w) ?? {}) } as CSSProperties
+      : undefined
     return (
       <td
         key={col}
@@ -471,13 +642,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           number && !typing ? styles.number : '',
           value?.kind === 'result' && !heading ? styles.result : '',
         ].join(' ')}
-        style={tint ? ({ '--cell-tint': tint } as CSSProperties) : undefined}
+        style={cellStyle}
         tabIndex={-1}
         aria-readonly={locked || undefined}
         aria-haspopup={column?.options !== undefined ? 'menu' : undefined}
         data-tooltip={locked ? 'The task’s dates' : typing ? typing.error : fault}
         data-grid-fault={fault !== undefined && !typing ? '' : undefined}
         data-grid-tint={tint ?? undefined}
+        data-col-sized={w !== undefined ? '' : undefined}
         {...{ [GRID_CELL_ATTR]: col }}
         onKeyDown={(e) => onCellKey(e, node.id, col)}
         onDoubleClick={(e) => {
@@ -525,60 +697,70 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             {fixedHead(ITEM, 'Item')}
             {fixedHead(START, 'Start')}
             {fixedHead(END, 'End')}
-            {columns.map((c) => (
-              <th
-                key={c.id}
-                className={`${styles.head} ${styles.menuHead} ${styles.addedHead}`}
-                scope="col"
-                data-grid-column={c.id}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  openColumnMenu(columnKey(c.id), e.currentTarget)
-                }}
-                // A click anywhere on the header opens its menu; a double-click renames it (the second click opens nothing).
-                onMouseDown={(e) => { if (naming?.id !== c.id) e.preventDefault() }}
-                onClick={(e) => {
-                  if (naming?.id === c.id || e.detail > 1) return
-                  openColumnMenu(columnKey(c.id), e.currentTarget)
-                }}
-                onDoubleClick={(e) => {
-                  e.stopPropagation()
-                  setColMenu(null)
-                  setNaming({ id: c.id, draft: c.name, token: ++namingSerial })
-                }}
-              >
-                {naming?.id === c.id ? (
-                  <input
-                    ref={nameRef}
-                    className={styles.nameInput}
-                    value={naming.draft}
-                    aria-label="Column name"
-                    maxLength={MAP_COLUMN_NAME_MAX}
-                    onChange={(e) => setNaming({ ...naming, draft: e.target.value })}
-                    onKeyDown={(e) => {
-                      e.stopPropagation()
-                      if (e.key === 'Enter' || e.key === 'Tab') {
-                        e.preventDefault()
-                        finishNaming(e.currentTarget, true)
-                        api.toPage()
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault()
-                        finishNaming(e.currentTarget, false)
-                        api.toPage()
-                      }
-                    }}
-                    onBlur={(e) => finishNaming(e.currentTarget, true)}
-                  />
-                ) : (
-                  <>
-                    <span className={styles.headName}>{c.name}</span>
-                    {c.formula !== undefined && <span className={styles.fx} data-grid-fx="" data-tooltip={c.formula}>fx</span>}
-                  </>
-                )}
-                {menuButton(columnKey(c.id), c.name)}
-              </th>
-            ))}
+            {columns.map((c) => {
+              const key = columnKey(c.id)
+              const w = effectiveWidth(key)
+              return (
+                <th
+                  key={c.id}
+                  className={`${styles.head} ${styles.menuHead} ${styles.addedHead}`}
+                  style={colWidthStyle(w)}
+                  scope="col"
+                  data-grid-column={c.id}
+                  data-col-sized={w !== undefined ? '' : undefined}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    openColumnMenu(key, e.currentTarget)
+                  }}
+                  // A click anywhere on the header opens its menu; a double-click renames it (the second click opens nothing).
+                  onMouseDown={(e) => { if (naming?.id !== c.id && !api.isPanningTool()) e.preventDefault() }}
+                  onClick={(e) => {
+                    if (naming?.id === c.id || e.detail > 1 || api.isPanningTool() || suppressHeadClick.current) return
+                    openColumnMenu(key, e.currentTarget)
+                  }}
+                  onDoubleClick={(e) => {
+                    if (api.isPanningTool()) return
+                    e.stopPropagation()
+                    setColMenu(null)
+                    setNaming({ id: c.id, draft: c.name, token: ++namingSerial })
+                  }}
+                >
+                  <span className={styles.headInner}>
+                    {naming?.id === c.id ? (
+                      <input
+                        ref={nameRef}
+                        className={styles.nameInput}
+                        value={naming.draft}
+                        aria-label="Column name"
+                        maxLength={MAP_COLUMN_NAME_MAX}
+                        onChange={(e) => setNaming({ ...naming, draft: e.target.value })}
+                        onKeyDown={(e) => {
+                          e.stopPropagation()
+                          if (e.key === 'Enter' || e.key === 'Tab') {
+                            e.preventDefault()
+                            finishNaming(e.currentTarget, true)
+                            api.toPage()
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault()
+                            finishNaming(e.currentTarget, false)
+                            api.toPage()
+                          }
+                        }}
+                        onBlur={(e) => finishNaming(e.currentTarget, true)}
+                      />
+                    ) : (
+                      <>
+                        <span className={styles.headName}>{c.name}</span>
+                        {c.formula !== undefined && <span className={styles.fx} data-grid-fx="" data-tooltip={c.formula}>fx</span>}
+                      </>
+                    )}
+                    {menuButton(key, c.name)}
+                  </span>
+                  {resizeHandle(key, c.name)}
+                </th>
+              )
+            })}
             <th className={styles.addHead} scope="col" data-map-control="">
               <button
                 type="button"
@@ -597,11 +779,36 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         {groups.map((g) => (
           <tbody key={g.child.id} className={styles.group} {...{ [CHILD_ATTR]: g.child.id }}>
             {g.rows.map((r) => (r.heading
-              ? <HeadingRow key={r.node.id} row={r}>{added.map((col) => cellOf(r.node, col, true))}</HeadingRow>
-              : <ItemRow key={r.node.id} row={r}>{cols.slice(1).map((col) => cellOf(r.node, col, false))}</ItemRow>))}
+              ? <HeadingRow key={r.node.id} row={r} maxWidth={headingMaxWidth}>{added.map((col) => cellOf(r.node, col, true))}</HeadingRow>
+              : <ItemRow key={r.node.id} row={r} itemWidth={itemW}>{cols.slice(1).map((col) => cellOf(r.node, col, false))}</ItemRow>))}
           </tbody>
         ))}
       </table>
+      {api.interactive && (
+        <button
+          type="button"
+          className={styles.addRow}
+          data-map-control=""
+          data-grid-add-row={part.id}
+          onPointerDown={(e) => { if (!api.isPanningTool()) e.stopPropagation() }}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              api.toPage()
+            }
+          }}
+          onClick={() => {
+            if (api.isPanningTool()) return
+            if (!commit()) return
+            api.addItem(part.id)
+          }}
+        >
+          <PlusIcon size={12} />
+          <span>Add row</span>
+        </button>
+      )}
       {colMenu && columnEntries(colMenu.key, colMenu.head).length > 0 && (
         <MenuPopover
           point={{ x: colMenu.x, y: colMenu.y }}
@@ -611,6 +818,21 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           restoreFocus
           closeOnScroll
           onClose={() => setColMenu(null)}
+        />
+      )}
+      {widthPopover && (
+        <MapColumnWidthPopover
+          mapId={map.id}
+          partId={part.id}
+          colKey={widthKeyOf(widthPopover.key)}
+          label={widthPopover.label}
+          currentWidth={widthPopover.currentWidth}
+          storedWidth={columnWidthOf(part, widthKeyOf(widthPopover.key))}
+          anchor={widthPopover.anchor}
+          onClose={(byKey) => {
+            setWidthPopover(null)
+            if (byKey) api.toPage()
+          }}
         />
       )}
       {popover?.kind === 'formula' && popoverColumn && (
@@ -679,7 +901,7 @@ function CellOptions({ label, point, entries, typed, onClear, onClose }: {
 }
 
 /** An item's row: its Item cell (the list's line, indented by depth) and its cells. */
-function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
+function ItemRow({ row, itemWidth, children }: { row: GridRow; itemWidth: number | undefined; children: ReactNode }) {
   const { kids, editing, lifted, tasks, marked, picked } = useCanvas()
   const { node, depth, step, hasChildren } = row
   const cls = [canvasStyles.item, styles.item, editing?.id === node.id ? canvasStyles.editing : '', marked === node.id ? canvasStyles.marked : ''].join(' ')
@@ -688,7 +910,7 @@ function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
       className={`${styles.row} ${picked.has(node.id) ? styles.picked : ''} ${lifted.has(node.id) ? canvasStyles.ghosted : ''}`}
       {...{ [GRID_ROW_ATTR]: node.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
     >
-      <td className={styles.itemCell}>
+      <td className={styles.itemCell} style={colWidthStyle(itemWidth)} data-col-sized={itemWidth !== undefined ? '' : undefined}>
         <div
           className={cls}
           style={{ paddingLeft: 4 + depth * 18 }}
@@ -713,7 +935,7 @@ function ItemRow({ row, children }: { row: GridRow; children: ReactNode }) {
  * A part inside the grid: its title as a heading row under Item, Start and End (dropping onto it puts a node
  * at its end), then its cells under the added columns.
  */
-function HeadingRow({ row, children }: { row: GridRow; children: ReactNode }) {
+function HeadingRow({ row, maxWidth, children }: { row: GridRow; maxWidth: number | undefined; children: ReactNode }) {
   const { kids, editing, lifted, marked, picked } = useCanvas()
   const { node, depth, step, hasChildren } = row
   const cls = [styles.heading, editing?.id === node.id ? canvasStyles.editing : '', marked === node.id ? styles.headingMarked : ''].join(' ')
@@ -724,7 +946,7 @@ function HeadingRow({ row, children }: { row: GridRow; children: ReactNode }) {
       {...{ [GRID_ROW_ATTR]: node.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
     >
       <td colSpan={3} className={styles.headingCell}>
-        <div className={cls} style={{ paddingLeft: 4 + depth * 18 }} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [BOX_ATTR]: node.id }}>
+        <div className={cls} style={{ paddingLeft: 4 + depth * 18, ...(maxWidth !== undefined ? { maxWidth } : {}) }} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [BOX_ATTR]: node.id }}>
           <Chevron node={node} has={hasChildren} />
           {step !== undefined && <span className={canvasStyles.step}>{step}</span>}
           <KindButton node={node} dot={false} />

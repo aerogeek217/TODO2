@@ -34,6 +34,14 @@ export interface CanvasApi {
   openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
   /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
+  /** Current canvas zoom factor (1 = 100%). */
+  getZoom: () => number
+  /** Whether Hand or Space-pan is currently active on the canvas. */
+  isPanningTool: () => boolean
+  /** Marks a table column resize drag in progress so canvas settling waits until commit. */
+  setColumnResizing: (active: boolean) => void
+  /** Notifies overlays (links, bars) after a live layout preview frame. */
+  emitFrame: () => void
 }
 
 /** What a chart's menu picks: its table, the column across or up, what colors its dots, its bands, what shades them. */

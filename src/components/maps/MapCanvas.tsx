@@ -341,6 +341,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [nudging, setNudging] = useState(false)
   /** The part or note whose width is being dragged by its handle. */
   const [resizing, setResizing] = useState<string | null>(null)
+  /** Whether a table column is being dragged to resize (defers canvas settling until commit). */
+  const columnResizing = useRef(false)
+  const [colResizing, setColResizing] = useState(false)
   /** The item whose bar holds the focus (its words left for the bar): the bar stays. */
   const [itemBarHold, setItemBarHold] = useState<string | null>(null)
   /** Typing has paused (or the pointer moved): the bar of the item being typed in shows. */
@@ -443,7 +446,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const settle = useCallback(() => {
     const world = worldRef.current
     // Not mid-drag nor mid-resize: the push follows when it is let go.
-    if (!world || press.current?.dragging || resize.current) return
+    if (!world || press.current?.dragging || resize.current || columnResizing.current) return
     const doc = docNow()
     const stack = restack.current
     if (stack) {
@@ -1215,6 +1218,20 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     store().edit('Edited item', (doc) => setNodeText(doc, id, text), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
   }
 
+  /** Withdraws an untouched freshly-created blank node when focus leaves it (and its grid row, if any). */
+  const clearFreshIfOutside = (target: EventTarget | null) => {
+    const id = fresh.current
+    if (!id) return
+    if (target instanceof Element) {
+      if (target.closest(`tr[${GRID_ROW_ATTR}="${quote(id)}"]`) || target.closest(`[${FIELD_ATTR}="${quote(id)}"]`)) return
+      if (target.closest('[role="menu"], [role="dialog"], [data-anchored-picker]')) return
+    }
+    fresh.current = null
+    const n = nodeOf(id)
+    if (n && emptyLeaf(docNow(), n === blankOption.current ? { ...n, kindId: undefined } : n)) store().withdrawLastStep()
+    blankOption.current = undefined
+  }
+
   const onFieldBlur = (id: string, to: EventTarget | null) => {
     setEditing((cur) => (cur?.id === id ? null : cur))
     // Into the item's own bar (Alt+F10): the bar stays while the focus is in it.
@@ -1226,10 +1243,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       store().edit('Edited item', (doc) => setNodeText(doc, id, name), { mergeKey: `maps:text:${mapId}:${id}`, quiet: true })
     }
     if (fresh.current !== id) return
-    fresh.current = null
-    const n = nodeOf(id)
-    if (n && emptyLeaf(docNow(), n === blankOption.current ? { ...n, kindId: undefined } : n)) store().withdrawLastStep()
-    blankOption.current = undefined
+    clearFreshIfOutside(to)
   }
 
   const toggleFold = (node: MapNode) => store().setNodeFolded(node.id, !node.folded)
@@ -1327,7 +1341,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       openNotes: (id) => openNotesRef.current(id),
       editWords: (id, caret) => edit(id, caret),
       openItemMenu: (id, x, y) => setMenu({ kind: 'item', id, x, y, byKey: true }),
-      toPage: () => rootRef.current?.focus({ preventScroll: true }),
+      toPage: () => {
+        clearFreshIfOutside(null)
+        rootRef.current?.focus({ preventScroll: true })
+      },
       addOption: (id) => {
         setSelection(new Set())
         setPicks(null)
@@ -1352,11 +1369,14 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         requestAnimationFrame(() => intoView(parentId))
       },
       addItem: (id, kindId) => {
+        clearFreshIfOutside(null)
         setSelection(new Set())
-        run('Added item', (d) => {
+        setPicks(null)
+        const made = run('Added item', (d) => {
           const out = addNode(d, { parentId: id, role: 'item', kindId, text: '' })
           return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
         })
+        if (made && kindId === undefined) fresh.current = made
       },
       openDates: (id) => openDatesRef.current(id),
       startResize,
@@ -1369,6 +1389,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const r = rectOf(anchor)
         setMenu({ kind: 'board', id, pick, x: r.left, y: r.bottom + 4 })
       },
+      getZoom: () => latest.current.view.zoom,
+      isPanningTool: () => tool === 'hand' || spaceHeld,
+      setColumnResizing: (active) => {
+        columnResizing.current = active
+        setColResizing(active)
+      },
+      emitFrame,
     }
   })
   // Stable for the context: each call goes to this render's handler.
@@ -1391,6 +1418,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     resetWidth: (id) => handlers.current?.resetWidth(id),
     openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
+    getZoom: () => handlers.current?.getZoom() ?? 1,
+    isPanningTool: () => handlers.current?.isPanningTool() ?? false,
+    setColumnResizing: (active) => handlers.current?.setColumnResizing(active),
+    emitFrame: () => handlers.current?.emitFrame(),
   }))
 
   const state = useMemo<CanvasState>(
@@ -2213,7 +2244,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     keyHandler.current = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return
       // Esc mid-drag or mid-resize is the drag's (it puts things back), never the selection's.
-      if (e.key === 'Escape' && ((press.current?.dragging && !press.current.cancelled) || resize.current)) return
+      if (e.key === 'Escape' && ((press.current?.dragging && !press.current.cancelled) || resize.current || columnResizing.current)) return
       const root = rootRef.current
       const target = e.target
       // Esc belongs to an open popover or picker first (the innermost thing closes, nothing else).
@@ -3048,7 +3079,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ? { node: itemBarNode, items: pickActions ? pickBarItems(pickActions) : itemBarItems(itemBarNode), label: pickActions ? 'Items' : itemBarNode.role === 'part' ? 'Box' : 'Item' }
     : null
   // The selection's bar: hidden while dragging, nudging, resizing, typing, drawing a box, making a line or placing a thing.
-  const bar = !lifting && !nudging && resizing === null && editing === null && marquee === null && !linking && toolDrag === null && tool === 'select'
+  const bar = !lifting && !nudging && resizing === null && !colResizing && editing === null && marquee === null && !linking && toolDrag === null && tool === 'select'
     ? selectionBarItems()
     : null
   const dots = 24 * view.zoom
@@ -3064,7 +3095,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           lifting ? styles.dragging : '',
           linking || placing ? styles.picking : '',
           handHeld ? styles.hand : '',
-          resizing !== null ? styles.resizing : '',
+          resizing !== null || colResizing ? styles.resizing : '',
         ].join(' ')}
         style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         data-map-canvas={map.id}
@@ -3086,7 +3117,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         data-linking={linking ? '' : undefined}
         data-tool={tool}
         data-space={spaceHeld ? '' : undefined}
-        onPointerDown={onPointerDown}
+        onPointerDown={(e) => {
+          clearFreshIfOutside(e.target)
+          onPointerDown(e)
+        }}
+        onFocusCapture={(e) => clearFreshIfOutside(e.target)}
         onContextMenu={onContextMenu}
         onDoubleClick={onDoubleClick}
         onClick={(e) => {

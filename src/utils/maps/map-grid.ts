@@ -4,11 +4,15 @@ import {
   MAP_COLUMN_LIMIT,
   MAP_COLUMN_NAME_MAX,
   MAP_FORMULA_MAX,
+  MAP_GRID_COL_WIDTH_MAX,
+  MAP_GRID_COL_WIDTH_MIN,
   MAP_OPTION_LIMIT,
   MAP_OPTION_MAX,
   isMapObjectRole,
   type MapDoc,
+  type MapFixedColumnKey,
   type MapGridColumn,
+  type MapGridColumnWidths,
   type MapNode,
 } from '../../models/maps/map-doc'
 import { formulaWithColumnRenamed, isFormula, storedFormula } from './map-formula'
@@ -83,6 +87,56 @@ export function gridGroups(kids: ReadonlyMap<string | null, readonly MapNode[]>,
     const rows: GridRow[] = []
     walk(child, 0, rows, part.steps ? i + 1 : undefined)
     return rows.length > 0 ? [{ child, rows }] : []
+  })
+}
+
+/** Identifies a table column whose width can be resized: built-in (`item`, `start`, `end`) or added (`columnId`). */
+export type GridColumnWidthKey = MapFixedColumnKey | { columnId: string }
+
+/** Narrowest allowed width for `key` (canvas units). */
+export function columnWidthMin(key: GridColumnWidthKey): number {
+  return typeof key === 'string' ? MAP_GRID_COL_WIDTH_MIN[key] : MAP_GRID_COL_WIDTH_MIN.added
+}
+
+/** Clamps a table column width to usable whole canvas units for `key`. */
+export function clampColumnWidth(key: GridColumnWidthKey, width: number): number {
+  const min = columnWidthMin(key)
+  return Math.round(Math.min(MAP_GRID_COL_WIDTH_MAX, Math.max(min, width)))
+}
+
+/** Stored width of column `key` on `part`, or undefined when auto-sized. */
+export function columnWidthOf(part: Pick<MapNode, 'columns' | 'columnWidths'>, key: GridColumnWidthKey): number | undefined {
+  if (typeof key === 'string') return part.columnWidths?.[key]
+  return part.columns?.find((c) => c.id === key.columnId)?.width
+}
+
+/** `node` with its built-in `columnWidths` (empty: the key dropped). */
+function withColumnWidths(node: MapNode, widths: MapGridColumnWidths): MapNode {
+  const { columnWidths: _old, ...rest } = node
+  void _old
+  return Object.keys(widths).length === 0 ? rest : { ...rest, columnWidths: { ...widths } }
+}
+
+/** Sets or clears (`null`) the persisted width of a table's column `key` (clamped whole canvas units). */
+export function setColumnWidth(doc: MapDoc, id: string, key: GridColumnWidthKey, width: number | null): MapDoc {
+  const next = width === null || !Number.isFinite(width) ? null : clampColumnWidth(key, width)
+  return withNode(doc, id, (n) => {
+    if (n.role !== 'part') return n
+    if (typeof key === 'string') {
+      if ((n.columnWidths?.[key] ?? null) === next) return n
+      const widths: MapGridColumnWidths = { ...(n.columnWidths ?? {}) }
+      if (next === null) delete widths[key]
+      else widths[key] = next
+      return withColumnWidths(n, widths)
+    }
+    const cols = columnsOf(n)
+    if (!cols.some((c) => c.id === key.columnId && (c.width ?? null) !== next)) return n
+    return withColumns(n, cols.map((c) => {
+      if (c.id !== key.columnId) return c
+      const { width: _old, ...rest } = c
+      void _old
+      return next === null ? rest : { ...rest, width: next }
+    }))
   })
 }
 
@@ -198,11 +252,12 @@ export function setPartForm(doc: MapDoc, id: string, form: 'list' | 'grid'): Map
  */
 export function withoutGrid(doc: MapDoc, id: string): MapDoc {
   const node = nodeOf(doc, id)
-  if (!node || (node.form === undefined && node.columns === undefined)) return doc
+  if (!node || (node.form === undefined && node.columns === undefined && node.columnWidths === undefined)) return doc
   const gone = new Set(columnsOf(node).map((c) => c.id))
-  const { form: _f, columns: _c, ...rest } = node
+  const { form: _f, columns: _c, columnWidths: _w, ...rest } = node
   void _f
   void _c
+  void _w
   return withoutCells({ ...doc, nodes: doc.nodes.map((n) => (n.id === id ? rest : n)) }, gone)
 }
 

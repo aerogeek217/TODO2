@@ -11,6 +11,8 @@ import {
   MAP_COLUMN_LIMIT,
   MAP_COLUMN_NAME_MAX,
   MAP_COORD_MAX,
+  MAP_GRID_COL_WIDTH_MAX,
+  MAP_GRID_COL_WIDTH_MIN,
   MAP_ID_MAX,
   MAP_LINK_LABEL_MAX,
   MAP_LINK_LIMIT,
@@ -34,7 +36,9 @@ import {
   type MapColorRule,
   type MapColumnColors,
   type MapDoc,
+  type MapFixedColumnKey,
   type MapGridColumn,
+  type MapGridColumnWidths,
   type MapLink,
   type MapLinkEnds,
   type MapLinkSide,
@@ -238,6 +242,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       board: pickBoard(v.board, fixes),
       form: pickForm(v.form, fixes),
       columns: pickColumns(v.columns, fixes),
+      columnWidths: pickColumnWidths(v.columnWidths, fixes),
       cells: pickCells(v.cells, fixes),
       width: pickWidth(v.width, fixes),
     } satisfies AllFields<MapNode>
@@ -445,7 +450,7 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
       n.at = { x: 0, y: 0 }
       fixes.add(`${n.role} placed`)
     }
-    const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width'] as const).filter((k) => n[k] !== undefined)
+    const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width', 'columnWidths'] as const).filter((k) => n[k] !== undefined)
     if (extra.length > 0) {
       for (const k of extra) delete n[k]
       fixes.add(`${n.role}’s item fields dropped`)
@@ -546,9 +551,42 @@ function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
     else if (options !== undefined) column.options = options
     const colors = pickColors(c.colors, fixes)
     if (colors !== undefined) column.colors = colors
+    if (c.width !== undefined && c.width !== null) {
+      if (isFiniteNum(c.width) && c.width >= MAP_GRID_COL_WIDTH_MIN.added && c.width <= MAP_GRID_COL_WIDTH_MAX) {
+        column.width = Math.round(c.width)
+      } else {
+        fixes.add('column width dropped', 'column widths dropped')
+      }
+    }
     out.push(column)
   }
   return out.length > 0 ? out : undefined
+}
+
+const FIXED_COLUMN_KEYS: readonly MapFixedColumnKey[] = ['item', 'start', 'end']
+
+/** A table's stored built-in column widths (`item`, `start`, `end`): finite numbers in bounds; anything else dropped. */
+function pickColumnWidths(v: unknown, fixes: Fixes): MapGridColumnWidths | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v)) {
+    fixes.add('column widths dropped')
+    return undefined
+  }
+  const out: MapGridColumnWidths = {}
+  for (const [key, raw] of Object.entries(v)) {
+    if (!(FIXED_COLUMN_KEYS as readonly string[]).includes(key)) {
+      if (raw !== undefined && raw !== null) fixes.add('column width dropped', 'column widths dropped')
+      continue
+    }
+    if (raw === undefined || raw === null) continue
+    const k = key as MapFixedColumnKey
+    if (isFiniteNum(raw) && raw >= MAP_GRID_COL_WIDTH_MIN[k] && raw <= MAP_GRID_COL_WIDTH_MAX) {
+      out[k] = Math.round(raw)
+    } else {
+      fixes.add('column width dropped', 'column widths dropped')
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
 }
 
 /**
@@ -658,9 +696,10 @@ function repairGrids(nodes: MapNode[], fixes: Fixes): void {
   const columnIds = new Set<string>()
   for (const n of nodes) {
     if (n.role !== 'part') {
-      if (n.form !== undefined || n.columns !== undefined) {
+      if (n.form !== undefined || n.columns !== undefined || n.columnWidths !== undefined) {
         delete n.form
         delete n.columns
+        delete n.columnWidths
         fixes.add('table of an item dropped', 'tables of items dropped')
       }
       continue

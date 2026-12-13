@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import {
   addColumn,
+  clampColumnWidth,
+  columnWidthOf,
   foundOptions,
   gridGroups,
   gridOwnerOf,
@@ -13,9 +15,10 @@ import {
   setCell,
   setColumnFormula,
   setColumnOptions,
+  setColumnWidth,
   setPartForm,
 } from '../../../utils/maps/map-grid'
-import { MAP_FORMULA_MAX, MAP_OPTION_LIMIT, MAP_OPTION_MAX } from '../../../models/maps/map-doc'
+import { MAP_FORMULA_MAX, MAP_GRID_COL_WIDTH_MAX, MAP_GRID_COL_WIDTH_MIN, MAP_OPTION_LIMIT, MAP_OPTION_MAX } from '../../../models/maps/map-doc'
 import { moveNode, setNodeRole } from '../../../utils/maps/map-edits'
 import { rowDay } from '../../../utils/maps/map-dates'
 
@@ -186,13 +189,51 @@ describe('the grid’s edits', () => {
   })
 
   it('a part made an item loses its grid, its columns and their cells', () => {
-    const d = plan()
+    const d = setColumnWidth(setColumnWidth(plan(), 'p', 'item', 240), 'p', { columnId: 'c1' }, 160)
     const out = setNodeRole(d, 'p', 'item')
     expect(nodeOf(out, 'p')).toMatchObject({ role: 'item' })
     expect(nodeOf(out, 'p')?.form).toBeUndefined()
     expect(nodeOf(out, 'p')?.columns).toBeUndefined()
+    expect(nodeOf(out, 'p')?.columnWidths).toBeUndefined()
     expect(nodeOf(out, 'a')?.cells).toBeUndefined()
     expect(nodeOf(out, 'q1')?.cells).toBeUndefined()
+  })
+
+  it('persists column widths for fixed and added columns, clamps bounds, and preserves across reorder, rename and List/Table', () => {
+    let d = plan()
+    expect(clampColumnWidth('item', 20)).toBe(MAP_GRID_COL_WIDTH_MIN.item)
+    expect(clampColumnWidth('start', 10)).toBe(MAP_GRID_COL_WIDTH_MIN.start)
+    expect(clampColumnWidth({ columnId: 'c1' }, 9999)).toBe(MAP_GRID_COL_WIDTH_MAX)
+
+    d = setColumnWidth(d, 'p', 'item', 280.4)
+    d = setColumnWidth(d, 'p', 'start', 96)
+    d = setColumnWidth(d, 'p', { columnId: 'c1' }, 150)
+    expect(columnWidthOf(nodeOf(d, 'p')!, 'item')).toBe(280)
+    expect(columnWidthOf(nodeOf(d, 'p')!, 'start')).toBe(96)
+    expect(columnWidthOf(nodeOf(d, 'p')!, { columnId: 'c1' })).toBe(150)
+    expect(setColumnWidth(d, 'p', 'item', 280)).toBe(d)
+    expect(setColumnWidth(d, 'p', { columnId: 'c1' }, 150)).toBe(d)
+
+    // Survives reorder, rename, and Table -> List -> Table.
+    const moved = moveColumn(d, 'p', 'c1', 1)
+    expect(columnWidthOf(nodeOf(moved, 'p')!, { columnId: 'c1' })).toBe(150)
+    const renamed = renameColumn(moved, 'p', 'c1', 'Lead')
+    expect(columnWidthOf(nodeOf(renamed, 'p')!, { columnId: 'c1' })).toBe(150)
+    const asList = setPartForm(renamed, 'p', 'list')
+    expect(nodeOf(asList, 'p')?.columnWidths).toEqual({ item: 280, start: 96 })
+    const back = setPartForm(asList, 'p', 'grid')
+    expect(columnWidthOf(nodeOf(back, 'p')!, 'item')).toBe(280)
+    expect(columnWidthOf(nodeOf(back, 'p')!, { columnId: 'c1' })).toBe(150)
+
+    // Resetting clears the width cleanly.
+    const resetItem = setColumnWidth(back, 'p', 'item', null)
+    expect(nodeOf(resetItem, 'p')?.columnWidths).toEqual({ start: 96 })
+    const resetAll = setColumnWidth(setColumnWidth(resetItem, 'p', 'start', null), 'p', { columnId: 'c1' }, null)
+    expect(nodeOf(resetAll, 'p')?.columnWidths).toBeUndefined()
+    expect(columnWidthOf(nodeOf(resetAll, 'p')!, { columnId: 'c1' })).toBeUndefined()
+    expect(setColumnWidth(resetAll, 'p', 'item', null)).toBe(resetAll)
+    // Non-parts ignore column widths.
+    expect(setColumnWidth(d, 'a', 'item', 200)).toBe(d)
   })
 })
 

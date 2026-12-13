@@ -300,3 +300,94 @@ test.describe('the canvas with a grid', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('add row and resizable columns', () => {
+  test('Add row works on open and empty tables, appends after the last branch, and canceling a blank row leaves no debris', async ({ page }) => {
+    await openMap(page)
+    const addRow = page.locator('[data-grid-add-row="Plan"]')
+    await expect(addRow).toBeVisible()
+    await expect(addRow).toHaveAccessibleName('Add row')
+    await addRow.click()
+    const blank = page.locator('[data-canvas-box="Plan"] textarea[data-canvas-field]')
+    await expect(blank).toBeFocused()
+    // Canceling an untouched blank row removes it without leaving an undo step.
+    await page.keyboard.press('Escape')
+    await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Plan').map((n) => n.id))
+      .toEqual(['Measure', 'Agree', 'Book', 'Inner'])
+    expect(await newestUndoStep(page)).toBeNull()
+
+    // Keyboard activation appends a direct child after the last branch (Inner) and focuses Item.
+    await addRow.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Trailing')
+    await page.keyboard.press('Escape')
+    await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Plan').sort((a, b) => a.order - b.order).map((n) => n.text))
+      .toEqual(['Measure', 'Agree', 'Book', 'Inner', 'Trailing'])
+
+    // Works on an empty table too.
+    await menu(page, header(page, 'Other'), 'Show as', 'Table')
+    await page.locator('[data-canvas-item="Lone"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
+    await expect(grid(page, 'Other').locator('tbody tr')).toHaveCount(0)
+    await page.locator('[data-grid-add-row="Other"]').click()
+    await page.keyboard.type('First empty row')
+    await page.keyboard.press('Escape')
+    await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Other').map((n) => n.text))
+      .toEqual(['First empty row'])
+  })
+
+  test('columns resize by drag at zoom, Esc cancels, double-click resets, keyboard menu sets width, and widths survive reorder, rename, List/Table and reload', async ({ page }) => {
+    await openMap(page)
+    // Pan Plan near the center of the viewport, then zoom to 150% (100 -> 110 -> 125 -> 150).
+    await page.keyboard.down('Space')
+    await drag(page, { x: 200, y: 200 }, { x: 600, y: 400 })
+    await page.keyboard.up('Space')
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).click()
+    await expect(page.locator('[data-canvas-zoom-value]')).toHaveText('150%')
+    const itemHead = grid(page).locator('th[data-grid-head="item"]')
+    const beforeW = await itemHead.evaluate((el: HTMLElement) => el.offsetWidth)
+    const handle = grid(page).locator('[data-grid-resize="item"]')
+    const hBox = await handle.boundingBox()
+    if (!hBox) throw new Error('no resize handle')
+    expect(hBox.x).toBeGreaterThan(0)
+    expect(hBox.y).toBeGreaterThan(0)
+
+    // Esc mid-drag cancels without writing.
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(hBox.x + 120, hBox.y + hBox.height / 2, { steps: 5 })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    expect((await nodeOf(page, 'Plan'))?.columnWidths).toBeUndefined()
+
+    // Drag to commit width at 150% zoom.
+    await drag(page, { x: hBox.x + hBox.width / 2, y: hBox.y + hBox.height / 2 }, { x: hBox.x + hBox.width / 2 + 90, y: hBox.y + hBox.height / 2 })
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths?.item).toBe(Math.min(600, Math.max(100, Math.round(beforeW + 60))))
+
+    // Keyboard width popover on an added column + survive reorder, rename, List -> Table and reload.
+    await grid(page).getByRole('button', { name: 'Column Owner' }).click()
+    await page.getByRole('menuitem', { name: 'Column width…' }).click()
+    const widthInput = page.getByRole('textbox', { name: 'Width of Owner' })
+    await expect(widthInput).toBeFocused()
+    await widthInput.fill('190')
+    await page.keyboard.press('Enter')
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c1')?.width).toBe(190)
+
+    await grid(page).getByRole('button', { name: 'Column Owner' }).click()
+    await page.getByRole('menuitem', { name: 'Move right' }).click()
+    await grid(page).getByRole('button', { name: 'Column Owner' }).click()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    await page.keyboard.type('Lead')
+    await page.keyboard.press('Enter')
+    await menu(page, header(page, 'Plan'), 'Show as', 'List')
+    await menu(page, header(page, 'Plan'), 'Show as', 'Table')
+    await page.reload()
+    await page.locator('[data-map-canvas]').waitFor()
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c1')?.width).toBe(190)
+    expect((await nodeOf(page, 'Plan'))?.columnWidths?.item).toBeDefined()
+
+    // Double-click handle resets width to auto.
+    await grid(page).locator('[data-grid-resize="item"]').dblclick()
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths).toBeUndefined()
+  })
+})

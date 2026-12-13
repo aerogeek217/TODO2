@@ -649,7 +649,11 @@ button.kind::after {
 .dragging .widthHandle,
 .hand .widthHandle,
 .picking .widthHandle,
-.panning .widthHandle {
+.panning .widthHandle,
+.dragging [data-grid-resize],
+.hand [data-grid-resize],
+.picking [data-grid-resize],
+.panning [data-grid-resize] {
   display: none;
 }
 

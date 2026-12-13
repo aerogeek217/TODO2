@@ -103,6 +103,21 @@ export interface MapChart {
 /** A box can display a table or a side-by-side comparison instead of its usual list. */
 export type MapPartForm = 'grid' | 'comparison'
 
+/** The built-in columns of a table (before the added columns). */
+export type MapFixedColumnKey = 'item' | 'start' | 'end'
+
+/** Stored widths (canvas units) for a table's built-in columns; absent = auto width. */
+export type MapGridColumnWidths = Partial<Record<MapFixedColumnKey, number>>
+
+/** Narrowest usable widths (canvas units) for table columns by kind, and widest width for any column. */
+export const MAP_GRID_COL_WIDTH_MIN: Readonly<Record<MapFixedColumnKey | 'added', number>> = {
+  item: 100,
+  start: 64,
+  end: 64,
+  added: 72,
+}
+export const MAP_GRID_COL_WIDTH_MAX = 600
+
 /** A column added to a part shown as a grid (after Item, Start and End): its id (unique in its map) and name. */
 export interface MapGridColumn {
   id: string
@@ -122,6 +137,8 @@ export interface MapGridColumn {
   options?: string[]
   /** How its cells are colored (`utils/maps/map-colors`). Absent: not at all. */
   colors?: MapColumnColors
+  /** Column width in canvas units (whole number in bounds); absent = auto width. */
+  width?: number
 }
 
 /** How a color rule tests a cell against its value. */
@@ -230,6 +247,8 @@ export interface MapNode {
   form?: MapPartForm
   /** A part's added columns, in order; kept while it is shown as a list. */
   columns?: MapGridColumn[]
+  /** A table's stored widths for Item, Start and End (canvas units); kept while it is shown as a list. */
+  columnWidths?: MapGridColumnWidths
   /**
    * The text of its cells in added columns, by column id (an item, as a row
    * of a grid). A cell travels with its item; where no column has its id it

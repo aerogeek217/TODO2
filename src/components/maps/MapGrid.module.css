@@ -13,6 +13,7 @@
 /* -- The header row -- */
 
 .head {
+  position: relative;
   height: 24px;
   padding: 0 8px;
   box-sizing: border-box;
@@ -23,6 +24,14 @@
   text-align: left;
   white-space: nowrap;
   border-left: 1px solid var(--color-border-muted);
+}
+
+.headInner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
 }
 
 .head:first-child {
@@ -41,12 +50,8 @@
 /* A column's header: its name, and a small chevron for its menu. The whole header is the menu's target
  * (on an added column a double-click renames it). */
 .menuHead {
-  padding-right: 4px;
+  padding-right: 10px;
   cursor: pointer;
-}
-
-.menuHead > * {
-  vertical-align: middle;
 }
 
 .menuHead:hover {
@@ -63,15 +68,22 @@
 }
 
 .headName {
-  display: inline-block;
+  display: block;
+  min-width: 0;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.head[data-col-sized] .headName {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
 /* A column with a formula: a quiet fx after its name. */
 .fx {
-  margin-left: 5px;
+  flex-shrink: 0;
+  margin-left: 2px;
   color: var(--color-text-muted);
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
@@ -82,10 +94,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  float: right;
+  flex-shrink: 0;
+  margin-left: auto;
   width: 16px;
   height: 16px;
-  margin: 4px 0 0 6px;
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -99,7 +111,47 @@
   color: var(--color-text-primary);
 }
 
+/* Edge drag handle inside the right edge of every column header (Item, Start, End, added). */
+.colResize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 8px;
+  padding-right: 1px;
+  box-sizing: border-box;
+  cursor: ew-resize;
+  outline: none;
+}
+
+.colResizeBar {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity var(--transition-fast), height var(--transition-fast);
+}
+
+.colResize:hover .colResizeBar,
+.colResize:focus-visible .colResizeBar,
+.colResizing .colResizeBar {
+  height: 18px;
+  opacity: 1;
+}
+
+.colResize:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  border-radius: var(--radius-sm);
+}
+
 .nameInput {
+  flex: 1 1 auto;
+  min-width: 48px;
   width: 120px;
   height: 18px;
   margin: 0;
@@ -189,12 +241,24 @@
 .itemCell {
   padding: 0;
   vertical-align: top;
+  box-sizing: border-box;
+}
+
+.itemCell[data-col-sized] {
+  overflow: hidden;
 }
 
 /* The Item cell's line: the stack's item, its words on one line. */
 .item {
   max-width: 340px;
   border-radius: var(--radius-md);
+  box-sizing: border-box;
+}
+
+.itemCell[data-col-sized] .item {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .item:hover {
@@ -256,11 +320,19 @@
   min-width: 88px;
 }
 
+.cell[data-col-sized] {
+  overflow: hidden;
+}
+
 .text {
   display: block;
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cell[data-col-sized] .text {
+  max-width: 100%;
 }
 
 /* A cell that shows a number, typed or worked out: set to the right, in figures of one width. */
@@ -331,6 +403,11 @@
   user-select: text;
 }
 
+.cell[data-col-sized] .input {
+  width: 100%;
+  max-width: 100%;
+}
+
 .input:focus-visible {
   box-shadow: none;
 }
@@ -379,4 +456,33 @@
 .heading:is([data-link-end], [data-link-candidate], [data-timeline-lit]),
 .headingMarked {
   box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* Quiet keyboard-accessible + Add row affordance at the foot of an open table (omitted from pictures and print). */
+.addRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-md);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.addRow:hover {
+  background: var(--color-surface-high);
+  color: var(--color-text-secondary);
+}
+
+.addRow:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+  color: var(--color-text-primary);
 }

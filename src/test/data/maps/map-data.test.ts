@@ -729,4 +729,43 @@ describe('the audit and a stored map', () => {
     expect(stored?.links).toEqual([])
     expect(stored?.nodes).toHaveLength(3)
   })
+
+  it('round-trips valid table column widths and repairs invalid or misplaced widths on import', () => {
+    const good = sampleMap({
+      nodes: [
+        {
+          id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+          columnWidths: { item: 240, start: 90, end: 100 },
+          columns: [{ id: 'c1', name: 'Owner', width: 160 }],
+        },
+      ],
+      links: [],
+    })
+    const ok = prepareImport(fileWith({ maps: [good] }))
+    if (!ok.ok) throw new Error(ok.error)
+    expect(ok.warnings).toEqual([])
+    expect(ok.data.maps[0]?.nodes[0]).toMatchObject({
+      columnWidths: { item: 240, start: 90, end: 100 },
+      columns: [{ id: 'c1', name: 'Owner', width: 160 }],
+    })
+
+    const bad = sampleMap({
+      nodes: [
+        {
+          id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+          columnWidths: { item: 10, start: 95.6, extra: 120 },
+          columns: [{ id: 'c1', name: 'Owner', width: 9999 }, { id: 'c2', name: 'Cost', width: 'wide' }],
+        } as never,
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', columnWidths: { item: 200 } } as never,
+      ],
+      links: [],
+    })
+    const repaired = prepareImport(fileWith({ maps: [bad] }))
+    if (!repaired.ok) throw new Error(repaired.error)
+    expect(repaired.data.maps[0]?.nodes[0]?.columnWidths).toEqual({ start: 96 })
+    expect(repaired.data.maps[0]?.nodes[0]?.columns).toEqual([{ id: 'c1', name: 'Owner' }, { id: 'c2', name: 'Cost' }])
+    expect(repaired.data.maps[0]?.nodes[1]?.columnWidths).toBeUndefined()
+    expect(repaired.warnings[0]).toContain('column widths dropped')
+    expect(repaired.warnings[0]).toContain('table of an item dropped')
+  })
 })

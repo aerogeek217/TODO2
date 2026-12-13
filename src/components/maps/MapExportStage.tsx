@@ -44,6 +44,10 @@ const NO_API: CanvasApi = {
   resetWidth: () => {},
   openChartPick: () => {},
   openBoardPick: () => {},
+  getZoom: () => 1,
+  isPanningTool: () => false,
+  setColumnResizing: () => {},
+  emitFrame: () => {},
 }
 
 /** Where the drawn map sits in the stage: its offset, size, and the strip's place. */
