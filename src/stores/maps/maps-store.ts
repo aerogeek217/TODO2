@@ -48,6 +48,7 @@ import { setPlaces } from '../../utils/maps/canvas-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
+import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
 import { setColumnColors } from '../../utils/maps/map-colors'
 import type { MapDates } from '../../utils/maps/map-dates'
 import { sortGrid, type GridSortBy } from '../../utils/maps/map-sort'
@@ -302,6 +303,8 @@ interface MapsState {
   removeColumn: (id: string, columnId: string) => boolean
   /** Sets node `id`'s text in column `columnId` (blank clears it): one quiet step, merged with the next to the same cell. */
   setCell: (id: string, columnId: string, text: string) => boolean
+  /** Applies a validated batch of bulk cell / date edits in one atomic undo step. */
+  applyBulkCells: (description: string, edits: readonly BulkCellEdit[]) => boolean
   /** Gives nodes `ids` their own color (null: their type's again), one step. */
   /** `mergeKey`: a custom color dragged in an open picker is one step. */
   setNodesColor: (ids: readonly string[], color: string | null, mergeKey?: string) => boolean
@@ -868,6 +871,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
     setCell(id, columnId, text) {
       const openId = get().openMapId
       return get().edit(`Edited a cell of ${nodeName(id)}`, (doc) => setCell(doc, id, columnId, text), { mergeKey: `maps:cell:${openId}:${id}:${columnId}`, quiet: true })
+    },
+
+    applyBulkCells(description, edits) {
+      return get().edit(description, (doc) => applyBulkCellEdits(doc, edits))
     },
 
     setNodesColor(ids, color, mergeKey) {

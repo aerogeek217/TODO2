@@ -3,6 +3,7 @@ import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import {
   addColumn,
   clampColumnWidth,
+  columnFormulaReferences,
   columnWidthOf,
   foundOptions,
   gridGroups,
@@ -234,6 +235,33 @@ describe('the grid’s edits', () => {
     expect(setColumnWidth(resetAll, 'p', 'item', null)).toBe(resetAll)
     // Non-parts ignore column widths.
     expect(setColumnWidth(d, 'a', 'item', 200)).toBe(d)
+  })
+
+  it('finds affected formulas via parsed column references without false warnings on similar names', () => {
+    const d = doc([
+      {
+        id: 'p', parentId: null, order: 0, role: 'part', text: 'Scores', at: { x: 0, y: 0 }, form: 'grid',
+        columns: [
+          { id: 'c1', name: 'Rate' },
+          { id: 'c2', name: 'Rating' },
+          { id: 'c3', name: 'Weighted', formula: '=Rating * 2' },
+          { id: 'c4', name: 'Pay', formula: '=Rate * 10' },
+        ],
+      },
+      { id: 'r1', parentId: 'p', order: 0, role: 'item', text: 'Row 1', cells: { c1: '5', c2: '4', c3: '=Rate + Rating', c4: 'Rate text' } },
+    ])
+    // Removing Rate affects column Pay and Row 1 · Weighted, NOT column Weighted (=Rating * 2) or plain text "Rate text".
+    const rateRefs = columnFormulaReferences(d, 'p', 'c1')
+    expect(rateRefs).toEqual([
+      { kind: 'column', location: 'Column “Pay”', formula: '=Rate * 10' },
+      { kind: 'cell', location: 'Row 1 · Weighted', formula: '=Rate + Rating' },
+    ])
+    // Removing Rating affects column Weighted and Row 1 · Weighted, NOT column Pay (=Rate * 10).
+    const ratingRefs = columnFormulaReferences(d, 'p', 'c2')
+    expect(ratingRefs).toEqual([
+      { kind: 'column', location: 'Column “Weighted”', formula: '=Rating * 2' },
+      { kind: 'cell', location: 'Row 1 · Weighted', formula: '=Rate + Rating' },
+    ])
   })
 })
 

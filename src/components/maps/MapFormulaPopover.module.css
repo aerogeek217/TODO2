@@ -85,3 +85,7 @@
   font-size: var(--font-size-meta);
   line-height: 16px;
 }
+
+.assistWrap {
+  padding-left: 22px;
+}

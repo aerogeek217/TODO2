@@ -15,8 +15,8 @@ export interface CanvasApi {
   openNotes: (id: string) => void
   /** Puts the caret in node `id`'s words (a grid's Item cell). */
   editWords: (id: string, caret: CanvasEditing['caret']) => void
-  /** Opens node `id`'s menu at a point, as Shift+F10 does (a grid's cell). */
-  openItemMenu: (id: string, x: number, y: number) => void
+  /** Opens node `id`'s menu at a point, as Shift+F10 does (a grid's cell); `restoreColId` offers Restore column formula. */
+  openItemMenu: (id: string, x: number, y: number, restoreColId?: string) => void
   /** Gives the focus back to the Maps page (Esc on a grid's cell). */
   toPage: () => void
   /** Adds an item at the end of part `id`'s stack, the caret in it (the part's + line). */

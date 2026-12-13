@@ -3,9 +3,12 @@ import type { MapGridColumn } from '../../../models/maps/map-doc'
 import { MAP_FORMULA_MAX } from '../../../models/maps/map-doc'
 import {
   evaluateFormula,
+  formatColumnRef,
   formulaColumns,
   formulaDecimals,
+  formulaSuggestions,
   formulaWithColumnRenamed,
+  insertFormulaRef,
   isFormula,
   isFormulaFault,
   isStoredFormula,
@@ -285,5 +288,37 @@ describe('renaming a column', () => {
   it('leaves a formula that does not name it alone', () => {
     expect(rename('=Cost * 2', 'c1', 'Audience')).toBe('=Cost * 2')
     expect(rename('=Nope + 1', 'c1', 'Audience')).toBe('=Nope + 1')
+  })
+})
+
+describe('formula suggestions and reference insertion', () => {
+  it('formats column references bare when safe and bracketed when special characters or leading digits require it', () => {
+    expect(formatColumnRef(COLUMNS[0]!, COLUMNS)).toBe('Reach')
+    expect(formatColumnRef(COLUMNS[3]!, COLUMNS)).toBe('[Hours (est.)]')
+    expect(formatColumnRef(COLUMNS[4]!, COLUMNS)).toBe('[2nd pass]')
+  })
+
+  it('suggests matching columns and supported functions while typing, excluding self when asked', () => {
+    const partial = formulaSuggestions('=Co', 3, COLUMNS)
+    expect(partial?.items.map((i) => i.insert)).toEqual(['Cost', 'Cost per head', 'count('])
+    expect(partial?.exactColumn).toBe(false)
+
+    const exact = formulaSuggestions('=Reach', 6, COLUMNS)
+    expect(exact).toBeNull()
+
+    const bracket = formulaSuggestions('=[Ho', 4, COLUMNS)
+    expect(bracket?.items.map((i) => i.insert)).toEqual(['[Hours (est.)]'])
+
+    const excluded = formulaSuggestions('=Re', 3, COLUMNS, { excludeColumnId: 'c1' })
+    expect(excluded).toBeNull()
+
+    const fnOnly = formulaSuggestions('=ro', 3, COLUMNS)
+    expect(fnOnly?.items.map((i) => i.insert)).toEqual(['round('])
+  })
+
+  it('inserts an escaped column reference cleanly at the caret without merging tokens', () => {
+    expect(insertFormulaRef('=', 1, 1, 'Reach')).toEqual({ value: '=Reach', caret: 6 })
+    expect(insertFormulaRef('=Reach * ', 9, 9, '[Hours (est.)]')).toEqual({ value: '=Reach * [Hours (est.)]', caret: 23 })
+    expect(insertFormulaRef('=sum()', 5, 5, 'Cost')).toEqual({ value: '=sum(Cost)', caret: 9 })
   })
 })

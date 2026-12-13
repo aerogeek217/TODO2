@@ -296,9 +296,112 @@ test.describe('a formula that cannot be worked out', () => {
     await expect(cell(page, 'Sweep', 'c2').locator('input')).toHaveValue('=Days * 2')
     await page.keyboard.press('Escape')
 
-    // Removing a column a formula names leaves the mark in every row that had a result.
+    // Removing a column a formula names warns with the affected formulas first: Cancel keeps it, Remove deletes it.
     await grid(page).getByRole('button', { name: 'Column Rate', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Remove' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Remove column “Rate”?' })
+    await expect(confirm).toBeVisible()
+    await expect(confirm.locator('[data-remove-column-refs]')).toContainText('Share')
+    await expect(confirm.locator('[data-remove-column-refs]')).toContainText('=Hours / Rate')
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(head(page, 'c2')).toBeVisible()
+
+    await grid(page).getByRole('button', { name: 'Column Rate', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
+    await page.getByRole('dialog', { name: 'Remove column “Rate”?' }).getByRole('button', { name: 'Remove' }).click()
     await expect(cell(page, 'Frame', 'c3').getByRole('img', { name: 'Formula error: No column named “Rate”' })).toBeVisible()
+  })
+})
+
+test.describe('formula assist, header insertion, overrides and parsed reference warnings', () => {
+  test('autocomplete, header-click escaped insertion and live preview work without writing until committed', async ({ page }) => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Hours' },
+      { id: 'c2', name: 'Per hour (net)' },
+      { id: 'c3', name: 'Cost' },
+    ]
+    await openMap(page, cols)
+
+    // Column formula editor: autocomplete + header click + labeled live preview without mutating doc.
+    await openFormula(page, 'Cost')
+    await page.keyboard.type('ho')
+    await expect(page.locator('[data-formula-suggestions]')).toBeVisible()
+    await expect(page.locator('[data-formula-suggestion="c1"]')).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(formulaField(page)).toHaveValue('=Hours')
+    await page.keyboard.type(' * ')
+    await head(page, 'c2').click()
+    await expect(formulaField(page)).toBeFocused()
+    await expect(formulaField(page)).toHaveValue('=Hours * [Per hour (net)]')
+    await expect(page.locator('[data-formula-preview]')).toContainText('Frame:')
+    await expect(page.locator('[data-formula-preview]')).toContainText('60')
+    // Preview did not write to the document yet.
+    expect(await formulaOf(page, 'c3')).toBeNull()
+    await page.keyboard.press('Enter')
+    await stored(() => formulaOf(page, 'c3')).toBe('=Hours * [Per hour (net)]')
+    await expect(cell(page, 'Frame', 'c3')).toHaveText('60')
+
+    // Cell formula editor: function autocomplete, header click insertion and live preview.
+    await cell(page, 'Setup', 'c3').click()
+    await page.keyboard.type('=su')
+    await expect(page.locator('[data-grid-cell-assist] [data-formula-suggestion="sum"]')).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(cell(page, 'Setup', 'c3').locator('input')).toHaveValue('=sum(')
+    await head(page, 'c3').click()
+    await page.keyboard.type(')')
+    await expect(page.locator('[data-grid-cell-assist] [data-formula-preview]')).toContainText('105')
+    // Not written yet until Enter.
+    expect(await cellsOf(page, 'Setup')).toEqual({})
+    await page.keyboard.press('Enter')
+    await stored(() => cellsOf(page, 'Setup')).toEqual({ c3: '=sum(Cost)' })
+    await expect(cell(page, 'Setup', 'c3')).toHaveText('105')
+  })
+
+  test('manual and custom formula overrides are marked and Restore column formula restores the column formula', async ({ page }) => {
+    await openMap(page, COST)
+    // Manual override on Frame.
+    await cell(page, 'Frame', 'c3').click()
+    await page.keyboard.type('75')
+    await page.keyboard.press('Enter')
+    await expect(cell(page, 'Frame', 'c3')).toHaveAttribute('data-grid-override', 'manual')
+    await expect(cell(page, 'Signs', 'c3')).not.toHaveAttribute('data-grid-override')
+
+    // Custom formula override on Signs.
+    await cell(page, 'Signs', 'c3').click()
+    await page.keyboard.type('=Hours * Rate + 5')
+    await page.keyboard.press('Enter')
+    await expect(cell(page, 'Signs', 'c3')).toHaveAttribute('data-grid-override', 'formula')
+    await expect(cell(page, 'Signs', 'c3')).toHaveText('50')
+
+    // Restore via right-click context menu on Frame.
+    await cell(page, 'Frame', 'c3').click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Item Frame' })
+    await expect(menu.getByRole('menuitem', { name: 'Restore column formula' })).toBeVisible()
+    await menu.getByRole('menuitem', { name: 'Restore column formula' }).click()
+    await stored(() => cellsOf(page, 'Frame')).toEqual({ c1: '3', c2: '20' })
+    await expect(cell(page, 'Frame', 'c3')).toHaveText('60')
+    await expect(cell(page, 'Frame', 'c3')).not.toHaveAttribute('data-grid-override')
+
+    // Restore via cell editor assist button on Signs.
+    await cell(page, 'Signs', 'c3').click()
+    await page.keyboard.press('F2')
+    await page.locator('[data-grid-cell-assist]').getByRole('button', { name: 'Restore column formula' }).click()
+    await stored(() => cellsOf(page, 'Signs')).toEqual({ c1: '1.5', c2: '30' })
+    await expect(cell(page, 'Signs', 'c3')).toHaveText('45')
+    await expect(cell(page, 'Signs', 'c3')).not.toHaveAttribute('data-grid-override')
+  })
+
+  test('removing a similarly named unreferenced column does not trigger a false warning', async ({ page }) => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Rate' },
+      { id: 'c2', name: 'Rating' },
+      { id: 'c3', name: 'Score', formula: '=Rating * 2' },
+    ]
+    await openMap(page, cols)
+    await grid(page).getByRole('button', { name: 'Column Rate', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
+    await expect(page.getByRole('dialog', { name: /Remove column/ })).toHaveCount(0)
+    await stored(async () => ((await nodeOf(page, 'Stall'))?.columns ?? []).map((c) => c.name)).toEqual(['Rating', 'Score'])
   })
 })

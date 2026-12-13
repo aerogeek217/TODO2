@@ -1,4 +1,4 @@
-import { isMapObjectRole, type MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import {
   FORMULA_CYCLE,
   evaluateFormula,
@@ -213,4 +213,126 @@ export function gridValues(kids: ReadonlyMap<string | null, readonly MapNode[]>,
   }
 
   return { items, cell, number, shown, decimals }
+}
+
+/** Whether an item row's cell overrides its column's formula (with a manual value or an individual formula). */
+export function isFormulaOverride(
+  part: Pick<MapNode, 'columns'>,
+  node: Pick<MapNode, 'role' | 'cells'>,
+  columnId: string,
+): 'manual' | 'formula' | null {
+  if (node.role !== 'item') return null
+  const col = columnsOf(part).find((c) => c.id === columnId)
+  if (!col || col.formula === undefined) return null
+  const own = node.cells?.[columnId]
+  if (own === undefined || own.trim() === '') return null
+  return isFormula(own) ? 'formula' : 'manual'
+}
+
+/** Live evaluation preview for a cell or column formula (never mutates the map). */
+export type FormulaPreview =
+  | { kind: 'result'; text: string; sampleRow?: string }
+  | { kind: 'empty'; sampleRow?: string }
+  | { kind: 'fault'; reason: string; sampleRow?: string }
+  | { kind: 'no-rows' }
+
+/** Returns a cloned `kids` map with one node replaced (pure, for live preview without writing). */
+function kidsWithNode(
+  kids: ReadonlyMap<string | null, readonly MapNode[]>,
+  targetId: string,
+  updater: (n: MapNode) => MapNode,
+): Map<string | null, MapNode[]> {
+  const out = new Map<string | null, MapNode[]>()
+  for (const [parentId, list] of kids) {
+    out.set(parentId, list.map((n) => (n.id === targetId ? updater(n) : n)))
+  }
+  return out
+}
+
+/** Evaluates a draft cell formula live against `part` without mutating the document. */
+export function previewCellFormula(
+  kids: ReadonlyMap<string | null, readonly MapNode[]>,
+  part: MapNode,
+  rowId: string,
+  columnId: string,
+  draft: string,
+): FormulaPreview | null {
+  if (!isFormula(draft)) return null
+  const virtualKids = kidsWithNode(kids, rowId, (n) => ({
+    ...n,
+    cells: { ...(n.cells ?? {}), [columnId]: draft },
+  }))
+  const vals = gridValues(virtualKids, part)
+  const c = vals.cell(rowId, columnId)
+  if (c.kind === 'fault') return { kind: 'fault', reason: c.reason }
+  if (c.kind === 'result') {
+    if (c.value === null) return { kind: 'empty' }
+    return { kind: 'result', text: vals.shown(rowId, columnId) }
+  }
+  return { kind: 'empty' }
+}
+
+/**
+ * Evaluates a draft column formula live without mutating the document, picking
+ * the first item row that produces a result or fault (else the first item row)
+ * and returning its label alongside the preview.
+ */
+export function previewColumnFormula(
+  kids: ReadonlyMap<string | null, readonly MapNode[]>,
+  part: MapNode,
+  columnId: string,
+  draft: string,
+): FormulaPreview | null {
+  const trimmed = draft.trim().replace(/^=/, '').trim()
+  if (trimmed === '') return null
+  const formula = `=${trimmed}`
+  const cols = columnsOf(part)
+  const parsed = parseFormula(formula, cols)
+  if (isFormulaFault(parsed)) return { kind: 'fault', reason: parsed.fault }
+  // Check direct self-reference before row evaluation so empty tables still diagnose it.
+  const virtualPart: MapNode = {
+    ...part,
+    columns: cols.map((c) => (c.id === columnId ? { ...c, formula } : c)),
+  }
+  // Clear overrides on the previewed column so we preview what the column formula itself produces.
+  const virtualKids = new Map<string | null, MapNode[]>()
+  const nodeById = new Map<string, MapNode>()
+  for (const [parentId, list] of kids) {
+    virtualKids.set(parentId, list.map((n) => {
+      nodeById.set(n.id, n)
+      if (n.role !== 'item' || !n.cells || !(columnId in n.cells)) return n
+      const cells = { ...n.cells }
+      delete cells[columnId]
+      return { ...n, cells }
+    }))
+  }
+  const vals = gridValues(virtualKids, virtualPart)
+  if (vals.items.length === 0) {
+    // Still surface self-ref even with zero item rows.
+    const selfRef = cols.some((c) => c.id === columnId) && formulaReferencesColumn(formula, cols, columnId)
+    return selfRef ? { kind: 'fault', reason: FORMULA_CYCLE } : { kind: 'no-rows' }
+  }
+  const labelOf = (id: string) => nodeById.get(id)?.text.trim() || 'Untitled item'
+  let fallback: FormulaPreview | null = null
+  for (const rowId of vals.items) {
+    const sampleRow = labelOf(rowId)
+    const c = vals.cell(rowId, columnId)
+    if (c.kind === 'fault') return { kind: 'fault', reason: c.reason, sampleRow }
+    if (c.kind === 'result' && c.value !== null) return { kind: 'result', text: vals.shown(rowId, columnId), sampleRow }
+    if (fallback === null) fallback = { kind: 'empty', sampleRow }
+  }
+  return fallback ?? { kind: 'no-rows' }
+}
+
+function formulaReferencesColumn(formula: string, columns: readonly MapGridColumn[], columnId: string): boolean {
+  const parsed = parseFormula(formula, columns)
+  if (isFormulaFault(parsed)) return false
+  const walk = (n: FormulaNode): boolean => {
+    if (n.kind === 'column') return n.id === columnId
+    if (n.kind === 'negate') return walk(n.of)
+    if (n.kind === 'binary') return walk(n.left) || walk(n.right)
+    if (n.kind === 'call') return n.args.some(walk)
+    return false
+  }
+  return walk(parsed)
 }

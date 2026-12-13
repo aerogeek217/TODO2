@@ -1,21 +1,67 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WIDTH_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { useUndoStore } from '../../stores/undo-store'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
 import { keyOf, rowDay } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
-import { gridValues } from '../../utils/maps/map-cells'
+import { gridValues, isFormulaOverride, previewCellFormula } from '../../utils/maps/map-cells'
 import { cellColor } from '../../utils/maps/map-colors'
-import { clampColumnWidth, columnWidthMin, columnWidthOf, columnsOf, gridGroups, optionIndex, type GridColumnWidthKey, type GridRow } from '../../utils/maps/map-grid'
+import { formatColumnRef, formulaSuggestions, insertFormulaRef, isFormula, type FormulaSuggestion } from '../../utils/maps/map-formula'
+import {
+  clampColumnWidth,
+  columnFormulaReferences,
+  columnWidthMin,
+  columnWidthOf,
+  columnsOf,
+  gridGroups,
+  optionIndex,
+  type ColumnFormulaReference,
+  type GridColumnWidthKey,
+  type GridRow,
+} from '../../utils/maps/map-grid'
+import {
+  MAP_CELLS_MIME,
+  buildRangeCopy,
+  isMultiCellRange,
+  matchCopiedCells,
+  normalizeRange,
+  rangeContains,
+  rangeDimensions,
+  rememberCopiedCells,
+  validateBulkClear,
+  validateBulkFill,
+  validateBulkPaste,
+  validateBulkRestoreFormula,
+  type CellCoord,
+  type CellRange,
+  type VisibleGridRow,
+} from '../../utils/maps/map-grid-bulk'
 import type { GridSortBy } from '../../utils/maps/map-sort'
+import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { Dialog, DialogActions } from '../shared/Dialog'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { pointBelow } from '../shared/filters/popover-point'
 import { ChevronDownIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { MapColorRulesPopover } from './MapColorRulesPopover'
 import { MapColumnWidthPopover } from './MapColumnWidthPopover'
+import { MapFormulaAssist } from './MapFormulaAssist'
 import { MapFormulaField } from './MapFormulaField'
 import { MapFormulaPopover } from './MapFormulaPopover'
 import { MapOptionsPopover } from './MapOptionsPopover'
@@ -36,6 +82,7 @@ import {
   useCanvas,
 } from './canvas-context'
 import canvasStyles from './MapCanvas.module.css'
+import dialogStyles from './MapDialogs.module.css'
 import styles from './MapGrid.module.css'
 
 /** The Item column: the item's words, with the list's keys (`MapCanvas`'s field). */
@@ -54,6 +101,7 @@ let namingSerial = 0
 registerModuleReset(() => { namingSerial = 0 })
 
 const plain = (e: ReactKeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+const shiftOnly = (e: ReactKeyboardEvent) => e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
 
 /** A date cell names no columns. */
 const NO_COLUMNS: readonly MapGridColumn[] = []
@@ -70,40 +118,25 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 interface CellEdit {
   row: string
   col: string
+  heading: boolean
   draft: string
   initial: string
   replace: boolean
+  caret: number
+  activeIdx: number
+  navigated: boolean
+  suggestionsHidden: boolean
   error?: string
 }
 
 /**
  * A part shown as a grid on the canvas (the part's box keeps its title): a
- * header row — Item, Start, End, the part's added columns, a quiet + that
- * adds one — and a row per item in reading order, items inside items
- * indented under theirs, a part inside it a heading row across the grid
- * (its own form ignored) with cells under the added columns. The Item cell
- * is the item's line as the list draws it; Start and End show its dates (a
- * task item's are its task's, read-only here); an added column's cell shows
- * its text, or what a formula works out to: its own (text from `=`), or in
- * an item's row with a blank cell the column's (`map-cells.gridValues`). A
- * number, typed or worked out, is set to the right; a formula that cannot
- * be worked out leaves a quiet mark, its reason in the tooltip.
- *
- * A column with options opens its list in a cell instead of the field; a
- * column with color rules or a scale tints its cells (`map-colors.cellColor`).
- * Every column's header opens a menu: an added column's whole menu, and for
- * Item, Start and End the two sorts.
- *
- * Keys, as a spreadsheet's: a click selects a cell (its focus ring), typing
- * replaces it, Enter, F2 or a double-click edits it in place; arrows, Tab
- * and Shift+Tab move; Enter commits and moves down, Esc puts the value
- * back; Delete or Backspace clears a selected cell. Each committed cell is
- * one undo step. A cell opens with its own text: one showing its column's
- * result opens empty, and left empty keeps showing it.
- *
- * The table is the part's stack for a drag (each child of the part and its
- * rows one `CHILD_ATTR` group), so items are dragged in, out and within as
- * in a list.
+ * header row — Item, Start, End, the part's added columns (each resizable), a
+ * quiet + that adds one — rows in reading order, and a quiet keyboard-accessible
+ * `+ Add row` control. Supports formula editing with live previews, suggestions,
+ * header-click reference insertion, override indicators and restore, safe
+ * referenced-column removal, and rectangular bulk selection, fill, clear,
+ * option assignment, and TSV/Maps copy-paste.
  */
 export function CanvasGrid({ part }: { part: MapNode }) {
   const { map, kids, api, dates } = useCanvas()
@@ -112,23 +145,48 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** The added columns' cells, then an item's: Item, Start, End and those. A heading row has Item and the added ones. */
   const added = useMemo(() => columns.map((c) => columnKey(c.id)), [columns])
   const cols = useMemo(() => [ITEM, START, END, ...added], [added])
+  /** Data columns that participate in rectangular range selection (Start, End, added). */
+  const dataCols = useMemo(() => [START, END, ...added], [added])
   const colsOf = (heading: boolean) => (heading ? [ITEM, ...added] : cols)
-  /** The rows a cell moves between, in the order drawn. */
-  const rows = useMemo(() => groups.flatMap((g) => g.rows).map((r) => ({ id: r.node.id, heading: r.heading })), [groups])
+  /** Visible rows in reading order (excluding folded descendants). */
+  const rows = useMemo<VisibleGridRow[]>(
+    () => groups.flatMap((g) => g.rows).map((r) => ({ id: r.node.id, node: r.node, heading: r.heading })),
+    [groups],
+  )
   /** What each added column's cell shows: its text, or a formula's result. */
   const values = useMemo(() => gridValues(kids, part), [kids, part])
   const [edit, setEditState] = useState<CellEdit | null>(null)
   const editRef = useRef<CellEdit | null>(null)
+  const pendingCellCaret = useRef<number | null>(null)
   const setEdit = (next: CellEdit | null) => {
     editRef.current = next
     setEditState(next)
   }
+  /** Rectangular cell range selection over visible `rows` and `dataCols`. */
+  const [rawRange, setRangeState] = useState<CellRange | null>(null)
+  const rangeRef = useRef<CellRange | null>(null)
+  const setRange = useCallback((next: CellRange | null) => {
+    rangeRef.current = next
+    setRangeState(next)
+  }, [])
+  const draggingRangeRef = useRef<{ pointerId: number; anchor: CellCoord; moved: boolean } | null>(null)
+  const [rangeMenu, setRangeMenu] = useState<{ x: number; y: number } | null>(null)
+  const [bulkFill, setBulkFill] = useState<{ anchor: HTMLElement; draft: string; error?: string } | null>(null)
+  const [bulkOptionMenu, setBulkOptionMenu] = useState<{ column: MapGridColumn; point: ReturnType<typeof pointBelow>; typed: string | null } | null>(null)
   /** A column being named in its header (`token` changes with each request, so its name is selected again). */
   const [naming, setNaming] = useState<{ id: string; draft: string; token: number } | null>(null)
   /** A column's menu, open under its header (`head`): `key` is Item, Start, End or an added column's cell key. */
   const [colMenu, setColMenu] = useState<{ key: string; head: HTMLElement; x: number; y: number } | null>(null)
   /** The column whose formula, options or color rules are open in a popover under its header. */
   const [popover, setPopover] = useState<{ kind: 'formula' | 'options' | 'colors'; id: string; anchor: HTMLElement } | null>(null)
+  /** Confirmation dialog before removing a column referenced by formulas. */
+  const [removeConfirm, setRemoveConfirm] = useState<{ column: MapGridColumn; refs: ColumnFormulaReference[] } | null>(null)
+  const cancelRemoveRef = useRef<HTMLButtonElement>(null)
+  /** Callback registered by `MapFormulaPopover` so header clicks insert escaped refs. */
+  const popoverInsertRef = useRef<((col: MapGridColumn) => void) | null>(null)
+  const registerPopoverInsert = useCallback((fn: ((col: MapGridColumn) => void) | null) => {
+    popoverInsertRef.current = fn
+  }, [])
   /** Column width popover opened from a column header's menu (Item, Start, End or an added column). */
   const [widthPopover, setWidthPopover] = useState<{ key: string; label: string; currentWidth: number; anchor: HTMLElement } | null>(null)
   /** Live column width preview during a resize-handle drag (never written until commit). */
@@ -148,6 +206,19 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const today = startOfDay(new Date())
   const nodeNow = (id: string) => store().maps.find((m) => m.id === map.id)?.nodes.find((n) => n.id === id)
 
+  // Clamp selection range to current visible rows and data columns.
+  const range = useMemo<CellRange | null>(() => {
+    if (!rawRange || rows.length === 0 || dataCols.length === 0) return null
+    const clampR = (r: number) => Math.max(0, Math.min(rows.length - 1, r))
+    const clampC = (c: number) => Math.max(0, Math.min(dataCols.length - 1, c))
+    return {
+      anchor: { rowIndex: clampR(rawRange.anchor.rowIndex), colIndex: clampC(rawRange.anchor.colIndex) },
+      focus: { rowIndex: clampR(rawRange.focus.rowIndex), colIndex: clampC(rawRange.focus.colIndex) },
+    }
+  }, [rawRange, rows.length, dataCols.length])
+  const multiRange = isMultiCellRange(range) ? range : null
+  useLayoutEffect(() => { rangeRef.current = range }, [range])
+
   /** Effective width (preview while dragging, else persisted, else undefined for auto). */
   const effectiveWidth = (key: string): number | undefined => {
     if (resizePreview?.key === key) return resizePreview.width
@@ -159,6 +230,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const headingMaxWidth = itemW !== undefined || startW !== undefined || endW !== undefined
     ? (itemW ?? 340) + (startW ?? 64) + (endW ?? 64)
     : undefined
+
+  /** Whether a formula is currently being composed (column formula popover or cell formula starting with `=`). */
+  const composingFormula = popover?.kind === 'formula' || (edit !== null && edit.col.startsWith('c:') && isFormula(edit.draft))
 
   // Track pointer drag & Esc cancel while resizing a column header handle.
   useEffect(() => {
@@ -214,6 +288,46 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     }
   }, [api])
 
+  // Track pointer drag for rectangular cell selection inside this table.
+  const rowsRef = useRef(rows)
+  const dataColsRef = useRef(dataCols)
+  useLayoutEffect(() => {
+    rowsRef.current = rows
+    dataColsRef.current = dataCols
+  })
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const d = draggingRangeRef.current
+      if (!d || d.pointerId !== e.pointerId) return
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(`td[${GRID_CELL_ATTR}]`)
+      if (!el || !tableRef.current?.contains(el)) return
+      const rowId = el.closest('tr')?.getAttribute(GRID_ROW_ATTR)
+      const colKey = el.getAttribute(GRID_CELL_ATTR)
+      if (!rowId || !colKey) return
+      const rowIndex = rowsRef.current.findIndex((r) => r.id === rowId)
+      const colIndex = dataColsRef.current.indexOf(colKey)
+      if (rowIndex < 0 || colIndex < 0) return
+      if (rowIndex !== d.anchor.rowIndex || colIndex !== d.anchor.colIndex) {
+        d.moved = true
+        e.preventDefault()
+      }
+      setRange({ anchor: d.anchor, focus: { rowIndex, colIndex } })
+    }
+    const onUp = (e: PointerEvent) => {
+      const d = draggingRangeRef.current
+      if (!d || d.pointerId !== e.pointerId) return
+      draggingRangeRef.current = null
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+  }, [setRange])
+
   // A cell opened for typing takes the caret at its end.
   const editKey = edit ? `${edit.row}|${edit.col}` : null
   useLayoutEffect(() => {
@@ -223,19 +337,44 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     input.setSelectionRange(input.value.length, input.value.length)
   }, [editKey])
 
+  // After inserting a formula suggestion or clicked header reference into the cell input, restore caret.
+  useLayoutEffect(() => {
+    const pos = pendingCellCaret.current
+    const input = inputRef.current
+    if (pos === null || !input) return
+    pendingCellCaret.current = null
+    input.focus({ preventScroll: true })
+    input.setSelectionRange(pos, pos)
+  }, [edit?.draft])
+
   // A press outside an open menu closes it. The canvas holds back a press's default, so the `mousedown` the
   // menu's own outside-click listens for may never come: the press itself is heard.
-  const menuOpen = colMenu !== null || optionMenu !== null
+  const menuOpen = colMenu !== null || optionMenu !== null || rangeMenu !== null || bulkOptionMenu !== null
   useEffect(() => {
     if (!menuOpen) return
     const onPress = (e: PointerEvent) => {
       if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
       setColMenu(null)
       setOptionMenu(null)
+      setRangeMenu(null)
+      setBulkOptionMenu(null)
     }
     document.addEventListener('pointerdown', onPress, true)
     return () => document.removeEventListener('pointerdown', onPress, true)
   }, [menuOpen])
+
+  // Clear rectangular range when user clicks completely outside this table and its bulk controls.
+  useEffect(() => {
+    if (!range) return
+    const onPress = (e: PointerEvent) => {
+      if (!(e.target instanceof Element)) return
+      if (tableRef.current?.contains(e.target)) return
+      if (e.target.closest('[data-grid-bulk-bar], [role="menu"], [data-anchored-picker], [role="dialog"]')) return
+      setRange(null)
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+  }, [range])
 
   // A column being named has its name selected, so typing names it.
   const namingToken = naming?.token ?? null
@@ -245,10 +384,29 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     nameRef.current?.select()
   }, [namingToken])
 
+  /** Looks up the `(rowIndex, colIndex)` of a data cell (`Start`, `End`, or added column). */
+  const coordOf = (rowId: string, col: string): CellCoord | null => {
+    const rowIndex = rows.findIndex((r) => r.id === rowId)
+    const colIndex = dataCols.indexOf(col)
+    return rowIndex >= 0 && colIndex >= 0 ? { rowIndex, colIndex } : null
+  }
+
+  /** Finds a cell DOM element inside this table. */
+  const cellElOf = (rowId: string, col: string): HTMLElement | null => {
+    const q = (v: string) => v.replace(/["\\]/g, '\\$&')
+    return tableRef.current?.querySelector<HTMLElement>(`tr[${GRID_ROW_ATTR}="${q(rowId)}"] > td[${GRID_CELL_ATTR}="${q(col)}"]`) ?? null
+  }
+
   /** Selects the cell of row `row` in column `col` (the Item column: the caret in the item's words). */
   const select = (row: string, col: string) => {
-    if (col === ITEM) api.editWords(row, 'end')
-    else focusGridCell(tableRef.current, row, col)
+    if (col === ITEM) {
+      setRange(null)
+      api.editWords(row, 'end')
+    } else {
+      const coord = coordOf(row, col)
+      if (coord) setRange({ anchor: coord, focus: coord })
+      focusGridCell(tableRef.current, row, col)
+    }
   }
 
   /**
@@ -284,9 +442,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
    * Cell `col` of `node` as it opens for typing: a date in the user's row-date words; an added column's own
    * text (its formula as typed; empty when it shows its column's result).
    */
-  const ownText = (node: MapNode, col: string, dates: { start: string; end?: string } | undefined): string => {
-    if (col === START) return dates ? rowDay(dates.start, today, rowMode) : ''
-    if (col === END) return dates?.end ? rowDay(dates.end, today, rowMode) : ''
+  const ownText = (node: MapNode, col: string, datesVal: { start: string; end?: string } | undefined): string => {
+    if (col === START) return datesVal ? rowDay(datesVal.start, today, rowMode) : ''
+    if (col === END) return datesVal?.end ? rowDay(datesVal.end, today, rowMode) : ''
     return node.cells?.[col.slice(2)] ?? ''
   }
 
@@ -333,7 +491,179 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       return
     }
     const initial = ownText(node, col, datesOf(row))
-    setEdit({ row, col, draft: typed ?? initial, initial, replace: typed !== null })
+    const draft = typed ?? initial
+    setEdit({
+      row,
+      col,
+      heading: node.role === 'part',
+      draft,
+      initial,
+      replace: typed !== null,
+      caret: draft.length,
+      activeIdx: 0,
+      navigated: false,
+      suggestionsHidden: false,
+    })
+  }
+
+  // ── Formula assist for active cell editor ─────────────────────────────
+
+  const cellCompletion = useMemo(() => {
+    if (!edit || !edit.col.startsWith('c:') || edit.suggestionsHidden) return null
+    return formulaSuggestions(edit.draft, edit.caret, columns, {
+      excludeColumnId: edit.heading ? undefined : edit.col.slice(2),
+    })
+  }, [edit, columns])
+
+  const cellPreview = useMemo(() => {
+    if (!edit || !edit.col.startsWith('c:')) return null
+    return previewCellFormula(kids, part, edit.row, edit.col.slice(2), edit.draft)
+  }, [edit, kids, part])
+
+  const cellEditOverride = useMemo(() => {
+    if (!edit || edit.heading || !edit.col.startsWith('c:')) return null
+    const rowNode = rows.find((r) => r.id === edit.row)?.node
+    return rowNode ? isFormulaOverride(part, rowNode, edit.col.slice(2)) : null
+  }, [edit, part, rows])
+
+  const applyCellSuggestion = (item: FormulaSuggestion) => {
+    const cur = editRef.current
+    if (!cur || !cellCompletion) return
+    const next = cur.draft.slice(0, cellCompletion.replaceStart) + item.insert + cur.draft.slice(cellCompletion.replaceEnd)
+    const nextPos = cellCompletion.replaceStart + item.insert.length
+    pendingCellCaret.current = nextPos
+    setEdit({ ...cur, draft: next, caret: nextPos, activeIdx: 0, navigated: false, suggestionsHidden: false, error: undefined })
+  }
+
+  /** Inserts an escaped column reference into whichever formula editor is active (column popover or cell editor). */
+  const insertHeaderIntoFormula = (col: MapGridColumn) => {
+    if (popover?.kind === 'formula') {
+      popoverInsertRef.current?.(col)
+      return
+    }
+    const cur = editRef.current
+    if (!cur || !cur.col.startsWith('c:') || !isFormula(cur.draft)) return
+    const input = inputRef.current
+    const s = input?.selectionStart ?? cur.draft.length
+    const e = input?.selectionEnd ?? cur.draft.length
+    const ref = formatColumnRef(col, columns)
+    const next = insertFormulaRef(cur.draft, s, e, ref)
+    pendingCellCaret.current = next.caret
+    setEdit({ ...cur, draft: next.value, caret: next.caret, activeIdx: 0, navigated: false, suggestionsHidden: false, error: undefined })
+  }
+
+  // ── Bulk range operations ─────────────────────────────────────────────
+
+  /** If `r` spans a single column that has options, returns that column. */
+  const singleOptionsCol = (r: CellRange): MapGridColumn | null => {
+    const norm = normalizeRange(r)
+    if (norm.c0 !== norm.c1) return null
+    const colKey = dataCols[norm.c0]
+    if (!colKey?.startsWith('c:')) return null
+    const col = columnOf(colKey)
+    return col?.options !== undefined ? col : null
+  }
+
+  /** True if any cell in `r` overrides a column formula. */
+  const rangeHasOverride = (r: CellRange): boolean => {
+    const norm = normalizeRange(r)
+    for (let ri = norm.r0; ri <= norm.r1; ri++) {
+      const row = rows[ri]
+      if (!row || row.heading) continue
+      for (let ci = norm.c0; ci <= norm.c1; ci++) {
+        const col = dataCols[ci]
+        if (col?.startsWith('c:') && isFormulaOverride(part, row.node, col.slice(2)) !== null) return true
+      }
+    }
+    return false
+  }
+
+  const runBulkClear = (r: CellRange) => {
+    const plan = validateBulkClear(part, rows, dataCols, r)
+    if (!plan.ok) {
+      useUndoStore.getState().notify(plan.error)
+      return
+    }
+    if (plan.edits.length === 0) return
+    store().applyBulkCells(`Cleared ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
+  }
+
+  const runBulkRestore = (r: CellRange) => {
+    const plan = validateBulkRestoreFormula(part, rows, dataCols, r)
+    if (!plan.ok) {
+      useUndoStore.getState().notify(plan.error)
+      return
+    }
+    if (plan.edits.length === 0) return
+    store().applyBulkCells(`Restored column formula on ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
+  }
+
+  const runBulkOption = (r: CellRange, option: string) => {
+    const plan = validateBulkFill(part, rows, dataCols, r, option)
+    if (!plan.ok) {
+      useUndoStore.getState().notify(plan.error)
+      return
+    }
+    if (plan.edits.length === 0) return
+    store().applyBulkCells(`Set “${option}” on ${plan.rowCount === 1 ? '1 row' : `${plan.rowCount} rows`}`, plan.edits)
+  }
+
+  const copyRangeToClipboard = (r: CellRange) => {
+    const payload = buildRangeCopy(rows, dataCols, r, values, dates, today, rowMode)
+    rememberCopiedCells(payload)
+    const clip = navigator.clipboard
+    if (clip?.writeText) {
+      void clip.writeText(payload.tsv).then(
+        () => useUndoStore.getState().notify(`Copied ${rangeDimensions(r).cells === 1 ? '1 cell' : `${rangeDimensions(r).cells} cells`}`),
+        () => useUndoStore.getState().notify('Couldn’t copy: the browser didn’t allow access to the clipboard.'),
+      )
+    }
+  }
+
+  const openBulkFillFor = (r: CellRange, initial = '') => {
+    const anchorRow = rows[r.anchor.rowIndex]
+    const anchorCol = dataCols[r.anchor.colIndex]
+    const anchorEl = (anchorRow && anchorCol ? cellElOf(anchorRow.id, anchorCol) : null) ?? tableRef.current
+    if (!anchorEl) return
+    setBulkFill({ anchor: anchorEl, draft: initial })
+  }
+
+  const openBulkOptionsFor = (r: CellRange, col: MapGridColumn, typed: string | null) => {
+    const anchorRow = rows[r.anchor.rowIndex]
+    const anchorCol = dataCols[r.anchor.colIndex]
+    const anchorEl = (anchorRow && anchorCol ? cellElOf(anchorRow.id, anchorCol) : null) ?? tableRef.current
+    if (!anchorEl) return
+    setBulkOptionMenu({ column: col, point: pointBelow(anchorEl), typed })
+  }
+
+  const onTableCopy = (e: ReactClipboardEvent<HTMLTableElement>) => {
+    const target = e.target
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+    if (!range) return
+    const payload = buildRangeCopy(rows, dataCols, range, values, dates, today, rowMode)
+    rememberCopiedCells(payload)
+    e.clipboardData.setData('text/plain', payload.tsv)
+    e.clipboardData.setData(MAP_CELLS_MIME, JSON.stringify(payload))
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const onTablePaste = (e: ReactClipboardEvent<HTMLTableElement>) => {
+    const target = e.target
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+    if (!range) return
+    e.preventDefault()
+    e.stopPropagation()
+    const plainText = e.clipboardData.getData('text/plain')
+    const rawMime = e.clipboardData.getData(MAP_CELLS_MIME)
+    const rich = matchCopiedCells(plainText, rawMime)
+    const plan = validateBulkPaste(part, rows, dataCols, range, plainText, rich, new Date())
+    if (!plan.ok) {
+      useUndoStore.getState().notify(plan.error)
+      return
+    }
+    if (plan.edits.length === 0) return
+    store().applyBulkCells(`Pasted ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
   }
 
   const onCellKey = (e: ReactKeyboardEvent<HTMLTableCellElement>, row: string, col: string) => {
@@ -344,19 +674,66 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       fn()
     }
     const k = e.key
+    // Shift+Arrows extend rectangular range selection over visible rows and data columns.
+    const shiftArrow = shiftOnly(e) ? ARROWS[k] : undefined
+    if (shiftArrow) {
+      return go(() => {
+        const curCoord = coordOf(row, col)
+        const base = range ?? (curCoord ? { anchor: curCoord, focus: curCoord } : null)
+        if (!base) return
+        const nextRow = Math.max(0, Math.min(rows.length - 1, base.focus.rowIndex + shiftArrow[0]))
+        const nextCol = Math.max(0, Math.min(dataCols.length - 1, base.focus.colIndex + shiftArrow[1]))
+        setRange({ anchor: base.anchor, focus: { rowIndex: nextRow, colIndex: nextCol } })
+        const rObj = rows[nextRow]
+        const cKey = dataCols[nextCol]
+        if (rObj && cKey && colsOf(rObj.heading).includes(cKey)) focusGridCell(tableRef.current, rObj.id, cKey)
+      })
+    }
     if (k === 'ArrowLeft' && plain(e)) return go(() => move(row, col, 0, -1))
     if (k === 'ArrowRight' && plain(e)) return go(() => move(row, col, 0, 1))
     if (k === 'ArrowUp' && plain(e)) return go(() => move(row, col, -1, 0))
     if (k === 'ArrowDown' && plain(e)) return go(() => move(row, col, 1, 0))
     if (k === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) return go(() => move(row, col, 0, e.shiftKey ? -1 : 1))
-    if ((k === 'Enter' || k === 'F2') && plain(e)) return go(() => startEdit(row, col, null))
-    if ((k === 'Delete' || k === 'Backspace') && plain(e)) return go(() => { if (!readOnly(row, col)) write(row, col, '') })
-    if (k === 'Escape' && plain(e)) return go(() => api.toPage())
+    if ((k === 'Enter' || k === 'F2') && plain(e)) {
+      if (multiRange) {
+        const optCol = singleOptionsCol(multiRange)
+        return go(() => (optCol ? openBulkOptionsFor(multiRange, optCol, null) : openBulkFillFor(multiRange)))
+      }
+      return go(() => startEdit(row, col, null))
+    }
+    if ((k === 'Delete' || k === 'Backspace') && plain(e)) {
+      if (multiRange) return go(() => runBulkClear(multiRange))
+      return go(() => { if (!readOnly(row, col)) write(row, col, '') })
+    }
+    if (k === 'Escape' && plain(e)) {
+      if (multiRange) {
+        return go(() => {
+          const anchor = multiRange.anchor
+          setRange({ anchor, focus: anchor })
+          const rObj = rows[anchor.rowIndex]
+          const cKey = dataCols[anchor.colIndex]
+          if (rObj && cKey) focusGridCell(tableRef.current, rObj.id, cKey)
+        })
+      }
+      return go(() => {
+        setRange(null)
+        api.toPage()
+      })
+    }
     if (k === 'ContextMenu' || (k === 'F10' && e.shiftKey)) {
       const r = e.currentTarget.getBoundingClientRect()
-      return go(() => api.openItemMenu(row, r.left, r.bottom + 4))
+      if (multiRange) return go(() => setRangeMenu({ x: r.left, y: r.bottom + 4 }))
+      const rowNode = nodeNow(row)
+      const restoreColId = col.startsWith('c:') && rowNode && isFormulaOverride(part, rowNode, col.slice(2)) !== null ? col.slice(2) : undefined
+      return go(() => api.openItemMenu(row, r.left, r.bottom + 4, restoreColId))
     }
-    if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return go(() => startEdit(row, col, k))
+    if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (multiRange) {
+        const optCol = singleOptionsCol(multiRange)
+        return go(() => (optCol ? openBulkOptionsFor(multiRange, optCol, k) : openBulkFillFor(multiRange, k)))
+      }
+      return go(() => startEdit(row, col, k))
+    }
   }
 
   const onInputKey = (e: ReactKeyboardEvent<HTMLInputElement>, row: string, col: string) => {
@@ -366,6 +743,17 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       e.preventDefault()
       e.stopPropagation()
       fn()
+    }
+    const suggestions = cellCompletion?.items ?? []
+    if (suggestions.length > 0 && cur && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      return go(() => {
+        const nextIdx = e.key === 'ArrowDown' ? (cur.activeIdx + 1) % suggestions.length : (cur.activeIdx - 1 + suggestions.length) % suggestions.length
+        setEdit({ ...cur, activeIdx: nextIdx, navigated: true })
+      })
+    }
+    if (cellCompletion && suggestions.length > 0 && cur && (!cellCompletion.exactColumn || cur.navigated) && e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const chosen = suggestions[Math.min(cur.activeIdx, suggestions.length - 1)]
+      if (chosen) return go(() => applyCellSuggestion(chosen))
     }
     // Typing that replaced the cell: an arrow commits it and moves, as in a spreadsheet; F2's editing keeps the caret's.
     const arrow = cur?.replace === true && plain(e)
@@ -378,6 +766,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       })
     }
     if (e.key === 'Enter' && plain(e)) {
+      if (cellCompletion && suggestions.length > 0 && cur && (!cellCompletion.exactColumn || cur.navigated)) {
+        const chosen = suggestions[Math.min(cur.activeIdx, suggestions.length - 1)]
+        if (chosen) return go(() => applyCellSuggestion(chosen))
+      }
       return go(() => {
         if (!commit()) return
         if (!move(row, col, 1, 0)) focusGridCell(tableRef.current, row, col)
@@ -391,6 +783,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       })
     }
     if (e.key === 'Escape') {
+      if (cellCompletion && suggestions.length > 0 && cur && !cellCompletion.exactColumn) {
+        return go(() => setEdit({ ...cur, suggestionsHidden: true }))
+      }
       return go(() => {
         setEdit(null)
         focusGridCell(tableRef.current, row, col)
@@ -466,7 +861,17 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       { kind: 'item', label: 'Move left', disabled: i <= 0, onSelect: () => { store().moveColumn(part.id, id, -1) } },
       { kind: 'item', label: 'Move right', disabled: i >= columns.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
       { kind: 'separator' },
-      { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, onSelect: () => { store().removeColumn(part.id, id) } },
+      {
+        kind: 'item',
+        label: 'Remove',
+        icon: <TrashIcon />,
+        danger: true,
+        onSelect: () => {
+          const refs = columnFormulaReferences(map, part.id, id)
+          if (refs.length > 0) setRemoveConfirm({ column, refs })
+          else store().removeColumn(part.id, id)
+        },
+      },
     ]
   }
 
@@ -613,6 +1018,32 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     }))
   }
 
+  /** Menu entries for a multi-cell rectangular range. */
+  const rangeEntries = (): MenuEntry[] => {
+    if (!multiRange) return []
+    const optCol = singleOptionsCol(multiRange)
+    const hasOverride = rangeHasOverride(multiRange)
+    return [
+      ...(optCol
+        ? [{
+          kind: 'item' as const,
+          label: `Set ${optCol.name}`,
+          children: (optCol.options ?? []).map((opt) => ({
+            kind: 'item' as const,
+            label: opt,
+            onSelect: () => runBulkOption(multiRange, opt),
+          })),
+        }]
+        : [{ kind: 'item' as const, label: 'Fill cells…', onSelect: () => openBulkFillFor(multiRange) }]),
+      { kind: 'item', label: 'Copy', kbd: 'Ctrl+C', onSelect: () => copyRangeToClipboard(multiRange) },
+      ...(hasOverride
+        ? [{ kind: 'item' as const, label: 'Restore column formula', onSelect: () => runBulkRestore(multiRange) }]
+        : []),
+      { kind: 'separator' },
+      { kind: 'item', label: 'Clear cells', kbd: 'Del', onSelect: () => runBulkClear(multiRange) },
+    ]
+  }
+
   /** A cell of `node`'s row under `col` (Start, End or an added column), selected, typed in and drawn. */
   const cellOf = (node: MapNode, col: string, heading: boolean) => {
     const typing = edit?.row === node.id && edit.col === col ? edit : null
@@ -624,10 +1055,23 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const number = value?.kind === 'text' ? value.number !== null : value?.kind === 'result' && value.value !== null
     const column = date ? undefined : columnOf(col)
     const tint = column ? cellColor(column, values, node.id) : null
+    const override = !date && !heading ? isFormulaOverride(part, node, col.slice(2)) : null
     const w = effectiveWidth(col)
+    const coord = coordOf(node.id, col)
+    const inRange = multiRange !== null && coord !== null && rangeContains(multiRange, coord.rowIndex, coord.colIndex)
+    const isAnchor = multiRange !== null && coord !== null && multiRange.anchor.rowIndex === coord.rowIndex && multiRange.anchor.colIndex === coord.colIndex
     const cellStyle: CSSProperties | undefined = tint || w !== undefined
       ? { ...(tint ? { '--cell-tint': tint } : {}), ...(colWidthStyle(w) ?? {}) } as CSSProperties
       : undefined
+    const tooltip = locked
+      ? 'The task’s dates'
+      : typing
+        ? typing.error
+        : fault ?? (override === 'formula'
+          ? 'Custom formula (overrides column formula)'
+          : override === 'manual'
+            ? 'Manual value (overrides column formula)'
+            : undefined)
     return (
       <td
         key={col}
@@ -641,19 +1085,55 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           typing?.error ? styles.invalid : '',
           number && !typing ? styles.number : '',
           value?.kind === 'result' && !heading ? styles.result : '',
+          override && !typing ? styles.override : '',
+          inRange ? styles.inRange : '',
+          isAnchor ? styles.rangeAnchor : '',
         ].join(' ')}
         style={cellStyle}
         tabIndex={-1}
         aria-readonly={locked || undefined}
         aria-haspopup={column?.options !== undefined ? 'menu' : undefined}
-        data-tooltip={locked ? 'The task’s dates' : typing ? typing.error : fault}
+        data-tooltip={tooltip}
         data-grid-fault={fault !== undefined && !typing ? '' : undefined}
+        data-grid-override={override && !typing ? override : undefined}
         data-grid-tint={tint ?? undefined}
         data-col-sized={w !== undefined ? '' : undefined}
+        data-grid-in-range={inRange ? '' : undefined}
+        data-grid-range-anchor={isAnchor ? '' : undefined}
         {...{ [GRID_CELL_ATTR]: col }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || api.isPanningTool() || e.detail >= 2) return
+          if (typing) return
+          if (editRef.current) return
+          const c = coordOf(node.id, col)
+          if (!c) return
+          if (e.shiftKey && rangeRef.current) {
+            e.preventDefault()
+            setRange({ anchor: rangeRef.current.anchor, focus: c })
+            e.currentTarget.focus({ preventScroll: true })
+            return
+          }
+          setRange({ anchor: c, focus: c })
+          draggingRangeRef.current = { pointerId: e.pointerId, anchor: c, moved: false }
+        }}
+        onFocus={() => {
+          const c = coordOf(node.id, col)
+          if (!c) return
+          // Keep an existing multi-cell range when focus lands on one of its cells.
+          if (rangeRef.current && rangeContains(rangeRef.current, c.rowIndex, c.colIndex)) return
+          setRange({ anchor: c, focus: c })
+        }}
+        onContextMenu={(e) => {
+          if (!inRange) return
+          e.preventDefault()
+          e.stopPropagation()
+          setRangeMenu({ x: e.clientX, y: e.clientY })
+        }}
         onKeyDown={(e) => onCellKey(e, node.id, col)}
         onDoubleClick={(e) => {
           e.stopPropagation()
+          const c = coordOf(node.id, col)
+          if (c) setRange({ anchor: c, focus: c })
           startEdit(node.id, col, null)
         }}
       >
@@ -667,7 +1147,19 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             aria-label={`${col === START ? 'Start' : col === END ? 'End' : (column?.name ?? 'Cell')} of ${node.text || (heading ? 'box' : 'item')}`}
             aria-invalid={typing.error ? true : undefined}
             placeholder={date ? '2w, fri or 1/18' : undefined}
-            onChange={(e) => setEdit({ ...typing, draft: e.target.value, error: undefined })}
+            onChange={(e) => setEdit({
+              ...typing,
+              draft: e.target.value,
+              caret: e.target.selectionStart ?? e.target.value.length,
+              activeIdx: 0,
+              navigated: false,
+              suggestionsHidden: false,
+              error: undefined,
+            })}
+            onSelect={(e) => {
+              const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length
+              if (pos !== typing.caret) setEdit({ ...typing, caret: pos })
+            }}
             onKeyDown={(e) => onInputKey(e, node.id, col)}
             onBlur={() => {
               const cur = editRef.current
@@ -685,12 +1177,24 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     )
   }
 
+  // Position floating assist card below active cell editor when showing formula preview / suggestions / restore.
+  const activeCellEl = edit ? cellElOf(edit.row, edit.col) : null
+  const showCellAssist = edit !== null && edit.col.startsWith('c:') && activeCellEl !== null
+    && (cellPreview !== null || (cellCompletion !== null && cellCompletion.items.length > 0) || cellEditOverride !== null)
+  const cellAssistBox = showCellAssist ? activeCellEl.getBoundingClientRect() : null
+
+  const multiOptCol = multiRange ? singleOptionsCol(multiRange) : null
+  const multiDims = multiRange ? rangeDimensions(multiRange) : null
+  const multiHasOverride = multiRange ? rangeHasOverride(multiRange) : false
+
   return (
     <>
       <table
         ref={tableRef}
         className={styles.grid}
         {...{ [GRID_ATTR]: part.id, [STACK_ATTR]: part.id }}
+        onCopy={onTableCopy}
+        onPaste={onTablePaste}
       >
         <thead>
           <tr className={styles.headRow}>
@@ -703,24 +1207,33 @@ export function CanvasGrid({ part }: { part: MapNode }) {
               return (
                 <th
                   key={c.id}
-                  className={`${styles.head} ${styles.menuHead} ${styles.addedHead}`}
+                  className={`${styles.head} ${styles.menuHead} ${styles.addedHead} ${composingFormula ? styles.formulaTarget : ''}`}
                   style={colWidthStyle(w)}
                   scope="col"
                   data-grid-column={c.id}
                   data-col-sized={w !== undefined ? '' : undefined}
+                  data-formula-target={composingFormula ? '' : undefined}
                   onContextMenu={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
                     openColumnMenu(key, e.currentTarget)
                   }}
-                  // A click anywhere on the header opens its menu; a double-click renames it (the second click opens nothing).
-                  onMouseDown={(e) => { if (naming?.id !== c.id && !api.isPanningTool()) e.preventDefault() }}
+                  // Clicking an added column header while composing a formula inserts its reference and keeps the editor open.
+                  onMouseDown={(e) => {
+                    if (naming?.id !== c.id && !api.isPanningTool()) e.preventDefault()
+                  }}
                   onClick={(e) => {
-                    if (naming?.id === c.id || e.detail > 1 || api.isPanningTool() || suppressHeadClick.current) return
+                    if (naming?.id === c.id || api.isPanningTool() || suppressHeadClick.current) return
+                    if (composingFormula) {
+                      e.stopPropagation()
+                      insertHeaderIntoFormula(c)
+                      return
+                    }
+                    if (e.detail > 1) return
                     openColumnMenu(key, e.currentTarget)
                   }}
                   onDoubleClick={(e) => {
-                    if (api.isPanningTool()) return
+                    if (api.isPanningTool() || composingFormula) return
                     e.stopPropagation()
                     setColMenu(null)
                     setNaming({ id: c.id, draft: c.name, token: ++namingSerial })
@@ -784,6 +1297,43 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           </tbody>
         ))}
       </table>
+      {api.interactive && multiRange && multiDims && (
+        <div
+          className={styles.bulkBar}
+          role="toolbar"
+          aria-label="Selected cells"
+          data-grid-bulk-bar=""
+          data-map-control=""
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <span className={styles.bulkCount}>{multiDims.cells} cells</span>
+          {multiOptCol ? (
+            <button
+              type="button"
+              className={styles.bulkBtn}
+              onClick={(e) => setBulkOptionMenu({ column: multiOptCol, point: pointBelow(e.currentTarget), typed: null })}
+            >
+              Set {multiOptCol.name}…
+            </button>
+          ) : (
+            <button type="button" className={styles.bulkBtn} onClick={() => openBulkFillFor(multiRange)}>
+              Fill…
+            </button>
+          )}
+          <button type="button" className={styles.bulkBtn} onClick={() => copyRangeToClipboard(multiRange)}>
+            Copy
+          </button>
+          {multiHasOverride && (
+            <button type="button" className={styles.bulkBtn} onClick={() => runBulkRestore(multiRange)}>
+              Restore formula
+            </button>
+          )}
+          <button type="button" className={styles.bulkBtn} onClick={() => runBulkClear(multiRange)}>
+            Clear
+          </button>
+        </div>
+      )}
       {api.interactive && (
         <button
           type="button"
@@ -809,6 +1359,32 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           <span>Add row</span>
         </button>
       )}
+      {cellAssistBox && edit && createPortal(
+        <div
+          className={styles.cellAssist}
+          style={{
+            left: Math.max(8, Math.min(cellAssistBox.left, window.innerWidth - 316)),
+            top: Math.min(cellAssistBox.bottom + 4, window.innerHeight - 220),
+          }}
+          data-grid-cell-assist=""
+        >
+          <MapFormulaAssist
+            preview={cellPreview}
+            completion={cellCompletion}
+            activeIndex={cellCompletion ? Math.min(edit.activeIdx, Math.max(0, cellCompletion.items.length - 1)) : 0}
+            onPick={applyCellSuggestion}
+            onHover={(i) => setEdit({ ...edit, activeIdx: i, navigated: true })}
+            onRestoreFormula={cellEditOverride ? () => {
+              const targetRow = edit.row
+              const targetCol = edit.col
+              setEdit(null)
+              store().setCell(targetRow, targetCol.slice(2), '')
+              focusGridCell(tableRef.current, targetRow, targetCol)
+            } : undefined}
+          />
+        </div>,
+        document.body,
+      )}
       {colMenu && columnEntries(colMenu.key, colMenu.head).length > 0 && (
         <MenuPopover
           point={{ x: colMenu.x, y: colMenu.y }}
@@ -818,6 +1394,17 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           restoreFocus
           closeOnScroll
           onClose={() => setColMenu(null)}
+        />
+      )}
+      {rangeMenu && multiRange && (
+        <MenuPopover
+          point={rangeMenu}
+          width={200}
+          label="Cells"
+          entries={rangeEntries()}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setRangeMenu(null)}
         />
       )}
       {widthPopover && (
@@ -836,7 +1423,16 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         />
       )}
       {popover?.kind === 'formula' && popoverColumn && (
-        <MapFormulaPopover mapId={map.id} partId={part.id} column={popoverColumn} columns={columns} anchor={popover.anchor} onClose={closePopover} />
+        <MapFormulaPopover
+          mapId={map.id}
+          part={part}
+          kids={kids}
+          column={popoverColumn}
+          columns={columns}
+          anchor={popover.anchor}
+          onRegisterInsert={registerPopoverInsert}
+          onClose={closePopover}
+        />
       )}
       {popover?.kind === 'options' && popoverColumn && (
         <MapOptionsPopover mapId={map.id} partId={part.id} column={popoverColumn} anchor={popover.anchor} onClose={closePopover} />
@@ -857,7 +1453,163 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           onClose={() => setOptionMenu(null)}
         />
       )}
+      {bulkOptionMenu && multiRange && (
+        <CellOptions
+          label={`Set ${bulkOptionMenu.column.name} for ${rangeDimensions(multiRange).rows} rows`}
+          point={bulkOptionMenu.point}
+          entries={(bulkOptionMenu.column.options ?? []).map((opt) => ({
+            kind: 'item',
+            label: opt,
+            onSelect: () => runBulkOption(multiRange, opt),
+          }))}
+          typed={bulkOptionMenu.typed}
+          onClear={() => {
+            runBulkClear(multiRange)
+            setBulkOptionMenu(null)
+          }}
+          onClose={() => setBulkOptionMenu(null)}
+        />
+      )}
+      {bulkFill && multiRange && (
+        <BulkFillPopover
+          anchor={bulkFill.anchor}
+          initial={bulkFill.draft}
+          cellCount={rangeDimensions(multiRange).cells}
+          columns={columns}
+          onSubmit={(value) => {
+            const plan = validateBulkFill(part, rows, dataCols, multiRange, value, new Date())
+            if (!plan.ok) return plan.error
+            if (plan.edits.length > 0) {
+              store().applyBulkCells(`Filled ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
+            }
+            setBulkFill(null)
+            return null
+          }}
+          onClose={() => setBulkFill(null)}
+        />
+      )}
+      {removeConfirm && (
+        <Dialog
+          open
+          onClose={() => setRemoveConfirm(null)}
+          title={`Remove column “${removeConfirm.column.name}”?`}
+          initialFocusRef={cancelRemoveRef}
+        >
+          <p className={styles.confirmCopy}>
+            This column is referenced by {removeConfirm.refs.length === 1 ? '1 formula' : `${removeConfirm.refs.length} formulas`}. Removing it will leave those formulas broken until updated.
+          </p>
+          <ul className={styles.confirmList} data-remove-column-refs="">
+            {removeConfirm.refs.map((ref, idx) => (
+              <li key={`${ref.location}:${idx}`} className={styles.confirmItem}>
+                <span className={styles.confirmLoc}>{ref.location}</span>
+                <code className={styles.confirmFormula}>{ref.formula}</code>
+              </li>
+            ))}
+          </ul>
+          <DialogActions>
+            <button ref={cancelRemoveRef} type="button" className={dialogStyles.ghost} onClick={() => setRemoveConfirm(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.dangerBtn}
+              onClick={() => {
+                const colId = removeConfirm.column.id
+                setRemoveConfirm(null)
+                store().removeColumn(part.id, colId)
+              }}
+            >
+              Remove
+            </button>
+          </DialogActions>
+        </Dialog>
+      )}
     </>
+  )
+}
+
+/** Compact popover to fill every cell in a rectangular selection with one validated value. */
+function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClose }: {
+  anchor: HTMLElement
+  initial: string
+  cellCount: number
+  columns: readonly MapGridColumn[]
+  onSubmit: (value: string) => string | null
+  onClose: () => void
+}) {
+  const anchorRef = useRef<HTMLElement | null>(anchor)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [draft, setDraft] = useState(initial)
+  const [error, setError] = useState<string | null>(null)
+
+  useLayoutEffect(() => {
+    anchorRef.current = anchor
+  }, [anchor])
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.focus({ preventScroll: true })
+    input.setSelectionRange(input.value.length, input.value.length)
+  }, [])
+
+  useEffect(() => {
+    const onPress = (e: PointerEvent) => {
+      const own = panelRef.current?.closest('[data-anchored-picker]')
+      if (own && e.target instanceof Node && own.contains(e.target)) return
+      onClose()
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+  }, [onClose])
+
+  const submit = () => {
+    const err = onSubmit(draft)
+    if (err !== null) setError(err)
+  }
+
+  return (
+    <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={onClose} dialogLabel={`Fill ${cellCount} cells`}>
+      <div ref={panelRef} className={styles.fillPopover} data-grid-fill-popover="">
+        <div className={styles.fillBody}>
+          <label className={styles.fillLabel}>
+            Fill {cellCount} cells
+            <MapFormulaField
+              inputRef={inputRef}
+              wrapClassName={`${styles.fillFieldWrap} ${error ? styles.fillFieldInvalid : ''}`}
+              className={styles.fillInput}
+              columns={columns}
+              value={draft}
+              maxLength={MAP_CELL_MAX}
+              aria-label={`Fill ${cellCount} cells`}
+              aria-invalid={error ? true : undefined}
+              placeholder="Value or =formula"
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setError(null)
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                e.stopPropagation()
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  submit()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  onClose()
+                }
+              }}
+            />
+          </label>
+          {error && <p className={styles.fillError} role="alert">{error}</p>}
+          <div className={styles.fillActions}>
+            <button type="button" className={styles.fillCancel} onClick={onClose}>Cancel</button>
+            <button type="button" className={styles.fillApply} onClick={submit}>Fill</button>
+          </div>
+        </div>
+      </div>
+    </AnchoredPicker>
   )
 }
 

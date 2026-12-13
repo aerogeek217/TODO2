@@ -16,6 +16,7 @@ export function useQuickCapture(rootRef: RefObject<HTMLElement | null>, open: ()
     }
     const onPaste = (e: ClipboardEvent) => {
       if (e.defaultPrevented || !isMapsKeyTarget(e.target, rootRef.current)) return
+      if (e.target instanceof Element && e.target.closest('[data-grid]')) return
       const text = e.clipboardData?.getData('text/plain')
       if (!text?.trim()) return
       e.preventDefault()

@@ -66,6 +66,7 @@ import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
 import { gridOwnerOf } from '../../utils/maps/map-grid'
+import { isFormulaOverride } from '../../utils/maps/map-cells'
 import { UnsortedStrip } from './UnsortedStrip'
 import { CanvasZoom } from './CanvasZoom'
 import { CanvasTools, TOOLS_ATTR } from './CanvasTools'
@@ -224,7 +225,7 @@ interface BackgroundPress {
 }
 
 type MenuState =
-  | { kind: 'item'; id: string; x: number; y: number; byKey?: boolean; board?: string }
+  | { kind: 'item'; id: string; x: number; y: number; byKey?: boolean; board?: string; restoreColId?: string }
   | { kind: 'line'; id: string; x: number; y: number }
   | { kind: 'lineStyle' | 'lineEnds'; id: string; x: number; y: number }
   | { kind: 'selection'; x: number; y: number }
@@ -1340,7 +1341,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       pickKind: (node, anchor) => setKindFor({ ids: [node.id], anchor }),
       openNotes: (id) => openNotesRef.current(id),
       editWords: (id, caret) => edit(id, caret),
-      openItemMenu: (id, x, y) => setMenu({ kind: 'item', id, x, y, byKey: true }),
+      openItemMenu: (id, x, y, restoreColId) => setMenu({ kind: 'item', id, x, y, byKey: true, ...(restoreColId !== undefined ? { restoreColId } : {}) }),
       toPage: () => {
         clearFreshIfOutside(null)
         rootRef.current?.focus({ preventScroll: true })
@@ -1408,7 +1409,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     pickKind: (node, anchor) => handlers.current?.pickKind(node, anchor),
     openNotes: (id) => handlers.current?.openNotes(id),
     editWords: (id, caret) => handlers.current?.editWords(id, caret),
-    openItemMenu: (id, x, y) => handlers.current?.openItemMenu(id, x, y),
+    openItemMenu: (id, x, y, restoreColId) => handlers.current?.openItemMenu(id, x, y, restoreColId),
     toPage: () => handlers.current?.toPage(),
     addItem: (id, kind) => handlers.current?.addItem(id, kind),
     addOption: (id) => handlers.current?.addOption(id),
@@ -2452,8 +2453,20 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(CHART_DOT_ATTR) ?? row.getAttribute(BOARD_CARD_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
       // A card's menu moves it between the lanes of the board it was opened on.
       const board = row.hasAttribute(BOARD_CARD_ATTR) ? row.closest(`[${BOARD_ATTR}]`)?.getAttribute(BOARD_ATTR) ?? undefined : undefined
+      // If right-clicked on a grid cell that overrides its column formula, offer Restore column formula at top of the menu.
+      let restoreColId: string | undefined
+      const cellEl = target.closest(`[${GRID_CELL_ATTR}]`)
+      const colAttr = cellEl?.getAttribute(GRID_CELL_ATTR)
+      if (colAttr?.startsWith('c:')) {
+        const colId = colAttr.slice(2)
+        const doc = docNow()
+        const ownerId = gridOwnerOf(doc, rowId)
+        const part = ownerId ? doc.nodes.find((n) => n.id === ownerId) : undefined
+        const rowNode = doc.nodes.find((n) => n.id === rowId)
+        if (part && rowNode && isFormulaOverride(part, rowNode, colId) !== null) restoreColId = colId
+      }
       if (row.hasAttribute(GRID_ROW_ATTR) && latest.current.picks?.ids.includes(rowId)) setMenu({ kind: 'items', x, y })
-      else setMenu({ kind: 'item', id: rowId, x, y, ...(board !== undefined ? { board } : {}) })
+      else setMenu({ kind: 'item', id: rowId, x, y, ...(board !== undefined ? { board } : {}), ...(restoreColId !== undefined ? { restoreColId } : {}) })
       return
     }
     const grab = target.closest<HTMLElement>(`[${GRAB_ATTR}]`)
@@ -2727,7 +2740,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   const canCompare = (node: MapNode) => node.role === 'part' && node.at !== undefined && node.form !== 'grid'
-  const itemEntries = (node: MapNode, byKey: boolean, collapse = false, boardId?: string): MenuEntry[] => {
+  const itemEntries = (node: MapNode, byKey: boolean, collapse = false, boardId?: string, restoreColId?: string): MenuEntry[] => {
     if (node.role === 'timeline') return timelineEntries(node, collapse)
     if (node.role === 'chart') return chartEntries(node, collapse)
     if (node.role === 'board') return boardEntries(node, collapse)
@@ -2747,6 +2760,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       if (entry.label === 'Remove') return { ...entry, kbd: 'Del' }
       return entry
     })
+    if (restoreColId !== undefined) {
+      entries.unshift(
+        { kind: 'item', label: 'Restore column formula', onSelect: () => { store().setCell(node.id, restoreColId, '') } },
+        { kind: 'separator' },
+      )
+    }
     if (canCompare(node)) entries.splice(1, 0, { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ id: node.id }) })
     if (node.role === 'part' && topOf(node.id)?.at && !gridOwnerOf(map, node.id)) {
       entries.splice(1, 0, { kind: 'item', label: 'Focus on box', icon: <FocusGlyph />, onSelect: () => pickApi.focus(node.id) })
@@ -3310,7 +3329,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           point={{ x: menu.x, y: menu.y }}
           width={240}
           label={`Item ${menuNode.text}`}
-          entries={itemEntries(menuNode, menu.byKey === true, false, menu.board)}
+          entries={itemEntries(menuNode, menu.byKey === true, false, menu.board, menu.restoreColId)}
           restoreFocus
           closeOnScroll
           onClose={() => setMenu(null)}

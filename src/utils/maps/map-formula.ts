@@ -24,9 +24,19 @@ import { MAP_FORMULA_MAX, type MapGridColumn } from '../../models/maps/map-doc'
  */
 
 /** The functions a formula can call. */
-type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
+export type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
 
 const FUNCTIONS: readonly FormulaFunction[] = ['sum', 'min', 'max', 'avg', 'count', 'round']
+
+/** Metadata for formula editor function suggestions. */
+export const FORMULA_FUNCTION_INFO: readonly { name: FormulaFunction; signature: string; description: string }[] = [
+  { name: 'sum', signature: 'sum(Column)', description: 'Total across rows or values' },
+  { name: 'avg', signature: 'avg(Column)', description: 'Average across rows or values' },
+  { name: 'min', signature: 'min(Column)', description: 'Lowest value' },
+  { name: 'max', signature: 'max(Column)', description: 'Highest value' },
+  { name: 'count', signature: 'count(Column)', description: 'Count of numbers' },
+  { name: 'round', signature: 'round(value, decimals)', description: 'Round to decimal places' },
+]
 
 type Operator = '+' | '-' | '*' | '/'
 type Mark = Operator | '(' | ')' | ','
@@ -400,6 +410,131 @@ export function formulaDecimals(node: FormulaNode, scope: FormulaScope): number 
   const places = node.args[1]
   const d = places ? evaluateFormula(places, scope) : 0
   return typeof d === 'number' ? Math.max(0, Math.min(ROUND_LIMIT, Math.round(d))) : undefined
+}
+
+/**
+ * Formats a reference to `column` in `columns`: bare when it parses cleanly
+ * back to `column.id`, else bracketed as `[Name]`.
+ */
+export function formatColumnRef(column: Pick<MapGridColumn, 'id' | 'name'>, columns: readonly MapGridColumn[]): string {
+  if (writtenBare(column.name)) {
+    const tokens = tokenizeFormula(`=${column.name}`, columns)
+    if (tokens.length === 1 && tokens[0]?.kind === 'column' && tokens[0].id === column.id) return column.name
+  }
+  return `[${column.name}]`
+}
+
+/** One autocomplete suggestion while editing a formula. */
+export interface FormulaSuggestion {
+  kind: 'column' | 'function'
+  id: string
+  label: string
+  detail?: string
+  /** Text inserted into the formula (`Column`, `[My Col]`, or `sum(`). */
+  insert: string
+}
+
+/** Active autocomplete state at the caret. */
+export interface FormulaCompletion {
+  replaceStart: number
+  replaceEnd: number
+  /** True when the fragment at the caret already resolves to a complete valid column name. */
+  exactColumn: boolean
+  items: FormulaSuggestion[]
+}
+
+/**
+ * Suggests valid column names and supported functions for the partial token
+ * ending at `caret` in formula `text`.
+ */
+export function formulaSuggestions(
+  text: string,
+  caret: number,
+  columns: readonly MapGridColumn[],
+  opts: { always?: boolean; excludeColumnId?: string } = {},
+): FormulaCompletion | null {
+  const lead = text.length - text.trimStart().length
+  const hasEq = text.startsWith('=', lead)
+  if (!opts.always && !hasEq) return null
+  const bodyStart = hasEq ? lead + 1 : lead
+  const pos = Math.max(bodyStart, Math.min(caret, text.length))
+  if (pos < bodyStart) return null
+
+  const before = text.slice(bodyStart, pos)
+  const openBracket = before.lastIndexOf('[')
+  const closeBracket = before.lastIndexOf(']')
+  const inBracket = openBracket > closeBracket
+
+  let replaceStart: number
+  let query: string
+  if (inBracket) {
+    replaceStart = bodyStart + openBracket
+    query = before.slice(openBracket + 1)
+  } else {
+    let start = pos
+    while (start > bodyStart && continuesName(text[start - 1])) start--
+    replaceStart = start
+    query = text.slice(start, pos)
+    if (query === '' || /^\d/.test(query)) return null
+  }
+
+  const q = query.trim().toLowerCase()
+  const allowedCols = columns.filter((c) => c.id !== opts.excludeColumnId)
+  const colMatches = allowedCols
+    .filter((c) => q === '' || c.name.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1
+      const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1
+      return aStarts - bStarts || a.name.localeCompare(b.name)
+    })
+    .map((c): FormulaSuggestion => ({
+      kind: 'column',
+      id: c.id,
+      label: c.name,
+      detail: 'Column',
+      insert: formatColumnRef(c, columns),
+    }))
+
+  const fnMatches = inBracket
+    ? []
+    : FORMULA_FUNCTION_INFO
+      .filter((f) => f.name.includes(q))
+      .sort((a, b) => (a.name.startsWith(q) ? 0 : 1) - (b.name.startsWith(q) ? 0 : 1))
+      .map((f): FormulaSuggestion => ({
+        kind: 'function',
+        id: f.name,
+        label: f.signature,
+        detail: f.description,
+        insert: `${f.name}(`,
+      }))
+
+  const items = [...colMatches, ...fnMatches]
+  if (items.length === 0) return null
+
+  const fragment = text.slice(replaceStart, pos)
+  const exactColumn = !inBracket && colMatches.some((c) => c.insert.toLowerCase() === fragment.toLowerCase())
+  if (exactColumn && items.length === 1) return null
+
+  const replaceEnd = inBracket && text[pos] === ']' ? pos + 1 : pos
+  return { replaceStart, replaceEnd, exactColumn, items }
+}
+
+/**
+ * Inserts an escaped column reference `ref` at `[selStart, selEnd]` while
+ * composing a formula, keeping adjacent tokens separated cleanly.
+ */
+export function insertFormulaRef(text: string, selStart: number, selEnd: number, ref: string): { value: string; caret: number } {
+  const start = Math.max(0, Math.min(selStart, text.length))
+  const end = Math.max(start, Math.min(selEnd, text.length))
+  const before = text.slice(0, start)
+  const after = text.slice(end)
+  const prev = before.at(-1)
+  const next = after[0]
+  const padBefore = prev !== undefined && !SPACE.test(prev) && !MARKS.includes(prev) && prev !== '=' && prev !== '[' ? ' ' : ''
+  const padAfter = next !== undefined && !SPACE.test(next) && !MARKS.includes(next) ? ' ' : ''
+  const inserted = `${padBefore}${ref}${padAfter}`
+  const value = `${before}${inserted}${after}`
+  return { value, caret: before.length + padBefore.length + ref.length }
 }
 
 // ── Renaming a column ────────────────────────────────────────────────────

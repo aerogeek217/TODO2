@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { MapGridColumn, MapNode } from '../../../models/maps/map-doc'
-import { cellNumber, formatCellNumber, gridValues } from '../../../utils/maps/map-cells'
+import { cellNumber, formatCellNumber, gridValues, isFormulaOverride, previewCellFormula, previewColumnFormula } from '../../../utils/maps/map-cells'
 
 /** What a table's cells show: their own text, a formula's result, or the column's; faults; decimals down a column. */
 
@@ -270,5 +270,35 @@ describe('odd shapes', () => {
     const v = gridValues(kids, part)
     expect(v.number('h', 'c1')).toBeNull()
     expect(v.number('a', 'c1')).toBe(2)
+  })
+})
+
+describe('formula overrides and live previews', () => {
+  it('identifies manual and individual-formula overrides on item rows only', () => {
+    const part = table([{ id: 'c1', name: 'Seats' }, { id: 'c2', name: 'Double', formula: '=Seats * 2' }])
+    expect(isFormulaOverride(part, item('a', 'p', 0, { c1: '3' }), 'c2')).toBeNull()
+    expect(isFormulaOverride(part, item('a', 'p', 0, { c1: '3', c2: '99' }), 'c2')).toBe('manual')
+    expect(isFormulaOverride(part, item('a', 'p', 0, { c1: '3', c2: '=Seats * 5' }), 'c2')).toBe('formula')
+    expect(isFormulaOverride(part, box('h', 'p', 0, { c2: '99' }), 'c2')).toBeNull()
+    expect(isFormulaOverride(part, item('a', 'p', 0, { c1: '3' }), 'c1')).toBeNull()
+  })
+
+  it('previews cell and column formulas with labeled sample rows without mutating the map', () => {
+    const part = table([{ id: 'c1', name: 'Seats' }, { id: 'c2', name: 'Rate' }, { id: 'c3', name: 'Total' }])
+    const a = { ...item('a', 'p', 0, { c1: '4', c2: '15' }), text: 'Alpha' }
+    const b = { ...item('b', 'p', 1, { c1: '2', c2: '0' }), text: 'Beta' }
+    const kids = new Map<string | null, MapNode[]>([[null, [part]], ['p', [a, b]]])
+
+    expect(previewCellFormula(kids, part, 'a', 'c3', '=Seats * Rate')).toEqual({ kind: 'result', text: '60' })
+    expect(previewCellFormula(kids, part, 'b', 'c3', '=Seats / Rate')).toEqual({ kind: 'fault', reason: 'Divides by zero' })
+    expect(previewCellFormula(kids, part, 'a', 'c3', 'plain')).toBeNull()
+
+    expect(previewColumnFormula(kids, part, 'c3', '=Seats * Rate')).toEqual({ kind: 'result', text: '60', sampleRow: 'Alpha' })
+    expect(previewColumnFormula(kids, part, 'c3', '=Seats / Rate')).toEqual({ kind: 'result', text: '0.27', sampleRow: 'Alpha' })
+    expect(previewColumnFormula(kids, part, 'c3', '=Total + 1')).toEqual({ kind: 'fault', reason: 'Refers to itself', sampleRow: 'Alpha' })
+    expect(previewColumnFormula(kids, part, 'c3', '=Seats *')).toEqual({ kind: 'fault', reason: 'Ends too soon' })
+    // Original map nodes stay untouched.
+    expect(a.cells).toEqual({ c1: '4', c2: '15' })
+    expect(part.columns?.[2]?.formula).toBeUndefined()
   })
 })

@@ -67,6 +67,11 @@
   min-width: 88px;
 }
 
+.formulaTarget:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
 .headName {
   display: block;
   min-width: 0;
@@ -278,6 +283,7 @@
 }
 
 .cell {
+  position: relative;
   height: 24px;
   padding: 3px 8px;
   box-sizing: border-box;
@@ -285,6 +291,35 @@
   white-space: nowrap;
   vertical-align: top;
   cursor: cell;
+}
+
+/* Subtle top-right corner indicator when a manual value or custom formula overrides a column formula. */
+.override::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+/* Rectangular bulk selection range and anchor. */
+.inRange,
+.row:hover > .inRange {
+  background: var(--color-accent-bg-medium);
+}
+
+.inRange.tinted,
+.row:hover > .inRange.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-accent-bg-medium));
+}
+
+.rangeAnchor {
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 /* A cell its column's color rules or scale color: the color (`--cell-tint`, set on the cell) mixed thinly
@@ -485,4 +520,215 @@
   outline: none;
   box-shadow: var(--focus-ring-inset);
   color: var(--color-text-primary);
+}
+
+/* Floating live formula preview & autocomplete card below an active cell editor. */
+.cellAssist {
+  position: fixed;
+  z-index: 60;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-popover-bg);
+  box-shadow: var(--shadow-dropdown);
+}
+
+/* Compact toolbar shown when multiple cells are selected in a rectangular range. */
+.bulkBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-tint-5);
+  font-size: var(--font-size-meta);
+}
+
+.bulkCount {
+  margin-right: 4px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulkBtn {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bulkBtn:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* Bulk fill popover. */
+.fillPopover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.fillBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.fillLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+}
+
+.fillFieldWrap {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  font-size: var(--font-size-md);
+  line-height: 26px;
+}
+
+.fillFieldWrap:focus-within {
+  border-color: var(--color-accent);
+}
+
+.fillFieldInvalid,
+.fillFieldInvalid:focus-within {
+  border-color: var(--color-danger);
+}
+
+.fillFieldWrap > span {
+  inset: 0 8px;
+}
+
+.fillInput {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.fillError {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-meta);
+}
+
+.fillActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.fillCancel,
+.fillApply {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.fillCancel {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.fillCancel:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.fillApply {
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+/* Referenced column removal confirmation dialog. */
+.confirmCopy {
+  margin: 0 0 10px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  line-height: 20px;
+}
+
+.confirmList {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirmItem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-tint-5);
+  font-size: var(--font-size-meta);
+}
+
+.confirmLoc {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.confirmFormula {
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dangerBtn {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-danger);
+  color: var(--color-accent-contrast);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.dangerBtn:hover {
+  filter: brightness(1.06);
 }

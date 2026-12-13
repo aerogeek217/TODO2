@@ -15,7 +15,7 @@ import {
   type MapGridColumnWidths,
   type MapNode,
 } from '../../models/maps/map-doc'
-import { formulaWithColumnRenamed, isFormula, storedFormula } from './map-formula'
+import { formulaWithColumnRenamed, isFormula, storedFormula, tokenizeFormula } from './map-formula'
 
 /**
  * A part shown as a grid, pure: which parts are drawn as one, the rows a
@@ -419,6 +419,61 @@ export function moveColumn(doc: MapDoc, id: string, columnId: string, delta: -1 
     cols[j] = a
     return withColumns(n, cols)
   })
+}
+
+/** One formula in a table that references a column (found via parsed column tokens, never substring matching). */
+export interface ColumnFormulaReference {
+  kind: 'column' | 'cell'
+  /** Human-readable location (column name, or row title + column name). */
+  location: string
+  formula: string
+}
+
+/**
+ * Lists every column formula and cell formula inside table `partId` that
+ * references `columnId`, using parsed tokens so similarly named columns
+ * (e.g. `Rate` vs `Rating`) never trigger false warnings.
+ */
+export function columnFormulaReferences(doc: Pick<MapDoc, 'nodes'>, partId: string, columnId: string): ColumnFormulaReference[] {
+  const part = nodeOf(doc, partId)
+  if (!part || part.role !== 'part') return []
+  const cols = columnsOf(part)
+  if (!cols.some((c) => c.id === columnId)) return []
+  const colNameById = new Map(cols.map((c) => [c.id, c.name]))
+  const refsColumn = (text: string) => tokenizeFormula(text, cols).some((t) => t.kind === 'column' && t.id === columnId)
+  const out: ColumnFormulaReference[] = []
+  for (const col of cols) {
+    if (col.id === columnId || col.formula === undefined) continue
+    if (refsColumn(col.formula)) out.push({ kind: 'column', location: `Column “${col.name}”`, formula: col.formula })
+  }
+  const kids = new Map<string, MapNode[]>()
+  for (const n of doc.nodes) {
+    if (n.parentId === null) continue
+    const list = kids.get(n.parentId)
+    if (list) list.push(n)
+    else kids.set(n.parentId, [n])
+  }
+  const seen = new Set<string>([partId])
+  const walk = (parentId: string) => {
+    const children = [...(kids.get(parentId) ?? [])].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
+    for (const child of children) {
+      if (seen.has(child.id) || isMapObjectRole(child.role)) continue
+      seen.add(child.id)
+      if (child.cells) {
+        for (const col of cols) {
+          if (col.id === columnId) continue
+          const text = child.cells[col.id]
+          if (text !== undefined && isFormula(text) && refsColumn(text)) {
+            const rowName = child.text.trim() || (child.role === 'part' ? 'Untitled box' : 'Untitled item')
+            out.push({ kind: 'cell', location: `${rowName} · ${colNameById.get(col.id) ?? col.name}`, formula: text })
+          }
+        }
+      }
+      walk(child.id)
+    }
+  }
+  walk(partId)
+  return out
 }
 
 /** Removes column `columnId` of part `id`, and every cell under it, in one edit. */

@@ -1,0 +1,106 @@
+/* Live formula preview and autocomplete suggestions for cell and column formula editors. */
+
+.assist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.previewRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  font-size: var(--font-size-meta);
+  line-height: 16px;
+}
+
+.previewText {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sample,
+.eq {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.value {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.fault {
+  color: var(--color-danger-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.restoreBtn {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.restoreBtn:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.list {
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  max-height: 168px;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border-muted);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-meta);
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.option:hover,
+.active {
+  background: var(--color-accent-bg-medium);
+}
+
+.optionName {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionDetail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  flex-shrink: 0;
+}

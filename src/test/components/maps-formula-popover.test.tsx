@@ -6,6 +6,7 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { db } from '../../data/database'
 import type { MapGridColumn } from '../../models/maps/map-doc'
+import { kidsByParent } from '../../utils/maps/map-tables'
 import { resetDb } from '../helpers'
 
 /**
@@ -41,13 +42,16 @@ const steps = () => useUndoStore.getState().undoStack.map((e) => e.description)
 
 /** Opens Formula… for column `id` under a stand-in for its header; the field, and what closing was told. */
 function open(id = 'c3') {
-  const columns = columnsNow()
+  const map = useMapsStore.getState().maps[0]
+  const part = map?.nodes.find((n) => n.id === 'p')
+  if (!map || !part) throw new Error('no such table')
+  const columns = part.columns ?? []
   const column = columns.find((c) => c.id === id)
   if (!column) throw new Error('no such column')
   const anchor = document.createElement('div')
   document.body.appendChild(anchor)
   const onClose = vi.fn()
-  render(<MapFormulaPopover mapId={1} partId="p" column={column} columns={columns} anchor={anchor} onClose={onClose} />)
+  render(<MapFormulaPopover mapId={1} part={part} kids={kidsByParent(map)} column={column} columns={columns} anchor={anchor} onClose={onClose} />)
   const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Formula' })
   return { field, onClose, anchor }
 }
