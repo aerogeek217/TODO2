@@ -48,6 +48,12 @@ export type MapPartForm = 'grid' | 'comparison'
 export interface MapGridColumn {
   id: string
   name: string
+  /**
+   * One formula for every item row whose own cell in the column is blank
+   * (`utils/maps/map-formula`): text that starts with `=`, at most
+   * `MAP_FORMULA_MAX` long. Absent: a plain column.
+   */
+  formula?: string
 }
 
 /** The name a new column gets, and one left unnamed keeps. */
@@ -61,6 +67,9 @@ export const MAP_COLUMN_LIMIT = 50
 
 /** A cell's longest text. */
 export const MAP_CELL_MAX = 2000
+
+/** A column formula's longest text, its `=` included. */
+export const MAP_FORMULA_MAX = 500
 
 /** A place on the canvas, in canvas units. */
 export interface MapPoint {
