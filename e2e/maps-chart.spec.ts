@@ -520,6 +520,7 @@ test.describe('the chart as an object', () => {
     await expect(printed.locator('[data-chart-band]')).toHaveCount(2)
     // A named corner is drawn; an unnamed one, the menu button and the chevron are not.
     await expect(printed.locator('[data-chart-corner]')).toHaveText(['Spare'])
+    expect(await printed.locator('[data-chart-corner]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible')
     await expect(printed.getByRole('button', { name: 'Chart menu' })).toHaveCount(0)
     expect(await printed.evaluate((el) => getComputedStyle(el.closest('[data-map-export]') as Element).backgroundColor)).toBe('rgb(255, 255, 255)')
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))

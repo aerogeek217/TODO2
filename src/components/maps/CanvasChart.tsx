@@ -272,7 +272,7 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
                 style={cornerPlace(i)}
                 tabIndex={-1}
                 aria-label={`${CHART_CORNERS[i]} corner${name === '' ? '' : `: ${name}`}`}
-                data-map-control=""
+                // A name is part of the drawing, so a picture or a print keeps it: no `data-map-control`.
                 data-chart-corner={i}
                 data-unnamed={name === '' ? '' : undefined}
                 onMouseDown={(e) => e.preventDefault()}
