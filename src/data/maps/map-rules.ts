@@ -46,6 +46,7 @@ import { isValidCssColor } from '../../utils/css'
 import { plural } from '../../utils/text'
 import { isDayKey, normalDates, type MapDates } from '../../utils/maps/map-dates'
 import { defaultStyle, withLook } from '../../utils/maps/link-look'
+import { isStoredFormula } from '../../utils/maps/map-formula'
 
 /**
  * The import rules of the two Maps tables (`maps`, `mapKinds`), named in
@@ -369,7 +370,9 @@ function pickForm(v: unknown, fixes: Fixes): MapPartForm | undefined {
 /**
  * A part's added columns as stored: the first `MAP_COLUMN_LIMIT` that read
  * (an id, a name; a blank name becomes `Column`, a long one is cut), each id
- * once in the part; an empty list is none.
+ * once in the part; an empty list is none. A column's formula is kept as
+ * stored (text from `=`, up to `MAP_FORMULA_MAX`: `map-formula.isStoredFormula`);
+ * anything else there is dropped, the column staying a plain one.
  */
 function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
   if (v === undefined || v === null) return undefined
@@ -395,7 +398,10 @@ function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
       name = name.slice(0, MAP_COLUMN_NAME_MAX)
       fixes.add('column name shortened', 'column names shortened')
     }
-    out.push({ id: c.id, name })
+    const column: MapGridColumn = { id: c.id, name }
+    if (isStoredFormula(c.formula)) column.formula = c.formula
+    else if (c.formula !== undefined && c.formula !== null) fixes.add('column formula dropped', 'column formulas dropped')
+    out.push(column)
   }
   return out.length > 0 ? out : undefined
 }
@@ -423,7 +429,9 @@ function pickCells(v: unknown, fixes: Fixes): Record<string, string> | undefined
 /**
  * Grids as the canvas draws them: a form and columns on parts only, each
  * column id once in the map (a later part's repeat is dropped), and a cell
- * only under a column some part of the map still has.
+ * only under a column some part of the map still has. An item keeps its
+ * cells and so does a part (its heading row in a grid); a timeline's were
+ * dropped before this (`repairTimelines`).
  */
 function repairGrids(nodes: MapNode[], fixes: Fixes): void {
   const columnIds = new Set<string>()

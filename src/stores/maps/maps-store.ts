@@ -45,7 +45,7 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
-import { addColumn, moveColumn, removeColumn, renameColumn, setCell, setPartForm } from '../../utils/maps/map-grid'
+import { addColumn, moveColumn, removeColumn, renameColumn, setCell, setColumnFormula, setPartForm } from '../../utils/maps/map-grid'
 import { foldAll, unfoldAll } from '../../utils/maps/fold-all'
 import { checkLink, type LinkCheck } from '../../utils/maps/map-links'
 import { linkEnds } from '../../utils/maps/link-look'
@@ -247,6 +247,8 @@ interface MapsState {
   addColumn: (id: string) => string | null
   /** Renames a column of part `id` (blank: `Column`): one quiet step. */
   renameColumn: (id: string, columnId: string, name: string) => boolean
+  /** Sets a column's formula from what was typed, or takes it off (null or blank): one step, `Set the formula of column “…”`. */
+  setColumnFormula: (id: string, columnId: string, formula: string | null) => boolean
   /** Moves a column of part `id` one place left or right: one quiet step. */
   moveColumn: (id: string, columnId: string, delta: -1 | 1) => boolean
   /** Removes a column of part `id` and every cell under it: one step. */
@@ -698,6 +700,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     renameColumn(id, columnId, name) {
       return get().edit(`Renamed a column of ${nodeName(id)}`, (doc) => renameColumn(doc, id, columnId, name), { quiet: true })
+    },
+
+    setColumnFormula(id, columnId, formula) {
+      const column = get().maps.find((m) => m.id === get().openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)
+      const verb = formula === null || formula.trim().replace(/^=/, '').trim() === '' ? 'Removed' : 'Set'
+      return get().edit(`${verb} the formula of column ${quoted(column?.name ?? '')}`, (doc) => setColumnFormula(doc, id, columnId, formula))
     },
 
     moveColumn(id, columnId, delta) {

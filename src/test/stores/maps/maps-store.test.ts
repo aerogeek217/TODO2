@@ -522,6 +522,33 @@ describe('a part shown as a table', () => {
     expect((await nodeOf('p'))?.form).toBeUndefined()
   })
 
+  it('a column’s formula set, changed and taken off, each one named step; a rename keeps it reading', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    const c2 = store().addColumn('p') ?? ''
+    store().renameColumn('p', c1, 'Hours')
+    store().renameColumn('p', c2, 'Cost')
+    const before = names().length
+    expect(store().setColumnFormula('p', c2, 'Hours * 40')).toBe(true)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Hours' }, { id: c2, name: 'Cost', formula: '=Hours * 40' }])
+    // Unchanged: no step.
+    expect(store().setColumnFormula('p', c2, '=Hours * 40')).toBe(false)
+    store().renameColumn('p', c1, 'Time')
+    expect((await nodeOf('p'))?.columns?.[1]?.formula).toBe('=Time * 40')
+    expect(store().setColumnFormula('p', c2, '')).toBe(true)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Time' }, { id: c2, name: 'Cost' }])
+    expect(names().slice(before)).toEqual([
+      'Set the formula of column “Cost”',
+      'Renamed a column of “Plan”',
+      'Removed the formula of column “Cost”',
+    ])
+    await undo()
+    await undo()
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Hours' }, { id: c2, name: 'Cost', formula: '=Hours * 40' }])
+    await undo()
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Hours' }, { id: c2, name: 'Cost' }])
+  })
+
   it('typing in one cell merges into one step', async () => {
     store().setPartForm('p', 'grid')
     const c1 = store().addColumn('p') ?? ''

@@ -8,8 +8,10 @@ import {
   removeColumn,
   renameColumn,
   setCell,
+  setColumnFormula,
   setPartForm,
 } from '../../../utils/maps/map-grid'
+import { MAP_FORMULA_MAX } from '../../../models/maps/map-doc'
 import { moveNode, setNodeRole } from '../../../utils/maps/map-edits'
 import { rowDay } from '../../../utils/maps/map-dates'
 
@@ -122,6 +124,61 @@ describe('the grid’s edits', () => {
     expect(setCell(d, 'a', 'c1', 'Me')).toBe(d)
     const t = doc([{ id: 't', parentId: null, order: 0, role: 'timeline', text: 'T', at: { x: 0, y: 0 } }])
     expect(setCell(t, 't', 'c1', 'x')).toBe(t)
+  })
+
+  it('a part inside the grid has cells too (its heading row)', () => {
+    const d = plan()
+    const out = setCell(d, 'q', 'c2', '=sum(Cost)')
+    expect(nodeOf(out, 'q')?.cells).toEqual({ c2: '=sum(Cost)' })
+    expect(nodeOf(setCell(out, 'q', 'c2', ''), 'q')?.cells).toBeUndefined()
+  })
+
+  it('sets a column’s formula with its =, takes it off when blank, and leaves the other columns', () => {
+    const d = plan()
+    const set = setColumnFormula(d, 'p', 'c2', ' Owner * 2 ')
+    expect(nodeOf(set, 'p')?.columns).toEqual([{ id: 'c1', name: 'Owner' }, { id: 'c2', name: 'Cost', formula: '=Owner * 2' }])
+    expect(setColumnFormula(set, 'p', 'c2', '=Owner * 2')).toBe(set)
+    for (const blank of [null, '', '  ', ' = ']) {
+      expect(nodeOf(setColumnFormula(set, 'p', 'c2', blank), 'p')?.columns).toEqual(nodeOf(d, 'p')?.columns)
+    }
+    expect(setColumnFormula(d, 'p', 'c2', null)).toBe(d)
+    // Not past its limit, not on a column or a part that is not there, not on an item.
+    expect(setColumnFormula(d, 'p', 'c2', `=${'1'.repeat(MAP_FORMULA_MAX)}`)).toBe(d)
+    expect(setColumnFormula(d, 'p', 'c9', '=1')).toBe(d)
+    expect(setColumnFormula(d, 'nobody', 'c1', '=1')).toBe(d)
+    expect(setColumnFormula(d, 'a', 'c1', '=1')).toBe(d)
+  })
+
+  it('renaming a column rewrites the formulas that name it, in its columns and its cells, in the same edit', () => {
+    let d = setColumnFormula(plan(), 'p', 'c2', '=owner * 2')
+    d = setCell(d, 'q', 'c2', '=sum(Owner) + max(Cost)')
+    d = setCell(d, 'b', 'c1', '=Cost / 2')
+    d = setCell(d, 'a', 'c2', 'Owner')
+    const out = renameColumn(d, 'p', 'c1', 'Lead (first)')
+    expect(nodeOf(out, 'p')?.columns).toEqual([{ id: 'c1', name: 'Lead (first)' }, { id: 'c2', name: 'Cost', formula: '=[Lead (first)] * 2' }])
+    expect(nodeOf(out, 'q')?.cells).toEqual({ c2: '=sum([Lead (first)]) + max(Cost)' })
+    // A formula that does not name it, and text that is no formula, stay as typed.
+    expect(nodeOf(out, 'b')).toBe(nodeOf(d, 'b'))
+    expect(nodeOf(out, 'a')?.cells).toEqual({ c1: 'Me', c2: 'Owner' })
+    // The renamed column's own formula stays its own.
+    const own = renameColumn(d, 'p', 'c2', 'Price')
+    expect(nodeOf(own, 'p')?.columns?.[1]).toEqual({ id: 'c2', name: 'Price', formula: '=owner * 2' })
+    expect(nodeOf(own, 'q')?.cells).toEqual({ c2: '=sum(Owner) + max(Price)' })
+    expect(nodeOf(own, 'b')?.cells).toEqual({ c1: '=Price / 2' })
+  })
+
+  it('a formula a rename would grow past its limit is left as it was', () => {
+    const long = `=Owner${' + 1'.repeat((MAP_FORMULA_MAX - 6) / 4)}`
+    const d = setColumnFormula(plan(), 'p', 'c2', long)
+    expect(nodeOf(d, 'p')?.columns?.[1]?.formula).toBe(long)
+    const out = renameColumn(d, 'p', 'c1', 'A much longer name')
+    expect(nodeOf(out, 'p')?.columns).toEqual([{ id: 'c1', name: 'A much longer name' }, { id: 'c2', name: 'Cost', formula: long }])
+  })
+
+  it('moving a column takes its formula with it, and removing it takes the formula too', () => {
+    const d = setColumnFormula(plan(), 'p', 'c1', '=Cost + 1')
+    expect(nodeOf(moveColumn(d, 'p', 'c1', 1), 'p')?.columns).toEqual([{ id: 'c2', name: 'Cost' }, { id: 'c1', name: 'Owner', formula: '=Cost + 1' }])
+    expect(nodeOf(removeColumn(d, 'p', 'c1'), 'p')?.columns).toEqual([{ id: 'c2', name: 'Cost' }])
   })
 
   it('a part made an item loses its grid, its columns and their cells', () => {

@@ -8,7 +8,7 @@ import { rowFixes, sanitizeRow, validateRow } from '../../../data/import-validat
 import { auditData, cleanupIssues } from '../../../data/audit'
 import { todoRepository } from '../../../data'
 import { mapRepository } from '../../../data/maps/map-repository'
-import { MAP_LINK_LIMIT, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc } from '../../../models/maps/map-doc'
+import { MAP_FORMULA_MAX, MAP_LINK_LIMIT, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc } from '../../../models/maps/map-doc'
 import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
 import { makeTodo, resetDb } from '../../helpers'
 
@@ -359,6 +359,43 @@ describe('importing a grid', () => {
     for (const id of ['a', 'n', 'm', 't']) expect(byId.get(id)?.width, id).toBeUndefined()
     expect(warnings[0]).toContain('2 widths dropped')
     expect(warnings[0]).toContain('timeline’s item fields dropped')
+  })
+
+  it('keeps a column’s formula, a formula typed in a cell and a heading row’s cells', () => {
+    const doc = gridMap([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Hours' }, { id: 'c2', name: 'Cost', formula: '=Hours * 40' }] },
+      { id: 'h', parentId: 'p', order: 0, role: 'part', text: 'Inside', cells: { c1: '=sum(Hours)', c2: '=sum(Cost)' } },
+      { id: 'a', parentId: 'h', order: 0, role: 'item', text: 'A', cells: { c1: '3', c2: '=Hours * 55' } },
+    ])
+    const { map, warnings } = importMaps([doc])
+    expect(warnings).toEqual([])
+    expect(map?.nodes).toEqual(doc.nodes)
+  })
+
+  it('drops a column’s formula that is not one, the column staying a plain one', () => {
+    const { map, warnings } = importMaps([gridMap([
+      {
+        id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+        columns: [
+          { id: 'c1', name: 'Hours', formula: 7 },
+          { id: 'c2', name: 'Cost', formula: 'Hours * 40' },
+          { id: 'c3', name: 'Blank', formula: '=' },
+          { id: 'c4', name: 'Long', formula: `=${'1'.repeat(MAP_FORMULA_MAX)}` },
+          { id: 'c5', name: 'Kept', formula: '=Nobody + (' },
+          { id: 'c6', name: 'None', formula: null },
+        ],
+      },
+    ])])
+    expect(map?.nodes[0]?.columns).toEqual([
+      { id: 'c1', name: 'Hours' },
+      { id: 'c2', name: 'Cost' },
+      { id: 'c3', name: 'Blank' },
+      { id: 'c4', name: 'Long' },
+      // One that does not read is still a formula: its cells say why.
+      { id: 'c5', name: 'Kept', formula: '=Nobody + (' },
+      { id: 'c6', name: 'None' },
+    ])
+    expect(warnings[0]).toContain('4 column formulas dropped')
   })
 
   it('drops a timeline’s cells', () => {

@@ -3,10 +3,12 @@ import {
   MAP_CELL_MAX,
   MAP_COLUMN_LIMIT,
   MAP_COLUMN_NAME_MAX,
+  MAP_FORMULA_MAX,
   type MapDoc,
   type MapGridColumn,
   type MapNode,
 } from '../../models/maps/map-doc'
+import { formulaWithColumnRenamed, isFormula, storedFormula } from './map-formula'
 
 /**
  * A part shown as a grid, pure: which parts are drawn as one, the rows a
@@ -16,8 +18,10 @@ import {
  * A part with `form: 'grid'` is drawn as a grid unless a part above it is
  * one: inside a grid a part is a heading row, its own form ignored. A grid
  * has the columns Item, Start and End, then the part's added columns; an
- * item's text in an added column is its `cells[column id]`. A part going
- * back to its list keeps its columns and its items' cells.
+ * item's text in an added column is its `cells[column id]`; a part inside
+ * the grid has cells too, in its heading row. A part going back to its list
+ * keeps its columns and its items' cells. What a cell shows — its text, or
+ * a formula's result — is `map-cells.gridValues`.
  */
 
 function nodeOf(doc: Pick<MapDoc, 'nodes'>, id: string): MapNode | undefined {
@@ -165,13 +169,61 @@ export function addColumn(doc: MapDoc, id: string, name = DEFAULT_COLUMN_NAME): 
   return { doc: withNode(doc, id, (n) => withColumns(n, [...columnsOf(n), column])), id: column.id }
 }
 
-/** Renames column `columnId` of part `id` (blank: `Column`). */
+/**
+ * Renames column `columnId` of part `id` (blank: `Column`). The formulas of
+ * the part's table that name the column — its columns' and its cells' — are
+ * rewritten with the new name in the same edit, so they go on meaning it
+ * (one that would grow past its limit is left as it was).
+ */
 export function renameColumn(doc: MapDoc, id: string, columnId: string, name: string): MapDoc {
   const next = columnName(name)
+  const part = nodeOf(doc, id)
+  const cols = part ? columnsOf(part) : []
+  if (!part || !cols.some((c) => c.id === columnId && c.name !== next)) return doc
+  const rewritten = (formula: string, max: number) => {
+    const out = formulaWithColumnRenamed(formula, cols, columnId, next)
+    return out.length > max ? formula : out
+  }
+  const ids = new Set(cols.map((c) => c.id))
+  return {
+    ...doc,
+    nodes: doc.nodes.map((n) => {
+      if (n.id === id) {
+        return withColumns(n, cols.map((c) => {
+          const formula = c.formula === undefined ? undefined : rewritten(c.formula, MAP_FORMULA_MAX)
+          return { ...c, ...(c.id === columnId ? { name: next } : {}), ...(formula !== undefined ? { formula } : {}) }
+        }))
+      }
+      if (!n.cells) return n
+      let cells: Record<string, string> | null = null
+      for (const [key, text] of Object.entries(n.cells)) {
+        if (!ids.has(key) || !isFormula(text)) continue
+        const out = rewritten(text, MAP_CELL_MAX)
+        if (out !== text) cells = { ...(cells ?? n.cells), [key]: out }
+      }
+      return cells ? withCells(n, cells) : n
+    }),
+  }
+}
+
+/**
+ * Sets the formula of column `columnId` of part `id` from what was typed
+ * (`map-formula.storedFormula`: its `=` added when left out), or takes it
+ * off (null, or a blank one). The same map for one past `MAP_FORMULA_MAX`.
+ */
+export function setColumnFormula(doc: MapDoc, id: string, columnId: string, formula: string | null): MapDoc {
+  const blank = formula === null || formula.trim().replace(/^=/, '').trim() === ''
+  const next = blank ? null : storedFormula(formula)
+  if (!blank && next === null) return doc
   return withNode(doc, id, (n) => {
     const cols = columnsOf(n)
-    if (!cols.some((c) => c.id === columnId && c.name !== next)) return n
-    return withColumns(n, cols.map((c) => (c.id === columnId ? { ...c, name: next } : c)))
+    if (n.role !== 'part' || !cols.some((c) => c.id === columnId && (c.formula ?? null) !== next)) return n
+    return withColumns(n, cols.map((c) => {
+      if (c.id !== columnId) return c
+      const { formula: _old, ...rest } = c
+      void _old
+      return next === null ? rest : { ...rest, formula: next }
+    }))
   })
 }
 
@@ -198,7 +250,12 @@ export function removeColumn(doc: MapDoc, id: string, columnId: string): MapDoc 
   return withoutCells(next, new Set([columnId]))
 }
 
-/** Sets node `id`'s text in column `columnId` (cut to `MAP_CELL_MAX`); blank clears it. A timeline has no cells. */
+/**
+ * Sets node `id`'s text in column `columnId` (cut to `MAP_CELL_MAX`); blank
+ * clears it, which in an item's row brings the column's formula back. An
+ * item has cells, and so has a part (its heading row in a grid); a timeline
+ * has none.
+ */
 export function setCell(doc: MapDoc, id: string, columnId: string, text: string): MapDoc {
   const value = text.trim() === '' ? undefined : text.slice(0, MAP_CELL_MAX)
   return withNode(doc, id, (n) => {
