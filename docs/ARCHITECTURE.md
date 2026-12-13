@@ -109,8 +109,8 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | Ambience | [ambience](architecture/features/ambience.md) | the sky, the seasons, the settings |
 | Popovers and editors | [popovers-and-editors](architecture/features/popovers-and-editors.md) | what a dismissal keeps, the editor-leave rule and everything that asks it |
 | Maps | [maps](architecture/features/maps.md) | the two spaces and the sidebar, a map and its types, writes and undo, an item's menu, keys, map tabs, Settings › Maps, Collapse all and the exports, what is remembered where, the boundary, removing Maps |
-| Maps: the outline | [maps-outline](architecture/features/maps-outline.md) | what the Outline draws, its keys, a pasted outline, references |
-| Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | boxes, notes and Unsorted on the canvas, placing and the push, alignment guides, the tool palette, the canvas's keys, right-click, pan and zoom |
+| Maps: the outline | [maps-outline](architecture/features/maps-outline.md) | what the Outline draws, its keys, a pasted outline, references, Unresolved and Find in map |
+| Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | boxes, notes and Unsorted on the canvas, placing and the push, alignment guides, the tool palette, the canvas's keys, capturing items, comparing options, Focus, right-click, pan and zoom |
 | Maps: selection and bars | [maps-selection](architecture/features/maps-selection.md) | selecting boxes, notes and timelines, Align and Distribute, the width grip, several items in one box and their keys, the selection bar, the item's bar |
 | Maps lines | [maps-lines](architecture/features/maps-lines.md) | lines and their sides, look and labels, handles, selecting a line and its bar, making a line |
 | Maps: dates and objects | [maps-objects](architecture/features/maps-objects.md) | an item's and a box's dates and Dates…, the timeline object on the canvas: its data, Boxes shown ›, what it draws, what leaves it out; a box shown as a table: its columns, cells and keys |

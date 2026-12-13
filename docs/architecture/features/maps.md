@@ -1,9 +1,5 @@
 # Maps
 
-**Find in map** (Ctrl+F or ⌘F) filters either drawing by text, type and color. It searches folded items, details, task notes, line labels, columns and cells. Click a result or press Enter to reveal it. The palette searches across maps.
-
-**Unresolved** lists questions, decisions, comparisons, risks and top-level Unsorted items. Checking a result sets its optional `resolved` flag in one undo step. Reopen it from Resolved. A resolved item shows a check after its words in both drawings (`MapResolvedMark`). Task status is independent. The panel's Type and group filters are the app's menus (`MapPickMenu`).
-
 Maps is a second space beside Tasks for laying out a problem: boxes that hold items, items that hold items, notes, and lines between them. A map is drawn on a free canvas (Canvas) or as an outline whose lines collapse (Outline). Any item can be a task. Maps is desktop only.
 
 Maps is kept apart from the task side so it can be changed or removed without editing it: its code is a `maps` folder in each layer, a test holds every import across that line ([The boundary](#the-boundary)), and [Removing Maps](#removing-maps) lists what goes. The other Maps files:
@@ -65,6 +61,7 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 - **Dates…** (not for a task item: [maps-objects](maps-objects.md#dates)).
 - **Connect to…** and **Arrow to…** (not on a timeline), and on the Canvas the item's **Lines ›** ([maps-lines](maps-lines.md#making-a-line)).
 - **Number the items** (a box, or a node with children): its children numbered as a sequence.
+- **Resolved** (an item or box Unresolved lists, or one resolved already; not a task item): a check row ([maps-outline](maps-outline.md#unresolved-and-find-in-map)).
 - **Make it a box** / **Make it a note** (a placed node that is not a task).
 - **Remove** (Ctrl+Shift+Backspace; Del for a box or note on the Canvas): the item and what is under it, with the undo bar; a task stays in Tasks.
 
@@ -73,7 +70,7 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 `MapsPage`'s root and `MapsTopBar` carry `shortcutScope('none')`, and `hooks/maps/use-keep-focus-inside` keeps the focus inside the page: it takes it on mount, back whenever it falls to the body, and on a key pressed while it is nowhere; Tab past the page's last control goes round to its first. A popover closed puts the focus back where it was opened from (Dates… from a bar by the keys: that button; from the item's bar: the item's words), else on the page. So the app's shortcuts see a text field there, and only those allowed in one reach Maps (Quick Add, the palette, Close). Maps handles its own keys.
 
 - **Undo and Redo** run on the shared undo store from the page, its lines and fields, a selected table cell and the top row's controls that take no typing (the tabs, `+`, the drawing switch, Collapse all), by their live keys, the user's own bindings included (`hooks/maps/map-undo-keys`, `settings-store.shortcutOverrides`). The details field keeps the browser's own text undo.
-- **Typing on the page** starts an Unsorted item in Outline and on the empty Canvas. A tool letter arms its tool until you continue typing or place it. **Alt+I** opens Unsorted in both drawings. Space on a control of the top row is its press. A notice is dismissed when Settings opens.
+- **A printable key with nothing focused** — on the page or a control of the top row that takes no typing — starts an Unsorted item holding it, one quiet step, as typing into Unsorted's New item line does (`use-start-unsorted` in the Outline; on the Canvas with nothing selected, a tool's letter arming its tool first: [maps-canvas](maps-canvas.md#capturing-items)). **Alt+I** puts the caret in Unsorted's New item line in either drawing. Space on a control of the top row is its press. A notice (a line refused) is dismissed when Settings opens.
 - `hooks/maps/map-key-target.isMapsKeyTarget` decides where these apply: never in a field being typed, a menu or dialog, nor while a modal is open.
 
 ## Map tabs

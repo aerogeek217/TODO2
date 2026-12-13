@@ -2,18 +2,6 @@
 
 A map's Canvas drawing: boxes and notes on a free canvas. Selecting things and items, and the bars over them, are in [maps-selection](maps-selection.md); its lines and handles in [maps-lines](maps-lines.md); the rest of Maps — the data, the outline, tasks, undo, the boundary — is in [maps](maps.md).
 
-## Capturing items
-
-Type on the empty canvas to start an item in Unsorted. A tool's letter still arms its tool, and tool letters typed one after another only switch tools; a word that starts with them is captured whole when its next character follows within 0.8 seconds (`utils/maps/canvas-keys.typeOnCanvas`). Space stays the pan key. **Alt+I** goes to the New item line, even from a box or item. Pasting on the page or into Unsorted keeps indentation, list markers, types and references as in Outline. Paste several lines into a blank row to fill it and add siblings, or into a populated row to add them after it. The whole paste is one undo step.
-
-## Comparing options
-
-Choose **Compare options…** in the palette, the blank canvas's menu or a list box's menu. Give the question at least two options, one per line. Existing children become option boxes in place, keeping their text, details, branches and connections. Task rows must be inside an option first. A comparison uses the box’s optional `form` of `comparison` and works even after removing starter types. **For**, **Against**, **Risk** and **Unknown** add editable reasons under that option. Unknown uses the Question type. Missing types fall back to a text prefix. The buttons stay out of print and pictures.
-
-## Focus
-
-Use **Focus on box** in a box’s menu or the palette. A temporary zoom and pan center it. Its branch and connecting lines stay bright, and Connected (the app's menu, `MapPickMenu`) lists the other ends. Pick one to visit it, then click the focused box’s name to return. Exit focus or Esc on the canvas restores the previous view. Focus drops when leaving the drawing and changes neither the saved zoom nor the undo history.
-
 ## What is drawn
 
 `components/maps/MapCanvas` draws the open map; `CanvasNodes` draws its nodes.
@@ -65,9 +53,26 @@ While a box, note or timeline is dragged (alone or with the selection), it snaps
 `utils/maps/canvas-keys.canvasKey` reads a key pressed with no field holding the caret; `MapCanvas` listens on the window, ahead of the page's own keys. Space, Esc, Shift+1, Shift+0, Ctrl+A, Delete and Backspace, the arrows, Enter, F2 and the tools' letters are Maps' own: never the app's shortcut registry.
 
 - **On the page** (or with the focus fallen to the body): all of them, by the selection — Delete, Backspace and the arrows with something selected, Enter and F2 with one thing.
-- **On a top-row control or the tool palette**: Shift+1, Shift+0, Esc and the tools' letters only.
-- Single letters arm tools. With nothing selected, typing a word captures it in Unsorted ([Capturing items](#capturing-items)).
+- **On a top-row control, the tool palette or the focus bar**: Shift+1, Shift+0, Esc and the tools' letters only.
+- A tool's letter arms its tool whether or not anything is selected. With nothing selected and the Select tool armed, any other character starts an Unsorted item ([Capturing items](#capturing-items)).
 - **Esc** lets go of an open popover first, then an armed tool (Hand too), then a selected line, then the selection. Selected items: [maps-selection](maps-selection.md#several-items).
+
+## Capturing items
+
+With nothing selected and the Select tool armed, a character typed on the page starts an Unsorted item holding it, as the Outline does. A tool's letter still arms its tool: `utils/maps/canvas-keys.typeOnCanvas` holds it for 0.8 seconds, so tool letters typed one after another only switch tools, and a word that starts with them is captured whole when its next character follows in time. Space stays the pan key. **Alt+I** puts the caret in Unsorted's New item line from anywhere on the page, and a paste on the page goes there (`hooks/maps/use-quick-capture`); a pasted outline keeps its indentation, markers, types and references as in the Outline ([maps-outline](maps-outline.md#paste)), one undo step.
+
+## Comparing options
+
+A box whose boxes are drawn side by side — a Question box, a box holding only Options, or one **Compare options…** made (`form: 'comparison'`; `canvas-shape.sideBySide`) — is a comparison.
+
+- **Compare options…** is in the palette, the blank canvas's menu and a list box's menu (`MapOrganizeDialogs.CompareDialog`, `utils/maps/organize.compareOptions`): a question and at least two options, one a line. On a box, its children become the option boxes in place, keeping their words, details, branches and lines; a task item must be inside an option first.
+- **Add option** under the comparison adds an option box, the caret in its name (`organize.addOption`). An option's × removes it with what it holds and its lines, one undo step. With its last option gone the box is still a comparison.
+- Under an option, a button per type that means For, Against, a risk or a question (`MAP_KIND_MEANINGS`: the type's meaning, never its icon or name), named and colored as the type, adds an item of that type there. A map without such a type has no button for it.
+- The × and the reasons row are seen while the option is pointed at or holds the focus, and are left out of pictures and print.
+
+## Focus
+
+**Focus on box** (a box's menu, the palette) zooms and pans to the box for the moment: its branch and the lines to it stay bright, and a bar names it beside **Connected**, the app's menu (`MapPickMenu`) of the other ends of its lines. Picking one goes there, and the box's name in the bar comes back. Exit focus, or Esc on the page or from the bar, puts back the view from before. Focus is `MapCanvas` state: it ends on leaving the drawing and changes neither the remembered zoom nor the undo history.
 
 ## Right-click
 
@@ -87,7 +92,3 @@ A field keeps the browser's menu only while text is selected in it, for Copy and
 - The zoom is held between 25% and 200% (`utils/maps/canvas-view`).
 - Each map's pan and zoom are remembered in this browser (`hooks/maps/use-canvas-view`, `todo2-maps-view-<mapId>`), never in the map: view state is not an undo step and not exported.
 - Popovers on the canvas close on any press on the canvas, keeping what was typed.
-
-## Editing alternatives
-
-**Add option** below a comparison appends a box and puts the caret in its title. Its × removes that option, its children and lines as one undoable edit. The decision box stays editable even after the last option goes. These controls are omitted from pictures and print.

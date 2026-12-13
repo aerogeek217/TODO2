@@ -16,8 +16,6 @@ Boxes, notes and timelines are selected as things on the canvas; items inside on
 
 ## Several items
 
-**Group into a box** (the items' menu) collects selected branches in reading order, with the caret ready to name the new box. Siblings stay together at the first selected position. A group made from Unsorted gets a place on the canvas. **Move to…** lets you search by box path or send items to Unsorted. The picker excludes descendants and destinations that would invalidate a link. One undo restores the whole group or move.
-
 Items inside one box (at any depth, its nested boxes and a table's rows among them), one note's own items, or Unsorted's lines are selected together, as in an outliner: the selection lives in one container, and a click in another starts there. The pure parts are `utils/maps/item-selection`; `MapCanvas` holds the selection (never stored).
 
 - **Clicks.** A plain click still puts the caret in one item. **Ctrl-click** adds an item (the caret's item with it the first time) or takes one out; **Shift-click** selects the run from the selection's anchor (the item last Ctrl-clicked, else the caret's) to the one clicked, across depths (`itemRun` over `containerRows`: the rows as drawn, a collapsed line's children left out). The item clicked takes the caret. **Shift+↑ / ↓** in an item's words extends the run a line at a time. With items selected, Ctrl-click in the caret's own words takes that item out or adds it back. Fewer than two rows is just the caret.
@@ -29,6 +27,11 @@ Items inside one box (at any depth, its nested boxes and a table's rows among th
   - **The bar** (`Items`, in the item bar's slot): **Type · Dates… · Remove · More…**. Dates… is left out when every one is a task. Type sets the type of all; Dates… opens one popover setting the same date on those that are not tasks (each field the date they share, else none; each keeps its other date); More… the menu. Make a task opens Quick Add for one item, so several are left to one at a time.
   - **The menu** (a right-click on a selected row, More…, Shift+F10, the palette): Type ›, Dates…, Remove.
 - A table's rows are items: Ctrl- and Shift-click on the Item cell select rows; a click on another cell selects that cell and lets go. With rows selected Tab and Shift+Tab indent and outdent them rather than moving across cells ([maps-objects](maps-objects.md#a-box-shown-as-a-table)).
+
+The items' menu also holds (`utils/maps/organize`, each one undo step):
+
+- **Group into a box**: the selected branches, whole and in reading order, under a new box at the first one's place, the caret in its name. A group made in Unsorted is placed on the canvas.
+- **Move to…** (`MapOrganizeDialogs.MoveRowsDialog`): a box found by its path, or Unsorted. The list leaves out the moved items' own branches and any box a line of theirs forbids.
 
 ## The selection bar
 
