@@ -35,6 +35,10 @@ Text of two lines or more with words becomes branches (`outline-paste.parseOutli
 - among marked lines, an unmarked line holding others as a box, and at the top level beside placed nodes, marked lines among unmarked headings as notes;
 - `see also:` / `then:` lines under an item as lines and arrows to the item or box of those words (an item first, then a box).
 
+## Copy as text
+
+**Copy as text** is in a map tab's menu and the palette, in either drawing (`services/maps/map-export.copyMapAsText`, `utils/maps/map-text.mapAsText`): the map's top level in canvas order with a blank line between, Unsorted last under its own heading, two spaces a level; a box a line of its own, an item `- ` (a sequence's `1. `), a node with no words `Box` / `Item`; a type as `Name: `, a For or Against meaning as `+` / `–`; a task `[ ]` / `[x]` with its live title; a line with no head or two heads a `see also:` line under each end, an arrow a `then:` line under its start, each with the other end's words and its label in parentheses. Folds, details, dates and table cells are left out; the map's name is not written. The bar says `Copied “name” as text`, or `Couldn’t copy: the browser didn’t allow access to the clipboard.`; an empty map copies nothing. [A paste](#paste) reads it back.
+
 ## References
 
 An item's lines follow its words as references: each line it has, the other end's words (an arrow only on the item it starts from; a line with heads at both ends at both). → past the words reaches them; on one, ← → move between them, ↑ ↓ go to the line above or below, Esc goes back to the words, Enter goes to the other end, and a right-click, Shift+F10 or the menu key opens the line's menu ([maps-lines](maps-lines.md#selecting-a-line)).
