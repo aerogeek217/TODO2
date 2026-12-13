@@ -97,7 +97,7 @@ export function MapTabs() {
       {
         // Off, the Outline reads the boxes as the Canvas lays them out; on, in an order of its own (Alt+Shift+↑ / ↓ there).
         kind: 'item',
-        label: 'Outline keeps its own order',
+        label: 'Outline’s own order',
         checkbox: true,
         checked: doc?.manualOrder === true,
         onSelect: () => {

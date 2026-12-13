@@ -144,7 +144,7 @@ test('the drawing switch carries a text range and the selected box; the Outline 
   await expect(page.locator('[data-canvas-box="B"]')).toHaveAttribute('data-selected', '')
   await draw('Outline')
   await page.locator('[data-map-tab="1"]').click({ button: 'right' })
-  await page.getByRole('menuitemcheckbox', { name: 'Outline keeps its own order' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Outline’s own order' }).click()
   await page.locator('[data-outline-field="B"]').click()
   await page.keyboard.press('Alt+Shift+ArrowUp')
   await expect(page.locator('[data-outline-row]').first()).toHaveAttribute('data-outline-row', 'B')

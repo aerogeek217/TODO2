@@ -39,7 +39,7 @@ backup the newer copy made.
   - **Unresolved** collects open questions, risks and the boxes being compared. Mark one resolved in the panel or
     with Resolved in the item's menu; a resolved item shows a check after its words. **Find in map** (Ctrl+F)
     searches words, details, connections and table cells, with type and color filters.
-  - Switching between Canvas and Outline continues at the same item. **Outline keeps its own order** (the map tab's
+  - Switching between Canvas and Outline continues at the same item. **Outline’s own order** (the map tab's
     menu) lets Alt+Shift+↑ or ↓ reorder the Outline without moving the boxes on the Canvas.
   - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
     box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document

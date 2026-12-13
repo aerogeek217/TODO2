@@ -6,7 +6,7 @@ A map's Outline drawing: the map as an indented list edited like a document. The
 
 `components/maps/MapOutline` draws the open map. The placed boxes and notes come first in the order read off the canvas — left to right, top to bottom, nodes starting within 48 canvas units of a row's top read as one row (`utils/maps/outline.outlineRows`) — then Unsorted, its heading counting its top-level items. A timeline is not in the Outline.
 
-**Outline keeps its own order** (the map tab's menu; the map's optional `manualOrder`, `utils/maps/outline.toggleOutlineOrder`) reads the placed nodes by their sibling order instead. Turning it on starts from the order read off the canvas; Alt+Shift+↑ / ↓ then swaps two nodes' order and leaves their places alone; turning it off reads the canvas again. One undo step, kept in the map and its export.
+**Outline’s own order** (the map tab's menu; the map's optional `manualOrder`, `utils/maps/outline.toggleOutlineOrder`) reads the placed nodes by their sibling order instead. Turning it on starts from the order read off the canvas; Alt+Shift+↑ / ↓ then swaps two nodes' order and leaves their places alone; turning it off reads the canvas again. One undo step, kept in the map and its export.
 
 The drawing switch keeps the place (`hooks/maps/use-drawing-position`): the caret or the selected words of an item's line go to the same item in the other drawing, a box selected on the Canvas gets the caret in its Outline line and comes back selected if nothing was typed, and each drawing keeps its own scroll or pan, moving only as far as showing that item needs.
 
