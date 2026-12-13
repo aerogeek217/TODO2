@@ -45,21 +45,21 @@ backup the newer copy made.
     box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document
     (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.
     A new map opens on the Canvas with a first box ready to type into.
-  - **On the Canvas** a tool palette makes boxes, notes, timelines and lines: click a tool, then the canvas, or drag
-    it out (keys V, H, B, N, T, L). A tool places its thing in free room beside the click rather than moving what is
-    there, and a box shows a + to add an item. Drag on the empty canvas to select, Space-drag or Hand to pan; a click
-    selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected (Esc again lets go).
-    Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows it at 100%. A
-    right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **On the Canvas** a tool palette makes boxes, notes, timelines, charts, boards and lines: click a tool, then the
+    canvas, or drag it out (keys V, H, B, N, T, C, K, L). A tool places its thing in free room beside the click rather
+    than moving what is there, and a box shows a + to add an item. Drag on the empty canvas to select, Space-drag or
+    Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
+    (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows
+    it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
   - **Alignment.** A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around
     it, with thin guide lines; hold Alt to place it freely. Two or more selected things can be lined up or spaced
     evenly from their menu (Align, Distribute). Drag the handle on the right edge of a selected box or note to set
     its width (it snaps too); double-click the handle for the automatic width.
-  - **Bars.** A bar above whatever is selected puts the menu's common actions at hand: Type, Color, Dates…,
-    Connect to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove
-    for several, Boxes shown and Remove for a timeline. While you type in an item, a slim bar offers Type, Dates…,
-    Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a bar, the arrows move inside it,
-    Esc goes back.
+  - **Bars.** A bar above whatever is selected puts the menu's common actions at hand: Type, Color, Dates…, Connect
+    to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove for
+    several, Boxes shown and Remove for a timeline, its picks for a chart or a board. While you type in an item, a
+    slim bar offers Type, Dates…, Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a
+    bar, the arrows move inside it, Esc goes back.
   - **Several items** inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or
     Shift+Up / Down takes a run. Drag them together to another place, another box, Unsorted or onto the canvas (as a
     tidy stack of notes); Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on all of them, and their bar sets the
@@ -86,17 +86,31 @@ backup the newer copy made.
   - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
     at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
     arrows and Tab to move). Back to a list, the columns are kept.
+  - **Tables that compute.** Type `=` in a cell for a formula over the row's other columns, by name (`=Hours * Rate`),
+    or give a whole column one with Formula… in its menu; the column then shows an fx, and a value typed over a
+    result holds for that row. A box inside a table is a heading row, where `=sum(Hours)` adds up the rows under
+    it. Numbers line up on the right, and a formula that can't be worked out leaves a small mark that says why.
+  - **Options, colors and sorting** in a column's menu. Options… gives a column a list to pick from in each cell
+    (add, rename, reorder, remove; renaming rewrites the cells). Color rules… tints the cells by rules (is, at least,
+    under…, the first that fits) or along a scale from the lowest value to the highest. Sort ascending and Sort
+    descending reorder the rows, on Item, Start and End too, each box's rows among themselves.
+  - **A chart** (the Chart tool, C) draws a table's rows as dots, one column across and one up, colored by box or by a
+    column's colors. Bands cut it into a grid (2 by 2 up to 12 by 12) that a column's rules can shade; at 2 by 2 each
+    corner takes a name. Pointing at a dot lights its row and a click takes you to it.
+  - **A board** (the Board tool, K) lays a table's rows out as cards in lanes, a lane for each option of a column, in
+    rows by box. Dragging a card to another lane sets that row's cell, as Move to lane › in its menu does; a task's
+    card has its checkbox.
   - **Items that are tasks.** Make a task opens Quick Add on an item's words, and Add tasks… brings existing tasks
     onto the map, found by a filter typed as in the top bar. A task item is drawn as a task row: its checkbox where a
     plain item has its dot, a done task struck through, its due date colored as in Tasks. Checking it off checks off
     the task, typing over its words renames the task, and a double-click (or Open, F2) opens it; its details are the
     task's notes. A task is on one map at most, and a task's menu in Tasks has Show on map, which opens the map at
     the item. A task deleted in Tasks leaves the item on the map with the same words.
-  - **The command palette on Maps** has Maps' own commands under a Maps heading (new boxes, notes, timelines and
-    Unsorted items, everything the menu of the item with the caret offers, the map's name, icon and color, the
-    drawing, zoom, the exports, Add tasks…, Map Types…) and Go to Tasks; the Tasks side has Go to Maps. Typing finds
-    items on every map (the open map's first, each naming its map) and tasks on no map; picking an item opens its
-    map at it, picking a task opens its details.
+  - **The command palette on Maps** has Maps' own commands under a Maps heading (new boxes, notes, timelines, charts,
+    boards and Unsorted items, everything the menu of the item with the caret offers, the map's name, icon and color,
+    the drawing, zoom, the exports, Add tasks…, Map Types…) and Go to Tasks; the Tasks side has Go to Maps. Typing
+    finds items on every map (the open map's first, each naming its map) and tasks on no map; picking an item opens
+    its map at it, picking a task opens its details.
   - **Presenting and exporting.** Collapse all for walking through a map on a shared screen; Copy as text, Save
     picture (a light PNG) and Print / Save as PDF from a map's tab or the palette.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
