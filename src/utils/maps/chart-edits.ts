@@ -51,15 +51,28 @@ function shadeKept(chart: MapChart, table: MapNode | null): MapChart {
 }
 
 /**
- * Adds a chart named `name` at `at` on the canvas; the map and its id. On a
- * map with exactly one table it reads that table, its first two columns of
- * numbers across and up (`map-chart.chartDefaults`); otherwise it reads
- * nothing yet.
+ * Adds a chart named `name` at `at` on the canvas; the map and its id. With
+ * `opts.reads`, binds directly to that table (reusing its default numeric
+ * axes); otherwise on a map with exactly one table it reads that table
+ * (`map-chart.chartDefaults`), else reads nothing yet.
  */
-export function addChart(doc: MapDoc, at: MapPoint, name = DEFAULT_CHART_NAME): { doc: MapDoc; id: string | null } {
+export function addChart(
+  doc: MapDoc,
+  at: MapPoint,
+  name = DEFAULT_CHART_NAME,
+  opts?: { reads?: string },
+): { doc: MapDoc; id: string | null } {
   const out = addNode(doc, { parentId: null, role: 'chart', text: name, at })
   if (out.id === null) return out
-  const picks = chartDefaults(doc)
+  let picks: Pick<MapNode, 'reads' | 'chart'>
+  if (opts?.reads !== undefined) {
+    const table = readTable(doc, { reads: opts.reads })
+    if (!table) return out
+    const axes = defaultAxes(table, kidsByParent(doc))
+    picks = { reads: table.id, ...(axes.x !== undefined || axes.y !== undefined ? { chart: axes } : {}) }
+  } else {
+    picks = chartDefaults(doc)
+  }
   if (picks.reads === undefined) return out
   return { doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, ...picks } : n)) }, id: out.id }
 }

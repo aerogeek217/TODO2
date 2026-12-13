@@ -34,6 +34,8 @@ export interface CanvasApi {
   openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
   /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
+  /** Creates a linked board reading `partId` with lanes from options column `columnId`. */
+  createBoardFromColumn: (partId: string, columnId: string) => void
   /** Current canvas zoom factor (1 = 100%). */
   getZoom: () => number
   /** Whether Hand or Space-pan is currently active on the canvas. */

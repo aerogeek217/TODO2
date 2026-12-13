@@ -75,4 +75,26 @@ describe('searchMaps', () => {
     expect(searchMaps(' ', source(1))).toEqual([])
     expect(searchMaps('e', source(1)).some((h) => h.kind === 'item' && h.nodeId === 'blank')).toBe(false)
   })
+
+  it('finds named charts, boards, and timelines (including collapsed ones) with object kind and source context', () => {
+    const gridTable = part('T1', 'Candidates', 0, 0, { form: 'grid' })
+    const chartObj: MapNode = { id: 'C1', parentId: null, order: 0, role: 'chart', text: 'Score Matrix', at: { x: 400, y: 0 }, reads: 'T1', folded: true }
+    const boardObj: MapNode = { id: 'B1', parentId: null, order: 1, role: 'board', text: 'Status Matrix', at: { x: 400, y: 300 }, reads: 'T1' }
+    const timelineObj: MapNode = { id: 'TL1', parentId: null, order: 2, role: 'timeline', text: 'Launch Matrix', at: { x: 400, y: 600 }, shows: { parts: ['T1'], loose: false } }
+    const secondMapChart: MapNode = { id: 'C2', parentId: null, order: 0, role: 'chart', text: 'Score Matrix', at: { x: 0, y: 0 } }
+    const hits = searchMaps('matrix', {
+      maps: [
+        { id: 1, name: 'Plan', nodes: [gridTable, chartObj, boardObj, timelineObj] },
+        { id: 2, name: 'Archive', nodes: [secondMapChart] },
+      ],
+      openMapId: 1,
+      tasks: [],
+    })
+    expect(hits).toEqual([
+      { kind: 'item', mapId: 1, mapName: 'Plan', nodeId: 'C1', words: 'Score Matrix', objectKind: 'chart', context: 'Candidates' },
+      { kind: 'item', mapId: 1, mapName: 'Plan', nodeId: 'B1', words: 'Status Matrix', objectKind: 'board', context: 'Candidates' },
+      { kind: 'item', mapId: 1, mapName: 'Plan', nodeId: 'TL1', words: 'Launch Matrix', objectKind: 'timeline', context: 'Candidates' },
+      { kind: 'item', mapId: 2, mapName: 'Archive', nodeId: 'C2', words: 'Score Matrix', objectKind: 'chart' },
+    ])
+  })
 })

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -243,12 +243,12 @@ interface MapsState {
   setNodeKind: (id: string, kindId: number | null) => boolean
   /** Sets an item's or a part's dates (`YYYY-MM-DD`; null and null clear them): one step, `Set the dates of “…”`. */
   setNodeDates: (id: string, start: string | null, end: string | null) => boolean
-  /** A new timeline at `at` on the canvas, named `Timeline`, showing every part: one step; its id. */
-  addTimeline: (at: MapPoint) => string | null
+  /** A new timeline at `at` on the canvas, named `Timeline` (or `opts.name`), showing every part (or `opts.shows`): one step; its id. */
+  addTimeline: (at: MapPoint, opts?: { name?: string; shows?: MapTimelineShows }) => string | null
   /** Shows or hides a part (or the loose notes) in timeline `id`: one step. */
   setTimelineShown: (id: string, key: TimelineShowKey, on: boolean) => boolean
-  /** A new chart at `at` on the canvas, named `Chart`, reading the map's table when it has exactly one: one quiet step; its id. */
-  addChart: (at: MapPoint) => string | null
+  /** A new chart at `at` on the canvas, named `Chart` (or `opts.name`), reading `opts.reads` or the map's sole table: one quiet step; its id. */
+  addChart: (at: MapPoint, opts?: { name?: string; reads?: string }) => string | null
   /** Has chart `id` read table `tableId` (null: none), its first two columns of numbers across and up: one step. */
   setChartTable: (id: string, tableId: string | null) => boolean
   /** Sets the column chart `id` draws across (`x`) or up (`y`), colors its dots by or shades its bands by (null: none): one step. */
@@ -257,8 +257,8 @@ interface MapsState {
   setChartBands: (id: string, bands: MapChartBands | null) => boolean
   /** Names corner `index` of chart `id` (blank: unnamed): one step. */
   setChartCorner: (id: string, index: number, name: string) => boolean
-  /** A new board at `at` on the canvas, named `Board`, reading the map's table when it has exactly one: one quiet step; its id. */
-  addBoard: (at: MapPoint) => string | null
+  /** A new board at `at` on the canvas, named `Board` (or `opts.name`), reading `opts.reads` (and optional `opts.lanes`) or the map's sole table: one quiet step; its id. */
+  addBoard: (at: MapPoint, opts?: { name?: string; reads?: string; lanes?: string }) => string | null
   /** Has board `id` read table `tableId` (null: none), its lanes that table's first column with options: one step. */
   setBoardTable: (id: string, tableId: string | null) => boolean
   /** Makes board `id`'s lanes from column `columnId` of its table (null: none): one step. */
@@ -730,11 +730,16 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`${verb} the dates of ${nodeName(id)}`, (doc) => setNodeDates(doc, id, start, end))
     },
 
-    addTimeline(at) {
+    addTimeline(at, opts) {
       // Quiet, as a new part or note is: its name takes the caret.
       let id: string | null = null
       get().edit('Added timeline', (doc) => {
-        const out = addTimeline(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        const out = addTimeline(
+          doc,
+          { x: Math.round(at.x), y: Math.round(at.y) },
+          opts?.name,
+          opts?.shows !== undefined ? { shows: opts.shows } : undefined,
+        )
         id = out.id
         return out.doc
       }, { quiet: true })
@@ -745,11 +750,16 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Changed what ${nodeName(id)} shows`, (doc) => setTimelineShown(doc, id, key, on))
     },
 
-    addChart(at) {
+    addChart(at, opts) {
       // Quiet, as a new timeline is: its name takes the caret.
       let id: string | null = null
       get().edit('Added chart', (doc) => {
-        const out = addChart(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        const out = addChart(
+          doc,
+          { x: Math.round(at.x), y: Math.round(at.y) },
+          opts?.name,
+          opts?.reads !== undefined ? { reads: opts.reads } : undefined,
+        )
         id = out.id
         return out.doc
       }, { quiet: true })
@@ -773,11 +783,16 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Named a corner of ${nodeName(id)}`, (doc) => setChartCorner(doc, id, index, name))
     },
 
-    addBoard(at) {
+    addBoard(at, opts) {
       // Quiet, as a new chart is: its name takes the caret.
       let id: string | null = null
       get().edit('Added board', (doc) => {
-        const out = addBoard(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        const out = addBoard(
+          doc,
+          { x: Math.round(at.x), y: Math.round(at.y) },
+          opts?.name,
+          opts?.reads !== undefined || opts?.lanes !== undefined ? { reads: opts?.reads, lanes: opts?.lanes } : undefined,
+        )
         id = out.id
         return out.doc
       }, { quiet: true })

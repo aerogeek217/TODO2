@@ -30,14 +30,15 @@ import styles from './MapCanvas.module.css'
  * (the canvas's). Collapsed, it is its header alone.
  */
 export function CanvasTimeline({ node }: { node: MapNode }) {
-  const { map, dates, selection } = useCanvas()
+  const { map, dates, selection, marked } = useCanvas()
   const weekStartsOn = useSettingsStore((s) => s.weekStartsOn)
   const today = dayKey(new Date())
   const groups = useMemo(() => timelineGroups(map, node, (n) => dates.get(n.id) ?? null), [map, node, dates])
   const axis = useMemo(() => timelineAxis(groups, dayOf(today), weekStartsOn), [groups, today, weekStartsOn])
-  const cls = [styles.box, styles.timeline, node.folded ? styles.folded : '', selection.has(node.id) ? styles.selected : ''].join(' ')
+  const isMarked = marked === node.id
+  const cls = [styles.box, styles.timeline, node.folded ? styles.folded : '', selection.has(node.id) ? styles.selected : '', isMarked ? styles.marked : ''].join(' ')
   return (
-    <section className={cls} {...{ [OBJECT_ATTR]: node.id, [TIMELINE_ATTR]: node.id }} data-selected={selection.has(node.id) ? '' : undefined} aria-label={node.text || 'Timeline'}>
+    <section className={cls} {...{ [OBJECT_ATTR]: node.id, [TIMELINE_ATTR]: node.id }} data-selected={selection.has(node.id) ? '' : undefined} data-marked={isMarked ? '' : undefined} aria-label={node.text || 'Timeline'}>
       <header className={styles.head} {...{ [GRAB_ATTR]: node.id }}>
         <Chevron node={node} has />
         <span className={styles.timelineIcon} aria-hidden="true"><CalendarIcon /></span>

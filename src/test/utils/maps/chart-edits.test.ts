@@ -156,13 +156,30 @@ describe('a chart is an object on the canvas', () => {
     expect(moveNode(d, 'carrot', { parentId: 'k' })).toBe(d)
   })
 
-  it('is listed for the canvas and left out of the outline, Copy as text and the search', () => {
+  it('is listed for the canvas, left out of the outline and Copy as text, and found by name in search', () => {
     expect(objectsOf(d).map((n) => n.id)).toEqual(['k'])
     expect(outlineTop(d).placed.map((n) => n.id)).toEqual(['Beds', 'loose'])
     const rows = outlineRows(d)
     expect([...rows.placed, ...rows.unsorted].some((r) => r.node.id === 'k')).toBe(false)
     expect(mapAsText(d, { kinds: [] })).not.toContain('Chart')
-    expect(searchMaps('chart', { maps: [{ ...d, id: 1 }], openMapId: 1, tasks: [] })).toEqual([])
+    expect(searchMaps('chart', { maps: [{ ...d, id: 1 }], openMapId: 1, tasks: [] })).toEqual([
+      { kind: 'item', mapId: 1, mapName: 'M', nodeId: 'k', words: 'Chart', objectKind: 'chart', context: 'Beds' },
+    ])
+  })
+
+  it('addChart binds directly to opts.reads even when several tables exist', () => {
+    const second = table('Pots', 3, [
+      { id: 'p1', name: 'Cost' },
+      { id: 'p2', name: 'Yield' },
+    ])
+    const two = beds([
+      second,
+      item('pot1', 'Pots', 0, { cells: { p1: '10', p2: '40' } }),
+    ])
+    const out = addChart(two, { x: 800, y: 0 }, 'Pots chart', { reads: 'Pots' })
+    expect(out.id).not.toBeNull()
+    const created = out.doc.nodes.find((n) => n.id === out.id)
+    expect(created).toMatchObject({ role: 'chart', text: 'Pots chart', reads: 'Pots', chart: { x: 'p1', y: 'p2' } })
   })
 
   it('takes no type, color, dates, width, cells or task, and never becomes a box or a note', () => {

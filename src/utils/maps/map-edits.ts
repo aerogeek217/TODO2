@@ -18,6 +18,7 @@ import {
   type MapNodeRole,
   type MapObjectRole,
   type MapPoint,
+  type MapTimelineShows,
 } from '../../models/maps/map-doc'
 import { linkLook, sameLook, withLook, type LinkLook } from './link-look'
 
@@ -192,9 +193,28 @@ function withoutDates(node: MapNode): MapNode {
   return rest
 }
 
-/** Adds a timeline named `name` at `at` on the canvas, showing every part; the map and its id. */
-export function addTimeline(doc: MapDoc, at: MapPoint, name = DEFAULT_TIMELINE_NAME): { doc: MapDoc; id: string | null } {
-  return addNode(doc, { parentId: null, role: 'timeline', text: name, at })
+/**
+ * Adds a timeline named `name` at `at` on the canvas; the map and its id.
+ * With `opts.shows`, scopes the timeline to the valid top-level parts named
+ * (and `loose`); otherwise it shows every part.
+ */
+export function addTimeline(
+  doc: MapDoc,
+  at: MapPoint,
+  name = DEFAULT_TIMELINE_NAME,
+  opts?: { shows?: MapTimelineShows },
+): { doc: MapDoc; id: string | null } {
+  const out = addNode(doc, { parentId: null, role: 'timeline', text: name, at })
+  if (out.id === null || !opts?.shows) return out
+  const topParts = new Set(childrenOf(doc, null).filter((n) => n.role === 'part').map((n) => n.id))
+  const shows: MapTimelineShows = {
+    parts: opts.shows.parts.filter((id) => topParts.has(id)),
+    loose: opts.shows.loose,
+  }
+  return {
+    doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, shows } : n)) },
+    id: out.id,
+  }
 }
 
 /** What a timeline's Shows › row toggles: a top-level part, or the loose notes. */

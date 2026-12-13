@@ -183,13 +183,27 @@ describe('a board is an object on the canvas', () => {
     expect(moveNode(d, 'carrot', { parentId: 'b' })).toBe(d)
   })
 
-  it('is listed for the canvas and left out of the outline, Copy as text and the search', () => {
+  it('is listed for the canvas, left out of the outline and Copy as text, and found by name in search', () => {
     expect(objectsOf(d).map((n) => n.id)).toEqual(['b'])
     expect(outlineTop(d).placed.map((n) => n.id)).toEqual(['Beds', 'loose'])
     const rows = outlineRows(d)
     expect([...rows.placed, ...rows.unsorted].some((r) => r.node.id === 'b')).toBe(false)
     expect(mapAsText(d, { kinds: [] })).not.toContain('Board')
-    expect(searchMaps('board', { maps: [{ ...d, id: 1 }], openMapId: 1, tasks: [] })).toEqual([])
+    expect(searchMaps('board', { maps: [{ ...d, id: 1 }], openMapId: 1, tasks: [] })).toEqual([
+      { kind: 'item', mapId: 1, mapName: 'M', nodeId: 'b', words: 'Board', objectKind: 'board', context: 'Beds' },
+    ])
+  })
+
+  it('addBoard binds directly to opts.reads and opts.lanes even when several tables exist', () => {
+    const second = table('Pots', 3, [
+      { id: 'p1', name: 'State', options: ['New', 'Used'] },
+      { id: 'p2', name: 'Size', options: ['Small', 'Large'] },
+    ])
+    const two = beds([second])
+    const out = addBoard(two, { x: 800, y: 0 }, 'Size board', { reads: 'Pots', lanes: 'p2' })
+    expect(out.id).not.toBeNull()
+    const created = out.doc.nodes.find((n) => n.id === out.id)
+    expect(created).toMatchObject({ role: 'board', text: 'Size board', reads: 'Pots', board: { lanes: 'p2' } })
   })
 
   it('takes no type, color, dates, width, cells or task, and never becomes a box or a note', () => {

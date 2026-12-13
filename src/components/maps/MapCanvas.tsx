@@ -20,10 +20,10 @@ import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces
 import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, objectsOf, outlineRows, outlineTop } from '../../utils/maps/outline'
-import { boardDefaults, boardRoom, readBoard } from '../../utils/maps/map-board'
-import { chartDefaults } from '../../utils/maps/map-chart'
+import { boardDefaults, boardRoom, laneColumns, readBoard } from '../../utils/maps/map-board'
+import { axisColumns, chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
-import { timelineChoices, LOOSE_NOTES } from '../../utils/maps/map-timeline'
+import { timelineChoices, timelineGroups, LOOSE_NOTES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmongSiblings, outdentNode, pasteBranches, type OutlineEdit } from '../../utils/maps/outline-edits'
 import { oneLine, parseOutlinePaste } from '../../utils/maps/outline-paste'
 import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
@@ -66,7 +66,7 @@ import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
 import { gridOwnerOf } from '../../utils/maps/map-grid'
-import { isFormulaOverride } from '../../utils/maps/map-cells'
+import { gridValues, isFormulaOverride } from '../../utils/maps/map-cells'
 import { UnsortedStrip } from './UnsortedStrip'
 import { CanvasZoom } from './CanvasZoom'
 import { CanvasTools, TOOLS_ATTR } from './CanvasTools'
@@ -295,9 +295,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const kinds = useMapsStore((s) => s.kinds)
   const [normalView, saveView, viewStored] = useCanvasView(map.id)
   // Focus has its own temporary camera. Panning here never overwrites the saved map view.
+  const reveal = useMapDialogsStore((s) => (s.reveal?.mapId === map.id ? s.reveal : null))
   const [focus, setFocus] = useState<{ id: string; view: CanvasView } | null>(null)
   const focused = focus && map.nodes.find((n) => n.id === focus.id && n.role === 'part')
-  if (focus && !focused) setFocus(null)
+  const revealOutsideFocus = focus !== null && reveal !== null
+    && reveal.nodeId !== focus.id
+    && !parentsOf(map, reveal.nodeId).some((p) => p.id === focus.id)
+  if (focus && (!focused || revealOutsideFocus)) setFocus(null)
   const view = focus?.view ?? normalView
   const changeFocusView = useCallback((next: CanvasView | ((v: CanvasView) => CanvasView)) => {
     setFocus((prev) => prev && { ...prev, view: typeof next === 'function' ? next(prev.view) : next })
@@ -1318,9 +1322,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     setResizeGuides(NO_GUIDES)
   }
 
-  /** Pan to a new option or box if it would be outside the visible area. */
+  /** Pan to a new option, box, or canvas object if it would be outside the visible area. */
   const intoView = (id: string) => {
-    const el = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"]`)
+    const el = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(id)}"], [${OBJECT_ATTR}="${quote(id)}"]`)
     const vp = viewportRef.current
     if (!el || !vp) return
     const v = rectOf(vp)
@@ -1331,6 +1335,107 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const dy = r.height > v.height - TOOLS_ROOM ? v.top + 16 - r.top : v.top + (v.height - TOOLS_ROOM) / 2 - (r.top + r.height / 2)
     setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
   }
+
+  /** Nearby free space to the right of `sourceId`'s top-level box (fallback: center of view). */
+  const placeBeside = (sourceId: string, w: number, h: number): MapPoint => {
+    const topNode = topOf(sourceId)
+    const src = boxOf(sourceId) ?? (topNode ? boxOf(topNode.id) : null)
+    if (!src) return freePlaceInView(w, h)
+    return clearSpot({ x: src.x + src.w + CANVAS_GAP * 2, y: src.y }, w, h)
+  }
+
+  /** Creates a linked chart bound directly to `tableId`, placed beside it, selected and ready to rename. */
+  const createChartFromTable = (tableId: string) => {
+    const doc = docNow()
+    const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
+    if (!table) return
+    const values = gridValues(kids, table)
+    const cols = axisColumns(table, values)
+    const size = cols.length >= 2 ? NEW_CHART_SIZE : NEW_CHART_EMPTY_SIZE
+    const tableName = table.text.trim()
+    const name = tableName ? `${tableName} chart` : undefined
+    const id = store().addChart(placeBeside(tableId, size.w, size.h), { name, reads: tableId })
+    if (!id) return
+    setSelection(new Set([id]))
+    setSelectedLine(null)
+    setPicks(null)
+    edit(id, 'all')
+    requestAnimationFrame(() => intoView(id))
+    const made = docNow().nodes.find((n) => n.id === id)
+    if (cols.length === 0) {
+      useUndoStore.getState().notify(`Add a column with numbers or options to ${quoted(tableName || 'the table')} to plot a chart.`)
+    } else if (made?.chart?.x === undefined || made?.chart?.y === undefined) {
+      useUndoStore.getState().notify(`Pick Across and Up columns in the chart to plot ${quoted(tableName || 'the table')}.`)
+    }
+  }
+
+  /** Creates a linked board bound to `tableId` (and optional options `columnId`), placed beside it, selected and ready to rename. */
+  const createBoardFromTable = (tableId: string, columnId?: string) => {
+    const doc = docNow()
+    const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
+    if (!table) return
+    const optionCols = laneColumns(table)
+    const chosen = columnId !== undefined ? optionCols.find((c) => c.id === columnId) : optionCols[0]
+    const tableName = table.text.trim()
+    const name = columnId !== undefined && chosen ? `${chosen.name} board` : tableName ? `${tableName} board` : undefined
+    const probe: MapNode = { id: '', parentId: null, role: 'board', order: 0, text: '', reads: tableId, ...(chosen ? { board: { lanes: chosen.id } } : {}) }
+    const size = boardRoom(readBoard(doc, kids, probe))
+    const id = store().addBoard(placeBeside(tableId, size.w, size.h), {
+      name,
+      reads: tableId,
+      ...(chosen ? { lanes: chosen.id } : {}),
+    })
+    if (!id) return
+    setSelection(new Set([id]))
+    setSelectedLine(null)
+    setPicks(null)
+    edit(id, 'all')
+    requestAnimationFrame(() => intoView(id))
+    if (optionCols.length === 0) {
+      useUndoStore.getState().notify(`Add options to a column in ${quoted(tableName || 'the table')} (column menu › Options…) to create lanes.`)
+    }
+  }
+
+  /** Creates a timeline scoped to top-level box `boxId`, placed beside it, selected and ready to rename. */
+  const createTimelineFromBox = (boxId: string) => {
+    const doc = docNow()
+    const box = doc.nodes.find((n) => n.id === boxId && n.role === 'part' && n.parentId === null && n.at !== undefined)
+    if (!box) return
+    const boxName = box.text.trim()
+    const name = boxName ? `${boxName} timeline` : undefined
+    const id = store().addTimeline(placeBeside(boxId, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h), {
+      name,
+      shows: { parts: [boxId], loose: false },
+    })
+    if (!id) return
+    setSelection(new Set([id]))
+    setSelectedLine(null)
+    setPicks(null)
+    edit(id, 'all')
+    requestAnimationFrame(() => intoView(id))
+    const made = docNow().nodes.find((n) => n.id === id)
+    if (made && timelineGroups(docNow(), made, (n) => datesByNode.get(n.id) ?? null).length === 0) {
+      useUndoStore.getState().notify(`Add dates to items in ${quoted(boxName || 'the box')} (Dates… or Start/End columns) to show them on this timeline.`)
+    }
+  }
+
+  const viewCreateHandlers = useRef<{
+    chart: typeof createChartFromTable
+    board: typeof createBoardFromTable
+    timeline: typeof createTimelineFromBox
+  } | null>(null)
+  useLayoutEffect(() => {
+    viewCreateHandlers.current = {
+      chart: createChartFromTable,
+      board: createBoardFromTable,
+      timeline: createTimelineFromBox,
+    }
+  })
+  const [viewCreateApi] = useState(() => ({
+    chart: (tableId: string) => viewCreateHandlers.current?.chart(tableId),
+    board: (tableId: string, columnId?: string) => viewCreateHandlers.current?.board(tableId, columnId),
+    timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
+  }))
 
   useLayoutEffect(() => {
     handlers.current = {
@@ -1390,6 +1495,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const r = rectOf(anchor)
         setMenu({ kind: 'board', id, pick, x: r.left, y: r.bottom + 4 })
       },
+      createBoardFromColumn: (partId, columnId) => createBoardFromTable(partId, columnId),
       getZoom: () => latest.current.view.zoom,
       isPanningTool: () => tool === 'hand' || spaceHeld,
       setColumnResizing: (active) => {
@@ -1419,6 +1525,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     resetWidth: (id) => handlers.current?.resetWidth(id),
     openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
+    createBoardFromColumn: (partId, columnId) => handlers.current?.createBoardFromColumn(partId, columnId),
     getZoom: () => handlers.current?.getZoom() ?? 1,
     isPanningTool: () => handlers.current?.isPanningTool() ?? false,
     setColumnResizing: (active) => handlers.current?.setColumnResizing(active),
@@ -1497,7 +1604,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   // An item asked for (Show on map): its folded parents unfold, it is panned into view (scrolled, in Unsorted)
   // and marked until the next press or key.
-  const reveal = useMapDialogsStore((s) => (s.reveal?.mapId === map.id ? s.reveal : null))
   // Restore the selection when the reveal is acknowledged, after any folds have opened.
   useLayoutEffect(() => useMapDialogsStore.subscribe((current, previous) => {
     const request = previous.reveal
@@ -1521,7 +1627,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       setUnsortedFolded(false)
       return
     }
-    const sel = `[${NODE_ATTR}="${quote(id)}"]`
+    const sel = `[${NODE_ATTR}="${quote(id)}"], [${OBJECT_ATTR}="${quote(id)}"]`
     const inStrip = unsortedRef.current?.querySelector<HTMLElement>(sel) ?? null
     const el = inStrip ?? worldRef.current?.querySelector<HTMLElement>(sel) ?? null
     const vp = viewportRef.current
@@ -2769,6 +2875,24 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (canCompare(node)) entries.splice(1, 0, { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ id: node.id }) })
     if (node.role === 'part' && topOf(node.id)?.at && !gridOwnerOf(map, node.id)) {
       entries.splice(1, 0, { kind: 'item', label: 'Focus on box', icon: <FocusGlyph />, onSelect: () => pickApi.focus(node.id) })
+    }
+    // Linked views created directly from a table or top-level box.
+    const isTable = node.role === 'part' && node.form === 'grid' && gridOwnerOf(map, node.id) === null
+    const isTopBox = node.role === 'part' && node.parentId === null && node.at !== undefined
+    if (isTable || isTopBox) {
+      const createEntries: MenuEntry[] = [
+        { kind: 'separator' },
+        ...(isTable
+          ? [
+            { kind: 'item' as const, label: 'Create chart', onSelect: () => viewCreateApi.chart(node.id) },
+            { kind: 'item' as const, label: 'Create board', onSelect: () => viewCreateApi.board(node.id) },
+          ]
+          : []),
+        ...(isTopBox
+          ? [{ kind: 'item' as const, label: 'Create timeline', onSelect: () => viewCreateApi.timeline(node.id) }]
+          : []),
+      ]
+      entries.splice(-2, 0, ...createEntries)
     }
     // A row of a table a board draws: its lanes, before Move to… (another box).
     const lanes = cardMoveEntry(map, kids, node, boardId)

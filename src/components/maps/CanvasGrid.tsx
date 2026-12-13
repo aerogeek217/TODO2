@@ -119,6 +119,7 @@ interface CellEdit {
   row: string
   col: string
   heading: boolean
+  anchor: HTMLElement | null
   draft: string
   initial: string
   replace: boolean
@@ -374,7 +375,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     }
     document.addEventListener('pointerdown', onPress, true)
     return () => document.removeEventListener('pointerdown', onPress, true)
-  }, [range])
+  }, [range, setRange])
 
   // A column being named has its name selected, so typing names it.
   const namingToken = naming?.token ?? null
@@ -496,6 +497,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       row,
       col,
       heading: node.role === 'part',
+      anchor: cellElOf(row, col),
       draft,
       initial,
       replace: typed !== null,
@@ -627,6 +629,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (!anchorEl) return
     setBulkFill({ anchor: anchorEl, draft: initial })
   }
+
+  const rangeHandlers = useRef<{ fill: typeof openBulkFillFor } | null>(null)
+  useLayoutEffect(() => { rangeHandlers.current = { fill: openBulkFillFor } })
+  const [rangeApi] = useState(() => ({ fill: (r: CellRange) => rangeHandlers.current?.fill(r) }))
 
   const openBulkOptionsFor = (r: CellRange, col: MapGridColumn, typed: string | null) => {
     const anchorRow = rows[r.anchor.rowIndex]
@@ -853,6 +859,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         onSelect: () => setPopover({ kind: 'options', id, anchor: head }),
       },
       { kind: 'item', label: 'Color rules…', onSelect: () => setPopover({ kind: 'colors', id, anchor: head }) },
+      ...((column.options?.length ?? 0) > 0
+        ? [{ kind: 'item' as const, label: 'Create board from this column', onSelect: () => api.createBoardFromColumn(part.id, id) }]
+        : []),
       { kind: 'separator' },
       ...sortEntries({ columnId: id }),
       { kind: 'separator' },
@@ -1034,7 +1043,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             onSelect: () => runBulkOption(multiRange, opt),
           })),
         }]
-        : [{ kind: 'item' as const, label: 'Fill cells…', onSelect: () => openBulkFillFor(multiRange) }]),
+        : [{ kind: 'item' as const, label: 'Fill cells…', onSelect: () => rangeApi.fill(multiRange) }]),
       { kind: 'item', label: 'Copy', kbd: 'Ctrl+C', onSelect: () => copyRangeToClipboard(multiRange) },
       ...(hasOverride
         ? [{ kind: 'item' as const, label: 'Restore column formula', onSelect: () => runBulkRestore(multiRange) }]
@@ -1178,7 +1187,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
 
   // Position floating assist card below active cell editor when showing formula preview / suggestions / restore.
-  const activeCellEl = edit ? cellElOf(edit.row, edit.col) : null
+  const activeCellEl = edit?.anchor ?? null
   const showCellAssist = edit !== null && edit.col.startsWith('c:') && activeCellEl !== null
     && (cellPreview !== null || (cellCompletion !== null && cellCompletion.items.length > 0) || cellEditOverride !== null)
   const cellAssistBox = showCellAssist ? activeCellEl.getBoundingClientRect() : null

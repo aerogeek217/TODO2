@@ -71,6 +71,29 @@ describe('Unresolved and Find in map', () => {
       expect(searchMaps(query, { maps: [doc], openMapId: 1, tasks }).length).toBeGreaterThan(0)
     }
   })
+  it('indexes named canvas objects for Find in map while excluding them from Unresolved, Resolved, and type filters', () => {
+    const doc = sample()
+    Object.assign(doc.nodes[0]!, { form: 'grid' })
+    Object.assign(doc.nodes[4]!, { form: 'grid' })
+    doc.nodes.push(
+      { id: 'ch', parentId: null, order: 0, role: 'chart', text: 'Budget Matrix', at: { x: 800, y: 0 }, reads: 't', folded: true },
+      { id: 'bd', parentId: null, order: 1, role: 'board', text: 'Venue Board', at: { x: 800, y: 200 }, reads: 'q' },
+      { id: 'tl', parentId: null, order: 2, role: 'timeline', text: 'Venue Schedule', at: { x: 800, y: 400 }, shows: { parts: ['q'], loose: false } },
+    )
+    const idx = reviewIndex(doc, kinds)
+    expect(idx.find((e) => e.node.id === 'ch')).toMatchObject({ title: 'Budget Matrix', objectKind: 'chart', parent: 'Costs' })
+    expect(idx.find((e) => e.node.id === 'bd')).toMatchObject({ title: 'Venue Board', objectKind: 'board', parent: 'Venue' })
+    expect(idx.find((e) => e.node.id === 'tl')).toMatchObject({ title: 'Venue Schedule', objectKind: 'timeline', parent: 'Venue' })
+    expect(find(doc, { query: 'matrix' })).toEqual(['ch'])
+    expect(find(doc, { query: 'venue' })).toContain('bd')
+    expect(find(doc, { query: 'venue' })).toContain('tl')
+    expect(find(doc, { mode: 'open' })).not.toContain('ch')
+    expect(find(doc, { mode: 'open' })).not.toContain('bd')
+    expect(find(doc, { mode: 'open' })).not.toContain('tl')
+    expect(find(doc, { mode: 'resolved' })).not.toContain('ch')
+    expect(find(doc, { query: 'matrix', type: '1' })).toEqual([])
+    expect(find(doc, { query: 'matrix', type: 'none' })).toEqual([])
+  })
   it('reorders branches without disturbing their coordinates, then returns to canvas order', () => {
     const doc = sample()
     const next = moveAmongSiblings(toggleOutlineOrder(doc), 'q', 1)

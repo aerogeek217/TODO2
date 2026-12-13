@@ -4,6 +4,7 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
 import { useUIStore } from '../../stores/ui-store'
 import { searchMaps, type MapSearchSource } from '../../utils/maps/map-search'
+import { OBJECT_KIND_LABEL } from '../../utils/maps/review'
 import { copyMapAsText, exportMap } from './map-export'
 
 /** The Maps palette field's words: what typing finds there. */
@@ -24,14 +25,22 @@ export function searchMapsCommands(query: string, source: MapSearchSource): Comm
       const id = hit.taskId
       return { id: `maps-find-task-${id}`, name: hit.title, hint: 'Task', category: 'search-results', action: () => useUIStore.getState().openEditPopup(id) }
     }
-    const { mapId, nodeId } = hit
+    const { mapId, nodeId, objectKind, context } = hit
+    const hint = objectKind !== undefined
+      ? [OBJECT_KIND_LABEL[objectKind], context, hit.mapName].filter(Boolean).join(' · ')
+      : hit.mapName
     return {
       id: `maps-find-item-${mapId}-${nodeId}`,
       name: hit.words,
-      hint: hit.mapName,
+      hint,
       category: 'search-results',
       action: () => {
-        if (useMapsStore.getState().openMapId !== mapId) useMapsStore.getState().openMap(mapId)
+        const mapsStore = useMapsStore.getState()
+        if (mapsStore.openMapId !== mapId) mapsStore.openMap(mapId)
+        if (objectKind !== undefined) {
+          const target = useMapsStore.getState().maps.find((m) => m.id === mapId)
+          if (target && target.view !== 'canvas') useMapsStore.getState().setView('canvas')
+        }
         useMapDialogsStore.getState().revealNode(mapId, nodeId, true)
       },
     }

@@ -32,15 +32,32 @@ function withLanes(board: MapBoard, lanes: string | undefined): MapBoard {
 }
 
 /**
- * Adds a board named `name` at `at` on the canvas; the map and its id. On a
- * map with exactly one table it reads that table, its lanes that table's
- * first column with options (`map-board.boardDefaults`); otherwise it reads
- * nothing yet.
+ * Adds a board named `name` at `at` on the canvas; the map and its id. With
+ * `opts.reads`, binds directly to that table, taking `opts.lanes` when it is
+ * a column of that table with options (else its first options column);
+ * otherwise on a map with exactly one table it reads that table
+ * (`map-board.boardDefaults`), else reads nothing yet.
  */
-export function addBoard(doc: MapDoc, at: MapPoint, name = DEFAULT_BOARD_NAME): { doc: MapDoc; id: string | null } {
+export function addBoard(
+  doc: MapDoc,
+  at: MapPoint,
+  name = DEFAULT_BOARD_NAME,
+  opts?: { reads?: string; lanes?: string },
+): { doc: MapDoc; id: string | null } {
   const out = addNode(doc, { parentId: null, role: 'board', text: name, at })
   if (out.id === null) return out
-  const picks = boardDefaults(doc)
+  let picks: Pick<MapNode, 'reads' | 'board'>
+  if (opts?.reads !== undefined) {
+    const table = readTable(doc, { reads: opts.reads })
+    if (!table) return out
+    const optionsCols = laneColumns(table)
+    const lanes = opts.lanes !== undefined && optionsCols.some((c) => c.id === opts.lanes)
+      ? opts.lanes
+      : optionsCols[0]?.id
+    picks = { reads: table.id, ...(lanes !== undefined ? { board: { lanes } } : {}) }
+  } else {
+    picks = boardDefaults(doc)
+  }
   if (picks.reads === undefined) return out
   return { doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, ...picks } : n)) }, id: out.id }
 }

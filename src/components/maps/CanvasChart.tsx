@@ -24,19 +24,21 @@ import styles from './MapChart.module.css'
  * own menu is on its title bar's button. Collapsed, it is its header alone.
  */
 export function CanvasChart({ node }: { node: MapNode }) {
-  const { map, kids, tasks, selection, api } = useCanvas()
+  const { map, kids, tasks, selection, marked, api } = useCanvas()
   const read = useMemo(() => {
     const table = map.nodes.find((n) => n.id === node.reads)
     const values = table ? gridValues(kids, table) : undefined
     return { chart: readChart(map, kids, node, (item) => tasks.get(item.id)?.title ?? item.text, values), values }
   }, [map, kids, node, tasks])
   const selected = selection.has(node.id)
-  const cls = [canvasStyles.box, canvasStyles.wide, styles.chart, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : ''].join(' ')
+  const isMarked = marked === node.id
+  const cls = [canvasStyles.box, canvasStyles.wide, styles.chart, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : '', isMarked ? canvasStyles.marked : ''].join(' ')
   return (
     <section
       className={cls}
       {...{ [OBJECT_ATTR]: node.id, [CHART_ATTR]: node.id }}
       data-selected={selected ? '' : undefined}
+      data-marked={isMarked ? '' : undefined}
       data-chart-state={read.chart.state}
       aria-label={node.text || 'Chart'}
     >

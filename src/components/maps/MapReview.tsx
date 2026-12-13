@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { isMapsKeyTarget } from '../../hooks/maps/map-key-target'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
-import type { PersistedMapDoc } from '../../models/maps/map-doc'
+import { isMapObjectRole, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
+import { OBJECT_KIND_LABEL, reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
 import { CheckIcon, CloseIcon, SearchIcon } from '../shared/icons'
 import { MapMatches } from './map-matches'
 import { MapPickMenu } from './MapPickMenu'
@@ -101,7 +101,12 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
   }
 
   const go = (id: string) => {
-    if (map) dialogs().revealNode(map.id, id, true)
+    if (!map) return
+    const target = map.nodes.find((n) => n.id === id)
+    if (target && isMapObjectRole(target.role) && map.view !== 'canvas') {
+      useMapsStore.getState().setView('canvas')
+    }
+    dialogs().revealNode(map.id, id, true)
   }
   return (
     <div className={styles.workspace}>
@@ -165,10 +170,10 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
           <div className={styles.results} key={JSON.stringify([mode, type, color, query, group])}>
             {results.length === 0 && <p>{filtered ? 'No matches. Try clearing a filter.' : mode === 'open'
               ? 'No open questions, decisions or risks.' : mode === 'resolved' ? 'Resolved items appear here.' : 'This map is empty.'}</p>}
-            {results.map(({ node, kind, title, parent, color: tint, groups: categories, unsorted, source, snippet }) => (
+            {results.map(({ node, kind, objectKind, title, parent, color: tint, groups: categories, unsorted, source, snippet }) => (
               <div className={styles.result} key={node.id}>
                 <button type="button" data-map-result={node.id} className={styles.thought} onClick={() => go(node.id)}>
-                  <small><i style={{ background: tint || undefined }} />{[node.form === 'comparison' ? 'Decision' : kind?.name, parent,
+                  <small><i style={{ background: tint || undefined }} />{[objectKind ? OBJECT_KIND_LABEL[objectKind] : node.form === 'comparison' ? 'Decision' : kind?.name, parent,
                     unsorted && 'Unsorted'].filter(Boolean).join(' · ') || 'On canvas'}</small>
                   <span>{title || 'Untitled'}</span>
                   {snippet && <small>{source && <b>{source} · </b>}{snippet}</small>}

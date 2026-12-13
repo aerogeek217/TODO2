@@ -1,4 +1,4 @@
-import type { MapDoc } from '../../models/maps/map-doc'
+import type { MapDoc, MapObjectRole } from '../../models/maps/map-doc'
 import { reviewIndex } from './review'
 
 /** What the Maps palette's search reads: the maps in the tabs' order, the open one, and the tasks by id. */
@@ -9,9 +9,9 @@ export interface MapSearchSource {
   tasks: readonly { id: number; title: string; notes?: string }[]
 }
 
-/** One thing the search found: an item of a map (a part, an item, a loose note, an Unsorted item), or a task on no map. */
+/** One thing the search found: an item or named canvas object of a map, or a task on no map. */
 type MapSearchHit =
-  | { kind: 'item'; mapId: number; mapName: string; nodeId: string; words: string }
+  | { kind: 'item'; mapId: number; mapName: string; nodeId: string; words: string; objectKind?: MapObjectRole; context?: string }
   | { kind: 'task'; taskId: number; title: string }
 
 /**
@@ -19,11 +19,12 @@ type MapSearchHit =
  * matches a task's title (case-insensitive, the words as typed anywhere in
  * the text).
  *
- * - **Items of every map** by their words: the open map's first, then the
- *   others in the tabs' order, each map in the outline's order. A task
- *   item is found by its task's title (as it is drawn); one whose task is
- *   not read draws, and is found by, its own words. Details, line labels
- *   and cell text also match.
+ * - **Items and named canvas objects of every map** by their words: the open
+ *   map's first, then the others in the tabs' order, each map in the outline's
+ *   order followed by its named charts, boards and timelines. A task item is
+ *   found by its task's title (as it is drawn); one whose task is not read
+ *   draws, and is found by, its own words. Details, line labels and cell text
+ *   also match.
  * - **Then tasks that sit on no map**, by title, in the tasks' order.
  */
 export function searchMaps(query: string, { maps, openMapId, tasks }: MapSearchSource): MapSearchHit[] {
@@ -34,13 +35,21 @@ export function searchMaps(query: string, { maps, openMapId, tasks }: MapSearchS
   const hits: MapSearchHit[] = []
   const onAMap = new Set<number>()
   for (const map of ordered) {
-    for (const { node, fields } of reviewIndex(map, [], (id) => taskIndex.get(id))) {
+    for (const { node, fields, objectKind, parent } of reviewIndex(map, [], (id) => taskIndex.get(id))) {
       if (node.taskId !== undefined) onAMap.add(node.taskId)
       const match = fields.find((field) => field.text.toLowerCase().includes(q))
       if (!match) continue
       const title = fields[0]?.text.trim() || 'Untitled'
       const words = match.label ? `${title} · ${match.label} · ${match.text.slice(0, 100)}` : title
-      hits.push({ kind: 'item', mapId: map.id, mapName: map.name, nodeId: node.id, words })
+      hits.push({
+        kind: 'item',
+        mapId: map.id,
+        mapName: map.name,
+        nodeId: node.id,
+        words,
+        ...(objectKind !== undefined ? { objectKind } : {}),
+        ...(objectKind !== undefined && parent ? { context: parent } : {}),
+      })
     }
   }
   for (const t of tasks) {

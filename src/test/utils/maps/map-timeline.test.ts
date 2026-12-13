@@ -152,10 +152,17 @@ describe('what leaves a timeline out', () => {
     expect(objectsOf(SAMPLE).map((n) => n.id)).toEqual(['T'])
   })
 
-  it('Copy as text and the search', () => {
+  it('Copy as text leaves a timeline out while search finds it by name', () => {
     expect(mapAsText(SAMPLE, { kinds: [] })).not.toContain('Timeline')
     const hits = searchMaps('timeline', { maps: [{ ...SAMPLE, id: 1 }], openMapId: 1, tasks: [] })
-    expect(hits).toEqual([])
+    expect(hits).toEqual([{ kind: 'item', mapId: 1, mapName: 'M', nodeId: 'T', words: 'Timeline', objectKind: 'timeline' }])
+  })
+
+  it('addTimeline accepts explicit shows scoping to one box', () => {
+    const out = addTimeline(SAMPLE, { x: 500, y: 0 }, 'Part A timeline', { shows: { parts: ['A'], loose: false } })
+    expect(out.id).not.toBeNull()
+    const created = out.doc.nodes.find((n) => n.id === out.id)
+    expect(created).toMatchObject({ role: 'timeline', text: 'Part A timeline', shows: { parts: ['A'], loose: false } })
   })
 
   it('a line’s ends', () => {

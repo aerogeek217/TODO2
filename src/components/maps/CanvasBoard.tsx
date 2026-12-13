@@ -31,15 +31,17 @@ const DRAG_START = 4
  * its header alone.
  */
 export function CanvasBoard({ node }: { node: MapNode }) {
-  const { map, kids, selection, api } = useCanvas()
+  const { map, kids, selection, marked, api } = useCanvas()
   const board = useMemo(() => readBoard(map, kids, node), [map, kids, node])
   const selected = selection.has(node.id)
-  const cls = [canvasStyles.box, canvasStyles.wide, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : ''].join(' ')
+  const isMarked = marked === node.id
+  const cls = [canvasStyles.box, canvasStyles.wide, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : '', isMarked ? canvasStyles.marked : ''].join(' ')
   return (
     <section
       className={cls}
       {...{ [OBJECT_ATTR]: node.id, [BOARD_ATTR]: node.id }}
       data-selected={selected ? '' : undefined}
+      data-marked={isMarked ? '' : undefined}
       data-board-state={board.state}
       aria-label={node.text || 'Board'}
     >
