@@ -549,6 +549,107 @@ describe('a part shown as a table', () => {
     expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Hours' }, { id: c2, name: 'Cost' }])
   })
 
+  it('a column’s options set, added to, reordered, renamed and removed, each one named step', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    store().renameColumn('p', c1, 'Shelf')
+    store().setCell('a', c1, 'top')
+    const before = names().length
+    expect(store().setColumnOptions('p', c1, ['Top', 'Floor'])).toBe(true)
+    expect(store().setColumnOptions('p', c1, ['Top', 'Floor'])).toBe(false)
+    store().setColumnOptions('p', c1, ['Top', 'Floor', 'Middle'])
+    store().setColumnOptions('p', c1, ['Top', 'Middle', 'Floor'])
+    expect(store().renameColumnOption('p', c1, 'Top', 'Upper')).toBe(true)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Shelf', options: ['Upper', 'Middle', 'Floor'] }])
+    // The cell that held it, in any case, holds the new name.
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Upper' })
+    // A rename to another option's name is none.
+    expect(store().renameColumnOption('p', c1, 'Upper', 'floor')).toBe(false)
+    store().setColumnOptions('p', c1, ['Upper', 'Floor'])
+    store().setColumnOptions('p', c1, ['Lower', 'Higher'])
+    store().setColumnOptions('p', c1, null)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Shelf' }])
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Upper' })
+    expect(names().slice(before)).toEqual([
+      'Set the options of column “Shelf”',
+      'Added option “Middle” to column “Shelf”',
+      'Reordered the options of column “Shelf”',
+      'Renamed option “Top” to “Upper”',
+      'Removed option “Middle” from column “Shelf”',
+      'Changed the options of column “Shelf”',
+      'Removed the options of column “Shelf”',
+    ])
+    // Undoing the rename puts the cell back too.
+    await undo()
+    await undo()
+    await undo()
+    await undo()
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Shelf', options: ['Top', 'Middle', 'Floor'] }])
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'top' })
+  })
+
+  it('a rename with the list found sets the options in the same step', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    store().setCell('a', c1, 'top')
+    const before = names().length
+    expect(store().renameColumnOption('p', c1, 'top', 'Top', ['top'])).toBe(true)
+    expect((await nodeOf('p'))?.columns?.[0]?.options).toEqual(['Top'])
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Top' })
+    expect(names().slice(before)).toEqual(['Renamed option “top” to “Top”'])
+    await undo()
+    expect((await nodeOf('p'))?.columns?.[0]?.options).toBeUndefined()
+    expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'top' })
+  })
+
+  it('a column’s colors set and taken off, each one step; edits under one key are one', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    store().renameColumn('p', c1, 'Weight')
+    const before = names().length
+    const rules = (value: string) => ({ kind: 'rules' as const, rules: [{ test: 'atLeast' as const, value, color: '#4fb286' }] })
+    expect(store().setColumnColors('p', c1, rules('1'), 'typing')).toBe(true)
+    expect(store().setColumnColors('p', c1, rules('12'), 'typing')).toBe(true)
+    expect(store().setColumnColors('p', c1, rules('12'), 'typing')).toBe(false)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Weight', colors: rules('12') }])
+    expect(store().setColumnColors('p', c1, { kind: 'scale', low: '#5b8def', high: '#e9a23b' })).toBe(true)
+    expect(store().setColumnColors('p', c1, null)).toBe(true)
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c1, name: 'Weight' }])
+    expect(names().slice(before)).toEqual([
+      'Changed the colors of column “Weight”',
+      'Changed the colors of column “Weight”',
+      'Removed the colors of column “Weight”',
+    ])
+    await undo()
+    await undo()
+    expect((await nodeOf('p'))?.columns?.[0]?.colors).toEqual(rules('12'))
+    await undo()
+    expect((await nodeOf('p'))?.columns?.[0]?.colors).toBeUndefined()
+  })
+
+  it('a table sorted by a column is one step, named for the table and the column; undo puts the rows back', async () => {
+    store().setPartForm('p', 'grid')
+    const c1 = store().addColumn('p') ?? ''
+    store().renameColumn('p', c1, 'Weight')
+    const b = store().addNode({ parentId: 'p', text: 'Beta' }) ?? ''
+    store().setCell('a', c1, '9')
+    store().setCell(b, c1, '2')
+    const order = async () => (await stored(1))?.nodes.filter((n) => n.parentId === 'p').sort((x, y) => x.order - y.order).map((n) => n.text)
+    const before = names().length
+    expect(store().sortGrid('p', { columnId: c1 }, 'asc')).toBe(true)
+    expect(await order()).toEqual(['Beta', 'Alpha'])
+    // Already in place: no step.
+    expect(store().sortGrid('p', { columnId: c1 }, 'asc')).toBe(false)
+    expect(store().sortGrid('p', 'item', 'asc')).toBe(true)
+    expect(await order()).toEqual(['Alpha', 'Beta'])
+    expect(store().sortGrid('p', 'start', 'desc', new Map([[b, { start: '2027-01-05' }]]))).toBe(true)
+    expect(await order()).toEqual(['Beta', 'Alpha'])
+    expect(store().sortGrid('p', 'end', 'asc')).toBe(false)
+    expect(names().slice(before)).toEqual(['Sorted “Plan” by Weight', 'Sorted “Plan” by Item', 'Sorted “Plan” by Start'])
+    await undo()
+    expect(await order()).toEqual(['Alpha', 'Beta'])
+  })
+
   it('typing in one cell merges into one step', async () => {
     store().setPartForm('p', 'grid')
     const c1 = store().addColumn('p') ?? ''

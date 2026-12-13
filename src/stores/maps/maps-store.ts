@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapDoc, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapPoint, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -45,7 +45,10 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
-import { addColumn, moveColumn, removeColumn, renameColumn, setCell, setColumnFormula, setPartForm } from '../../utils/maps/map-grid'
+import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setPartForm } from '../../utils/maps/map-grid'
+import { setColumnColors } from '../../utils/maps/map-colors'
+import type { MapDates } from '../../utils/maps/map-dates'
+import { sortGrid, type GridSortBy } from '../../utils/maps/map-sort'
 import { foldAll, unfoldAll } from '../../utils/maps/fold-all'
 import { checkLink, type LinkCheck } from '../../utils/maps/map-links'
 import { linkEnds } from '../../utils/maps/link-look'
@@ -249,6 +252,26 @@ interface MapsState {
   renameColumn: (id: string, columnId: string, name: string) => boolean
   /** Sets a column's formula from what was typed, or takes it off (null or blank): one step, `Set the formula of column “…”`. */
   setColumnFormula: (id: string, columnId: string, formula: string | null) => boolean
+  /**
+   * Sets a column's options in the order given, or takes them off (null or none): one step, named for what
+   * changed (`Added option “…” to column “…”`, `Removed option …`, `Reordered the options of column “…”`).
+   */
+  setColumnOptions: (id: string, columnId: string, options: readonly string[] | null) => boolean
+  /**
+   * Renames an option, and with it every cell that holds it and every color rule on it: one step,
+   * `Renamed option “…” to “…”`. `base`: the column's options set to that list in the same step.
+   */
+  renameColumnOption: (id: string, columnId: string, from: string, to: string, base?: readonly string[]) => boolean
+  /**
+   * Sets a column's color rules or its scale, or takes its colors off (null): one step; edits under one
+   * `mergeKey` (a value typed, a color dragged in the picker) are one.
+   */
+  setColumnColors: (id: string, columnId: string, colors: MapColumnColors | null, mergeKey?: string) => boolean
+  /**
+   * Sorts table `id` by a column, ascending or descending (`utils/maps/map-sort`): one step, `Sorted “…” by …`.
+   * `dates`: the rows' dates where they are not the nodes' own (a task item's are its task's).
+   */
+  sortGrid: (id: string, by: GridSortBy, direction: 'asc' | 'desc', dates?: ReadonlyMap<string, MapDates>) => boolean
   /** Moves a column of part `id` one place left or right: one quiet step. */
   moveColumn: (id: string, columnId: string, delta: -1 | 1) => boolean
   /** Removes a column of part `id` and every cell under it: one step. */
@@ -458,6 +481,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
   function nodeName(id: string): string {
     const { maps, openMapId } = get()
     return quoted(maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.text ?? '')
+  }
+
+  /** Column `columnId` of part `id` of the open map. */
+  function openColumn(id: string, columnId: string): MapGridColumn | undefined {
+    const { maps, openMapId } = get()
+    return maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)
   }
 
   /** Line `id` of the open map. */
@@ -706,6 +735,38 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const column = get().maps.find((m) => m.id === get().openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)
       const verb = formula === null || formula.trim().replace(/^=/, '').trim() === '' ? 'Removed' : 'Set'
       return get().edit(`${verb} the formula of column ${quoted(column?.name ?? '')}`, (doc) => setColumnFormula(doc, id, columnId, formula))
+    },
+
+    setColumnOptions(id, columnId, options) {
+      const column = openColumn(id, columnId)
+      const name = `column ${quoted(column?.name ?? '')}`
+      const was = column?.options ?? []
+      const next = options ?? []
+      const has = (list: readonly string[], option: string) => list.some((o) => o.toLowerCase() === option.trim().toLowerCase())
+      const added = next.filter((o) => !has(was, o))
+      const removed = was.filter((o) => !has(next, o))
+      const [one] = [...added, ...removed]
+      const description = was.length === 0 ? `Set the options of ${name}`
+        : next.length === 0 ? `Removed the options of ${name}`
+          : one !== undefined && added.length + removed.length === 1
+            ? (added.length === 1 ? `Added option ${quoted(one)} to ${name}` : `Removed option ${quoted(one)} from ${name}`)
+            : added.length + removed.length === 0 ? `Reordered the options of ${name}` : `Changed the options of ${name}`
+      return get().edit(description, (doc) => setColumnOptions(doc, id, columnId, options))
+    },
+
+    renameColumnOption(id, columnId, from, to, base) {
+      return get().edit(`Renamed option ${quoted(from)} to ${quoted(to)}`, (doc) => renameColumnOption(doc, id, columnId, from, to, base))
+    },
+
+    setColumnColors(id, columnId, colors, mergeKey) {
+      const name = quoted(openColumn(id, columnId)?.name ?? '')
+      const description = colors === null ? `Removed the colors of column ${name}` : `Changed the colors of column ${name}`
+      return get().edit(description, (doc) => setColumnColors(doc, id, columnId, colors), mergeKey ? { mergeKey } : undefined)
+    },
+
+    sortGrid(id, by, direction, dates) {
+      const column = typeof by === 'object' ? (openColumn(id, by.columnId)?.name ?? '') : by === 'item' ? 'Item' : by === 'start' ? 'Start' : 'End'
+      return get().edit(`Sorted ${nodeName(id)} by ${column}`, (doc) => sortGrid(doc, id, by, direction, dates))
     },
 
     moveColumn(id, columnId, delta) {
