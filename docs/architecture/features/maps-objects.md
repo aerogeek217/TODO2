@@ -1,6 +1,6 @@
 # Maps: dates and objects on the map
 
-An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. A **chart** is an object that draws a table's rows as dots. A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. A **chart** is an object that draws a table's rows as dots, and a **board** one that draws them as cards in lanes. A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
@@ -14,7 +14,7 @@ An item or a box of a map can have dates, and a **timeline** is an object placed
 
 ## The timeline
 
-A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's two objects (`map-doc.isMapObjectRole`; the other is [the chart](#the-chart)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
+A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's three objects (`map-doc.isMapObjectRole`; the others are [the chart](#the-chart) and [the board](#the-board)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
 
 **What the read keeps** (`map-rules`): a timeline with a parent goes to the top, one without a place is placed at the origin, a node that sat in one goes to Unsorted (its place dropped), what only items and boxes have (type, color, details, task, numbering, dates, width, form, columns, cells) is dropped, a line touching one is dropped, a `shows` that does not read is reset and a box id that names no top-level box is dropped. A node that is not a timeline has no `shows`.
 
@@ -54,9 +54,9 @@ A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's 
 
 A chart is a node with the role `chart`: an object as a timeline is. What [The timeline](#the-timeline) says of a timeline as a node holds for it: at the top level with a place, holding nothing; the read moves it to the top, places it, empties it and drops what only items and boxes have and any line touching it; and every reader of roles treats it as it treats a timeline (a line pointed at it says `A line can’t end on a chart.`). It has `text` (its name), `folded`, `reads` (the id of the box whose table it draws) and `chart` (`MapChart`): `x` and `y`, the columns drawn across and up; `colorBy`, the column that colors the dots; `bands` (`{ x, y }`, how many each way); `shadeBy`, the column that shades the bands; `corners`, four names. All are optional, and a chart with nothing picked is a sound one.
 
-**What the read keeps** (`map-rules.repairCharts`, `pickChart`): a `reads` that names no box is dropped (`chart’s table dropped`), and so is a column id that names no column of that box (`chart’s column dropped`), bands that are not two whole numbers from 2 to 12 (`MAP_CHART_BANDS_MIN`, `MAP_CHART_BANDS_MAX`; `chart’s bands dropped`) and a corner that is no name (each is trimmed and cut to 60 characters); `reads` or `chart` on a node that is no chart is dropped (`chart’s settings dropped`).
+**What the read keeps** (`map-rules.repairReaders`, `pickChart`): a `reads` that names no box is dropped (`chart’s table dropped`), and so is a column id that names no column of that box (`chart’s column dropped`), bands that are not two whole numbers from 2 to 12 (`MAP_CHART_BANDS_MIN`, `MAP_CHART_BANDS_MAX`; `chart’s bands dropped`) and a corner that is no name (each is trimmed and cut to 60 characters); `reads` or `chart` on a node that is no chart is dropped (`chart’s settings dropped`).
 
-**It reads a box only while that box is shown as a table** (`utils/maps/map-chart.chartTable`). Shown as a list again, or removed, the box leaves the chart waiting with its picks kept, so undo or Show as › Table brings the plot back. Duplicate map keeps ids, so the copy's chart reads the copy's table.
+**It reads a box only while that box is shown as a table** (`utils/maps/map-tables.readTable`). Shown as a list again, or removed, the box leaves the chart waiting with its picks kept, so undo or Show as › Table brings the plot back. Duplicate map keeps ids, so the copy's chart reads the copy's table.
 
 ### Making one and its picks
 
@@ -90,3 +90,34 @@ A chart is a node with the role `chart`: an object as a timeline is. What [The t
 - **A click on a dot** reveals its item with the caret in its words (`map-dialogs-store.revealNode`); the press never selects or drags the chart. **A right-click on a dot** opens that item's own menu.
 - **On the canvas** it is placed, selected, dragged, pushed and settled as a timeline is, and nothing is dropped into it.
 - **Save picture and Print** draw it as it is, light, without the … button or the unnamed corners.
+
+## The board
+
+A board is a node with the role `board`: an object as a chart is, and what [The chart](#the-chart) says of a chart as a node holds for it. It has `text`, `folded`, `reads` (the box whose table it draws, as a chart's) and `board` (`MapBoard`): `lanes`, the column whose options are its lanes, and `rows` (`none`; absent, the boxes), both optional.
+
+**What the read keeps** (`map-rules.repairReaders`, `pickBoard`): a `reads` that names no box and a `lanes` that names no column of that box are dropped (`board’s table dropped`, `board’s column dropped`), a `rows` that does not read is reset (`board’s rows reset`), and `board` on a node that is no board is dropped (`board’s settings dropped`). A column without options is kept: the board waits.
+
+### Making one and its picks
+
+- **New board here** in the canvas background's menu, the tool palette's **Board** (K), **New Board** in the palette. It is made as a chart is (`maps-store.addBoard`), named `Board`: on a map with exactly one table it reads that table and its first column with options (`map-board.boardDefaults`).
+- **Its menu** (opened as a chart's) and **its selection bar** hold three picks (`components/maps/map-board-menu`), then **Remove**:
+  - **Table ›** as a chart's. Picking another table takes that table's first column with options; Rows from stays (`board-edits.setBoardTable`).
+  - **Lanes from ›**: the table's columns that have options (`map-board.laneColumns`; `No column has options`, off); off until a table is picked.
+  - **Rows from ›**: **Boxes**, **None**.
+- Each pick is one step, as a chart's (`Changed the lanes of “…”`; `maps-store.setBoardTable`, `setBoardLanes`, `setBoardRows`).
+
+### What it draws
+
+`components/maps/CanvasBoard` over `map-board.readBoard` (pure), inside the canvas's box look, its header a chart's with the app's columns icon: a grid of lanes, each 184 canvas units wide (`BOARD_LANE_WIDTH`).
+
+- **A lane** per option of the column, used or not, in the list's order, headed by a dot in the option's color when the column's colors give it one (`map-colors.columnColorer`), its name and how many cards it holds.
+- **A card** for each item row of the table whose cell names an option (`map-grid.optionIndex`: case and outer spaces aside), in the table's order, collapsed rows and rows under rows too. A blank cell, or one that names no option, is on no lane. A card is its item's line as a box draws it, its words wrapping: a type's glyph or a bullet; a task's square first (it works), its title and its done look.
+- **Rows from Boxes**: the rows outside every box of the table come first, unnamed (drawn when one of them is a card, or the table has no box); then a row per box directly in the table (an empty one too), named at its left, a box inside it counted with it. **None**: one row.
+- **With no lanes**, one quiet line: `Pick a table…` (or `No table on this map`), `Lanes from: pick a column…` (or `No column with options in …`), each pick a chart's.
+
+### Behavior
+
+- **Dragging a card** (`BoardLanes`): past 4 px the card fades where it is and a copy follows the pointer; the lane under the pointer, anywhere down the board, is marked unless it is the card's own. Let go there, its row's cell is set to that option as the list spells it, one step (`Moved “…” to …`; `board-edits.moveBoardCard`). On its own lane, off the board or after Esc, nothing changes. The row stays where it is in the table: a card never changes row. A press on a card never takes the board, a selection or a pan.
+- **Move to lane ›** in an item's menu, wherever it is opened, lists the lanes with the item's own checked (`map-board-menu.cardMoveEntry`): on a card, that board's; elsewhere, those of the map's first board that reads the item's table and has lanes (`map-board.cardBoard`).
+- **A card and its row** light each other, and a click or a right-click on a card does what one on a chart's dot does; a task's card double-clicked (not its square) opens the task details.
+- **On the canvas**, and in **Save picture and Print**, it is as a chart is.
