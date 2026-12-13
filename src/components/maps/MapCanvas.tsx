@@ -116,6 +116,9 @@ import {
   UNSORTED_ATTR,
   UNSORTED_ROW_ATTR,
   WORDS_ATTR,
+  CANVAS_ATTR,
+  CANVAS_SPACE_ATTR,
+  CANVAS_TOOL_ATTR,
   type CanvasApi,
   type BoardPick,
   type CanvasEditing,
@@ -354,6 +357,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const newItemRef = useRef<HTMLTextAreaElement>(null)
   const press = useRef<Press | null>(null)
   const bgPress = useRef<BackgroundPress | null>(null)
+  /** A pan just ended: the click its release makes on whatever it started on is not a click on that thing. */
+  const panned = useRef(false)
   /** A width handle being dragged: the node's element, where the press began, its width then (canvas units) and its inline width. */
   const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean; snap: { x: number; y: number; h: number; others: SnapBox[] } | null } | null>(null)
   /** The guides a width grip's edge snapped to while it is dragged (canvas units). */
@@ -2084,6 +2089,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       if (!b || b.pointerId !== e.pointerId) return
       bgPress.current = null
       setPanning(false)
+      if (!b.marquee && b.moved) {
+        panned.current = true
+        window.setTimeout(() => { panned.current = false }, 0)
+      }
       if (b.marquee && b.moved) {
         const a = canvasPoint(b.start.x, b.start.y)
         const z = canvasPoint(e.clientX, e.clientY)
@@ -3067,7 +3076,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           resizing !== null ? styles.resizing : '',
         ].join(' ')}
         style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
-        data-map-canvas={map.id}
+        {...{ [CANVAS_ATTR]: map.id, [CANVAS_TOOL_ATTR]: tool, [CANVAS_SPACE_ATTR]: spaceHeld ? '' : undefined }}
         data-focused-box={focus?.id}
         onPaste={(e) => {
           const field = e.target
@@ -3084,9 +3093,14 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           run('Pasted items', (doc) => pasteBranches(doc, id, branches, kinds), true)
         }}
         data-linking={linking ? '' : undefined}
-        data-tool={tool}
-        data-space={spaceHeld ? '' : undefined}
         onPointerDown={onPointerDown}
+        // A pan's end makes no click of its own: what the drag started on (a row's words, a dot, a card, a chevron) is not clicked.
+        onClickCapture={(e) => {
+          if (!panned.current) return
+          panned.current = false
+          e.stopPropagation()
+          e.preventDefault()
+        }}
         onContextMenu={onContextMenu}
         onDoubleClick={onDoubleClick}
         onClick={(e) => {

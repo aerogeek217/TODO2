@@ -39,7 +39,7 @@ A chart is a node with the role `chart`: an object as a timeline is. What [the t
 ### Behavior
 
 - **Pointing at a dot or its words** lights its item where it sits (its table row, or the box it is collapsed into) as a timeline's row does (`canvas-context.lightNode`), and rings the dot. **Pointing at a row** of the table rings its dot and lights its words.
-- **A click on a dot** reveals its item with the caret in its words (`map-dialogs-store.revealNode`); the press never selects or drags the chart. **A right-click on a dot** opens that item's own menu.
+- **A click on a dot** reveals its item with the caret in its words (`map-dialogs-store.revealNode`); the press never selects or drags the chart, and with the Hand tool or Space held it pans. **A right-click on a dot** opens that item's own menu.
 - **On the canvas** it is placed, selected, dragged, pushed and settled as a timeline is, and nothing is dropped into it.
 - **Save picture and Print** draw it as it is, light, without the … button or the unnamed corners.
 
@@ -69,7 +69,7 @@ A board is a node with the role `board`: an object as a chart is, and what [The 
 
 ### Behavior
 
-- **Dragging a card** (`BoardLanes`): past 4 px the card fades where it is and a copy follows the pointer; the lane under the pointer, anywhere down the board, is marked unless it is the card's own. Let go there, its row's cell is set to that option as the list spells it, one step (`Moved “…” to …`; `board-edits.moveBoardCard`). On its own lane, off the board or after Esc, nothing changes. The row stays where it is in the table: a card never changes row. A press on a card never takes the board, a selection or a pan.
+- **Dragging a card** (`BoardLanes`): past 4 px the card fades where it is and a copy follows the pointer; the lane under the pointer, anywhere down the board, is marked unless it is the card's own. Let go there, its row's cell is set to that option as the list spells it, one step (`Moved “…” to …`; `board-edits.moveBoardCard`). On its own lane, off the board or after Esc, nothing changes. The row stays where it is in the table: a card never changes row. A press on a card never takes the board or a selection; with the Hand tool or Space held it pans.
 - **Move to lane ›** in an item's menu, wherever it is opened, lists the lanes with the item's own checked (`map-board-menu.cardMoveEntry`): on a card, that board's; elsewhere, those of the map's first board that reads the item's table and has lanes (`map-board.cardBoard`).
 - **A card and its row** light each other, and a click or a right-click on a card does what one on a chart's dot does; a task's card double-clicked (not its square) opens the task details.
 - **On the canvas**, and in **Save picture and Print**, it is as a chart is.

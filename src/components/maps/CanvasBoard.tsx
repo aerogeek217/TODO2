@@ -7,7 +7,7 @@ import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { LayoutIcon, MoreIcon } from '../shared/icons'
 import { Chevron, Words } from './CanvasNodes'
-import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, useCanvas, type BoardPick } from './canvas-context'
+import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type BoardPick } from './canvas-context'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
 import { onTaskControl, openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
@@ -244,9 +244,12 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
     }
   }, [pressed, map.id, node.id])
 
-  /** A press on the card of `item` in lane `lane`: the card's own, never the board's drag, a selection or a pan. */
+  /**
+   * A press on the card of `item` in lane `lane`: the card's own, never the board's drag or a selection. With
+   * the Hand tool or Space held it pans the canvas, as anywhere on it.
+   */
   const grip = (e: ReactPointerEvent<HTMLElement>, item: MapNode, lane: number) => {
-    if (e.button !== 0 || !api.interactive || onTaskControl(e.target as Element)) return
+    if (e.button !== 0 || !api.interactive || onTaskControl(e.target as Element) || pressPans(e.currentTarget)) return
     e.preventDefault()
     e.stopPropagation()
     const frame = frameRef.current

@@ -137,6 +137,20 @@ export function lightNode(from: Element, id: string | null): void {
   if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(OBJECT_LIT_ATTR, '')
 }
 
+/** Marks the canvas (its map's id), and on it the armed tool and Space held. */
+export const CANVAS_ATTR = 'data-map-canvas'
+export const CANVAS_TOOL_ATTR = 'data-tool'
+export const CANVAS_SPACE_ATTR = 'data-space'
+
+/**
+ * Whether a press on `el` pans its canvas: the Hand tool is armed, or Space
+ * is held. A drag then pans wherever it starts, so a mark, a dot or a card
+ * leaves such a press to the canvas.
+ */
+export function pressPans(el: Element): boolean {
+  return el.closest(`[${CANVAS_ATTR}]:is([${CANVAS_TOOL_ATTR}="hand"], [${CANVAS_SPACE_ATTR}])`) !== null
+}
+
 /**
  * Marks a part drawn as a grid (its table: the part's id), each row (an item's or, for a heading row, a part's
  * id), and each cell (its column: `start`, `end`, `c:<column id>`; a heading row has the added columns' only).
