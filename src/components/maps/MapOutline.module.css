@@ -15,19 +15,6 @@
   line-height: 18px;
 }
 
-.order {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  margin: 0 4px 10px;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: var(--font-size-meta);
-}
-.order input { accent-color: var(--color-accent); }
-.order span { color: var(--color-text-muted); }
-
 .row {
   display: flex;
   align-items: flex-start;

@@ -22,24 +22,42 @@ function sample(): MapDoc {
     nodes, links: [{ id: 'l', from: 'b', to: 't', arrow: true, label: 'rent' }] }
 }
 
-describe('reviewing thoughts', () => {
+describe('Unresolved and Find in map', () => {
   const find = (doc: MapDoc, filter: Partial<Parameters<typeof reviewResults>[1]> = {}) => reviewResults(reviewIndex(doc, kinds), {
     mode: 'all', query: '', type: '', color: '', group: '', ...filter,
   }).map((r) => r.node.id)
-  it('includes unresolved questions, decisions, risks and loose thoughts once, even inside a fold', () => {
+  it('collects open questions, compared boxes and risks once, even inside a fold; never an item for being in Unsorted', () => {
     const doc = sample()
     Object.assign(doc.nodes[0]!, { form: 'comparison', folded: true, kindId: 1 })
     doc.nodes[1]!.kindId = 1
     doc.nodes[3]!.kindId = 5
     doc.nodes[4]!.kindId = 6
     doc.nodes[5]!.kindId = 5
-    expect(find(doc, { mode: 'open' })).toEqual(['q', 'a', 'c', 't', 'u'])
-    expect(find(doc, { mode: 'open', group: 'Decisions' })).toEqual(['q', 't'])
+    // t has the Decision type: what was decided, not something open.
+    expect(find(doc, { mode: 'open' })).toEqual(['q', 'a', 'c', 'u'])
+    expect(find(doc, { mode: 'open', group: 'Decisions' })).toEqual(['q'])
+    doc.nodes[5]!.kindId = undefined
+    expect(find(doc, { mode: 'open' })).toEqual(['q', 'a', 'c'])
+    doc.nodes[5]!.kindId = 5
     const next = setResolved(doc, 'u', true)
     expect(find(next, { mode: 'open', group: 'Risks' })).toEqual(['c'])
     expect(find(next, { mode: 'resolved' })).toEqual(['u'])
     expect(setResolved(next, 'u', false)).toEqual(doc)
     expect(backspaceAtStart(next, 'u', 'a').doc).toBe(next)
+  })
+  it('files an item by what its type means, whatever the type is drawn with', () => {
+    const doc = sample()
+    doc.nodes[1]!.kindId = 5
+    doc.nodes[2]!.kindId = 6
+    // Risk drawn with the idea glyph is still a risk; Decision drawn with the risk glyph is not one.
+    const redrawn = kinds.map((k) => k.name === 'Risk' ? { ...k, icon: 'idea' as const } : k.name === 'Decision' ? { ...k, icon: 'risk' as const } : k)
+    const open = reviewResults(reviewIndex(doc, redrawn), { mode: 'open', query: '', type: '', color: '', group: 'Risks' })
+    expect(open.map((r) => r.node.id)).toEqual(['a'])
+  })
+  it('names a task item by its task', () => {
+    const index = reviewIndex(sample(), kinds, (id) => id === 91 ? { title: 'Check the forecast' } : undefined)
+    expect(index.find((e) => e.node.id === 'c')?.title).toBe('Check the forecast')
+    expect(index.find((e) => e.node.id === 'u')).toMatchObject({ title: 'Unsorted', unsorted: true })
   })
   it('matches details, both ends of lines, task notes, cells and effective colors in the map and palette', () => {
     const doc = { ...sample(), id: 1 }

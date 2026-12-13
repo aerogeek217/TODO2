@@ -1314,11 +1314,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         })
         requestAnimationFrame(() => intoView(parentId))
       },
-      addItem: (id, kindId, prefix = '') => {
+      addItem: (id, kindId) => {
         setSelection(new Set())
         run('Added item', (d) => {
-          const out = addNode(d, { parentId: id, role: 'item', kindId, text: prefix })
-          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: prefix.length } } : { doc: d }
+          const out = addNode(d, { parentId: id, role: 'item', kindId, text: '' })
+          return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
         })
       },
       openDates: (id) => openDatesRef.current(id),
@@ -1338,7 +1338,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     editWords: (id, caret) => handlers.current?.editWords(id, caret),
     openItemMenu: (id, x, y) => handlers.current?.openItemMenu(id, x, y),
     toPage: () => handlers.current?.toPage(),
-    addItem: (id, kind, prefix) => handlers.current?.addItem(id, kind, prefix),
+    addItem: (id, kind) => handlers.current?.addItem(id, kind),
     addOption: (id) => handlers.current?.addOption(id),
     removeOption: (id) => handlers.current?.removeOption(id),
     openDates: (id) => handlers.current?.openDates(id),

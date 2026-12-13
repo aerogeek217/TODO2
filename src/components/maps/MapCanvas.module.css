@@ -271,12 +271,32 @@
   color: var(--color-text-primary);
 }
 
+/* An option's reasons row and its ×: there (so nothing moves), and seen only while the option is pointed at or holds the focus. */
 .reasons {
   display: flex;
   justify-content: space-between;
   gap: 2px;
   margin-top: auto;
   padding-top: 8px;
+}
+
+.reasons,
+.removeOption {
+  opacity: 0;
+}
+
+.box:hover > .reasons,
+.box:focus-within > .reasons,
+.box:hover > .head > .removeOption,
+.box:focus-within > .head > .removeOption {
+  opacity: 1;
+}
+
+.dragging .reasons,
+.dragging .removeOption,
+.hand .reasons,
+.hand .removeOption {
+  opacity: 0 !important;
 }
 
 .reasons button {

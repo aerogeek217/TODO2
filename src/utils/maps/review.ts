@@ -2,7 +2,8 @@ import type { MapDoc, MapNode } from '../../models/maps/map-doc'
 import { mapKindMeaning, type PersistedMapKind } from '../../models/maps/map-kind'
 import { outlineRows } from './outline'
 
-export type ReviewGroup = 'Questions' | 'Decisions' | 'Risks' | 'Unsorted'
+/** What Unresolved collects: Question items and boxes, boxes whose options are compared, and Risk items. */
+export type ReviewGroup = 'Questions' | 'Decisions' | 'Risks'
 export type ReviewMode = 'all' | 'open' | 'resolved'
 interface ReviewFilter {
   mode: ReviewMode
@@ -12,7 +13,23 @@ interface ReviewFilter {
   group: ReviewGroup | ''
 }
 
-/** One result per thought, even when a question is also in Unsorted. */
+/** The group Unresolved files node `node` in, by its form and its type's meaning (never the type's icon or name); none: null. */
+function groupOf(node: MapNode, kind: Pick<PersistedMapKind, 'icon' | 'meaning'> | undefined): ReviewGroup | null {
+  if (node.form === 'comparison') return 'Decisions'
+  const meaning = mapKindMeaning(kind)
+  return meaning === 'question' ? 'Questions' : meaning === 'risk' ? 'Risks' : null
+}
+
+/** Whether Unresolved lists node `node` until it is resolved: the item's menu offers Resolved then. */
+export function isOpenMatter(node: MapNode, kinds: readonly PersistedMapKind[]): boolean {
+  return groupOf(node, node.kindId !== undefined ? kinds.find((k) => k.id === node.kindId) : undefined) !== null
+}
+
+/**
+ * Every item, box and note of a map as Find in map reads it, folded ones
+ * too: what it is under, the group Unresolved files it in (by its type's
+ * meaning, never its icon), its color and the texts a search reads.
+ */
 export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial<Pick<MapDoc, 'links'>>, kinds: readonly PersistedMapKind[],
   taskOf?: (id: number) => { title: string; notes?: string } | undefined) {
   const labels = new Map<string, string[]>()
@@ -33,15 +50,13 @@ export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial
     const parent = path.slice(-2).join(' › ')
     path.push(node.text || 'Untitled')
     const kind = node.kindId !== undefined ? byKind.get(node.kindId) : undefined
-    const groups: ReviewGroup[] = []
-    if (node.form === 'comparison' || kind?.icon === 'decision') groups.push('Decisions')
-    else if (mapKindMeaning(kind) === 'question') groups.push('Questions')
-    else if (kind?.icon === 'risk') groups.push('Risks')
-    if (section === 'unsorted' && depth === 0) groups.push('Unsorted')
+    const group = groupOf(node, kind)
+    const groups: ReviewGroup[] = group ? [group] : []
     const task = node.taskId !== undefined ? taskOf?.(node.taskId) : undefined
     const notes = task ? task.notes : node.notes
+    const title = task?.title ?? node.text
     const fields = [
-      { label: '', text: task?.title ?? node.text },
+      { label: '', text: title },
       ...(notes ? [{ label: 'Details', text: notes }] : []),
       ...(labels.get(node.id) ?? []).map((text) => ({ label: 'Connection', text })),
       ...Object.values(node.cells ?? {}).map((text) => ({ label: 'Cell', text })),
@@ -49,7 +64,7 @@ export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial
     ]
     const color = (node.color ?? kind?.color ?? '').toLowerCase()
       .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')
-    return { node, kind, color, parent, groups, fields }
+    return { node, kind, title, color, parent, groups, unsorted: section === 'unsorted', fields }
   })
 }
 

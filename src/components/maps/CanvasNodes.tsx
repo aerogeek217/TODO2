@@ -227,18 +227,23 @@ function Run({ node, placeholder, label }: { node: MapNode; placeholder: string;
   )
 }
 
+/** What an option is weighed by: an item of the type that means each, added under it. */
+const OPTION_REASONS = ['for', 'against', 'risk', 'question'] as const
+
+/** An option's quiet row, shown while it is pointed at or holds the focus: a button per reason type. */
 function OptionActions({ id }: { id: string }) {
   const { kinds, api } = useCanvas()
   if (!api.interactive) return null
   return (
     <div className={styles.reasons} data-map-control="" onPointerDown={(e) => e.stopPropagation()}>
-      {(['for', 'against', 'risk', 'question'] as const).map((meaning) => {
-        const kind = kinds.find((k) => meaning === 'risk' ? k.icon === 'risk' : mapKindMeaning(k) === meaning)
-        const label = { for: 'For', against: 'Against', risk: 'Risk', question: 'Unknown' }[meaning]
+      {OPTION_REASONS.map((meaning) => {
+        // The type that means it (whatever it is named or drawn with); without one, no button.
+        const kind = kinds.find((k) => mapKindMeaning(k) === meaning)
+        if (!kind) return null
         return (
-          <button type="button" key={meaning} aria-label={`Add ${label.toLowerCase()}`}
-            onMouseDown={keepFocus} onClick={() => api.addItem(id, kind?.id, kind ? '' : `${label}: `)}>
-            <span style={{ color: kind?.color }}>{label}</span>
+          <button type="button" key={meaning} aria-label={`Add ${kind.name}`} data-tooltip={`Add ${kind.name}`}
+            onMouseDown={keepFocus} onClick={() => api.addItem(id, kind.id)}>
+            <span style={{ color: kind.color }}>{kind.name}</span>
           </button>
         )
       })}
@@ -268,7 +273,8 @@ function CanvasBox({ node, nested = false, step, option = false }: { node: MapNo
   // Shown as a grid (a part in a list part only: inside a grid a part is a heading row, never a box).
   const grid = node.form === 'grid'
   const row = !grid && sideBySide(node, children, kinds)
-  const comparison = !grid && (row || node.form === 'comparison' || kindOf(kinds, node)?.icon === 'decision')
+  // Its boxes are options side by side (a Question box, a box of Options, one Compare options… made, with no option left too): Add option, and each a ×.
+  const comparison = row || (!grid && node.form === 'comparison')
   const tint = colorOf(kinds, node)
   const cls = [
     styles.box,

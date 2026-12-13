@@ -18,7 +18,7 @@ import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
 import { useMapMatch } from './map-matches'
 import { keepsBrowserMenu } from '../../hooks/maps/map-key-target'
 import { addNode, setNodeText } from '../../utils/maps/map-edits'
-import { outlineRows, outlineTop, placeAfter, toggleOutlineOrder, type OutlineRow, type OutlineSection } from '../../utils/maps/outline'
+import { outlineRows, outlineTop, placeAfter, type OutlineRow, type OutlineSection } from '../../utils/maps/outline'
 import {
   addTopNode,
   backspaceAtStart,
@@ -568,14 +568,6 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
   const unsortedCount = rows.unsorted.filter((r) => r.depth === 0).length
   return (
     <div ref={outlineRef} className={styles.outline} data-map-outline={map.id}>
-      {outlineTop(map).placed.length > 1 && (
-        <label className={styles.order}>
-          <input type="checkbox" checked={!!map.manualOrder}
-            onChange={() => store().edit('Changed outline order', toggleOutlineOrder)} />
-          Keep outline order independent of Canvas
-          {map.manualOrder && <span>Alt+Shift+↑ ↓ to reorder</span>}
-        </label>
-      )}
       {lines.slice(0, placedLines).map((l, i) => renderLine(l, i))}
       <div className={styles.unsortedHead} data-outline-unsorted="">
         <span className={styles.chev} />

@@ -253,7 +253,7 @@ test('the tool palette lifts clear of the undo bar while it shows, and comes bac
 })
 
 test.describe('the tool letters', () => {
-  test('arm their tool with and without a selection; typing on a bare canvas makes nothing; Esc releases a tool, Hand too', async ({ page }) => {
+  test('arm their tool with and without a selection; a word typed on a bare canvas is an Unsorted item, whole; Esc releases a tool, Hand too', async ({ page }) => {
     await openCanvas(page, [note('Idea', 300, 200, 0)])
     await page.keyboard.press('b')
     await expect(tool(page, 'Box')).toHaveAttribute('aria-pressed', 'true')
@@ -269,11 +269,12 @@ test.describe('the tool letters', () => {
     await page.keyboard.press('Escape')
     await expect(selected(page)).toHaveCount(0)
 
+    // It starts with a tool's letter (H): the word is kept whole, and no tool stays armed.
     await page.keyboard.type('hello')
     await page.keyboard.press('Escape')
     await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
-    expect((await storedMap(page)).nodes.map((n) => n.id)).toEqual(['Idea'])
-    await expect(page.locator('[data-canvas-unsorted-row]')).toHaveCount(0)
+    await expect.poll(async () => (await storedMap(page)).nodes.map((n) => n.text)).toEqual(['Idea', 'hello'])
+    await expect(page.locator('[data-canvas-unsorted-row]')).toHaveCount(1)
 
     await page.keyboard.press('h')
     await expect(tool(page, 'Hand')).toHaveAttribute('aria-pressed', 'true')

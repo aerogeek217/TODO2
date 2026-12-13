@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import type { PersistedMapDoc } from '../../models/maps/map-doc'
 import { DRAG_ACTIVATION_DISTANCE_PX } from '../../constants'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { toggleOutlineOrder } from '../../utils/maps/outline'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { copyMapAsText, exportMap } from '../../services/maps/map-export'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
@@ -75,7 +76,8 @@ export function MapTabs() {
   const menuEntries = (id: number | null): MenuEntry[] => {
     if (id === null || indexOf(id) < 0) return [{ kind: 'item', label: 'New map…', icon: <PlusIcon />, onSelect: () => openDialog({ kind: 'new' }) }]
     const index = indexOf(id)
-    const empty = (maps.find((m) => m.id === id)?.nodes.length ?? 0) === 0
+    const doc = maps.find((m) => m.id === id)
+    const empty = (doc?.nodes.length ?? 0) === 0
     return [
       {
         kind: 'item',
@@ -92,6 +94,17 @@ export function MapTabs() {
       { kind: 'item', label: 'Save picture', disabled: empty, onSelect: () => exportMap(id, 'picture') },
       { kind: 'item', label: 'Print / Save as PDF…', onSelect: () => exportMap(id, 'print') },
       { kind: 'separator' },
+      {
+        // Off, the Outline reads the boxes as the Canvas lays them out; on, in an order of its own (Alt+Shift+↑ / ↓ there).
+        kind: 'item',
+        label: 'Outline keeps its own order',
+        checkbox: true,
+        checked: doc?.manualOrder === true,
+        onSelect: () => {
+          store().openMap(id)
+          store().edit('Changed outline order', toggleOutlineOrder)
+        },
+      },
       { kind: 'item', label: 'Name, icon and color…', icon: <PencilIcon />, onSelect: () => openDialog({ kind: 'rename', mapId: id }) },
       { kind: 'item', label: 'Duplicate map…', icon: <CopyIcon />, onSelect: () => openDialog({ kind: 'duplicate', mapId: id }) },
       { kind: 'item', label: 'Move left', icon: <ChevronLeftIcon />, disabled: index <= 0, onSelect: () => move(id, index - 1) },

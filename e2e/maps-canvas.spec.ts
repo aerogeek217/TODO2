@@ -56,7 +56,7 @@ const topEl = (page: Page, id: string) => page.locator(`[data-canvas-top="${id}"
 const head = (page: Page, id: string) => page.locator(`[data-canvas-box="${id}"] > header`)
 const line = (page: Page, id: string) => page.locator(`[data-map-node="${id}"]`)
 
-test('decision controls add and remove options down to zero, with undo @smoke', async ({ page }) => {
+test('a comparison adds and removes options down to zero, with undo', async ({ page }) => {
   await openCanvas(page, [
     { ...part('Where', 80, 100, 0), form: 'comparison' },
     item('Park', 'Where', 0, { role: 'part', kindId: 2 }), item('Hall', 'Where', 1, { role: 'part', kindId: 2 }),
@@ -78,18 +78,20 @@ test('decision controls add and remove options down to zero, with undo @smoke', 
   await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Where')).toMatchObject([{ text: 'Picnic', role: 'part', kindId: 2 }])
 })
 
-test('review open thoughts and find folded details, connections and colors in both drawings @smoke', async ({ page }) => {
+test('Unresolved and Find in map: resolve from the panel and the menu, find folded details, connections and colors in both drawings', async ({ page }) => {
   await openCanvas(page, [
     { ...part('Plans', 50, 140, 0), folded: true },
     item('Weather', 'Plans', 0, { kindId: 1, notes: 'Check forecast' }),
     item('Parking', null, 1),
   ], { links: [{ id: 'l1', from: 'Parking', to: 'Weather', label: 'access' }] })
-  const panel = page.getByRole('complementary', { name: 'Map review' })
+  const panel = page.locator('[data-map-review]')
   const results = panel.locator('[data-map-result]')
   await page.getByRole('button', { name: 'Unresolved', exact: true }).click()
-  await expect(results).toHaveCount(2)
-  await panel.getByRole('button', { name: 'Resolve Weather' }).click()
+  // The question; an Unsorted item is not one.
+  await expect(panel).toHaveAccessibleName('Unresolved')
   await expect(results).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Resolve Weather' }).click()
+  await expect(results).toHaveCount(0)
   await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBe(true)
   // Resolved shows on the map itself (Weather is inside a collapsed box: in the Outline, expanded below).
   await page.reload()
@@ -113,9 +115,14 @@ test('review open thoughts and find folded details, connections and colors in bo
   await panel.getByRole('button', { name: 'Reopen Weather' }).click()
   await expect(results).toHaveCount(0)
   await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBeUndefined()
+  // And from the item's own menu.
+  await page.locator('[data-outline-field="Weather"]').click({ button: 'right' })
+  await page.getByRole('menuitemcheckbox', { name: 'Resolved' }).click()
+  await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBe(true)
+  await expect(results).toHaveCount(1)
 })
 
-test('drawing switch carries a text range, selected box and independent outline order @smoke', async ({ page }) => {
+test('the drawing switch carries a text range and the selected box; the Outline keeps an order of its own when its map says so', async ({ page }) => {
   await openCanvas(page, [part('A', 60, 180, 0), item('Question', 'A', 0), part('B', 600, 180, 1)])
   const draw = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await page.locator('[data-map-words="Question"]').click()
@@ -136,7 +143,8 @@ test('drawing switch carries a text range, selected box and independent outline 
   await draw('Canvas')
   await expect(page.locator('[data-canvas-box="B"]')).toHaveAttribute('data-selected', '')
   await draw('Outline')
-  await page.getByRole('checkbox', { name: /Keep outline order/ }).check()
+  await page.locator('[data-map-tab="1"]').click({ button: 'right' })
+  await page.getByRole('menuitemcheckbox', { name: 'Outline keeps its own order' }).click()
   await page.locator('[data-outline-field="B"]').click()
   await page.keyboard.press('Alt+Shift+ArrowUp')
   await expect(page.locator('[data-outline-row]').first()).toHaveAttribute('data-outline-row', 'B')
@@ -145,7 +153,7 @@ test('drawing switch carries a text range, selected box and independent outline 
   await expect(page.locator('[data-outline-row]').first()).toHaveAttribute('data-outline-row', 'B')
 })
 
-test('Alt+I and multiline paste preserve nesting, and Unsorted groups and moves keep whole branches @smoke', async ({ page }) => {
+test('Alt+I and a pasted outline keep nesting; Group into a box and Move to… keep whole branches', async ({ page }) => {
   await openCanvas(page, [part('Topics', 40, 80, 0)])
   const strip = page.getByRole('group', { name: 'Unsorted' })
   await strip.getByRole('button', { name: 'Collapse' }).click()
@@ -181,7 +189,7 @@ test('Alt+I and multiline paste preserve nesting, and Unsorted groups and moves 
   await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('n4')
 })
 
-test('compare existing options, add a reason, focus a branch and restore the exact view @smoke', async ({ page }) => {
+test('Compare options… on a box, a reason under an option, Focus on box and the view put back', async ({ page }) => {
   await openCanvas(page, [
     part('Where', 90, 160, 0), item('Garden', 'Where', 0), item('Hall', 'Where', 1, { notes: 'Covered' }),
     part('Budget', 820, 280, 1),
@@ -192,7 +200,7 @@ test('compare existing options, add a reason, focus a branch and restore the exa
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await expect(page.locator('[data-row] [data-canvas-box]')).toHaveCount(2)
   await stored(async () => (await nodeOf(page, 'Hall'))?.notes).toBe('Covered')
-  await page.getByRole('button', { name: 'Add unknown' }).first().click()
+  await page.getByRole('button', { name: 'Add Question' }).first().click()
   await page.keyboard.type('Is there shade?')
   await page.keyboard.press('Escape')
   await stored(async () => (await nodeOf(page, 'n1'))?.kindId).toBe(1)
@@ -208,7 +216,9 @@ test('compare existing options, add a reason, focus a branch and restore the exa
   await page.keyboard.press('Escape')
   await expect.poll(() => world.evaluate((el) => el.style.transform)).toEqual(transform)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Add risk' })).toHaveCount(2)
+  // A button per reason type the map has (here Question alone), on each option.
+  await expect(page.getByRole('button', { name: 'Add Question' })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Add Risk' })).toHaveCount(0)
   await expect(page.locator('[data-map-words="n1"]')).toHaveText('Is there shade?')
 })
 

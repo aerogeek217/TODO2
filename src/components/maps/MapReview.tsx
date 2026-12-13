@@ -10,8 +10,10 @@ import { MapMatches } from './map-matches'
 import { MapPickMenu } from './MapPickMenu'
 import styles from './MapReview.module.css'
 
-const groups: ReviewGroup[] = ['Questions', 'Decisions', 'Risks', 'Unsorted']
+const groups: ReviewGroup[] = ['Questions', 'Decisions', 'Risks']
 const modes = { all: 'All', open: 'Unresolved', resolved: 'Resolved' } as const
+/** The panel's name, by what it lists. */
+const titles = { all: 'Find in map', open: 'Unresolved', resolved: 'Resolved' } as const
 const dialogs = useMapDialogsStore.getState
 
 export function MapReviewTools() {
@@ -104,7 +106,7 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
   return (
     <div className={styles.workspace}>
       {map && mode && (
-        <aside ref={panel} className={styles.panel} aria-label="Map review"
+        <aside ref={panel} className={styles.panel} aria-label={titles[mode]} data-map-review=""
           onKeyDown={(e) => {
             // A menu opened from the panel is drawn outside it: its keys are its own.
             if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
@@ -118,8 +120,8 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
             }
           }}>
           <div className={styles.header}>
-            <strong>Find in map</strong>
-            <button type="button" aria-label="Close map review" onClick={close}><CloseIcon size={13} /></button>
+            <strong>{titles[mode]}</strong>
+            <button type="button" aria-label="Close" data-tooltip="Close" onClick={close}><CloseIcon size={13} /></button>
           </div>
           <div className={styles.tabs}>
             {(['all', 'open', 'resolved'] as const).map((m) => (
@@ -162,18 +164,18 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
           <div className={styles.count} role="status">{results.length} {results.length === 1 ? 'item' : 'items'}</div>
           <div className={styles.results} key={JSON.stringify([mode, type, color, query, group])}>
             {results.length === 0 && <p>{filtered ? 'No matches. Try clearing a filter.' : mode === 'open'
-              ? 'No open questions, decisions, risks or Unsorted items.' : mode === 'resolved' ? 'Resolved items appear here.' : 'This map is empty.'}</p>}
-            {results.map(({ node, kind, parent, color: tint, groups: categories, source, snippet }) => (
+              ? 'No open questions, decisions or risks.' : mode === 'resolved' ? 'Resolved items appear here.' : 'This map is empty.'}</p>}
+            {results.map(({ node, kind, title, parent, color: tint, groups: categories, unsorted, source, snippet }) => (
               <div className={styles.result} key={node.id}>
                 <button type="button" data-map-result={node.id} className={styles.thought} onClick={() => go(node.id)}>
                   <small><i style={{ background: tint || undefined }} />{[node.form === 'comparison' ? 'Decision' : kind?.name, parent,
-                    categories.includes('Unsorted') && 'Unsorted'].filter(Boolean).join(' · ') || 'On canvas'}</small>
-                  <span>{node.text || 'Untitled'}</span>
+                    unsorted && 'Unsorted'].filter(Boolean).join(' · ') || 'On canvas'}</small>
+                  <span>{title || 'Untitled'}</span>
                   {snippet && <small>{source && <b>{source} · </b>}{snippet}</small>}
                 </button>
                 {(categories.length > 0 || node.resolved) && (
                   <button type="button" className={styles.resolve}
-                    aria-label={`${node.resolved ? 'Reopen' : 'Resolve'} ${node.text || 'Untitled'}`}
+                    aria-label={`${node.resolved ? 'Reopen' : 'Resolve'} ${title || 'Untitled'}`}
                     data-tooltip={node.resolved ? 'Reopen' : 'Mark resolved'}
                     onClick={() => useMapsStore.getState().edit(node.resolved ? 'Reopened item' : 'Resolved item',
                       (doc) => setResolved(doc, node.id, !node.resolved))}>

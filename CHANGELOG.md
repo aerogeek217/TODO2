@@ -31,16 +31,16 @@ backup the newer copy made.
   which always ends with a New item line to type into. Maps are tabs in Maps' own top bar, each with a name, an icon
   and a color of its own as a layout has (Name, icon and color… in its tab's menu, and in New map… and Duplicate
   map…); the open map's tab glows in its color.
-  - Type on an empty canvas or use Alt+I to capture an item in Unsorted. Paste a list to keep its indentation.
-    Group selected items into a box or move them together by searching for a destination.
-  - Focus on a box (in its menu) to enlarge it and follow what it connects to. Exit focus to restore the previous
-    view.
-    Compare options side by side and add reasons for and against each one, risks and open questions.
-    Add an option directly on the box or remove one with its ×. Undo restores the option and its contents.
-  - **Unresolved** collects questions, decisions, risks and Unsorted items. Mark items resolved and reopen
-    them later; a resolved item shows a check after its words. **Find in map** (Ctrl+F) searches details, connections and table cells, with type and color filters.
-  - Switch drawings to continue at the same item. In Outline you can keep a separate reading order and
-    move branches with Alt+Shift+↑ or ↓ without moving the boxes on Canvas.
+  - Type on the Canvas with nothing selected, or press Alt+I, to capture an item in Unsorted. Paste a list to keep its
+    indentation. Group selected items into a box, or move them to a box you search for (both in the items' menu).
+  - **Compare options…** (a box's menu, the palette) lays a box's options side by side. Add option adds one and its ×
+    removes one; point at an option for buttons that add a For, Against, Risk or Question item under it.
+  - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
+  - **Unresolved** collects open questions, risks and the boxes being compared. Mark one resolved in the panel or
+    with Resolved in the item's menu; a resolved item shows a check after its words. **Find in map** (Ctrl+F)
+    searches words, details, connections and table cells, with type and color filters.
+  - Switching between Canvas and Outline continues at the same item. **Outline keeps its own order** (the map tab's
+    menu) lets Alt+Shift+↑ or ↓ reorder the Outline without moving the boxes on the Canvas.
   - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
     box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document
     (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.

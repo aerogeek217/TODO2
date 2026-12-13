@@ -20,7 +20,7 @@ export interface CanvasApi {
   /** Gives the focus back to the Maps page (Esc on a grid's cell). */
   toPage: () => void
   /** Adds an item at the end of part `id`'s stack, the caret in it (the part's + line). */
-  addItem: (id: string, kindId?: number, prefix?: string) => void
+  addItem: (id: string, kindId?: number) => void
   addOption: (id: string) => void
   removeOption: (id: string) => void
   interactive?: boolean

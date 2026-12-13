@@ -3,6 +3,7 @@ import type { PersistedMapKind } from '../../models/maps/map-kind'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUIStore } from '../../stores/ui-store'
 import { formatShortcut } from '../../utils/platform'
+import { isOpenMatter, setResolved } from '../../utils/maps/review'
 import { HUE_NAMES } from '../../models/workspace-layout'
 import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
 import type { MenuEntry } from '../shared/MenuPopover'
@@ -146,8 +147,8 @@ interface ItemMenuTasks {
 
 /**
  * One node's menu: Make a task (a plain item), Open (a task item) or Add tasks… (a part), Kind,
- * Details, Connect to… / Arrow to…, Number the items, Make it a box / a
- * note, Remove. Remove takes the item off the map; a task stays in
+ * Details, Connect to… / Arrow to…, Number the items, Resolved, Make it a
+ * box / a note, Remove. Remove takes the item off the map; a task stays in
  * Tasks.
  */
 export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds: readonly PersistedMapKind[], openNotes: (id: string) => void, links?: ItemMenuLinks, tasks?: ItemMenuTasks, openDates?: (id: string) => void, showAs?: boolean, openColor?: (ids: readonly string[]) => void): MenuEntry[] {
@@ -183,6 +184,10 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     ...(links?.lines ?? []),
     ...(hasChildren || node.role === 'part'
       ? [{ kind: 'item', label: 'Number the items', checkbox: true, checked: node.steps === true, onSelect: () => { store.setNodeSteps(node.id, !node.steps) } } satisfies MenuEntry]
+      : []),
+    // Resolved, on what Unresolved lists (and what is resolved already): a check after its words, and out of the list.
+    ...(!isTask && (node.resolved === true || isOpenMatter(node, kinds))
+      ? [{ kind: 'item', label: 'Resolved', checkbox: true, checked: node.resolved === true, onSelect: () => { store.edit(node.resolved ? 'Reopened item' : 'Resolved item', (d) => setResolved(d, node.id, !node.resolved)) } } satisfies MenuEntry]
       : []),
     ...(placed && !isTask
       ? [{ kind: 'item', label: node.role === 'part' ? 'Make it a note' : 'Make it a box', onSelect: () => { store.setNodeRole(node.id, node.role === 'part' ? 'item' : 'part') } } satisfies MenuEntry]
