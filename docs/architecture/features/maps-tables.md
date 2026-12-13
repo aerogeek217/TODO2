@@ -1,0 +1,78 @@
+# Maps: a box shown as a table
+
+A box on the Canvas can be **shown as a table**: its items as rows, with columns for their dates and columns the user adds, whose cells hold text, numbers and formulas. The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); dates and the timeline in [maps-objects](maps-objects.md); the canvas itself in [maps-canvas](maps-canvas.md).
+
+## The table
+
+A table is a form a box takes on the Canvas (stored as `form: 'grid'`), not a drawing of the whole map and not an object of its own (`utils/maps/map-grid`, `components/maps/CanvasGrid`).
+
+**What is stored** (`models/maps/map-doc`), all optional, no schema step: a box's `form: 'grid'` (absent: its stacked list), its added `columns` (`{ id, name, formula? }[]`, in order; ids `c1`, `c2`, … unique in the map) and a node's `cells` (text by column id; a blank cell is not stored): an item's, and those of a box inside a table. A box going back to its list keeps its columns and the cells. A cell travels with its node to another box; where no column has its id it is not drawn. An item made of a box (Make it a note) loses its form, its columns and their cells (`map-edits.setNodeRole`).
+
+**The read and the import** (`data/maps/map-rules`): a form that is not `grid` is dropped (`form dropped`), a form or columns on anything but a box (`table of an item dropped`), a column that does not read or is past `MAP_COLUMN_LIMIT` (`column dropped`), a column id another box already has (`repeated column dropped`), a column's formula that is not text from `=` within `MAP_FORMULA_MAX` (`column formula dropped`; the column stays), a cell that is not text (`cell dropped`) and a cell under a column no box of the map has (`cell without a column dropped`); a blank column name becomes `Column`, a long one or a long cell is cut. A timeline has no cells. A formula that cannot be worked out is kept: its cells say why.
+
+**Show as ›** List / Table is in a box's menu on the Canvas after Color, the current form checked, and in the palette for the box that has the caret; one step each (`Showed “…” as a table`, `Showed “…” as a list`). It is offered on a box drawn as a stacked list or shown as a table: not on a question drawn side by side, nor on a box inside a table. The Outline has no Show as.
+
+## What it draws
+
+Inside the box's frame, under its title (the box as wide as the table needs; collapsed, the title alone):
+
+- **A header row**: Item, Start, End, the added columns, then a quiet **+** (tooltip "Add a column") that adds one named `Column` with its name selected, so typing names it; left blank it stays `Column`. A box has at most 50 added columns (`MAP_COLUMN_LIMIT`); past that the + adds none. An added column's header is its menu's target — a click anywhere on it, its small chevron, or a right-click — and a double-click renames it in place. Naming one, Enter, Tab or a click elsewhere keeps the name and Esc drops it, the focus back on the page. A column with a formula has a quiet italic *fx* after its name, the formula its tooltip. Item, Start and End have no menu.
+- **A column's menu**: **Rename**, **Formula…** ([a column's formula](#a-columns-formula)), **Move left**, **Move right** (off at the ends), **Remove** (its cells go in the same step: `Removed column “…” from “…”`). Adding, renaming and moving are quiet steps.
+- **A row per item** in reading order (`gridGroups`), the Item cell showing what the list shows: the step number, the type's icon (a task's square before it, in the dot's place), the words, the details glyph, a collapsed count. Items inside items are rows indented under theirs and collapse as in the list. Words stay on one line, cut with an ellipsis.
+- **A heading row** for a box inside the table, its items under it, its own form ignored: its title under Item, Start and End, then a cell under each added column, drawn quieter than an item's and without lines between them. It has no dates here.
+- **Start / End** show each of the item's dates in the user's row-date words (`map-dates.rowDay`; unlike the date mark, a range is not written numeric). A task item's are its task's, drawn quieter and read-only (the not-allowed cursor, tooltip `The task’s dates`). A click on a task's Item cell puts the caret in its words, as a plain item's; a double-click opens the task.
+- **Added columns** hold text. A cell that shows a number, typed or worked out, is set to the right in figures of one width (`12`, `-3.5`, `1,200`: `map-cells.cellNumber`).
+
+## Formulas
+
+A cell's text that starts with `=` is a formula, and a column can have one for all its rows. `utils/maps/map-formula` reads and works one out, with no `eval`; `utils/maps/map-cells.gridValues` works out a whole table.
+
+**What a cell shows**, first that applies: its own text; what its own formula works out to; in an item's row with a blank cell, what its column's formula works out to there. A heading row takes no column formula. A result in an item's row is drawn semibold.
+
+**The language** (`tokenizeFormula`, `parseFormula`): numbers, `+ - * /`, a minus before a value, brackets, column names and `sum`, `min`, `max`, `avg`, `count`, `round(value, decimals)`.
+
+- **A column name** is matched without regard to case, the longest name first, and only as a whole word. A name with an operator, a bracket, a comma or `=` in it, or starting with a digit, is written `[Name]`. Of two columns with one name the first is meant. Item, Start and End cannot be named.
+- **A bare name** is this row's cell in that column, typed or worked out.
+- **A function given one bare name** works across rows: in a heading row's cell, the item rows under that box at any depth; anywhere else, every item row of the table, collapsed or not. Given anything else, or several values, it works on those.
+- **A blank cell, or one that is no number**, is nothing: arithmetic with it gives nothing (an empty cell, no mark), and a function passes over it (`sum`, `min`, `max` and `avg` of no numbers give nothing; `count` gives 0).
+- **Faults**, each a short reason (`FormulaFault`), never a throw: text that does not read (`Ends too soon`, `Missing )`, `Can’t read “…”`), `No column named “…”`, `Divides by zero` (dividing by a blank gives nothing), `Too large to work out`, `Refers to itself` for a cell whose formula leads back to it, and for every cell that names one. A cell reading a faulted cell shows that cell's reason.
+
+**A fault** leaves a quiet warning mark at the cell's right, the reason in the shared tooltip and in the mark's accessible name (`Formula error: …`). The cell still opens with what was typed.
+
+**Decimals** (`gridValues().decimals`, `formatCellNumber`): a worked-out number is written with the decimals it needs, two at most, and every worked-out number of a column with as many as the one that needs most; a formula that is `round(x, n)` as a whole asks for `n`. Typed text is shown as typed.
+
+**Values are worked out as the table is drawn**, each cell once (`gridValues(kids, part)`, lazily, per render of the grid); nothing worked out is stored.
+
+### A column's formula
+
+**Formula…** opens a popover under the column's header (`MapFormulaPopover`, the app's `AnchoredPicker`): an *fx* and one field holding the formula, `=` alone for a column without one, the caret at its end. The names of the table's columns are tinted as they are typed (`MapFormulaField`, a mirror under the field's text; the same field is a cell's editor).
+
+- **Enter** keeps it, **Esc** drops what was typed, a press elsewhere keeps it if it reads and drops it if not. The `=` is added when left out.
+- **Blank** takes the formula off.
+- **One that does not read** — a fault of the language, the column's own name (`Refers to itself`), or longer than 500 characters — keeps the popover open, the field marked and the reason under it, until it reads or Esc.
+- One step, with the undo bar: `Set the formula of column “…”`, or `Removed the formula of column “…”` (`map-grid.setColumnFormula`, `useMapsStore.setColumnFormula`).
+
+**Renaming a column** rewrites, in the same step, every formula of its table that names it: the columns' and the cells' (`map-formula.formulaWithColumnRenamed`), in brackets when the new name needs them. A formula the new name would take past its limit is left as it is. Removing a column leaves the formulas that named it showing `No column named “…”`.
+
+### Typing over a result
+
+A cell opens with its own text: its formula as typed, or, when it shows its column's result, empty. Typing over a column's result stores a value (or a formula) for that row alone; clearing the cell — Delete, or its text emptied — brings the column's formula back. Leaving an opened cell empty writes nothing.
+
+## Keys
+
+- A click selects a cell (the app's focus ring, inside its edge); typing replaces its value; Enter, F2 or a double-click edits it in place; arrows move between cells when not editing (typing that replaced a cell commits and moves on an arrow); Tab / Shift+Tab move right / left; Enter commits and moves down; Esc puts the value back (on a selected cell, it gives the focus back to the page); Delete or Backspace clears a selected cell; Shift+F10 opens the row's menu; Ctrl+Z undoes from a selected cell.
+- A heading row's cells take the same keys. ← and → keep to the row's own cells; ↑, ↓ and Enter go to the next row that has the column, so from Start or End they pass over heading rows.
+- A date cell takes what Dates… takes (`2w`, `fri`, `1/18`, `Jan 18`: `utils/followup.parseFollowupInput`, a day typed without a year read as its next one) under the same rules (`map-dates.normalDates`), as one `Set the dates of “…”` step. One that does not read stays open and marked (tooltip `Try 2w, fri, 1/18 or Jan 18`) until it reads or Esc; left by a click elsewhere, its value is put back.
+- A committed text cell is one quiet step (`Edited a cell of “…”`), merged with the next commit to the same cell. Unchanged text writes nothing.
+- **The Item cell** is the row's words with the list's keys (Enter makes the next item, a new row; collapse, move, details and remove keep theirs), except Tab, which moves to the row's next cell: an item's Start, a heading row's first added column (Shift+Tab stays: it is the first column).
+
+## On the canvas
+
+- The table is the box's stack for a drag: each child of the box and its rows is one group, so items are dragged in, out and within by their Item cell as in a list, and a node dropped on a heading row goes to the end of that box. A dragged item takes its cells. A drop lands among the box's own children, never between the rows of a box inside it.
+- A row is its item, or its box, everywhere: a right-click on any cell opens its menu (on a selected row, the selection's); pointing at it lights its lines; a line made by pointing or dragging lands on it over any cell, its end at the Item cell (`link-anchors` ends the words where the ellipsis cuts them) or at the table's right edge. Reveal from the palette and from a timeline row, Show on map and Dates… find the Item cell.
+- Collapse, the drag by the header, the push and the selection are the box's as before.
+- Rows are selected together as a box's items are ([maps-selection](maps-selection.md#several-items)): Ctrl- or Shift-click on the Item cell, Shift+↑ / ↓ in its words; a selected row is filled across its cells. A click on another cell selects the cell and lets go of the rows; with rows selected, Tab and Shift+Tab indent and outdent them instead of moving across cells.
+
+## Elsewhere
+
+In the Outline a box shown as a table is its list (no cells); Copy as text, the palette's search and the timeline read no cells. Save picture and Print draw the table as the Canvas does, light, without its controls: no column chevron, no Add a column, no collapse chevron (`data-map-control`).

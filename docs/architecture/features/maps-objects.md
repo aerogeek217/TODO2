@@ -1,6 +1,6 @@
 # Maps: dates and objects on the map
 
-An item or a box of a map can have dates, a **timeline** is an object placed on the Canvas that draws them, and a box can be **shown as a table**. The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
@@ -49,40 +49,3 @@ A timeline is a node with the role `timeline` (`MapNodeRole`): always at the top
 - **A click on a row's words** reveals the item (`map-dialogs-store.revealNode`: into view and marked); a task's, double-clicked (its words or label, not its square), opens the task details. **A right-click on a row** opens that item's own menu (Dates… at hand).
 - **On the canvas** it is placed, dragged by its header, pushed and settled as a box is (`settleCanvas`), measured as a box is. It is selected as a box is (a click, the selection box, Ctrl+A) and moves with the selection; a press on its body takes the timeline, as its header does. A drag never takes it into a box or Unsorted, and nothing is dropped into it: a note dropped on it is moved off it.
 - **Save picture and Print** from the Canvas draw it as it is, light (`MapExportStage` draws the timelines beside the boxes and notes; Expand all leaves a collapsed one so).
-
-## A box shown as a table
-
-A table is a form a box takes on the Canvas (stored as `form: 'grid'`), not a drawing of the whole map and not an object of its own (`utils/maps/map-grid`, `components/maps/CanvasGrid`).
-
-**What is stored** (`models/maps/map-doc`), all optional, no schema step: a box's `form: 'grid'` (absent: its stacked list), its added `columns` (`{ id, name }[]`, in order; ids `c1`, `c2`, … unique in the map) and an item's `cells` (text by column id; a blank cell is not stored). A box going back to its list keeps its columns and its items' cells. A cell travels with its item to another box; where no column has its id it is not drawn. An item made of a box (Make it a note) loses its form, its columns and their cells (`map-edits.setNodeRole`).
-
-**The read and the import** (`data/maps/map-rules`): a form that is not `grid` is dropped (`form dropped`), a form or columns on anything but a box (`table of an item dropped`), a column that does not read or is past `MAP_COLUMN_LIMIT` (`column dropped`), a column id another box already has (`repeated column dropped`), a cell that is not text (`cell dropped`) and a cell under a column no box of the map has (`cell without a column dropped`); a blank column name becomes `Column`, a long one or a long cell is cut. A timeline has no cells.
-
-**Show as ›** List / Table is in a box's menu on the Canvas after Color, the current form checked, and in the palette for the box that has the caret; one step each (`Showed “…” as a table`, `Showed “…” as a list`). It is offered on a box drawn as a stacked list or shown as a table: not on a question drawn side by side, nor on a box inside a table. The Outline has no Show as.
-
-### What it draws
-
-Inside the box's frame, under its title (the box as wide as the table needs; collapsed, the title alone):
-
-- **A header row**: Item, Start, End, the added columns, then a quiet **+** (tooltip "Add a column") that adds one named `Column` with its name selected, so typing names it; left blank it stays `Column`. A box has at most 50 added columns (`MAP_COLUMN_LIMIT`); past that the + adds none. An added column's header is its menu's target — a click anywhere on it, its small chevron, or a right-click — and a double-click renames it in place. Naming one, Enter, Tab or a click elsewhere keeps the name and Esc drops it, the focus back on the page. The menu: **Rename**, **Move left**, **Move right** (off at the ends), **Remove** (its cells go in the same step: `Removed column “…” from “…”`). Item, Start and End have no menu. Adding, renaming and moving are quiet steps.
-- **A row per item** in reading order (`gridGroups`), the Item cell showing what the list shows: the step number, the type's icon (a task's square before it, in the dot's place), the words, the details glyph, a collapsed count. Items inside items are rows indented under theirs and collapse as in the list. A box inside the table is a heading row across it with its items under it, its own form ignored. Words stay on one line, cut with an ellipsis.
-- **Start / End** show each of the item's dates in the user's row-date words (`map-dates.rowDay`; unlike the date mark, a range is not written numeric). A task item's are its task's, drawn quieter and read-only (the not-allowed cursor, tooltip `The task’s dates`). A click on a task's Item cell puts the caret in its words, as a plain item's; a double-click opens the task.
-- **Added columns** are plain text cells.
-
-### Keys
-
-- A click selects a cell (the app's focus ring, inside its edge); typing replaces its value; Enter, F2 or a double-click edits it in place; arrows move between cells when not editing (typing that replaced a cell commits and moves on an arrow); Tab / Shift+Tab move right / left; Enter commits and moves down; Esc puts the value back (on a selected cell, it gives the focus back to the page); Delete or Backspace clears a selected cell; Shift+F10 opens the item's menu; Ctrl+Z undoes from a selected cell.
-- A date cell takes what Dates… takes (`2w`, `fri`, `1/18`, `Jan 18`: `utils/followup.parseFollowupInput`, a day typed without a year read as its next one) under the same rules (`map-dates.normalDates`), as one `Set the dates of “…”` step. One that does not read stays open and marked (tooltip `Try 2w, fri, 1/18 or Jan 18`) until it reads or Esc; left by a click elsewhere, its value is put back.
-- A committed text cell is one quiet step (`Edited a cell of “…”`), merged with the next commit to the same cell. Unchanged text writes nothing.
-- **The Item cell** is the item's words with the list's keys (Enter makes the next item, a new row; collapse, move, details and remove keep theirs), except Tab, which moves to Start (Shift+Tab stays: it is the first column; in a heading row Tab does nothing).
-
-### On the canvas
-
-- The table is the box's stack for a drag: each child of the box and its rows is one group, so items are dragged in, out and within by their Item cell as in a list, and a node dropped on a heading row goes to the end of that box. A dragged item takes its cells. A drop lands among the box's own children, never between the rows of a box inside it.
-- A row is its item everywhere: a right-click on any cell opens the item's menu (on a selected row, the selection's); pointing at it lights the item's lines; a line made by pointing or dragging lands on the item over any cell, its end at the Item cell (`link-anchors` ends the words where the ellipsis cuts them). Reveal from the palette and from a timeline row, Show on map and Dates… find the Item cell.
-- Collapse, the drag by the header, the push and the selection are the box's as before.
-- Rows are selected together as a box's items are ([maps-selection](maps-selection.md#several-items)): Ctrl- or Shift-click on the Item cell, Shift+↑ / ↓ in its words; a selected row is filled across its cells. A click on another cell selects the cell and lets go of the rows; with rows selected, Tab and Shift+Tab indent and outdent them instead of moving across cells.
-
-### Elsewhere
-
-In the Outline a box shown as a table is its list (no cells); Copy as text, the palette's search and the timeline read no cells. Save picture and Print draw the table as the Canvas does, light, without its controls: no column chevron, no Add a column, no collapse chevron (`data-map-control`).
