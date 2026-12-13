@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { parseFollowupInput } from '../../utils/followup'
@@ -7,12 +7,17 @@ import { keyOf, rowDay } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { gridValues } from '../../utils/maps/map-cells'
-import { columnsOf, gridGroups, type GridRow } from '../../utils/maps/map-grid'
+import { cellColor } from '../../utils/maps/map-colors'
+import { columnsOf, gridGroups, optionIndex, type GridRow } from '../../utils/maps/map-grid'
+import type { GridSortBy } from '../../utils/maps/map-sort'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
+import { pointBelow } from '../shared/filters/popover-point'
 import { ChevronDownIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
+import { MapColorRulesPopover } from './MapColorRulesPopover'
 import { MapFormulaField } from './MapFormulaField'
 import { MapFormulaPopover } from './MapFormulaPopover'
+import { MapOptionsPopover } from './MapOptionsPopover'
 import { countUnder } from './canvas-shape'
 import { taskLineProps } from './map-task'
 import {
@@ -81,6 +86,11 @@ interface CellEdit {
  * number, typed or worked out, is set to the right; a formula that cannot
  * be worked out leaves a quiet mark, its reason in the tooltip.
  *
+ * A column with options opens its list in a cell instead of the field; a
+ * column with color rules or a scale tints its cells (`map-colors.cellColor`).
+ * Every column's header opens a menu: an added column's whole menu, and for
+ * Item, Start and End the two sorts.
+ *
  * Keys, as a spreadsheet's: a click selects a cell (its focus ring), typing
  * replaces it, Enter, F2 or a double-click edits it in place; arrows, Tab
  * and Shift+Tab move; Enter commits and moves down, Esc puts the value
@@ -112,10 +122,12 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
   /** A column being named in its header (`token` changes with each request, so its name is selected again). */
   const [naming, setNaming] = useState<{ id: string; draft: string; token: number } | null>(null)
-  /** A column's menu, open under its header (`head`). */
-  const [colMenu, setColMenu] = useState<{ id: string; head: HTMLElement; x: number; y: number } | null>(null)
-  /** The column whose formula is being typed, under its header. */
-  const [formulaFor, setFormulaFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  /** A column's menu, open under its header (`head`): `key` is Item, Start, End or an added column's cell key. */
+  const [colMenu, setColMenu] = useState<{ key: string; head: HTMLElement; x: number; y: number } | null>(null)
+  /** The column whose formula, options or color rules are open in a popover under its header. */
+  const [popover, setPopover] = useState<{ kind: 'formula' | 'options' | 'colors'; id: string; anchor: HTMLElement } | null>(null)
+  /** The list of a cell in a column with options, open under the cell (`typed`: the key that opened it). */
+  const [optionMenu, setOptionMenu] = useState<{ row: string; col: string; point: ReturnType<typeof pointBelow>; typed: string | null } | null>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -135,6 +147,20 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     input.focus({ preventScroll: true })
     input.setSelectionRange(input.value.length, input.value.length)
   }, [editKey])
+
+  // A press outside an open menu closes it. The canvas holds back a press's default, so the `mousedown` the
+  // menu's own outside-click listens for may never come: the press itself is heard.
+  const menuOpen = colMenu !== null || optionMenu !== null
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPress = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
+      setColMenu(null)
+      setOptionMenu(null)
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+  }, [menuOpen])
 
   // A column being named has its name selected, so typing names it.
   const namingToken = naming?.token ?? null
@@ -216,10 +242,21 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     return true
   }
 
+  /** The added column a cell key names. */
+  const columnOf = (col: string) => columns.find((c) => columnKey(c.id) === col)
+
   const startEdit = (row: string, col: string, typed: string | null) => {
     if (readOnly(row, col)) return
     const node = nodeNow(row)
     if (!node) return
+    // A column with options: its list opens under the cell, in the field's place.
+    if (columnOf(col)?.options !== undefined) {
+      focusGridCell(tableRef.current, row, col)
+      const cell = document.activeElement
+      if (!(cell instanceof HTMLElement) || cell.getAttribute(GRID_CELL_ATTR) !== col) return
+      setOptionMenu({ row, col, point: pointBelow(cell), typed })
+      return
+    }
     const initial = ownText(node, col, datesOf(row))
     setEdit({ row, col, draft: typed ?? initial, initial, replace: typed !== null })
   }
@@ -303,29 +340,110 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (keep) store().renameColumn(part.id, naming.id, naming.draft)
   }
 
-  const columnEntries = (id: string, head: HTMLElement): MenuEntry[] => {
-    const i = columns.findIndex((c) => c.id === id)
-    const name = columns[i]?.name ?? ''
+  /** Sort ascending and Sort descending by column `by`: the rows' dates are the canvas's (a task item's are its task's). */
+  const sortEntries = (by: GridSortBy): MenuEntry[] => [
+    { kind: 'item', label: 'Sort ascending', onSelect: () => { store().sortGrid(part.id, by, 'asc', dates) } },
+    { kind: 'item', label: 'Sort descending', onSelect: () => { store().sortGrid(part.id, by, 'desc', dates) } },
+  ]
+
+  /** A column's menu: the two sorts for Item, Start and End; an added column's own entries round them. */
+  const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
+    if (key === ITEM || key === START || key === END) return sortEntries(key)
+    const i = columns.findIndex((c) => columnKey(c.id) === key)
+    const column = columns[i]
+    if (!column) return []
+    const { id, name } = column
     return [
       { kind: 'item', label: 'Rename', onSelect: () => setNaming({ id, draft: name, token: ++namingSerial }) },
       {
         kind: 'item',
         label: 'Formula…',
-        onSelect: () => setFormulaFor({ id, anchor: head }),
+        disabled: column.options !== undefined,
+        title: column.options !== undefined ? 'A column with options has no formula' : undefined,
+        onSelect: () => setPopover({ kind: 'formula', id, anchor: head }),
       },
+      {
+        kind: 'item',
+        label: 'Options…',
+        disabled: column.formula !== undefined,
+        title: column.formula !== undefined ? 'A column with a formula has no options' : undefined,
+        onSelect: () => setPopover({ kind: 'options', id, anchor: head }),
+      },
+      { kind: 'item', label: 'Color rules…', onSelect: () => setPopover({ kind: 'colors', id, anchor: head }) },
+      { kind: 'separator' },
+      ...sortEntries({ columnId: id }),
       { kind: 'separator' },
       { kind: 'item', label: 'Move left', disabled: i <= 0, onSelect: () => { store().moveColumn(part.id, id, -1) } },
-      { kind: 'item', label: 'Move right', disabled: i < 0 || i >= columns.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
+      { kind: 'item', label: 'Move right', disabled: i >= columns.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
       { kind: 'separator' },
       { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, onSelect: () => { store().removeColumn(part.id, id) } },
     ]
   }
 
-  const formulaColumn = formulaFor ? columns.find((c) => c.id === formulaFor.id) : undefined
+  const popoverColumn = popover ? columns.find((c) => c.id === popover.id) : undefined
+  const closePopover = (byKey: boolean) => {
+    setPopover(null)
+    if (byKey) api.toPage()
+  }
 
-  const openColumnMenu = (id: string, head: HTMLElement) => {
+  const openColumnMenu = (key: string, head: HTMLElement) => {
     const r = head.getBoundingClientRect()
-    setColMenu({ id, head, x: r.left, y: r.bottom + 4 })
+    setColMenu({ key, head, x: r.left, y: r.bottom + 4 })
+  }
+
+  /** The small chevron at a header's right: its menu's button. */
+  const menuButton = (key: string, name: string) => (
+    <button
+      type="button"
+      className={styles.headMenu}
+      tabIndex={-1}
+      aria-label={`Column ${name}`}
+      aria-haspopup="menu"
+      data-map-control=""
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.detail > 1) return
+        openColumnMenu(key, e.currentTarget.closest('th') ?? e.currentTarget)
+      }}
+    >
+      <ChevronDownIcon size={10} />
+    </button>
+  )
+
+  /** The header of Item, Start or End: its name, and a menu holding the two sorts (a click anywhere on it, or a right-click). */
+  const fixedHead = (key: string, name: string) => (
+    <th
+      className={`${styles.head} ${styles.menuHead} ${key === ITEM ? '' : styles.dateHead}`}
+      scope="col"
+      data-grid-head={key}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        openColumnMenu(key, e.currentTarget)
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => openColumnMenu(key, e.currentTarget)}
+    >
+      <span className={styles.headName}>{name}</span>
+      {menuButton(key, name)}
+    </th>
+  )
+
+  /** The list of the cell whose options are open: an entry per option, the cell's own checked. */
+  const optionColumn = optionMenu ? columnOf(optionMenu.col) : undefined
+  const optionNode = optionMenu ? rows.some((r) => r.id === optionMenu.row) ? nodeNow(optionMenu.row) : undefined : undefined
+  const optionEntries = (): MenuEntry[] => {
+    if (!optionMenu || !optionColumn || !optionNode) return []
+    const { row, col } = optionMenu
+    const held = optionIndex(optionColumn, optionNode.cells?.[optionColumn.id] ?? '')
+    return (optionColumn.options ?? []).map((option, i) => ({
+      kind: 'item',
+      label: option,
+      radio: true,
+      checked: i === held,
+      onSelect: () => { write(row, col, option) },
+    }))
   }
 
   /** A cell of `node`'s row under `col` (Start, End or an added column), selected, typed in and drawn. */
@@ -337,12 +455,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const text = date ? ownText(node, col, datesOf(node.id)) : values.shown(node.id, col.slice(2))
     const fault = value?.kind === 'fault' ? value.reason : undefined
     const number = value?.kind === 'text' ? value.number !== null : value?.kind === 'result' && value.value !== null
-    const column = date ? undefined : columns.find((c) => columnKey(c.id) === col)
+    const column = date ? undefined : columnOf(col)
+    const tint = column ? cellColor(column, values, node.id) : null
     return (
       <td
         key={col}
         className={[
           styles.cell,
+          tint ? styles.tinted : '',
           date ? styles.dateCell : styles.textCell,
           heading ? styles.headingValue : '',
           locked ? styles.locked : '',
@@ -351,10 +471,13 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           number && !typing ? styles.number : '',
           value?.kind === 'result' && !heading ? styles.result : '',
         ].join(' ')}
+        style={tint ? ({ '--cell-tint': tint } as CSSProperties) : undefined}
         tabIndex={-1}
         aria-readonly={locked || undefined}
+        aria-haspopup={column?.options !== undefined ? 'menu' : undefined}
         data-tooltip={locked ? 'The task’s dates' : typing ? typing.error : fault}
         data-grid-fault={fault !== undefined && !typing ? '' : undefined}
+        data-grid-tint={tint ?? undefined}
         {...{ [GRID_CELL_ATTR]: col }}
         onKeyDown={(e) => onCellKey(e, node.id, col)}
         onDoubleClick={(e) => {
@@ -399,25 +522,25 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       >
         <thead>
           <tr className={styles.headRow}>
-            <th className={styles.head} scope="col">Item</th>
-            <th className={`${styles.head} ${styles.dateHead}`} scope="col">Start</th>
-            <th className={`${styles.head} ${styles.dateHead}`} scope="col">End</th>
+            {fixedHead(ITEM, 'Item')}
+            {fixedHead(START, 'Start')}
+            {fixedHead(END, 'End')}
             {columns.map((c) => (
               <th
                 key={c.id}
-                className={`${styles.head} ${styles.addedHead}`}
+                className={`${styles.head} ${styles.menuHead} ${styles.addedHead}`}
                 scope="col"
                 data-grid-column={c.id}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
-                  openColumnMenu(c.id, e.currentTarget)
+                  openColumnMenu(columnKey(c.id), e.currentTarget)
                 }}
                 // A click anywhere on the header opens its menu; a double-click renames it (the second click opens nothing).
                 onMouseDown={(e) => { if (naming?.id !== c.id) e.preventDefault() }}
                 onClick={(e) => {
                   if (naming?.id === c.id || e.detail > 1) return
-                  openColumnMenu(c.id, e.currentTarget)
+                  openColumnMenu(columnKey(c.id), e.currentTarget)
                 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation()
@@ -453,22 +576,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
                     {c.formula !== undefined && <span className={styles.fx} data-grid-fx="" data-tooltip={c.formula}>fx</span>}
                   </>
                 )}
-                <button
-                  type="button"
-                  className={styles.headMenu}
-                  tabIndex={-1}
-                  aria-label={`Column ${c.name}`}
-                  aria-haspopup="menu"
-                  data-map-control=""
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (e.detail > 1) return
-                    openColumnMenu(c.id, e.currentTarget.closest('th') ?? e.currentTarget)
-                  }}
-                >
-                  <ChevronDownIcon size={10} />
-                </button>
+                {menuButton(columnKey(c.id), c.name)}
               </th>
             ))}
             <th className={styles.addHead} scope="col" data-map-control="">
@@ -494,31 +602,79 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           </tbody>
         ))}
       </table>
-      {colMenu && columns.some((c) => c.id === colMenu.id) && (
+      {colMenu && columnEntries(colMenu.key, colMenu.head).length > 0 && (
         <MenuPopover
           point={{ x: colMenu.x, y: colMenu.y }}
           width={180}
           label="Column"
-          entries={columnEntries(colMenu.id, colMenu.head)}
+          entries={columnEntries(colMenu.key, colMenu.head)}
           restoreFocus
           closeOnScroll
           onClose={() => setColMenu(null)}
         />
       )}
-      {formulaColumn && formulaFor && (
-        <MapFormulaPopover
-          mapId={map.id}
-          partId={part.id}
-          column={formulaColumn}
-          columns={columns}
-          anchor={formulaFor.anchor}
-          onClose={(byKey) => {
-            setFormulaFor(null)
-            if (byKey) api.toPage()
+      {popover?.kind === 'formula' && popoverColumn && (
+        <MapFormulaPopover mapId={map.id} partId={part.id} column={popoverColumn} columns={columns} anchor={popover.anchor} onClose={closePopover} />
+      )}
+      {popover?.kind === 'options' && popoverColumn && (
+        <MapOptionsPopover mapId={map.id} partId={part.id} column={popoverColumn} anchor={popover.anchor} onClose={closePopover} />
+      )}
+      {popover?.kind === 'colors' && popoverColumn && (
+        <MapColorRulesPopover mapId={map.id} partId={part.id} column={popoverColumn} numbers={values.items.some((id) => values.number(id, popoverColumn.id) !== null)} anchor={popover.anchor} onClose={closePopover} />
+      )}
+      {optionMenu && optionColumn && optionNode && (
+        <CellOptions
+          label={`${optionColumn.name} of ${optionNode.text || (optionNode.role === 'part' ? 'box' : 'item')}`}
+          point={optionMenu.point}
+          entries={optionEntries()}
+          typed={optionMenu.typed}
+          onClear={() => {
+            write(optionMenu.row, optionMenu.col, '')
+            setOptionMenu(null)
           }}
+          onClose={() => setOptionMenu(null)}
         />
       )}
     </>
+  )
+}
+
+/**
+ * The list of a cell in a column with options: the app's menu under the
+ * cell, the cell's own option checked and focused. Opened by typing, the
+ * first option that starts with the key has the focus instead (the menu's
+ * own type-ahead goes on from there). Delete or Backspace clears the cell.
+ * The focus goes back to the cell however it closes.
+ */
+function CellOptions({ label, point, entries, typed, onClear, onClose }: {
+  label: string
+  point: ReturnType<typeof pointBelow>
+  entries: readonly MenuEntry[]
+  typed: string | null
+  onClear: () => void
+  onClose: () => void
+}) {
+  // After the menu's own first focus (a child's effect runs before this one).
+  useEffect(() => {
+    if (!typed) return
+    const menu = Array.from(document.querySelectorAll('[role="menu"]')).find((m) => m.getAttribute('aria-label') === label)
+    const hit = Array.from(menu?.querySelectorAll<HTMLElement>('button[data-menu-label]') ?? [])
+      .find((b) => (b.dataset.menuLabel ?? '').toLowerCase().startsWith(typed.toLowerCase()))
+    hit?.focus()
+  }, [typed, label])
+  return (
+    // The menu is drawn on the page's top layer; its keys still come up through here.
+    <span
+      hidden
+      onKeyDown={(e) => {
+        if ((e.key !== 'Delete' && e.key !== 'Backspace') || !plain(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        onClear()
+      }}
+    >
+      <MenuPopover point={point} label={label} entries={entries} focusChecked restoreFocus closeOnScroll onClose={onClose} />
+    </span>
   )
 }
 

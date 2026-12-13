@@ -1,0 +1,161 @@
+/* A column's options: the glass dropdown holding a list of names, each a row the height of a menu's item
+ * (a handle to drag it by, its name typed in place, its remove), and Add an option at the foot. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+  padding: 4px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  max-width: calc(100vw - 32px);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, 60vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* A menu item's box and its lit fill (`MenuPopover.module.css` `.item`). */
+.row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 6px 0 2px;
+  border-radius: var(--radius-md);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--color-tint-8);
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+/* The handle shows as an entity row's does: with the pointer on the row, or the focus on it. */
+.handle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  opacity: 0;
+  cursor: grab;
+}
+
+.row:hover .handle {
+  opacity: 0.5;
+}
+
+.row .handle:hover,
+.handle:focus-visible {
+  opacity: 1;
+}
+
+.handle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
+
+/* The name reads as text until it is typed in: then the grid's own field (`MapGrid.module.css` `.nameInput`). */
+.name {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-task);
+  text-overflow: ellipsis;
+  outline: none;
+  cursor: text;
+}
+
+.name::placeholder {
+  color: var(--color-text-muted);
+}
+
+.name:focus,
+.name:focus-visible {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.name.invalid,
+.name.invalid:focus {
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* The remove shows with the row lit, as a pill's does. */
+.remove {
+  opacity: 0;
+}
+
+.row:hover .remove,
+.row:focus-within .remove {
+  opacity: 0.6;
+}
+
+.row .remove:hover,
+.row .remove:focus-visible {
+  opacity: 1;
+}
+
+/* Add an option: a menu item, quieter. */
+.add {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-task);
+  text-align: left;
+  cursor: pointer;
+}
+
+.add:hover:not(:disabled),
+.add:focus-visible {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.add:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+
+.add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (hover: none) {
+  .handle {
+    opacity: 0.5;
+  }
+
+  .remove {
+    opacity: 0.6;
+  }
+}

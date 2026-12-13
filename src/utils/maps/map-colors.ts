@@ -33,7 +33,7 @@ import { optionIndex } from './map-grid'
  */
 
 /** A bare value of a column: a cell's text, or a number worked out; null for none. */
-export type ColumnValue = string | number | null
+type ColumnValue = string | number | null
 
 type Scale = Extract<MapColumnColors, { kind: 'scale' }>
 

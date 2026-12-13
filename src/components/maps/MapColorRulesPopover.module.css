@@ -1,0 +1,219 @@
+/* A column's colors: the glass dropdown, the Rules | Scale switch at its top, then a row per rule (a test,
+ * a value, a swatch, a remove) or a scale's ends. A swatch's picker opens under its row. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.modes {
+  align-self: flex-start;
+}
+
+.rules,
+.scale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(420px, 60vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.line {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+
+/* A field and a pick button: the Find in map panel's (`MapReview.module.css` `.pick`), the formula popover's frame. */
+.field,
+.pick {
+  height: 26px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-md);
+  outline: none;
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field:focus,
+.field:focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: none;
+}
+
+.field.invalid,
+.field.invalid:focus {
+  border-color: var(--color-danger);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 6px 0 8px;
+  color: var(--color-text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:hover {
+  color: var(--color-text-primary);
+}
+
+.pick:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick > svg {
+  flex-shrink: 0;
+}
+
+.test {
+  flex: none;
+  width: 92px;
+}
+
+.value {
+  flex: 1;
+  width: 0;
+}
+
+/* A color's swatch: the picker's preset dot (`ColorPicker.module.css` `.swatch`), a button. */
+.swatch {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0 3px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3.5px var(--color-text-primary);
+}
+
+.swatch:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* The picker under its row. */
+.picker {
+  display: flex;
+  flex-shrink: 0;
+  padding: 4px 3px 6px;
+}
+
+/* Add a rule, Add a middle color: a menu item, quieter. */
+.add {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  height: 26px;
+  margin-left: -6px;
+  padding: 0 8px 0 6px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.add:hover:not(:disabled),
+.add:focus-visible {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.add:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+
+.add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* -- Scale -- */
+
+/* The scale as its cells will show it, low to high. */
+.preview {
+  flex-shrink: 0;
+  height: 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* The ends' names take one width, so their swatches stand in a column. */
+.endName {
+  flex: none;
+  width: 56px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+}
+
+.ends {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.end {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.endLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.end .field {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
