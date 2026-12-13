@@ -94,7 +94,7 @@ test('a map and its kinds leave in an export and come back whole through an impo
   const stored = await readStores(page, ['maps', 'mapKinds', 'todos'])
   expect(stored.maps).toEqual([map])
   expect(stored.maps?.[0]?.createdAt).toBeInstanceOf(Date)
-  expect(stored.mapKinds).toEqual([{ ...KINDS[0], meaning: 'question' }, { ...KINDS[1], meaning: null }])
+  expect(stored.mapKinds).toEqual([{ ...KINDS[0], meaning: 'question' }, { ...KINDS[1], meaning: 'risk' }])
   expect(stored.todos?.map((t) => [t.id, t.title])).toEqual([[taskId, 'Book the band']])
 
   // And it survives a reload of the app.

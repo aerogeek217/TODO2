@@ -61,8 +61,8 @@ describe('a type’s icon in the import', () => {
     const prepared = prepareImport(fileWith({ mapKinds: rows }))
     if (!prepared.ok) throw new Error(prepared.error)
     expect(prepared.warnings).toEqual([])
-    // Stored before types had a meaning: each is read with its glyph's (none for these three).
-    expect(prepared.data.mapKinds).toEqual(rows.map((r) => ({ ...r, meaning: null })))
+    // Stored before types had a meaning: each is read with its glyph's (a risk's; none for the other two).
+    expect(prepared.data.mapKinds).toEqual(rows.map((r) => ({ ...r, meaning: r.icon === 'risk' ? 'risk' : null })))
   })
 
   it('drops what this build doesn’t draw, the glyph showing again, and says so', () => {
@@ -188,8 +188,8 @@ describe('a type’s meaning is its own, apart from its icon', () => {
     Against: { icon: 'for' },
   })
 
-  it('the four starters carry their meaning; the others none', () => {
-    expect(MAP_STARTER_KINDS.map((k) => k.meaning)).toEqual(['question', 'option', 'for', 'against', null, null, null, null])
+  it('five starters carry their meaning; the others none', () => {
+    expect(MAP_STARTER_KINDS.map((k) => k.meaning)).toEqual(['question', 'option', 'for', 'against', 'risk', null, null, null])
   })
 
   it('a changed glyph, another built-in one included, changes nothing a type does', () => {
@@ -217,7 +217,7 @@ describe('a type’s meaning is its own, apart from its icon', () => {
       { id: 3, name: 'Hm', icon: 'risk', color: '#e9a23b', sortOrder: 2 },
     ])
     await db.maps.add({ id: 1, name: 'M', sortOrder: 0, view: 'outline', nodes: [], links: [], createdAt: new Date(), modifiedAt: new Date() })
-    expect((await mapRepository.getKinds()).map((k) => k.meaning)).toEqual(['for', 'question', null])
+    expect((await mapRepository.getKinds()).map((k) => k.meaning)).toEqual(['for', 'question', 'risk'])
   })
 
   it('the import keeps a meaning, keeps none, and drops one that doesn’t read with a fix (the glyph’s then)', () => {

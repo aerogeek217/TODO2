@@ -8,7 +8,7 @@
  * is always there; an app line icon (`lineIcon`) or an emoji (`emoji`,
  * `emojiShow`) picked instead is drawn over it, and `icon` stays underneath,
  * so a build that knows neither still draws a glyph. What a kind means to
- * Maps (a question, an option, for, against) is its own `meaning`, apart
+ * Maps (a question, an option, for, against, a risk) is its own `meaning`, apart
  * from its icon: a new icon never changes what a kind does.
  */
 
@@ -38,9 +38,10 @@ export function isMapKindIcon(v: unknown): v is MapKindIcon {
 /**
  * What a kind means to Maps, apart from how it is drawn: For and Against are
  * written `+` / `–` by Copy as text (and read back from a paste); a Question
- * box, or a box holding only Options, draws its items side by side.
+ * box, or a box holding only Options, draws its items side by side; a
+ * Question and a Risk are what Unresolved collects until marked resolved.
  */
-const MAP_KIND_MEANINGS = ['question', 'option', 'for', 'against'] as const
+const MAP_KIND_MEANINGS = ['question', 'option', 'for', 'against', 'risk'] as const
 
 type MapKindMeaning = (typeof MAP_KIND_MEANINGS)[number]
 
@@ -50,7 +51,7 @@ export function isMapKindMeaning(v: unknown): v is MapKindMeaning {
 
 /**
  * The meaning a kind stored without one has: what its glyph meant before a
- * kind had a meaning of its own (the four glyphs of the same names), else
+ * kind had a meaning of its own (the glyphs of the same names), else
  * none. Read once, as the kind is read; from then on it is the kind's.
  */
 export function meaningOfGlyph(icon: unknown): MapKindMeaning | null {
@@ -118,7 +119,7 @@ export const MAP_STARTER_KINDS: readonly Omit<MapKind, 'id' | 'sortOrder'>[] = [
   { name: 'Option', icon: 'option', meaning: 'option', color: NEUTRAL_MAP_KIND_COLOR },
   { name: 'For', icon: 'for', meaning: 'for', color: '#4fb286' },
   { name: 'Against', icon: 'against', meaning: 'against', color: '#e07a9a' },
-  { name: 'Risk', icon: 'risk', meaning: null, color: '#e9a23b' },
+  { name: 'Risk', icon: 'risk', meaning: 'risk', color: '#e9a23b' },
   { name: 'Decision', icon: 'decision', meaning: null, color: '#a78bfa' },
   { name: 'Idea', icon: 'idea', meaning: null, color: '#7ec4bc' },
   { name: 'Action', icon: 'action', meaning: null, color: NEUTRAL_MAP_KIND_COLOR },

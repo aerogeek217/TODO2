@@ -639,7 +639,7 @@ function readMapKind(v: Raw): { row: AllFields<MapKind>; fixes: string[] } {
   if (v.emojiShow !== undefined && v.emojiShow !== 'color' && v.emojiShow !== 'muted') fixes.push('emoji style reset')
   if (!isValidCssColor(v.color)) fixes.push('color reset')
   if (!isFiniteNum(v.sortOrder)) fixes.push('order reset')
-  // Its meaning: one of the four, or null (none). Absent (stored before kinds had one), it is what its glyph
+  // Its meaning: one of `MAP_KIND_MEANINGS`, or null (none). Absent (stored before kinds had one), it is what its glyph
   // meant; one that doesn't read is dropped, and the glyph's taken in its place.
   const meaningReads = isMapKindMeaning(v.meaning) || v.meaning === null
   if (!meaningReads && v.meaning !== undefined) fixes.push('meaning dropped')
