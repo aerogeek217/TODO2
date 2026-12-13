@@ -924,9 +924,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       return handle(() => run('Added item', (d) => enterAt(d, id, caret, end)))
     }
     if (e.key === 'Enter' && shiftOnly(e)) return handle(() => openNotesRef.current(id))
-    // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays); a heading row has none.
+    // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays): an item's Start, a
+    // heading row's first cell under an added column, if the grid has one.
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e)) && gridOwnerOf(doc, id) !== null) {
-      return handle(() => { if (!e.shiftKey && node.role !== 'part') focusGridCell(worldRef.current, id, 'start') })
+      return handle(() => { if (!e.shiftKey) focusGridCell(worldRef.current, id, node.role === 'part' ? null : 'start') })
     }
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) {
       const out = e.shiftKey

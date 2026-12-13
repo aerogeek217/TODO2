@@ -69,6 +69,15 @@
   text-overflow: ellipsis;
 }
 
+/* A column with a formula: a quiet fx after its name. */
+.fx {
+  margin-left: 5px;
+  color: var(--color-text-muted);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: var(--font-weight-regular);
+}
+
 .headMenu {
   display: inline-flex;
   align-items: center;
@@ -237,6 +246,26 @@
   text-overflow: ellipsis;
 }
 
+/* A cell that shows a number, typed or worked out: set to the right, in figures of one width. */
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a formula worked out, in an item's row. */
+.result {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A formula that cannot be worked out: a quiet mark (its reason is the cell's tooltip). */
+.fault {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 18px;
+  color: var(--color-text-muted);
+}
+
 /* A task item's dates are its task's: read here, set in the task details. */
 /* A task's dates (its task's, set in the task details): read-only, and the pointer says so. */
 .locked {
@@ -256,6 +285,11 @@
 .invalid,
 .invalid:focus-within {
   box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* The field and, under it while a formula is typed, its mirror (`MapFormulaField`). */
+.typing > span {
+  display: flex;
 }
 
 .input {
@@ -287,6 +321,15 @@
 .headingCell {
   padding: 4px 0 0;
   border-bottom: 1px solid var(--color-border-muted);
+}
+
+/* Its cells under the added columns: quieter than an item's, with no lines between them, on the title's line. */
+.headingValue {
+  padding-top: 7px;
+  border-left: none;
+  border-bottom: 1px solid var(--color-border-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
 }
 
 .heading {

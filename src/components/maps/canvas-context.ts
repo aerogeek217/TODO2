@@ -105,7 +105,10 @@ export const TIMELINE_ATTR = 'data-map-timeline'
 export const TIMELINE_ROW_ATTR = 'data-timeline-row'
 /** Marks the item a timeline's row is pointed at: drawn as a lit line's end. */
 export const TIMELINE_LIT_ATTR = 'data-timeline-lit'
-/** Marks a part drawn as a grid (its table: the part's id), each item's row (the item's id), and each cell (its column: `start`, `end`, `c:<column id>`). */
+/**
+ * Marks a part drawn as a grid (its table: the part's id), each row (an item's or, for a heading row, a part's
+ * id), and each cell (its column: `start`, `end`, `c:<column id>`; a heading row has the added columns' only).
+ */
 export const GRID_ATTR = 'data-grid'
 export const GRID_ROW_ATTR = 'data-grid-row'
 export const GRID_CELL_ATTR = 'data-grid-cell'
@@ -117,10 +120,10 @@ export function nodeIdOf(el: Element): string | null {
   return found.getAttribute(NODE_ATTR) ?? found.getAttribute(GRID_ROW_ATTR)
 }
 
-/** Focuses the cell of grid row `rowId` in column `column` under `root`; whether there was one. */
-export function focusGridCell(root: ParentNode | null | undefined, rowId: string, column: string): boolean {
+/** Focuses the cell of grid row `rowId` in column `column` (null: the row's first cell) under `root`; whether there was one. */
+export function focusGridCell(root: ParentNode | null | undefined, rowId: string, column: string | null): boolean {
   const q = (v: string) => v.replace(/["\\]/g, '\\$&')
-  const cell = root?.querySelector<HTMLElement>(`tr[${GRID_ROW_ATTR}="${q(rowId)}"] > td[${GRID_CELL_ATTR}="${q(column)}"]`)
+  const cell = root?.querySelector<HTMLElement>(`tr[${GRID_ROW_ATTR}="${q(rowId)}"] > td[${GRID_CELL_ATTR}${column === null ? '' : `="${q(column)}"`}]`)
   cell?.focus({ preventScroll: true })
   return cell != null
 }

@@ -1,0 +1,87 @@
+/* A column's formula: the glass dropdown, the fx mark and one line to type in (the line label's look),
+ * the reason under it while the formula does not read. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The mark a column with a formula carries in its header (`MapGrid.module.css` `.fx`). */
+.fx {
+  flex: none;
+  color: var(--color-text-muted);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: var(--font-size-md);
+  font-style: italic;
+  line-height: 1;
+}
+
+/* The field's frame: `MapLinkLabelPopover`'s field, around the input and its mirror. */
+.field {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  font-size: var(--font-size-md);
+  line-height: 26px;
+}
+
+.field:focus-within {
+  border-color: var(--color-accent);
+}
+
+.field.invalid,
+.field.invalid:focus-within {
+  border-color: var(--color-danger);
+}
+
+/* The mirror sits inside the frame's padding, as the input does. */
+.field > span {
+  inset: 0 8px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.fault {
+  margin: 0;
+  padding-left: 22px;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-meta);
+  line-height: 16px;
+}

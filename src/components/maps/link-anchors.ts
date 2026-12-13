@@ -14,7 +14,7 @@ import { BOX_ATTR, NODE_ATTR, RUN_ATTR, TIMELINE_ATTR, TOP_ATTR, UNSORTED_ATTR, 
  * - A note, or a box (a part, folded or not): its left and right edges, by
  *   its title (a note's first lines), and the middles of its top and bottom
  *   as drawn (under a part's + line while it shows).
- *   A part's heading row in a grid: its left and right ends.
+ *   A part's heading row in a grid: its left end and the table's right edge.
  * - A line of the Unsorted strip, which floats over the canvas: the strip's
  *   left edge, beside the line (kept inside the strip as it scrolls).
  */
@@ -69,7 +69,9 @@ function edgesOf(el: HTMLElement, zoom: number): NodeEdges {
   if (el.hasAttribute(BOX_ATTR) || el.hasAttribute('data-canvas-note')) {
     const head = el.hasAttribute(BOX_ATTR) ? el.querySelector(':scope > header')?.getBoundingClientRect() : undefined
     const cy = head ? head.top + head.height / 2 : r.top + Math.min(r.height, NOTE_REACH * zoom) / 2
-    const out: NodeEdges = { left: { x: r.left, y: cy }, right: { x: r.right, y: cy }, gapLeft: OFF_EDGE, gapRight: OFF_EDGE }
+    // A heading row leaves at the table's right edge, past its own cells, as an item's row does.
+    const right = el.closest('table')?.getBoundingClientRect().right ?? r.right
+    const out: NodeEdges = { left: { x: r.left, y: cy }, right: { x: right, y: cy }, gapLeft: OFF_EDGE, gapRight: OFF_EDGE }
     if (fourSided(el)) {
       // The box as drawn: while its + line shows (the part pointed at or selected), its bottom is under it, so a
       // line into the bottom meets the edge that is seen (the + line is still no part of its measured size).
