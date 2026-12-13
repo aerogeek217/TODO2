@@ -1,6 +1,6 @@
 # Maps: dates and objects on the map
 
-An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. A **chart** is an object that draws a table's rows as dots. A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
@@ -14,13 +14,13 @@ An item or a box of a map can have dates, and a **timeline** is an object placed
 
 ## The timeline
 
-A timeline is a node with the role `timeline` (`MapNodeRole`): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
+A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's two objects (`map-doc.isMapObjectRole`; the other is [the chart](#the-chart)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
 
 **What the read keeps** (`map-rules`): a timeline with a parent goes to the top, one without a place is placed at the origin, a node that sat in one goes to Unsorted (its place dropped), what only items and boxes have (type, color, details, task, numbering, dates, width, form, columns, cells) is dropped, a line touching one is dropped, a `shows` that does not read is reset and a box id that names no top-level box is dropped. A node that is not a timeline has no `shows`.
 
 **Every reader of roles treats it on purpose:**
 
-- `utils/maps/outline.outlineTop` leaves it out, so the Outline, its edits and reading order, Copy as text (`map-text`), the palette's search (`map-search`), `placeAfter` and Group into a box never see it; `timelinesOf` lists the timelines for the canvas.
+- `utils/maps/outline.outlineTop` leaves it out, so the Outline, its edits and reading order, Copy as text (`map-text`), the palette's search (`map-search`), `placeAfter` and Group into a box never see it; `objectsOf` lists the objects for the canvas.
 - `map-links.checkLink` refuses it as a line's end (`timeline`); it carries no `data-map-node`, so it shows no handles, and a line pointed or let go on it (`link-anchors.dropTargetAt` names it) says `A line can’t end on a timeline.`
 - `map-edits`: nothing is added or moved into it, it never moves into a box or Unsorted, and it stays a timeline (`setNodeRole`, `setNodeKind`, `setNodesColor`, `setNodeTask`, `setNodeDates` leave it).
 - `fold-all`: Collapse all and Expand all leave it alone (it holds nothing, and Expand all does not open a collapsed one).
@@ -48,4 +48,45 @@ A timeline is a node with the role `timeline` (`MapNodeRole`): always at the top
 - **Pointing at a row** lights its item where it sits (or the box it is collapsed into), as a lit line's end is drawn (`data-timeline-lit`, styled with `data-link-end`); the row takes the stack's hover and its mark the accent ring.
 - **A click on a row's words** reveals the item (`map-dialogs-store.revealNode`: into view and marked); a task's, double-clicked (its words or label, not its square), opens the task details. **A right-click on a row** opens that item's own menu (Dates… at hand).
 - **On the canvas** it is placed, dragged by its header, pushed and settled as a box is (`settleCanvas`), measured as a box is. It is selected as a box is (a click, the selection box, Ctrl+A) and moves with the selection; a press on its body takes the timeline, as its header does. A drag never takes it into a box or Unsorted, and nothing is dropped into it: a note dropped on it is moved off it.
-- **Save picture and Print** from the Canvas draw it as it is, light (`MapExportStage` draws the timelines beside the boxes and notes; Expand all leaves a collapsed one so).
+- **Save picture and Print** from the Canvas draw it as it is, light (`MapExportStage` draws the objects beside the boxes and notes; Expand all leaves a collapsed one so).
+
+## The chart
+
+A chart is a node with the role `chart`: an object as a timeline is. What [The timeline](#the-timeline) says of a timeline as a node holds for it: at the top level with a place, holding nothing; the read moves it to the top, places it, empties it and drops what only items and boxes have and any line touching it; and every reader of roles treats it as it treats a timeline (a line pointed at it says `A line can’t end on a chart.`). It has `text` (its name), `folded`, `reads` (the id of the box whose table it draws) and `chart` (`MapChart`): `x` and `y`, the columns drawn across and up; `colorBy`, the column that colors the dots; `bands` (`{ x, y }`, how many each way); `shadeBy`, the column that shades the bands; `corners`, four names. All are optional, and a chart with nothing picked is a sound one.
+
+**What the read keeps** (`map-rules.repairCharts`, `pickChart`): a `reads` that names no box is dropped (`chart’s table dropped`), and so is a column id that names no column of that box (`chart’s column dropped`), bands that are not two whole numbers from 2 to 12 (`MAP_CHART_BANDS_MIN`, `MAP_CHART_BANDS_MAX`; `chart’s bands dropped`) and a corner that is no name (each is trimmed and cut to 60 characters); `reads` or `chart` on a node that is no chart is dropped (`chart’s settings dropped`).
+
+**It reads a box only while that box is shown as a table** (`utils/maps/map-chart.chartTable`). Shown as a list again, or removed, the box leaves the chart waiting with its picks kept, so undo or Show as › Table brings the plot back. Duplicate map keeps ids, so the copy's chart reads the copy's table.
+
+### Making one and its picks
+
+- **New chart here** in the canvas background's menu, the tool palette's **Chart** (C), **New Chart** in the palette. It is named `Chart`, its name selected. On a map with exactly one table it reads that table and its first two columns of numbers, across and up (`map-chart.chartDefaults`); otherwise nothing yet. One step (`maps-store.addChart`), quiet as a new box is. Its name, Collapse and Remove are a timeline's.
+- **Its menu** (right-click its header or body, Shift+F10 in its name, the quiet … button on its title bar) and **its selection bar** hold the same six picks, each a list with the choice checked (`components/maps/map-chart-menu`); the menu's row names the choice beside it:
+  - **Table ›**: the map's boxes shown as tables, in reading order, by title (`Box` when it has none; `No tables yet`, off). A box inside a table is a row of it, never listed. Picking another table drops the four column picks and takes that table's first two columns of numbers; bands and corner names stay (`chart-edits.setChartTable`).
+  - **Across ›** and **Up ›**: the table's columns that have options or show a number in some row (`map-chart.axisColumns`); off until a table is picked.
+  - **Color by ›**: **Box**, then the columns that have colors.
+  - **Bands ›**: None, 2 by 2, 3 by 3, 4 by 4, 5 by 5, and **Other…**, which opens `MapChartBandsPopover` under the bar's button (else under the title bar): **Across** and **Up**, whole numbers from 2 to 12. Enter, or a press elsewhere, keeps them; Esc drops them; a count that does not read marks its field and keeps the popover open. Other… is checked, with the count beside it, when the bands are none of the four.
+  - **Shade by ›**: None, then only the columns that can shade (below); off until there are bands.
+  - then **Remove**.
+- Each pick is one step, named in the store's words (`Changed the table of “…”`, `Changed what “…” draws across`, `… draws up`, `Changed what colors “…”`, `Changed what shades “…”`, `Set the bands of “…”`, `Removed the bands of “…”`, `Named a corner of “…”`; `maps-store.setChartTable`, `setChartColumn`, `setChartBands`, `setChartCorner` over `utils/maps/chart-edits`). A pick of what is already picked is no step.
+
+### What it draws
+
+`components/maps/CanvasChart` over `map-chart.readChart` (pure) and `placeDots`, inside the canvas's box look; marks are SVG, words HTML. The plot is 420 by 300 canvas units (`CHART_PLOT`): a chart has no width of its own and no width grip.
+
+- **A header** as a timeline's: the chevron, the app's scatter icon, its name, the … button. Collapsed, the header alone.
+- **An axis** is a column. One with options has a place per option, in the list's order. Any other is read as numbers (a formula's results included), from its lowest to its highest among the table's item rows with room at each end — half a unit for whole numbers, so 1 to 5 is drawn from 0.5 to 5.5 — and ticked at round numbers (1, 2 or 5 times a power of ten). Each axis is named beside the plot.
+- **A dot** for each item row with a value in both columns (a box's heading row is no dot; a row whose option is not on the list has none), its words beside it, cut with an ellipsis (the app's tooltip has them whole; a task item's are its task's title). The words go to the dot's right, or to its left where the right would run out of the plot or cover another dot. Rows on one spot are stacked down it, 14 units apart and centered on it, so their words read as a list.
+- **Color by.** A column: each dot the color its row's cell has there (`map-colors.cellColor`). Box: the nearest box around the row that has a color of its own, the table's included. A dot with neither is neutral.
+- **Bands** are dashed lines that cut a number axis into equal parts of the axis as drawn (five over 1 to 5 are centered on 1 to 5); an axis of options has a band per option, whatever the count asked for.
+- **Shade by** fills each cell of the bands with a color, from a column that has colors and a column formula that names only the two axes' columns. The formula is worked out at the cell's middle — each axis's column reading the value at the middle of its band (on an axis of options, the number its option is) — and the result is colored as a cell of that column would be: the first rule it meets, or its place on the scale; a result meeting no rule leaves the cell clear (`map-chart.shadeColumns`, `map-colors.columnColorer`). Changing an axis so the column no longer qualifies drops the pick in the same step.
+- **Corner names.** At 2 by 2, each corner has a name typed in place: a click on it (an unnamed one shows `Name`, quiet, while the chart is pointed at or selected) opens a field there; Enter or leaving keeps it, Esc drops it. Names are kept at other counts and not drawn.
+- **A key** under the plot when there is something to tell apart: what colors the dots (a column's rules or scale, or the boxes when the rows are in more than one), then what shades the bands.
+- **With no plot**, one quiet line with the pick it waits for in it: `Pick a table…` (or `No table on this map`); `Across: pick a column…` and `Up: pick a column…` (or `No column of numbers or options in …`); `No row has both values` with both picks. Each opens its list under itself.
+
+### Behavior
+
+- **Pointing at a dot or its words** lights its item where it sits (its table row, or the box it is collapsed into) as a timeline's row does (`canvas-context.lightNode`), and rings the dot. **Pointing at a row** of the table rings its dot and lights its words.
+- **A click on a dot** reveals its item with the caret in its words (`map-dialogs-store.revealNode`); the press never selects or drags the chart. **A right-click on a dot** opens that item's own menu.
+- **On the canvas** it is placed, selected, dragged, pushed and settled as a timeline is, and nothing is dropped into it.
+- **Save picture and Print** draw it as it is, light, without the … button or the unnamed corners.
