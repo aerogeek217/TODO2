@@ -44,7 +44,9 @@ type GridCell =
   | { kind: 'fault'; reason: string; from: 'cell' | 'column' }
 
 /** The cells of one table, worked out as they are asked for. */
-interface GridValues {
+export interface GridValues {
+  /** The table's item rows, in reading order, collapsed away or not: what a function works across, and a color scale runs over. */
+  items: readonly string[]
   /** What the cell of row `rowId` (an item or a box inside the table) in column `columnId` shows. */
   cell: (rowId: string, columnId: string) => GridCell
   /** The number in that cell, typed or worked out; null when it shows none. */
@@ -210,5 +212,5 @@ export function gridValues(kids: ReadonlyMap<string | null, readonly MapNode[]>,
     return ''
   }
 
-  return { cell, number, shown, decimals }
+  return { items, cell, number, shown, decimals }
 }
