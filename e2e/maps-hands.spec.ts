@@ -293,7 +293,7 @@ test.describe('the tool palette', () => {
 
   test('each tool’s tooltip names it and its key', async ({ page }) => {
     await openCanvas(page, [])
-    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Line', 'L']]) {
+    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L']]) {
       await expect(tool(page, name)).toHaveAttribute('data-tooltip', name)
       await expect(tool(page, name)).toHaveAttribute('data-tooltip-shortcut', key)
     }

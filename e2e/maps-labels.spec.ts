@@ -62,7 +62,7 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box here', 'New note here', 'New timeline here', 'New chart here', 'Compare options…', 'Add tasks here…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box here', 'New note here', 'New timeline here', 'New chart here', 'New board here', 'Compare options…', 'Add tasks here…'])
     await page.keyboard.press('Escape')
 
     // A box: its menu, with Show as › List / Table.
@@ -105,7 +105,7 @@ test.describe('the Maps words', () => {
     await openMap(page, NODES)
     const tools = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')
     expect(await tools.evaluateAll((els) => els.map((e) => [e.getAttribute('data-tooltip'), e.getAttribute('data-tooltip-shortcut')]))).toEqual([
-      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Line', 'L'],
+      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L'],
     ])
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 300 } })
     await page.keyboard.press('b')

@@ -7,7 +7,7 @@ import { openSettings, seedTaskList } from './fixtures/workspace'
  * Maps' data in a real browser (Maps phase 2): a map and its kinds, written
  * straight into the database, leave in Settings › Import / Export › Export
  * JSON and come back whole through Import JSON over other data — every
- * node and link, the task an item is, a table and the chart that reads it,
+ * node and link, the task an item is, a table and the chart and the board that read it,
  * the dates as dates.
  */
 
@@ -36,9 +36,10 @@ function mapWithTask(taskId: number) {
       { id: 'plan', parentId: null, order: 1, role: 'part', text: 'Getting ready', at: { x: 600, y: 330 }, steps: true, folded: true },
       { id: 'p1', parentId: 'plan', order: 0, role: 'item', text: 'Draft the plan' },
       { id: 'l1', parentId: null, order: 2, role: 'item', text: 'Is the April date movable?' },
-      { id: 'stalls', parentId: null, order: 3, role: 'part', text: 'Stalls', at: { x: 28, y: 330 }, form: 'grid', columns: [{ id: 'c1', name: 'Tables' }, { id: 'c2', name: 'Helpers' }] },
-      { id: 's1', parentId: 'stalls', order: 0, role: 'item', text: 'Cakes', cells: { c1: '3', c2: '2' } },
+      { id: 'stalls', parentId: null, order: 3, role: 'part', text: 'Stalls', at: { x: 28, y: 330 }, form: 'grid', columns: [{ id: 'c1', name: 'Tables' }, { id: 'c2', name: 'Helpers' }, { id: 'c3', name: 'Booked', options: ['Asked', 'Booked'] }] },
+      { id: 's1', parentId: 'stalls', order: 0, role: 'item', text: 'Cakes', cells: { c1: '3', c2: '2', c3: 'Asked' } },
       { id: 'sizes', parentId: null, order: 4, role: 'chart', text: 'Stalls by size', at: { x: 28, y: 520 }, reads: 'stalls', chart: { x: 'c1', y: 'c2', bands: { x: 2, y: 2 }, corners: ['Small', '', '', 'Busy'] } },
+      { id: 'booking', parentId: null, order: 5, role: 'board', text: 'Stalls booked', at: { x: 600, y: 520 }, reads: 'stalls', board: { lanes: 'c3', rows: 'none' } },
     ],
     links: [
       { id: 'k1', from: 'a1', to: 'l1', label: 'same question' },

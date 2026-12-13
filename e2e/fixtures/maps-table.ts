@@ -25,9 +25,20 @@ export function tableNodes(columns: MapGridColumn[], rows: MapNode[]): MapNode[]
   return [{ id: TABLE, parentId: null, order: 0, role: 'part', text: TABLE, at: { x: 60, y: 40 }, form: 'grid', columns }, ...rows]
 }
 
-export async function openTableMap(page: Page, nodes: MapNode[]): Promise<void> {
+/**
+ * Opens the map holding `nodes`. With `tasks`, those tasks are seeded first
+ * and `nodes` is called with a lookup of each one's id by its title, for the
+ * items that are tasks.
+ */
+export async function openTableMap(
+  page: Page,
+  given: MapNode[] | ((taskId: (title: string) => number) => MapNode[]),
+  tasks: Array<{ title: string; isCompleted?: boolean }> = [],
+): Promise<void> {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await seedTaskList(page, { tasks: [] })
+  await seedTaskList(page, { tasks })
+  const todos = tasks.length > 0 ? (await readStores(page, ['todos'])).todos ?? [] : []
+  const nodes = typeof given === 'function' ? given((title) => Number(todos.find((t) => t.title === title)?.id)) : given
   await writeStores(page, {
     clear: ['maps', 'mapKinds'],
     add: { maps: [{ id: 1, name: 'Store', sortOrder: 0, view: 'canvas', nodes, links: [], createdAt: AT, modifiedAt: AT }] },
