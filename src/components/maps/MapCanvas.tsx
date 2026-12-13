@@ -121,6 +121,7 @@ import {
   CANVAS_TOOL_ATTR,
   type CanvasApi,
   type BoardPick,
+  type ChartCornerAsk,
   type CanvasEditing,
   type ChartPick,
   type CanvasState,
@@ -216,6 +217,9 @@ interface Press {
 }
 
 /** A drag over the empty canvas: a selection box, or a pan (the middle button, Hand, Space held). */
+/** Counts the requests to name a chart's corner, so each is answered once. */
+let cornerAsks = 0
+
 interface BackgroundPress {
   pointerId: number
   start: MapPoint
@@ -338,6 +342,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [colorFor, setColorFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
   /** Bands › Other… of a chart: under its bar's Bands button, else its title. */
   const [bandsFor, setBandsFor] = useState<{ id: string } | null>(null)
+  /** The chart corner Corner names › asked to type in. */
+  const [cornerFor, setCornerFor] = useState<ChartCornerAsk | null>(null)
   /** The color picker of parts and notes (the selection bar's Color, or the menu's Custom color…). */
   const [nodeColorFor, setNodeColorFor] = useState<{ ids: readonly string[]; find: () => HTMLElement | null } | null>(null)
   /** The selection being nudged with the arrows (the bar hides until they are let go or the pointer moves). */
@@ -1399,8 +1405,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }))
 
   const state = useMemo<CanvasState>(
-    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api, focusId: focus?.id }),
-    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked, focus?.id],
+    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, corner: cornerFor, api, focusId: focus?.id }),
+    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked, cornerFor, focus?.id],
   )
 
   // ── Pan and zoom ───────────────────────────────────────────────────────
@@ -2620,11 +2626,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   /**
    * A chart's menu: its six picks (`map-chart-menu`), each naming its choice
-   * and opening its rows, and Remove (the object alone; its table stays as
-   * it is). Its name is typed in place.
+   * and opening its rows, Corner names › at 2 by 2 (a row puts the caret in
+   * that corner, so its name is typed where it sits), and Remove (the object
+   * alone; its table stays as it is). Its name is typed in place.
    */
   const chartEntries = (node: MapNode, collapse = false): MenuEntry[] => [
-    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id })),
+    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id }), (index) => setCornerFor({ id: node.id, index, token: ++cornerAsks })),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },

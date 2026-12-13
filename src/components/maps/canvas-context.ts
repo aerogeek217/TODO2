@@ -74,7 +74,16 @@ export interface CanvasState {
   dates: ReadonlyMap<string, MapDates>
   /** The item Show on map came to, marked until the next press or key. */
   marked: string | null
+  /** The corner of a chart whose name its menu asked to type (`token` changes with each request). */
+  corner?: ChartCornerAsk | null
   api: CanvasApi
+}
+
+/** A chart (its id) and one of its four corners (0 to 3: top left, top right, bottom left, bottom right). */
+export interface ChartCornerAsk {
+  id: string
+  index: number
+  token: number
 }
 
 export const CanvasContext = createContext<CanvasState | null>(null)
