@@ -105,7 +105,7 @@ test.describe('the Maps words', () => {
     await openMap(page, NODES)
     const tools = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')
     expect(await tools.evaluateAll((els) => els.map((e) => [e.getAttribute('data-tooltip'), e.getAttribute('data-tooltip-shortcut')]))).toEqual([
-      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Line', 'L'],
+      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Line', 'L'],
     ])
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 300 } })
     await page.keyboard.press('b')
