@@ -222,9 +222,9 @@ test.describe('the timeline object', () => {
   test('pointing at a row lights its item where it sits; a click on its words reveals it; a right-click opens its menu', async ({ page }) => {
     await openMap(page)
     await row(page, 'Measure').hover()
-    await expect(itemEl(page, 'Measure')).toHaveAttribute('data-timeline-lit', '')
+    await expect(itemEl(page, 'Measure')).toHaveAttribute('data-object-lit', '')
     await page.mouse.move(5, 500)
-    await expect(itemEl(page, 'Measure')).not.toHaveAttribute('data-timeline-lit', '')
+    await expect(itemEl(page, 'Measure')).not.toHaveAttribute('data-object-lit', '')
 
     await row(page, 'Decide').getByRole('button', { name: 'Decide' }).click()
     await expect(itemEl(page, 'Decide')).toHaveClass(/marked/)

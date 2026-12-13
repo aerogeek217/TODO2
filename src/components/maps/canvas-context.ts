@@ -115,8 +115,8 @@ export const OBJECT_ATTR = 'data-map-object'
 /** Marks a timeline (its id), and each of its rows (the item's id). */
 export const TIMELINE_ATTR = 'data-map-timeline'
 export const TIMELINE_ROW_ATTR = 'data-timeline-row'
-/** Marks the item a timeline's row or a chart's dot is pointed at: drawn as a lit line's end. */
-const TIMELINE_LIT_ATTR = 'data-timeline-lit'
+/** Marks the item an object's row, dot or card is pointed at: drawn as a lit line's end. */
+const OBJECT_LIT_ATTR = 'data-object-lit'
 /** Marks a chart (its id), and each of its dots (the item's id). */
 export const CHART_ATTR = 'data-map-chart'
 export const CHART_DOT_ATTR = 'data-chart-dot'
@@ -126,15 +126,15 @@ export const BOARD_CARD_ATTR = 'data-board-card'
 
 /**
  * Lights node `id` where it is drawn on the canvas `from` is on, as a lit
- * line's end (`TIMELINE_LIT_ATTR`), and puts out whatever was lit before;
- * null lights nothing. What an object's row or dot does while it is
+ * line's end (`OBJECT_LIT_ATTR`), and puts out whatever was lit before;
+ * null lights nothing. What an object's row, dot or card does while it is
  * pointed at.
  */
 export function lightNode(from: Element, id: string | null): void {
   const world = from.closest(`[${TOP_ATTR}]`)?.parentElement
   if (!world) return
-  for (const el of world.querySelectorAll(`[${TIMELINE_LIT_ATTR}]`)) el.removeAttribute(TIMELINE_LIT_ATTR)
-  if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(TIMELINE_LIT_ATTR, '')
+  for (const el of world.querySelectorAll(`[${OBJECT_LIT_ATTR}]`)) el.removeAttribute(OBJECT_LIT_ATTR)
+  if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(OBJECT_LIT_ATTR, '')
 }
 
 /**

@@ -996,17 +996,17 @@ button.kind::after {
 
 /* A lit line's ends: an item's words tinted, a note or a box ringed thinly (the selection's ring is 2px). The
  * item a timeline's row is pointed at, the same; the item a pick would take, the selection's ring. */
-.item:is([data-link-end], [data-link-candidate], [data-timeline-lit]) > :is(.words, .field) {
+.item:is([data-link-end], [data-link-candidate], [data-object-lit]) > :is(.words, .field) {
   border-radius: var(--radius-sm);
   background: var(--color-accent-bg);
   box-shadow: 0 0 0 2px var(--color-accent-bg);
 }
 
-.note:is([data-link-end], [data-timeline-lit]):not(.selected) {
+.note:is([data-link-end], [data-object-lit]):not(.selected) {
   box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-card);
 }
 
-.box:is([data-link-end], [data-timeline-lit]):not(.selected) {
+.box:is([data-link-end], [data-object-lit]):not(.selected) {
   box-shadow: 0 0 0 1px var(--color-accent);
 }
 

@@ -355,9 +355,9 @@ test.describe('a dot and its row', () => {
     const row = page.locator('tr[data-grid-row="Twine"]')
     await dot(page, 'Twine').hover()
     await expect(dot(page, 'Twine')).toHaveAttribute('data-chart-lit', '')
-    await expect(page.locator('[data-map-node="Twine"][data-timeline-lit]')).toHaveCount(1)
+    await expect(page.locator('[data-map-node="Twine"][data-object-lit]')).toHaveCount(1)
     await page.mouse.move(5, 500)
-    await expect(page.locator('[data-timeline-lit]')).toHaveCount(0)
+    await expect(page.locator('[data-object-lit]')).toHaveCount(0)
     await expect(chartEl(page).locator('[data-chart-lit]')).toHaveCount(0)
 
     await row.hover()
