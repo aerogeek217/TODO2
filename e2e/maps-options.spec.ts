@@ -86,6 +86,27 @@ test.describe('Options…', () => {
     expect(await newestUndoStep(page)).toBe('Set the options of column “Shelf”')
   })
 
+  test('Tab and Shift+Tab go round inside the popover, never out to the canvas behind it', async ({ page }) => {
+    await openTableMap(page, tableNodes(SHELVES, rows()))
+    await columnMenu(page, 'Shelf', 'Options…')
+    const add = dialog(page).getByRole('button', { name: 'Add an option' })
+    await expect(add).toBeFocused()
+    // Add an option is its last stop: Tab goes round to the first row's handle, and Shift+Tab back.
+    await page.keyboard.press('Tab')
+    await expect(dialog(page).getByRole('button', { name: 'Move Top', exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(add).toBeFocused()
+    // Round all of it: a handle, a field and a Remove per option, then Add an option again.
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab')
+      expect(await dialog(page).evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    }
+    await expect(add).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
+  })
+
   test('renaming an option rewrites the cells that hold it, in one step', async ({ page }) => {
     await openTableMap(page, tableNodes(SHELVES, rows()))
     await columnMenu(page, 'Shelf', 'Options…')

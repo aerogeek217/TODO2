@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { MAP_CHART_BANDS_MAX, MAP_CHART_BANDS_MIN, type MapChartBands } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import styles from './MapChartBandsPopover.module.css'
 
 /** The count typed in a field: a whole number of bands a chart can have, else null. */
@@ -39,6 +40,8 @@ export function MapChartBandsPopover({ mapId, chartId, bands, findAnchor, onClos
   const firstRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const done = useRef(false)
+  // Tab and Shift+Tab go round inside it, as in the app's other popovers that hold the keyboard.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
 
   useLayoutEffect(() => {
     firstRef.current?.focus({ preventScroll: true })
@@ -112,7 +115,7 @@ export function MapChartBandsPopover({ mapId, chartId, bands, findAnchor, onClos
 
   return (
     <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={() => close(false)} dialogLabel="Bands">
-      <div ref={panelRef} className={styles.popover} data-map-chart-bands="">
+      <div ref={panelRef} className={styles.popover} data-map-chart-bands="" onKeyDown={onTab}>
         <div className={styles.body}>
           {field('Across', x, setX, true)}
           {field('Up', y, setY, false)}

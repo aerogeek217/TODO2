@@ -286,6 +286,13 @@ test.describe('bands', () => {
     await expect(across).toHaveAttribute('aria-invalid', 'true')
     await expect(dialog).toBeVisible()
     expect((await settings(page))?.bands).toBeUndefined()
+    // Tab goes round its two fields, never out to the canvas behind it.
+    await page.keyboard.press('Tab')
+    await expect(up).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(across).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(up).toBeFocused()
     await across.fill('3')
     await up.fill('6')
     await page.keyboard.press('Enter')

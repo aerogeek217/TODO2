@@ -135,6 +135,12 @@ test.describe('Color rules…', () => {
     await page.keyboard.type('METAL')
     await stored(() => colorsOf(page, 'c3')).toEqual({ kind: 'rules', rules: [{ test: 'is', value: 'METAL', color: GREEN }] })
     expect(await tints(page, 'c3', ITEMS)).toEqual([null, null, GREEN, null, GREEN])
+    // Tab goes round inside the popover (its last stop is Add a rule), never out to the canvas behind it.
+    await d.getByRole('button', { name: 'Add a rule' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(d.getByRole('tab', { name: 'Rules' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(d.getByRole('button', { name: 'Add a rule' })).toBeFocused()
     await page.keyboard.press('Escape')
 
     // Two steps: the rule added, then the value typed. Undo takes the whole value back, then the rule.

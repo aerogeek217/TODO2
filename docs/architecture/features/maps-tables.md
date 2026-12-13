@@ -47,7 +47,7 @@ A cell's text that starts with `=` is a formula, and a column can have one for a
 
 **Formula…** opens a popover under the column's header (`MapFormulaPopover`, the app's `AnchoredPicker`): an *fx* and one field holding the formula, `=` alone for a column without one, the caret at its end. The names of the table's columns are tinted as they are typed (`MapFormulaField`, a mirror under the field's text; the same field is a cell's editor).
 
-- **Enter** keeps it, **Esc** drops what was typed, a press elsewhere keeps it if it reads and drops it if not. The `=` is added when left out.
+- **Enter** keeps it, **Esc** drops what was typed, a press elsewhere keeps it if it reads and drops it if not. The `=` is added when left out. Tab stays in the popover, as in Options… and Color rules…: each holds the keyboard while it is open (`shared/use-popover-focus`), so Tab goes round its own controls and never out to the canvas behind it.
 - **Blank** takes the formula off.
 - **One that does not read** — a fault of the language, the column's own name (`Refers to itself`), or longer than 500 characters — keeps the popover open, the field marked and the reason under it, until it reads or Esc.
 - One step, with the undo bar: `Set the formula of column “…”`, or `Removed the formula of column “…”` (`map-grid.setColumnFormula`, `useMapsStore.setColumnFormula`).

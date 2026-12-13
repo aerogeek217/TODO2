@@ -17,6 +17,7 @@ import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { ColorPicker } from '../shared/ColorPicker'
 import { RemoveButton } from '../shared/RemoveButton'
 import { SegmentedControl, type SegmentOption } from '../shared/SegmentedControl'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import { PlusIcon } from '../shared/icons'
 import { MapPickMenu } from './MapPickMenu'
 import styles from './MapColorRulesPopover.module.css'
@@ -136,6 +137,8 @@ export function MapColorRulesPopover({ mapId, partId, column, numbers, anchor, o
   const [picking, setPicking] = useState<number | 'low' | 'mid' | 'high' | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const done = useRef(false)
+  // Tab and Shift+Tab go round inside it, as in the app's other popovers that hold the keyboard.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
   // One step for a run of typing or dragging: the key holds until another kind of change is made.
   const session = useId()
   const run = useRef(0)
@@ -231,6 +234,7 @@ export function MapColorRulesPopover({ mapId, partId, column, numbers, anchor, o
         className={styles.popover}
         data-map-color-rules=""
         onKeyDown={(e) => {
+          onTab(e)
           if (e.key !== 'Escape') return
           e.preventDefault()
           e.stopPropagation()
