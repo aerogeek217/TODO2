@@ -8,7 +8,7 @@ import { rowFixes, sanitizeRow, validateRow } from '../../../data/import-validat
 import { auditData, cleanupIssues } from '../../../data/audit'
 import { todoRepository } from '../../../data'
 import { mapRepository } from '../../../data/maps/map-repository'
-import { MAP_FORMULA_MAX, MAP_LINK_LIMIT, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc } from '../../../models/maps/map-doc'
+import { MAP_COLOR_RULE_LIMIT, MAP_COLOR_VALUE_MAX, MAP_FORMULA_MAX, MAP_LINK_LIMIT, MAP_NODE_LIMIT, MAP_OPTION_LIMIT, MAP_OPTION_MAX, MAP_TEXT_MAX, type MapDoc } from '../../../models/maps/map-doc'
 import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
 import { makeTodo, resetDb } from '../../helpers'
 
@@ -396,6 +396,76 @@ describe('importing a grid', () => {
       { id: 'c6', name: 'None' },
     ])
     expect(warnings[0]).toContain('4 column formulas dropped')
+  })
+
+  it('keeps a column’s options and its colors, rules or a scale, as they are', () => {
+    const doc = gridMap([
+      {
+        id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+        columns: [
+          { id: 'c1', name: 'Shelf', options: ['Top', 'Middle', 'Floor'], colors: { kind: 'rules', rules: [{ test: 'is', value: 'Top', color: '#4fb286' }, { test: 'atLeast', value: '', color: '#abc' }] } },
+          { id: 'c2', name: 'Weight', colors: { kind: 'scale', low: '#5b8def', high: '#e9a23b' } },
+          { id: 'c3', name: 'Load', formula: '=Weight * 2', colors: { kind: 'scale', low: '#5b8def', mid: '#ffffff', high: '#e9a23b', from: 0, to: 40.5 } },
+        ],
+      },
+      { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', cells: { c1: 'Top', c2: '12' } },
+    ])
+    const { map, warnings } = importMaps([doc])
+    expect(warnings).toEqual([])
+    expect(map?.nodes).toEqual(doc.nodes)
+  })
+
+  it('reads a column’s options: trimmed, each once, the first fifty, none on a column with a formula', () => {
+    const many = Array.from({ length: MAP_OPTION_LIMIT + 2 }, (_, i) => `Bay ${i + 1}`)
+    const { map, warnings } = importMaps([gridMap([
+      {
+        id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+        columns: [
+          { id: 'c1', name: 'Shelf', options: [' Top ', 'top', 7, '  ', 'x'.repeat(MAP_OPTION_MAX + 5), 'Floor'] },
+          { id: 'c2', name: 'Bay', options: many },
+          { id: 'c3', name: 'Load', formula: '=1 + 1', options: ['One'] },
+          { id: 'c4', name: 'Not a list', options: 'Top' },
+          { id: 'c5', name: 'Empty', options: [] },
+        ],
+      },
+    ])])
+    const columns = map?.nodes[0]?.columns ?? []
+    expect(columns[0]?.options).toEqual(['Top', 'x'.repeat(MAP_OPTION_MAX), 'Floor'])
+    expect(columns[1]?.options).toEqual(many.slice(0, MAP_OPTION_LIMIT))
+    expect(columns[2]).toEqual({ id: 'c3', name: 'Load', formula: '=1 + 1' })
+    expect(columns[3]).toEqual({ id: 'c4', name: 'Not a list' })
+    expect(columns[4]).toEqual({ id: 'c5', name: 'Empty' })
+    for (const fix of ['4 options dropped', 'repeated option dropped', 'option shortened', 'options of a formula column dropped', 'column options dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
+  })
+
+  it('drops color rules that do not read, the rules past twenty and colors that are neither rules nor a scale', () => {
+    const rule = (value: string) => ({ test: 'is', value, color: '#4fb286' })
+    const { map, warnings } = importMaps([gridMap([
+      {
+        id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+        columns: [
+          { id: 'c1', name: 'A', colors: { kind: 'rules', rules: [rule('x'.repeat(MAP_COLOR_VALUE_MAX + 1)), { test: 'near', value: '1', color: '#fff' }, { test: 'is', value: 4, color: '#fff' }, { test: 'is', value: 'a', color: 'red' }, 'rule'] } },
+          { id: 'c2', name: 'B', colors: { kind: 'rules', rules: Array.from({ length: MAP_COLOR_RULE_LIMIT + 1 }, (_, i) => rule(String(i))) } },
+          { id: 'c3', name: 'C', colors: { kind: 'rules', rules: [] } },
+          { id: 'c4', name: 'D', colors: { kind: 'rules', rules: [{ test: 'over', value: '1', color: 'blue' }] } },
+          { id: 'c5', name: 'E', colors: { kind: 'scale', low: '#5b8def', high: 'amber' } },
+          { id: 'c6', name: 'F', colors: { kind: 'scale', low: '#5b8def', high: '#e9a23b', mid: 'white', from: '0', to: true } },
+          { id: 'c7', name: 'G', colors: 'green' },
+          { id: 'c8', name: 'H', colors: null },
+        ],
+      },
+    ])])
+    const columns = map?.nodes[0]?.columns ?? []
+    expect(columns[0]?.colors).toEqual({ kind: 'rules', rules: [rule('x'.repeat(MAP_COLOR_VALUE_MAX))] })
+    expect(columns[1]?.colors).toMatchObject({ kind: 'rules' })
+    expect((columns[1]?.colors as { rules: unknown[] }).rules).toHaveLength(MAP_COLOR_RULE_LIMIT)
+    for (const i of [2, 3, 4, 6, 7]) expect(columns[i]?.colors, String(i)).toBeUndefined()
+    expect(columns[5]?.colors).toEqual({ kind: 'scale', low: '#5b8def', high: '#e9a23b' })
+    for (const fix of ['6 color rules dropped', 'color rule shortened', '3 column colors dropped', 'color scale’s middle dropped', '2 color scale’s ends dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
   })
 
   it('drops a timeline’s cells', () => {

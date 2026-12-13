@@ -3,6 +3,8 @@ import {
   DEFAULT_MAP_NAME,
   DEFAULT_MAP_VIEW,
   MAP_CELL_MAX,
+  MAP_COLOR_RULE_LIMIT,
+  MAP_COLOR_VALUE_MAX,
   MAP_COLUMN_LIMIT,
   MAP_COLUMN_NAME_MAX,
   MAP_COORD_MAX,
@@ -14,12 +16,17 @@ import {
   MAP_NODE_WIDTH_MAX,
   MAP_NODE_WIDTH_MIN,
   MAP_NOTES_MAX,
+  MAP_OPTION_LIMIT,
+  MAP_OPTION_MAX,
   MAP_TEXT_MAX,
+  isMapColorTest,
   isMapLinkEnds,
   isMapLinkSide,
   isMapLinkStyle,
   isMapNodeRole,
   isMapView,
+  type MapColorRule,
+  type MapColumnColors,
   type MapDoc,
   type MapGridColumn,
   type MapLink,
@@ -372,7 +379,9 @@ function pickForm(v: unknown, fixes: Fixes): MapPartForm | undefined {
  * (an id, a name; a blank name becomes `Column`, a long one is cut), each id
  * once in the part; an empty list is none. A column's formula is kept as
  * stored (text from `=`, up to `MAP_FORMULA_MAX`: `map-formula.isStoredFormula`);
- * anything else there is dropped, the column staying a plain one.
+ * anything else there is dropped, the column staying a plain one. Its
+ * options and its colors are read by `pickOptions` and `pickColors`; a
+ * column with a formula has no options.
  */
 function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
   if (v === undefined || v === null) return undefined
@@ -401,9 +410,90 @@ function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
     const column: MapGridColumn = { id: c.id, name }
     if (isStoredFormula(c.formula)) column.formula = c.formula
     else if (c.formula !== undefined && c.formula !== null) fixes.add('column formula dropped', 'column formulas dropped')
+    const options = pickOptions(c.options, fixes)
+    if (options !== undefined && column.formula !== undefined) fixes.add('options of a formula column dropped', 'options of formula columns dropped')
+    else if (options !== undefined) column.options = options
+    const colors = pickColors(c.colors, fixes)
+    if (colors !== undefined) column.colors = colors
     out.push(column)
   }
   return out.length > 0 ? out : undefined
+}
+
+/**
+ * A column's options as stored: the first `MAP_OPTION_LIMIT` that read
+ * (text, trimmed, not blank; a long one cut to `MAP_OPTION_MAX`), each once
+ * without regard to case; an empty list is none.
+ */
+function pickOptions(v: unknown, fixes: Fixes): string[] | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!Array.isArray(v)) {
+    fixes.add('column options dropped')
+    return undefined
+  }
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const o of v as unknown[]) {
+    let text = typeof o === 'string' ? o.trim() : ''
+    if (text === '') {
+      fixes.add('option dropped', 'options dropped')
+      continue
+    }
+    if (text.length > MAP_OPTION_MAX) {
+      text = text.slice(0, MAP_OPTION_MAX).trim()
+      fixes.add('option shortened', 'options shortened')
+    }
+    const key = text.toLowerCase()
+    if (seen.has(key)) {
+      fixes.add('repeated option dropped', 'repeated options dropped')
+      continue
+    }
+    if (out.length >= MAP_OPTION_LIMIT) {
+      fixes.add('option dropped', 'options dropped')
+      continue
+    }
+    seen.add(key)
+    out.push(text)
+  }
+  return out.length > 0 ? out : undefined
+}
+
+/**
+ * A column's colors as stored. Rules: the first `MAP_COLOR_RULE_LIMIT` that
+ * read (a test, a value of text cut to `MAP_COLOR_VALUE_MAX`, a hex color);
+ * none left is no colors. A scale: a low and a high hex, with a middle hex
+ * and From / To numbers when they read. Anything else is dropped, the
+ * column left uncolored.
+ */
+function pickColors(v: unknown, fixes: Fixes): MapColumnColors | undefined {
+  if (v === undefined || v === null) return undefined
+  if (isRecord(v) && v.kind === 'rules' && Array.isArray(v.rules)) {
+    const rules: MapColorRule[] = []
+    for (const r of v.rules as unknown[]) {
+      if (!isRecord(r) || !isMapColorTest(r.test) || typeof r.value !== 'string' || !isValidCssColor(r.color) || rules.length >= MAP_COLOR_RULE_LIMIT) {
+        fixes.add('color rule dropped', 'color rules dropped')
+        continue
+      }
+      if (r.value.length > MAP_COLOR_VALUE_MAX) fixes.add('color rule shortened', 'color rules shortened')
+      rules.push({ test: r.test, value: r.value.slice(0, MAP_COLOR_VALUE_MAX), color: r.color })
+    }
+    if (rules.length > 0) return { kind: 'rules', rules }
+    if (v.rules.length === 0) fixes.add('column colors dropped')
+    return undefined
+  }
+  if (isRecord(v) && v.kind === 'scale' && isValidCssColor(v.low) && isValidCssColor(v.high)) {
+    const scale: MapColumnColors = { kind: 'scale', low: v.low, high: v.high }
+    if (isValidCssColor(v.mid)) scale.mid = v.mid
+    else if (v.mid !== undefined && v.mid !== null) fixes.add('color scale’s middle dropped')
+    for (const end of ['from', 'to'] as const) {
+      const n = v[end]
+      if (isFiniteNum(n)) scale[end] = n
+      else if (n !== undefined && n !== null) fixes.add('color scale’s end dropped', 'color scale’s ends dropped')
+    }
+    return scale
+  }
+  fixes.add('column colors dropped')
+  return undefined
 }
 
 /** A node's cells as stored: text by column id, each cut to `MAP_CELL_MAX`; a blank one is none, anything else dropped. */

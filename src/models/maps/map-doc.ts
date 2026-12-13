@@ -54,7 +54,51 @@ export interface MapGridColumn {
    * `MAP_FORMULA_MAX` long. Absent: a plain column.
    */
   formula?: string
+  /**
+   * What its cells can say, in order (a cell then opens this list instead of
+   * a text field): at most `MAP_OPTION_LIMIT` of them, each trimmed, at most
+   * `MAP_OPTION_MAX` long and once in the list without regard to case. Never
+   * with `formula`. Absent: any text.
+   */
+  options?: string[]
+  /** How its cells are colored (`utils/maps/map-colors`). Absent: not at all. */
+  colors?: MapColumnColors
 }
+
+/** How a color rule tests a cell against its value. */
+export type MapColorTest = 'is' | 'atLeast' | 'over' | 'atMost' | 'under'
+
+export const MAP_COLOR_TESTS: readonly MapColorTest[] = ['is', 'atLeast', 'over', 'atMost', 'under']
+
+export function isMapColorTest(v: unknown): v is MapColorTest {
+  return typeof v === 'string' && (MAP_COLOR_TESTS as readonly string[]).includes(v)
+}
+
+/** One color rule: cells that pass `test` against `value` (a number, an option, text) take `color`, a hex. */
+export interface MapColorRule {
+  test: MapColorTest
+  value: string
+  color: string
+}
+
+/**
+ * A column's colors. Rules are discrete: the first that fits a cell colors
+ * it (at most `MAP_COLOR_RULE_LIMIT`, never none). A scale is continuous:
+ * from `low` to `high`, through `mid` when it has one, along the column's
+ * numbers from `from` to `to` (absent: its lowest and highest) or along its
+ * options' order.
+ */
+export type MapColumnColors =
+  | { kind: 'rules'; rules: MapColorRule[] }
+  | { kind: 'scale'; low: string; high: string; mid?: string; from?: number; to?: number }
+
+/** A column's most options, and an option's longest text. */
+export const MAP_OPTION_LIMIT = 50
+export const MAP_OPTION_MAX = 100
+
+/** A column's most color rules, and a rule's longest value. */
+export const MAP_COLOR_RULE_LIMIT = 20
+export const MAP_COLOR_VALUE_MAX = 100
 
 /** The name a new column gets, and one left unnamed keeps. */
 export const DEFAULT_COLUMN_NAME = 'Column'
