@@ -1,0 +1,109 @@
+import type { MapDoc, MapNode } from '../../models/maps/map-doc'
+import { useMapsStore } from '../../stores/maps/maps-store'
+import { cardBoard, laneColumns, lanesColumn } from '../../utils/maps/map-board'
+import { mapTables, readTable, type MapKids } from '../../utils/maps/map-tables'
+import { LayoutIcon, LineIcon } from '../shared/icons'
+import type { MenuEntry } from '../shared/MenuPopover'
+import type { BoardPick } from './canvas-context'
+import type { ActionBarItem } from './MapActionBar'
+import { RowsGlyph } from './MapBarGlyphs'
+
+/**
+ * A board's picks, as its menu (right-click, Shift+F10, its title bar's
+ * button), its bar and its empty state offer them: **Table ›** (the map's
+ * boxes shown as tables), **Lanes from ›** (the table's columns that have
+ * options) and **Rows from ›** (Boxes, None). Each pick is one undo step
+ * (`maps-store`). And **Move to lane ›** in the menu of an item that is a
+ * card: the lanes, the one it is in checked.
+ */
+
+/** The picks in the order they are offered, each with its name. */
+export const BOARD_PICKS: readonly { pick: BoardPick; label: string }[] = [
+  { pick: 'table', label: 'Table' },
+  { pick: 'lanes', label: 'Lanes from' },
+  { pick: 'rows', label: 'Rows from' },
+]
+
+const tableName = (table: MapNode) => table.text.trim() || 'Box'
+
+/** A disabled line saying why a pick has nothing to offer. */
+const nothing = (label: string): MenuEntry => ({ kind: 'item', label, disabled: true })
+
+/** The rows of one pick of board `node`, the current choice checked. */
+export function boardPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode, pick: BoardPick): MenuEntry[] {
+  const store = () => useMapsStore.getState()
+  const table = readTable(map, node)
+  if (pick === 'table') {
+    const tables = mapTables(map, kids)
+    if (tables.length === 0) return [nothing('No tables yet')]
+    return tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setBoardTable(node.id, t.id) } }))
+  }
+  if (pick === 'rows') {
+    const none = node.board?.rows === 'none'
+    return [
+      { kind: 'item', label: 'Boxes', radio: true, checked: !none, onSelect: () => { store().setBoardRows(node.id, 'boxes') } },
+      { kind: 'item', label: 'None', radio: true, checked: none, onSelect: () => { store().setBoardRows(node.id, 'none') } },
+    ]
+  }
+  if (!table) return [nothing('Pick a table first')]
+  const columns = laneColumns(table)
+  if (columns.length === 0) return [nothing('No column has options')]
+  const current = lanesColumn(table, node)
+  return columns.map((c): MenuEntry => ({ kind: 'item', label: c.name, radio: true, checked: current?.id === c.id, onSelect: () => { store().setBoardLanes(node.id, c.id) } }))
+}
+
+/** What board `node` has picked for `pick`, as its menu row says it. */
+function pickedName(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: BoardPick): string {
+  if (pick === 'rows') return node.board?.rows === 'none' ? 'None' : 'Boxes'
+  const table = readTable(map, node)
+  if (pick === 'table') return table ? tableName(table) : 'None'
+  return (table ? lanesColumn(table, node)?.name : undefined) ?? 'None'
+}
+
+/** The three picks of board `node` as menu rows, each naming its choice and opening its rows (Lanes from waits for a table). */
+export function boardMenuEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode): MenuEntry[] {
+  return BOARD_PICKS.map(({ pick, label }): MenuEntry => (pick === 'lanes' && !readTable(map, node)
+    ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
+    : { kind: 'item', label, note: pickedName(map, node, pick), children: boardPickEntries(map, kids, node, pick), childrenWidth: 220 }))
+}
+
+const PICK_ICONS: Readonly<Record<BoardPick, () => ActionBarItem['icon']>> = {
+  table: () => <LineIcon name="table" />,
+  lanes: () => <LayoutIcon />,
+  rows: () => <RowsGlyph />,
+}
+
+/** The three picks as the buttons of the selected board's bar: each opens its rows under itself (`open`); `expanded`: the pick whose rows are open. */
+export function boardBarItems(expanded: BoardPick | null, open: (pick: BoardPick, button: HTMLButtonElement) => void): ActionBarItem[] {
+  return BOARD_PICKS.map(({ pick, label }): ActionBarItem => ({
+    id: `board-${pick}`,
+    label,
+    popup: 'menu',
+    expanded: expanded === pick,
+    icon: PICK_ICONS[pick](),
+    onPress: (button) => open(pick, button),
+  }))
+}
+
+/**
+ * Move to lane › for item `item`, when it is a row of a table some board
+ * draws in lanes (`boardId`: the board whose card was right-clicked; else
+ * the map's first such board): a row per lane, the item's own checked, a
+ * pick one undo step as a drag of its card is. Null when no board draws it.
+ */
+export function cardMoveEntry(map: Pick<MapDoc, 'nodes'>, kids: MapKids, item: MapNode, boardId?: string): MenuEntry | null {
+  const found = cardBoard(map, kids, item, boardId)
+  if (!found) return null
+  return {
+    kind: 'item',
+    label: 'Move to lane',
+    childrenWidth: 220,
+    children: found.lanes.map((option, i): MenuEntry => ({
+      kind: 'item',
+      label: option,
+      radio: true,
+      checked: i === found.lane,
+      onSelect: () => { useMapsStore.getState().moveBoardCard(found.board.id, item.id, option) },
+    })),
+  }
+}

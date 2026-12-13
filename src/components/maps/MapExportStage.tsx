@@ -43,6 +43,7 @@ const NO_API: CanvasApi = {
   startResize: () => {},
   resetWidth: () => {},
   openChartPick: () => {},
+  openBoardPick: () => {},
 }
 
 /** Where the drawn map sits in the stage: its offset, size, and the strip's place. */

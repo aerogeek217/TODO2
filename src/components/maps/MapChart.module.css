@@ -6,37 +6,6 @@
   --chart-neutral: var(--color-text-secondary);
 }
 
-/* The title bar's menu button: quiet until the chart is pointed at, selected or holds the focus. */
-.more {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-left: auto;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  opacity: 0;
-}
-
-.chart:hover .more,
-.chart[data-selected] .more,
-.more:focus-visible,
-.more[aria-expanded='true'] {
-  opacity: 1;
-}
-
-.more:hover,
-.more[aria-expanded='true'] {
-  background: var(--color-tint-8);
-  color: var(--color-text-primary);
-}
-
 .body {
   padding: 4px 4px 0;
   font-size: var(--font-size-sm);
@@ -325,45 +294,4 @@
 
 .keyScale[data-shade] {
   opacity: 0.6;
-}
-
-/* Nothing to plot: a quiet line, the pick it waits for in it. */
-.empty {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  align-items: center;
-  min-height: 22px;
-  padding: 2px 4px 0 18px;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: normal;
-}
-
-.pick {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  max-width: 220px;
-  height: 22px;
-  margin: 0;
-  padding: 0 6px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.pick > span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.pick:hover,
-.pick[aria-expanded='true'] {
-  background: var(--color-tint-8);
-  color: var(--color-text-primary);
 }

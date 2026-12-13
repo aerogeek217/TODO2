@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
  * The selection bar's glyphs the app's icon family has no word for, in its
  * line style (16×16, stroke 1.6, round): a type (a tag), notes grouped into
  * a part (two notes in a titled box), what a timeline shows (rows of
- * bars), and a chart's two axes and its bands.
+ * bars), a chart's two axes and its bands, and a board's rows.
  */
 
 function Glyph({ children }: { children: ReactNode }) {
@@ -44,6 +44,11 @@ export function UpGlyph() {
 /** A plot cut in four: a chart's bands. */
 export function BandsGlyph() {
   return <Glyph><rect x="2.5" y="2.5" width="11" height="11" rx="2" /><path d="M8 2.5v11M2.5 8h11" strokeDasharray="1.6 2" /></Glyph>
+}
+
+/** A box cut across in three: a board's rows. */
+export function RowsGlyph() {
+  return <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 6.25h12M2 9.75h12" /></Glyph>
 }
 
 export function CompareGlyph() {

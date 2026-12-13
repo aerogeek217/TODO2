@@ -1,0 +1,156 @@
+/* A board on the canvas: a box whose body is a frame of lanes — a header per lane (its color's dot, its name, its
+ * count), then each row's cards under them, the row's box named at the left. Every lane is as wide as the next. */
+
+.body {
+  padding: 4px 4px 0;
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+  cursor: grab;
+}
+
+/* The lanes' frame: the ghost of a dragged card and the mark on the lane it is over are placed in it. */
+.frame {
+  position: relative;
+  display: grid;
+}
+
+.frame[data-board-dragging],
+.frame[data-board-dragging] * {
+  cursor: grabbing;
+}
+
+/* A lane's header. A thin line runs between a lane and the one before it, header and cells alike. */
+.laneHead {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--color-border);
+}
+
+.laneHead[data-first-lane],
+.cell[data-first-lane] {
+  border-left-width: 0;
+}
+
+.laneDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.laneName {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.laneCount {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A row's box, named at its left as a timeline names a part. */
+.rowName {
+  grid-column: 1;
+  min-width: 0;
+  padding: 9px 8px 6px 4px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+}
+
+.rowName > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One lane of one row: its cards stacked. An empty one keeps a card's height, so a lane is always there to drop on. */
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 6px;
+  border-left: 1px solid var(--color-border);
+}
+
+/* A thin line over every row: under the headers, and between one row and the next. */
+.cell,
+.rowName {
+  border-top: 1px solid var(--color-border);
+}
+
+/* A card: an item's line on a quiet fill, its corners a row's. */
+.card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-chip);
+  background: var(--color-tint-5);
+  color: var(--color-text-primary);
+  cursor: grab;
+}
+
+.card:hover {
+  background: var(--color-tint-10);
+}
+
+/* Its row in the table is pointed at: a lit line's end. */
+.card[data-board-lit] {
+  background: var(--color-accent-bg);
+}
+
+/* Being dragged: it stays in its lane, faint, while its ghost follows the pointer. */
+.card[data-dragging],
+.card[data-dragging]:hover {
+  background: var(--color-tint-5);
+  opacity: 0.35;
+}
+
+.face {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The bullet's column: its dot or type glyph centered on the first line. */
+.lead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The dragged card under the pointer: the app's drag shadow, on a fill that covers what it passes over. */
+.ghost,
+.ghost:hover {
+  position: absolute;
+  z-index: 2;
+  background: var(--color-surface-high);
+  box-shadow: var(--shadow-drag-overlay);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* The lane a dragged card would land in: the accent's ring and wash, down the whole board. */
+.target {
+  z-index: 1;
+  border-radius: var(--radius-chip);
+  background: var(--color-accent-bg-light);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  pointer-events: none;
+}

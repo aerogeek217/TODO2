@@ -32,10 +32,15 @@ export interface CanvasApi {
   resetWidth: (id: string) => void
   /** Opens one of chart `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
+  /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
+  openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
 }
 
 /** What a chart's menu picks: its table, the column across or up, what colors its dots, its bands, what shades them. */
 export type ChartPick = 'table' | 'x' | 'y' | 'colorBy' | 'bands' | 'shadeBy'
+
+/** What a board's menu picks: its table, the column its lanes come from, its rows. */
+export type BoardPick = 'table' | 'lanes' | 'rows'
 
 /** Marks a task item's node (its task's id). */
 export const TASK_ATTR = 'data-map-task'
@@ -115,6 +120,9 @@ const TIMELINE_LIT_ATTR = 'data-timeline-lit'
 /** Marks a chart (its id), and each of its dots (the item's id). */
 export const CHART_ATTR = 'data-map-chart'
 export const CHART_DOT_ATTR = 'data-chart-dot'
+/** Marks a board (its node's id) and each card it draws (its item's id). */
+export const BOARD_ATTR = 'data-map-board'
+export const BOARD_CARD_ATTR = 'data-board-card'
 
 /**
  * Lights node `id` where it is drawn on the canvas `from` is on, as a lit

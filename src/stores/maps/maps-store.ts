@@ -45,6 +45,7 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
+import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setPartForm } from '../../utils/maps/map-grid'
 import { setColumnColors } from '../../utils/maps/map-colors'
@@ -255,6 +256,16 @@ interface MapsState {
   setChartBands: (id: string, bands: MapChartBands | null) => boolean
   /** Names corner `index` of chart `id` (blank: unnamed): one step. */
   setChartCorner: (id: string, index: number, name: string) => boolean
+  /** A new board at `at` on the canvas, named `Board`, reading the map's table when it has exactly one: one quiet step; its id. */
+  addBoard: (at: MapPoint) => string | null
+  /** Has board `id` read table `tableId` (null: none), its lanes that table's first column with options: one step. */
+  setBoardTable: (id: string, tableId: string | null) => boolean
+  /** Makes board `id`'s lanes from column `columnId` of its table (null: none): one step. */
+  setBoardLanes: (id: string, columnId: string | null) => boolean
+  /** Sets board `id`'s rows, the boxes inside its table or one row: one step. */
+  setBoardRows: (id: string, rows: BoardRows) => boolean
+  /** Moves item row `itemId`'s card on board `id` to the lane of `option` (the row's cell says it): one step, `Moved “…” to …`. */
+  moveBoardCard: (id: string, itemId: string, option: string) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   setPartForm: (id: string, form: 'list' | 'grid') => boolean
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
@@ -755,6 +766,33 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setChartCorner(id, index, name) {
       return get().edit(`Named a corner of ${nodeName(id)}`, (doc) => setChartCorner(doc, id, index, name))
+    },
+
+    addBoard(at) {
+      // Quiet, as a new chart is: its name takes the caret.
+      let id: string | null = null
+      get().edit('Added board', (doc) => {
+        const out = addBoard(doc, { x: Math.round(at.x), y: Math.round(at.y) })
+        id = out.id
+        return out.doc
+      }, { quiet: true })
+      return id
+    },
+
+    setBoardTable(id, tableId) {
+      return get().edit(`Changed the table of ${nodeName(id)}`, (doc) => setBoardTable(doc, id, tableId))
+    },
+
+    setBoardLanes(id, columnId) {
+      return get().edit(`Changed the lanes of ${nodeName(id)}`, (doc) => setBoardLanes(doc, id, columnId))
+    },
+
+    setBoardRows(id, rows) {
+      return get().edit(`Changed the rows of ${nodeName(id)}`, (doc) => setBoardRows(doc, id, rows))
+    },
+
+    moveBoardCard(id, itemId, option) {
+      return get().edit(`Moved ${nodeName(itemId)} to ${option.trim()}`, (doc) => moveBoardCard(doc, id, itemId, option))
     },
 
     setPartForm(id, form) {

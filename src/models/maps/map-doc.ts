@@ -56,7 +56,7 @@ export const DEFAULT_TIMELINE_NAME = 'Timeline'
 export const DEFAULT_CHART_NAME = 'Chart'
 
 /** The name a new board gets, and one left unnamed keeps. */
-const DEFAULT_BOARD_NAME = 'Board'
+export const DEFAULT_BOARD_NAME = 'Board'
 
 /** The name an object of role `role` gets, and keeps when left unnamed. */
 export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timeline: DEFAULT_TIMELINE_NAME, chart: DEFAULT_CHART_NAME, board: DEFAULT_BOARD_NAME }

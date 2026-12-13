@@ -48,7 +48,7 @@ export function CanvasChart({ node }: { node: MapNode }) {
         {api.interactive && (
           <button
             type="button"
-            className={styles.more}
+            className={canvasStyles.objectMore}
             tabIndex={-1}
             aria-label="Chart menu"
             aria-haspopup="menu"
@@ -77,7 +77,7 @@ function Pick({ node, pick, children }: { node: MapNode; pick: ChartPick; childr
   return (
     <button
       type="button"
-      className={styles.pick}
+      className={canvasStyles.objectPick}
       tabIndex={-1}
       aria-haspopup="menu"
       data-map-control=""
@@ -98,16 +98,16 @@ function ChartEmpty({ node, chart, canPick }: { node: MapNode; chart: Exclude<Ch
   const { map, kids } = useCanvas()
   if (chart.state === 'table') {
     return (
-      <div className={styles.empty} data-chart-empty="table">
+      <div className={canvasStyles.objectEmpty} data-chart-empty="table">
         {mapTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
       </div>
     )
   }
   if (!canPick) {
-    return <div className={styles.empty} data-chart-empty="columns">No column of numbers or options in {chart.table.text.trim() || 'the table'}</div>
+    return <div className={canvasStyles.objectEmpty} data-chart-empty="columns">No column of numbers or options in {chart.table.text.trim() || 'the table'}</div>
   }
   return (
-    <div className={styles.empty} data-chart-empty={chart.state}>
+    <div className={canvasStyles.objectEmpty} data-chart-empty={chart.state}>
       {chart.state === 'rows' && <span>No row has both values</span>}
       <Pick node={node} pick="x"><span>Across: {chart.x?.name ?? 'pick a column…'}</span></Pick>
       <Pick node={node} pick="y"><span>Up: {chart.y?.name ?? 'pick a column…'}</span></Pick>

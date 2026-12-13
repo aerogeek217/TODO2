@@ -24,6 +24,7 @@ import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass, useTaskTitleD
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { MapResolvedMark } from './MapResolvedMark'
+import { CanvasBoard } from './CanvasBoard'
 import { CanvasChart } from './CanvasChart'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
@@ -456,7 +457,7 @@ export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNo
       style={{ left: at.x, top: at.y }}
       {...{ [TOP_ATTR]: node.id }}
     >
-      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : node.role === 'chart' ? <CanvasChart node={node} /> : <CanvasNote node={node} />}
+      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : node.role === 'chart' ? <CanvasChart node={node} /> : node.role === 'board' ? <CanvasBoard node={node} /> : <CanvasNote node={node} />}
     </div>
   )
 })

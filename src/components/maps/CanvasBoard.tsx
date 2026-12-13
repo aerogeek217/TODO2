@@ -1,0 +1,368 @@
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import type { MapNode } from '../../models/maps/map-doc'
+import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
+import { useMapsStore } from '../../stores/maps/maps-store'
+import { BOARD_LANE_WIDTH, laneColumns, readBoard, type BoardRead } from '../../utils/maps/map-board'
+import { shownEnd } from '../../utils/maps/map-links'
+import { mapTables } from '../../utils/maps/map-tables'
+import { LayoutIcon, MoreIcon } from '../shared/icons'
+import { Chevron, Words } from './CanvasNodes'
+import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, useCanvas, type BoardPick } from './canvas-context'
+import { MapKindMark } from './MapKindGlyph'
+import { MapTaskSquare } from './MapTaskSquare'
+import { onTaskControl, openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
+import styles from './MapBoard.module.css'
+import canvasStyles from './MapCanvas.module.css'
+
+/** How far (screen pixels) a press on a card travels before the card is dragged. */
+const DRAG_START = 4
+
+/**
+ * A board on the canvas: a titled box among the parts and notes (dragged by
+ * its header or its body, pushed and settled as a part is) that reads one
+ * table (`utils/maps/map-board`) and draws its item rows as cards in lanes,
+ * one lane per option of a column, in rows by the boxes inside the table. A
+ * card dragged onto another lane sets its row's cell to that lane's option
+ * (one undo step); it stays where it is in the table. Pointing at a card
+ * lights its row in the table and pointing at the row lights the card; a
+ * click on a card puts the caret in its item, a double-click on a task's
+ * card opens the task, and a right-click opens that item's menu (the
+ * canvas's). Its own menu is on its title bar's button. Collapsed, it is
+ * its header alone.
+ */
+export function CanvasBoard({ node }: { node: MapNode }) {
+  const { map, kids, selection, api } = useCanvas()
+  const board = useMemo(() => readBoard(map, kids, node), [map, kids, node])
+  const selected = selection.has(node.id)
+  const cls = [canvasStyles.box, canvasStyles.wide, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : ''].join(' ')
+  return (
+    <section
+      className={cls}
+      {...{ [OBJECT_ATTR]: node.id, [BOARD_ATTR]: node.id }}
+      data-selected={selected ? '' : undefined}
+      data-board-state={board.state}
+      aria-label={node.text || 'Board'}
+    >
+      <header className={canvasStyles.head} {...{ [GRAB_ATTR]: node.id }}>
+        <Chevron node={node} has />
+        {/* The app's three columns, as the tool's button. */}
+        <span className={canvasStyles.timelineIcon} aria-hidden="true"><LayoutIcon /></span>
+        <Words node={node} placeholder="Board" label="Board" />
+        {api.interactive && (
+          <button
+            type="button"
+            className={canvasStyles.objectMore}
+            tabIndex={-1}
+            aria-label="Board menu"
+            aria-haspopup="menu"
+            data-map-control=""
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation()
+              const r = e.currentTarget.getBoundingClientRect()
+              api.openItemMenu(node.id, r.left, r.bottom + 4)
+            }}
+          >
+            <MoreIcon />
+          </button>
+        )}
+      </header>
+      {!node.folded && (board.state === 'drawn' ? <BoardLanes node={node} board={board} /> : <BoardEmpty node={node} board={board} />)}
+    </section>
+  )
+}
+
+/** A pick named in a board's empty state: a quiet button that opens its menu under itself. */
+function Pick({ node, pick, children }: { node: MapNode; pick: BoardPick; children: ReactNode }) {
+  const { api } = useCanvas()
+  return (
+    <button
+      type="button"
+      className={canvasStyles.objectPick}
+      tabIndex={-1}
+      aria-haspopup="menu"
+      data-map-control=""
+      data-board-pick={pick}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation()
+        api.openBoardPick(node.id, pick, e.currentTarget)
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** A board with no lanes to draw: why, in a quiet line, with the pick it waits for. */
+function BoardEmpty({ node, board }: { node: MapNode; board: Exclude<BoardRead, { state: 'drawn' }> }) {
+  const { map, kids } = useCanvas()
+  if (board.state === 'table') {
+    return (
+      <div className={canvasStyles.objectEmpty} data-board-empty="table">
+        {mapTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
+      </div>
+    )
+  }
+  if (laneColumns(board.table).length === 0) {
+    return <div className={canvasStyles.objectEmpty} data-board-empty="options">No column with options in {board.table.text.trim() || 'the table'}</div>
+  }
+  return (
+    <div className={canvasStyles.objectEmpty} data-board-empty="lanes">
+      <Pick node={node} pick="lanes"><span>Lanes from: pick a column…</span></Pick>
+    </div>
+  )
+}
+
+/** A press on a card, and the drag it becomes once it has traveled `DRAG_START`. */
+interface CardPress {
+  id: string
+  /** The lane the card is in. */
+  from: number
+  pointerId: number
+  startX: number
+  startY: number
+  /** Screen pixels per canvas unit (the canvas's zoom). */
+  zoom: number
+  /** Where the card sits in the lanes' frame, and how wide it is (canvas units). */
+  left: number
+  top: number
+  width: number
+}
+
+/** A card being dragged: where its ghost is drawn in the lanes' frame, and the lane under the pointer (null: none). */
+interface CardDrag {
+  id: string
+  from: number
+  left: number
+  top: number
+  width: number
+  over: number | null
+}
+
+/** The lanes: a header per lane, then each row's cards under them; a card is dragged from lane to lane here. */
+function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, { state: 'drawn' }> }) {
+  const { map, api } = useCanvas()
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [lit, setLit] = useState<string | null>(null)
+  const [pressed, setPressed] = useState<string | null>(null)
+  const [drag, setDrag] = useState<CardDrag | null>(null)
+  const press = useRef<CardPress | null>(null)
+  const dragging = useRef(false)
+  /** A drag just ended: the click that follows it is not a click on a card. */
+  const dragged = useRef(false)
+  const options = useRef<readonly string[]>([])
+  useEffect(() => { options.current = board.lanes.map((l) => l.option) })
+
+  const named = board.byBox && board.rows.some((r) => r.box !== null)
+  const cards = useMemo(() => new Map(board.rows.flatMap((r) => r.lanes.flat()).map((c) => [c.id, c])), [board.rows])
+
+  // Pointing at a row of the table lights its card here.
+  useEffect(() => {
+    const frame = frameRef.current
+    const own = frame?.closest(`[${TOP_ATTR}]`)
+    const world = own?.parentElement
+    if (!frame || !own || !world || !api.interactive) return
+    const over = (e: Event) => {
+      const target = e.target
+      if (!(target instanceof Element)) return
+      const id = own.contains(target) ? null : nodeIdOf(target)
+      setLit(id !== null && cards.has(id) ? id : null)
+    }
+    const out = () => setLit(null)
+    world.addEventListener('pointerover', over)
+    world.addEventListener('pointerleave', out)
+    return () => {
+      world.removeEventListener('pointerover', over)
+      world.removeEventListener('pointerleave', out)
+    }
+  }, [cards, api.interactive])
+
+  // A press on a card: followed on the window until it is let go, so the canvas never takes it for its own.
+  useEffect(() => {
+    if (pressed === null) return
+    /** The lane under a client point: by where it is across the lanes, anywhere down the board; null outside it. */
+    const laneAt = (x: number, y: number): number | null => {
+      const frame = frameRef.current
+      if (!frame) return null
+      const f = frame.getBoundingClientRect()
+      if (x < f.left || x >= f.right || y < f.top || y >= f.bottom) return null
+      const heads = [...frame.querySelectorAll('[data-board-lane]')]
+      const at = heads.findIndex((el) => {
+        const r = el.getBoundingClientRect()
+        return x >= r.left && x < r.right
+      })
+      return at < 0 ? null : at
+    }
+    const end = () => {
+      press.current = null
+      dragging.current = false
+      setPressed(null)
+      setDrag(null)
+    }
+    const onMove = (e: PointerEvent) => {
+      const p = press.current
+      if (!p || p.pointerId !== e.pointerId) return
+      const dx = e.clientX - p.startX
+      const dy = e.clientY - p.startY
+      if (!dragging.current && Math.hypot(dx, dy) < DRAG_START) return
+      dragging.current = true
+      e.preventDefault()
+      setDrag({ id: p.id, from: p.from, left: p.left + dx / p.zoom, top: p.top + dy / p.zoom, width: p.width, over: laneAt(e.clientX, e.clientY) })
+    }
+    const onUp = (e: PointerEvent) => {
+      const p = press.current
+      if (!p || p.pointerId !== e.pointerId) return
+      const wasDragged = dragging.current
+      end()
+      if (!wasDragged) return
+      // The click this release makes, if it makes one, is the drag's end and nothing more.
+      dragged.current = true
+      window.setTimeout(() => { dragged.current = false }, 0)
+      if (e.type !== 'pointerup') return
+      const over = laneAt(e.clientX, e.clientY)
+      const option = over === null || over === p.from ? undefined : options.current[over]
+      if (option !== undefined && useMapsStore.getState().openMapId === map.id) useMapsStore.getState().moveBoardCard(node.id, p.id, option)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !dragging.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      end()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('blur', end)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('blur', end)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [pressed, map.id, node.id])
+
+  /** A press on the card of `item` in lane `lane`: the card's own, never the board's drag, a selection or a pan. */
+  const grip = (e: ReactPointerEvent<HTMLElement>, item: MapNode, lane: number) => {
+    if (e.button !== 0 || !api.interactive || onTaskControl(e.target as Element)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const frame = frameRef.current
+    if (!frame) return
+    const f = frame.getBoundingClientRect()
+    const c = e.currentTarget.getBoundingClientRect()
+    const zoom = frame.offsetWidth > 0 ? f.width / frame.offsetWidth || 1 : 1
+    press.current = { id: item.id, from: lane, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, zoom, left: (c.left - f.left) / zoom, top: (c.top - f.top) / zoom, width: e.currentTarget.offsetWidth }
+    dragging.current = false
+    setPressed(item.id)
+  }
+
+  /** A card pointed at: its item is lit where it sits (or the box it is collapsed into). */
+  const point = (el: Element, id: string | null) => lightNode(el, id === null ? null : shownEnd(map, id))
+  /** A click on a card: its item shown where it sits, the caret in its words. */
+  const pick = (item: MapNode) => useMapDialogsStore.getState().revealNode(map.id, item.id, false, { start: item.text.length })
+
+  const columns = `${named ? 'fit-content(112px) ' : ''}repeat(${board.lanes.length}, ${BOARD_LANE_WIDTH}px)`
+  const first = named ? 2 : 1
+  const dragCard = drag ? cards.get(drag.id) : undefined
+  return (
+    <div className={styles.body} data-board-body="">
+      <div
+        ref={frameRef}
+        className={styles.frame}
+        style={{ gridTemplateColumns: columns, gridTemplateRows: `auto repeat(${board.rows.length}, auto)` }}
+        data-board-dragging={drag ? '' : undefined}
+        // A drag's end makes no click of its own.
+        onClickCapture={(e) => {
+          if (!dragged.current) return
+          dragged.current = false
+          e.stopPropagation()
+          e.preventDefault()
+        }}
+      >
+        {board.lanes.map((lane, i) => (
+          <div key={i} className={styles.laneHead} style={{ gridColumn: first + i, gridRow: 1 }} data-first-lane={i === 0 ? '' : undefined} data-board-lane={lane.option} data-count={lane.count} data-color={lane.color ?? undefined}>
+            {lane.color !== null && <span className={styles.laneDot} style={{ background: lane.color }} aria-hidden="true" />}
+            <span className={styles.laneName} data-tooltip={lane.option}>{lane.option}</span>
+            <span className={styles.laneCount} aria-label={`${lane.count} ${lane.count === 1 ? 'card' : 'cards'}`}>{lane.count}</span>
+          </div>
+        ))}
+        {board.rows.map((row, r) => (
+          <Fragment key={row.box?.id ?? ''}>
+            {named && (
+              <div className={styles.rowName} style={{ gridRow: r + 2 }} data-board-row={row.box?.id ?? ''}>
+                {row.box && <span data-tooltip={row.box.text || undefined}>{row.box.text.trim() || 'Box'}</span>}
+              </div>
+            )}
+            {row.lanes.map((items, i) => (
+              <div
+                key={i}
+                className={styles.cell}
+                style={{ gridColumn: first + i, gridRow: r + 2 }}
+                data-first-lane={i === 0 ? '' : undefined}
+                data-board-cell={board.lanes[i]?.option ?? ''}
+                data-row={row.box?.id ?? ''}
+              >
+                {items.map((item) => (
+                  <div
+                    key={item.id}
+                    className={styles.card}
+                    {...{ [BOARD_CARD_ATTR]: item.id }}
+                    data-board-lit={lit === item.id ? '' : undefined}
+                    data-dragging={drag?.id === item.id ? '' : undefined}
+                    onPointerEnter={(e) => point(e.currentTarget, item.id)}
+                    onPointerLeave={(e) => point(e.currentTarget, null)}
+                    onPointerDown={(e) => grip(e, item, i)}
+                    onClick={(e) => { if (!onTaskControl(e.target as Element)) pick(item) }}
+                  >
+                    <CardFace item={item} />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </Fragment>
+        ))}
+        {drag && drag.over !== null && drag.over !== drag.from && (
+          <div className={styles.target} style={{ gridColumn: first + drag.over, gridRow: '1 / -1' }} data-board-target={board.lanes[drag.over]?.option ?? ''} />
+        )}
+        {drag && dragCard && (
+          <div className={`${styles.card} ${styles.ghost}`} style={{ left: drag.left, top: drag.top, width: drag.width }} data-board-ghost="" aria-hidden="true">
+            <CardFace item={dragCard} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A card's face, drawn as its item's line is in a box: a task's square, its type's glyph or a bullet, then its words (a task's: its title, with a task row's done look). */
+function CardFace({ item }: { item: MapNode }) {
+  const { kinds, tasks } = useCanvas()
+  const kind = kinds.find((k) => k.id === item.kindId)
+  const task = tasks.get(item.id) ?? null
+  const tint: CSSProperties | undefined = kind ? { color: kind.color } : undefined
+  return (
+    <span
+      className={styles.face}
+      {...taskLineProps(task)}
+      // A task's card double-clicked (not its square): the task details, as on a task row.
+      onDoubleClick={(e) => {
+        if (!task || onTaskControl(e.target as Element)) return
+        e.stopPropagation()
+        if (task.live) openTask(task.id)
+      }}
+    >
+      {task && <MapTaskSquare task={task} />}
+      {(kind || !task) && (
+        <span className={`${canvasStyles.kind} ${styles.lead} ${task ? '' : canvasStyles.lead}`} style={tint}>
+          {kind ? <MapKindMark kind={kind} /> : <span className={canvasStyles.dot} />}
+        </span>
+      )}
+      <span className={`${canvasStyles.words} ${taskWordsClass(task)}`}>
+        {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : item.text || 'Item'}
+      </span>
+    </span>
+  )
+}

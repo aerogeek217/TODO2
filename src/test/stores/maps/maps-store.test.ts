@@ -730,6 +730,86 @@ describe('a chart', () => {
   })
 })
 
+describe('a board', () => {
+  beforeEach(async () => {
+    await db.maps.add(mapRow(1, {
+      view: 'canvas',
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Beds', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Stage', options: ['Sown', 'Picked'] }, { id: 'c3', name: 'Bed', options: ['North', 'South'] }] },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Alpha', cells: { c1: '2', c2: 'Sown' } },
+        { id: 'h', parentId: 'p', order: 1, role: 'part', text: 'Herbs' },
+        { id: 'z', parentId: 'h', order: 0, role: 'item', text: 'Zeta', cells: { c2: 'Sown' } },
+      ],
+    }))
+    await store().load()
+  })
+
+  const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
+  const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
+
+  it('a new board is one step, reading the map’s one table; each pick is one named step; undo puts each back', async () => {
+    const id = store().addBoard({ x: 10.4, y: 300.6 }) ?? ''
+    expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 10, y: 301 }, reads: 'p', board: { lanes: 'c2' } })
+    expect(store().setBoardLanes(id, 'c3')).toBe(true)
+    expect(store().setBoardRows(id, 'none')).toBe(true)
+    expect((await nodeOf(id))?.board).toEqual({ lanes: 'c3', rows: 'none' })
+    expect(store().setBoardTable(id, null)).toBe(true)
+    expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 10, y: 301 }, board: { rows: 'none' } })
+    expect(names()).toEqual(['Added board', 'Changed the lanes of “Board”', 'Changed the rows of “Board”', 'Changed the table of “Board”'])
+    await undo()
+    expect(await nodeOf(id)).toMatchObject({ reads: 'p', board: { lanes: 'c3', rows: 'none' } })
+    await undo()
+    expect((await nodeOf(id))?.board).toEqual({ lanes: 'c3' })
+    await redo()
+    expect((await nodeOf(id))?.board).toEqual({ lanes: 'c3', rows: 'none' })
+  })
+
+  it('a card moved to another lane is one step named for the item and the lane; undo puts its cell back', async () => {
+    const id = store().addBoard({ x: 0, y: 300 }) ?? ''
+    expect(store().moveBoardCard(id, 'z', 'Picked')).toBe(true)
+    expect(await nodeOf('z')).toEqual({ id: 'z', parentId: 'h', order: 0, role: 'item', text: 'Zeta', cells: { c2: 'Picked' } })
+    expect(names()).toEqual(['Added board', 'Moved “Zeta” to Picked'])
+    // The undo bar says it: a move is not a quiet step.
+    expect(useUndoStore.getState().snackbar?.description).toBe('Moved “Zeta” to Picked')
+    await undo()
+    expect((await nodeOf('z'))?.cells).toEqual({ c2: 'Sown' })
+    await redo()
+    expect((await nodeOf('z'))?.cells).toEqual({ c2: 'Picked' })
+  })
+
+  it('two moves of one card are two steps, never merged as typing in a cell is', async () => {
+    const id = store().addBoard({ x: 0, y: 300 }) ?? ''
+    store().moveBoardCard(id, 'a', 'Picked')
+    store().moveBoardCard(id, 'a', 'Sown')
+    expect(names()).toEqual(['Added board', 'Moved “Alpha” to Picked', 'Moved “Alpha” to Sown'])
+    await undo()
+    expect((await nodeOf('a'))?.cells).toEqual({ c1: '2', c2: 'Picked' })
+  })
+
+  it('a pick or a move that changes nothing is no step; Remove takes the board alone and undo brings it back', async () => {
+    const id = store().addBoard({ x: 0, y: 300 }) ?? ''
+    expect(store().setBoardLanes(id, 'c2')).toBe(false)
+    expect(store().setBoardLanes(id, 'c1')).toBe(false)
+    expect(store().setBoardRows(id, 'boxes')).toBe(false)
+    expect(store().setBoardTable(id, 'p')).toBe(false)
+    expect(store().moveBoardCard(id, 'a', 'Sown')).toBe(false)
+    expect(store().moveBoardCard(id, 'a', 'Wilted')).toBe(false)
+    expect(store().moveBoardCard(id, 'h', 'Picked')).toBe(false)
+    store().removeNode(id)
+    expect(await nodeOf(id)).toBeUndefined()
+    expect((await stored(1))?.nodes).toHaveLength(4)
+    expect(names()).toEqual(['Added board', 'Removed “Board”'])
+    await undo()
+    expect(await nodeOf(id)).toMatchObject({ role: 'board', reads: 'p' })
+  })
+
+  it('no line is made to a board', async () => {
+    const id = store().addBoard({ x: 0, y: 300 }) ?? ''
+    expect(store().linkItems({ from: 'a', to: id })).toEqual({ refused: 'board' })
+    expect((await stored(1))?.links).toEqual([])
+  })
+})
+
 describe('kinds', () => {
   beforeEach(async () => {
     // First use writes the starters; then a map.
