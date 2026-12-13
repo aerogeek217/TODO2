@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { generateDevSeed, DEV_SEED_IDS, DEV_SEED_MAP_KINDS, DEV_SEED_SCHEMA_VERSION, OFTEN_DELAYED_TITLES, type DevSeed } from '../../../scripts/dev-seed'
 import { MAP_STARTER_KINDS, mapKindMeaning } from '../../models/maps/map-kind'
 import { mapFixes } from '../../data/maps/map-rules'
+import { kidsByParent } from '../../utils/maps/map-tables'
+import { gridValues } from '../../utils/maps/map-cells'
+import { cellColor } from '../../utils/maps/map-colors'
+import { readChart } from '../../utils/maps/map-chart'
+import { readBoard } from '../../utils/maps/map-board'
 import { computeOftenDelayed } from '../../services/stats/often-delayed'
 import { DEFAULT_OFTEN_DELAYED_AFTER } from '../../utils/often-delayed'
 import type { PersistedTodoItem } from '../../models'
@@ -222,12 +227,15 @@ describe('the dev seed’s map', () => {
     expect(seedFor().mapKinds.map((k) => k.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 
-  it('is the boards’ example: 43 items in parts, a sequence, loose notes, kinds, notes, links and an arrow, dates and a timeline', () => {
+  it('is the boards’ example: 45 items in parts, a sequence, loose notes, kinds, notes, links and an arrow, dates, a timeline, a chart and a board', () => {
     const [map] = seedFor().maps
     if (!map) throw new Error('the seed has no map')
     expect(map.id).toBe(DEV_SEED_IDS.maps.springFair)
-    expect(map.nodes).toHaveLength(44)
-    expect(new Set(map.nodes.map((n) => n.id)).size).toBe(44)
+    expect(map.nodes).toHaveLength(48)
+    expect(new Set(map.nodes.map((n) => n.id)).size).toBe(48)
+    expect(map.nodes.filter((n) => n.role === 'part' || n.role === 'item')).toHaveLength(45)
+    expect(map.nodes.filter((n) => n.role === 'chart').map((n) => n.text)).toEqual(['How big each job is'])
+    expect(map.nodes.filter((n) => n.role === 'board').map((n) => n.text)).toEqual(['Who does what'])
     expect(map.nodes.filter((n) => n.role === 'timeline').map((n) => n.text)).toEqual(['Fair timeline'])
     expect(map.nodes.some((n) => n.role === 'part' && n.start !== undefined)).toBe(true)
     expect(map.nodes.filter((n) => n.role === 'item' && n.start !== undefined).length).toBeGreaterThan(3)
@@ -243,17 +251,91 @@ describe('the dev seed’s map', () => {
     expect(mapFixes(JSON.parse(JSON.stringify(map)) as Record<string, unknown>)).toEqual([])
   })
 
-  it('shows “Getting ready” as a grid with Owner and Cost filled', () => {
+  /** The seed's map as the app holds it, its table and what the table's cells show. */
+  const seededTable = () => {
     const [map] = seedFor().maps
-    const plan = map?.nodes.find((n) => n.text === 'Getting ready')
-    expect(plan?.form).toBe('grid')
-    expect(plan?.columns?.map((c) => c.name)).toEqual(['Owner', 'Cost'])
-    const [owner, cost] = plan?.columns ?? []
-    const rows = map?.nodes.filter((n) => n.parentId === plan?.id).sort((a, b) => a.order - b.order) ?? []
-    expect(rows.map((n) => n.cells?.[owner?.id ?? ''])).toEqual(['Me', 'Stall lead', 'Kitchen', 'Me', 'Street reps', 'Me'])
-    expect(rows.map((n) => n.cells?.[cost?.id ?? ''])).toEqual(['2 days', undefined, '2 weeks', '1 week', undefined, undefined])
+    const table = map?.nodes.find((n) => n.text === 'Getting ready')
+    if (!map || !table) throw new Error('the seed has no table')
+    const kids = kidsByParent(map)
+    const column = (name: string) => {
+      const found = table.columns?.find((c) => c.name === name)
+      if (!found) throw new Error(`the table has no column ${name}`)
+      return found
+    }
+    const values = gridValues(kids, table)
+    const rows = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']
+    return { map, table, kids, column, values, rows, shown: (name: string, ids: readonly string[] = rows) => ids.map((id) => values.shown(id, column(name).id)) }
+  }
+
+  it('shows “Getting ready” as a table: options, two columns of numbers, a formula worked out from them, and a sum on each heading row', () => {
+    const { map, table, column, shown } = seededTable()
+    expect(table.form).toBe('grid')
+    expect(table.columns?.map((c) => c.name)).toEqual(['Owner', 'Helpers', 'Hours', 'Work'])
+    // The options are the owners in the cells, and one nobody has yet.
+    expect(column('Owner').options).toEqual(['Me', 'Stall lead', 'Kitchen', 'Street reps', 'Committee'])
+    expect(shown('Owner')).toEqual(['Me', 'Stall lead', 'Kitchen', 'Me', 'Street reps', 'Me'])
+    expect(shown('Helpers')).toEqual(['2', '4', '4', '1', '5', '2'])
+    expect(shown('Hours')).toEqual(['4', '2', '4', '5', '2', '1'])
+    // No row has a Work cell of its own: each shows the column's formula.
+    expect(column('Work').formula).toBe('=Helpers * Hours')
+    expect(map.nodes.some((n) => n.role === 'item' && n.cells?.[column('Work').id] !== undefined)).toBe(false)
+    expect(shown('Work')).toEqual(['8', '8', '16', '5', '10', '2'])
+    // Two boxes inside the table are its heading rows, each summing its own rows.
+    expect(map.nodes.filter((n) => n.parentId === table.id).map((n) => [n.role, n.text])).toEqual([['part', 'The site'], ['part', 'The plan']])
+    expect(shown('Helpers', ['site', 'plan'])).toEqual(['10', '8'])
+    expect(shown('Work', ['site', 'plan'])).toEqual(['32', '17'])
     // Only that part is a grid.
-    expect(map?.nodes.filter((n) => n.form === 'grid')).toHaveLength(1)
+    expect(map.nodes.filter((n) => n.form === 'grid')).toHaveLength(1)
+  })
+
+  it('colors the table: a rule per owner, a scale along the hours, and rules on the work', () => {
+    const { column, values, rows } = seededTable()
+    const colors = (name: string) => rows.map((id) => cellColor(column(name), values, id))
+    expect(column('Owner').colors?.kind).toBe('rules')
+    expect(colors('Owner')).toEqual(['#5b8def', '#4fb286', '#e9a23b', '#5b8def', '#a78bfa', '#5b8def'])
+    expect(column('Hours').colors?.kind).toBe('scale')
+    // The fewest hours take the low color, the most the high one, the rest something between.
+    const hours = colors('Hours')
+    expect(hours[5]).toBe('#5b8def')
+    expect(hours[3]).toBe('#e9a23b')
+    expect(new Set(hours).size).toBe(4)
+    expect(colors('Work')).toEqual(['#e9a23b', '#e9a23b', '#e07a9a', '#4fb286', '#e07a9a', '#4fb286'])
+    expect(column('Helpers').colors).toBeUndefined()
+  })
+
+  it('draws a chart of the table: a dot per row by hours and helpers, colored by owner, 2 by 2 with named corners shaded by the work', () => {
+    const { map, kids, table, values } = seededTable()
+    const node = map.nodes.find((n) => n.role === 'chart')
+    if (!node) throw new Error('the seed has no chart')
+    expect(node.reads).toBe(table.id)
+    const chart = readChart(map, kids, node, (item) => item.text, values)
+    if (chart.state !== 'drawn') throw new Error(`the chart is not drawn: ${chart.state}`)
+    expect([chart.x.column.name, chart.y.column.name]).toEqual(['Hours', 'Helpers'])
+    expect(chart.dots.map((d) => `${d.id} ${d.xText},${d.yText} ${d.color}`)).toEqual([
+      'p1 4,2 #5b8def', 'p2 2,4 #4fb286', 'p3 4,4 #e9a23b', 'p4 5,1 #5b8def', 'p5 2,5 #a78bfa', 'p6 1,2 #5b8def',
+    ])
+    // No two rows on one spot.
+    expect(new Set(chart.dots.map((d) => `${d.x},${d.y}`)).size).toBe(6)
+    expect([chart.x.bands.length, chart.y.bands.length]).toEqual([2, 2])
+    expect(chart.corners).toEqual(['Many hands', 'Big jobs', 'Small jobs', 'Long hauls'])
+    expect(chart.shades).toHaveLength(4)
+    expect(new Set(chart.shades.map((s) => s.color))).toEqual(new Set(['#4fb286', '#e9a23b', '#e07a9a']))
+    expect(chart.colorKey?.name).toBe('Owner')
+    expect(chart.shadeKey?.name).toBe('Work')
+  })
+
+  it('draws a board of the table: a lane per owner, the unused one empty, a row per box', () => {
+    const { map, kids, table, values } = seededTable()
+    const node = map.nodes.find((n) => n.role === 'board')
+    if (!node) throw new Error('the seed has no board')
+    expect(node.reads).toBe(table.id)
+    const board = readBoard(map, kids, node, values)
+    if (board.state !== 'drawn') throw new Error(`the board is not drawn: ${board.state}`)
+    expect(board.lanes.map((l) => `${l.option} ${l.count} ${l.color}`)).toEqual(['Me 3 #5b8def', 'Stall lead 1 #4fb286', 'Kitchen 1 #e9a23b', 'Street reps 1 #a78bfa', 'Committee 0 null'])
+    expect(board.rows.map((r) => [r.box?.text, r.lanes.map((cards) => cards.map((c) => c.id).join(' '))])).toEqual([
+      ['The site', ['p1', 'p2', 'p3', '', '']],
+      ['The plan', ['p4 p6', '', '', 'p5', '']],
+    ])
   })
 
   it('ties two items to seeded tasks, each with the task’s title as its words', () => {

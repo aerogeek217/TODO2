@@ -36,11 +36,13 @@
  * completed, Status —, a fixed strip with the month and a
  * Breakdown by due date) — each owning its lists, with list prompts, an
  * "is not" filter, a descending sort, Priority filters (several values,
- * "is not") and manual orders; a check-in filter; one map (Maps) of 43
+ * "is not") and manual orders; a check-in filter; one map (Maps) of 45
  * items — four parts on the canvas, nested boxes, a question with its
  * options and what speaks for and against each, a sequence, loose notes on
  * the canvas and in Unsorted, kinds, notes, two cross-links and an arrow,
- * and two items that are seeded tasks — with the eight starter kinds.
+ * two items that are seeded tasks, a table with options, numbers, a
+ * formula, colors and heading sums, and a timeline, a chart and a board
+ * that read it — with the eight starter kinds.
  *
  * Pure: no Node or DOM APIs, so the vitest suite can run it in memory. The
  * rows are typed by the app's models (type imports only — Node strips them),
@@ -67,7 +69,7 @@ import type { BreakdownConfig } from '../src/models/chart-widgets'
 import { numberConfigOfMetric, type V77NumberMetric } from './number-metrics.ts'
 import type { GridTrack, LayoutCell, LayoutTab, ListZoom, WorkspaceLayout } from '../src/models/workspace-layout'
 import type { SettingKey } from '../src/data/setting-keys'
-import type { MapDoc, MapLink, MapNode } from '../src/models/maps/map-doc'
+import type { MapDoc, MapGridColumn, MapLink, MapNode } from '../src/models/maps/map-doc'
 import type { MapKind } from '../src/models/maps/map-kind'
 
 /** The schema the seed is written in (`CURRENT_DB_VERSION`; the test keeps them equal). */
@@ -1352,11 +1354,40 @@ interface MapSpec {
   /** Its dates, in days from today: a start, and an end. */
   dates?: [number, number?]
   /** A part shown as a grid, with these columns added (ids `c1`, `c2`, … in order). */
-  grid?: string[]
+  grid?: Omit<MapGridColumn, 'id'>[]
   /** Its cells, by column name (of the grid it is a row of). */
   cells?: Record<string, string>
   kids?: MapSpec[]
 }
+
+/**
+ * The columns of the sample map's table: who has each job (options, a color
+ * for each but the one nobody has yet), how many helpers it needs and for
+ * how many hours (a scale), and the two multiplied (a formula, with rules).
+ */
+const SAMPLE_COLUMNS: Omit<MapGridColumn, 'id'>[] = [
+  {
+    name: 'Owner',
+    options: ['Me', 'Stall lead', 'Kitchen', 'Street reps', 'Committee'],
+    colors: { kind: 'rules', rules: [
+      { test: 'is', value: 'Me', color: '#5b8def' },
+      { test: 'is', value: 'Stall lead', color: '#4fb286' },
+      { test: 'is', value: 'Kitchen', color: '#e9a23b' },
+      { test: 'is', value: 'Street reps', color: '#a78bfa' },
+    ] },
+  },
+  { name: 'Helpers' },
+  { name: 'Hours', colors: { kind: 'scale', low: '#5b8def', high: '#e9a23b' } },
+  {
+    name: 'Work',
+    formula: '=Helpers * Hours',
+    colors: { kind: 'rules', rules: [
+      { test: 'atLeast', value: '10', color: '#e07a9a' },
+      { test: 'atLeast', value: '6', color: '#e9a23b' },
+      { test: 'under', value: '6', color: '#4fb286' },
+    ] },
+  },
+]
 
 /**
  * The sample map: neighbors plan a spring fair and have to pick a place for
@@ -1387,7 +1418,7 @@ const SAMPLE_MAP: MapSpec[] = [
       { id: 'o3c', text: 'Cars need another way', kind: 'against' },
     ] },
   ] },
-  { id: 'have', text: 'What we have', at: { x: 52, y: 196 }, kids: [
+  { id: 'have', text: 'What we have', at: { x: 52, y: 204 }, kids: [
     { id: 'helpers', text: 'Helpers', kids: [
       { id: 'c1', text: 'Twelve neighbors signed up to help on the day' },
       { id: 'c2', text: 'Half of the helpers can only stay for the morning', notes: 'From the sign-up sheet: 7 of the 12 helpers leave at noon, most of them from the food stalls.' },
@@ -1404,23 +1435,36 @@ const SAMPLE_MAP: MapSpec[] = [
       { id: 'q5', text: 'Borrow the café’s tent', kind: 'idea', dates: [28, 84] },
     ] },
   ] },
-  { id: 'ready', text: 'Getting ready', at: { x: 648, y: 330 }, steps: true, dates: [1, 86], grid: ['Owner', 'Cost'], kids: [
-    { id: 'p1', text: 'Measure the park for the stalls', kind: 'action', dates: [1, 14], cells: { Owner: 'Me', Cost: '2 days' } },
-    { id: 'p2', text: 'Agree the stall rules that keep the paths clear', kind: 'action', dates: [8, 27], cells: { Owner: 'Stall lead' } },
-    { id: 'p3', text: 'Size the food corner', kind: 'action', dates: [28, 38], cells: { Owner: 'Kitchen', Cost: '2 weeks' } },
-    { id: 'p4', text: 'Draft the plan for the committee', kind: 'action', dates: [42, 63], cells: { Owner: 'Me', Cost: '1 week' } },
-    { id: 'p5', text: 'Review with the street reps', kind: 'action', dates: [70, 74], cells: { Owner: 'Street reps' } },
-    { id: 'p6', text: 'Pick one place for the fair', kind: 'decision', dates: [86], cells: { Owner: 'Me' } },
+  { id: 'ready', text: 'Getting ready', at: { x: 648, y: 330 }, dates: [1, 86], grid: SAMPLE_COLUMNS, kids: [
+    { id: 'site', text: 'The site', cells: { Helpers: '=sum(Helpers)', Work: '=sum(Work)' }, kids: [
+      { id: 'p1', text: 'Measure the park for the stalls', kind: 'action', dates: [1, 14], cells: { Owner: 'Me', Helpers: '2', Hours: '4' } },
+      { id: 'p2', text: 'Agree the stall rules that keep the paths clear', kind: 'action', dates: [8, 27], cells: { Owner: 'Stall lead', Helpers: '4', Hours: '2' } },
+      { id: 'p3', text: 'Size the food corner', kind: 'action', dates: [28, 38], cells: { Owner: 'Kitchen', Helpers: '4', Hours: '4' } },
+    ] },
+    { id: 'plan', text: 'The plan', steps: true, cells: { Helpers: '=sum(Helpers)', Work: '=sum(Work)' }, kids: [
+      { id: 'p4', text: 'Draft the plan for the committee', kind: 'action', dates: [42, 63], cells: { Owner: 'Me', Helpers: '1', Hours: '5' } },
+      { id: 'p5', text: 'Review with the street reps', kind: 'action', dates: [70, 74], cells: { Owner: 'Street reps', Helpers: '5', Hours: '2' } },
+      { id: 'p6', text: 'Pick one place for the fair', kind: 'decision', dates: [86], cells: { Owner: 'Me', Helpers: '2', Hours: '1' } },
+    ] },
   ] },
   // Loose notes: two on the canvas, two in Unsorted.
-  { id: 'l1', text: 'Could the library lend us chairs?', kind: 'idea', at: { x: 690, y: 590 } },
-  { id: 'l2', text: 'The next street held one last year', at: { x: 930, y: 650 } },
+  { id: 'l1', text: 'Could the library lend us chairs?', kind: 'idea', at: { x: 690, y: 632 } },
+  { id: 'l2', text: 'The next street held one last year', at: { x: 930, y: 664 } },
   { id: 'l3', text: 'The bakery asked about a stall twice' },
   { id: 'l4', text: 'Is the April date movable?', kind: 'question' },
 ]
 
 /** The sample map's timeline: under the plan, showing every part and the loose notes. */
 const SAMPLE_TIMELINE = { id: 'tl', text: 'Fair timeline', at: { x: 648, y: 760 } }
+
+/**
+ * The sample map's chart and board, each reading the table: the jobs by
+ * their hours and helpers, colored by owner, cut 2 by 2 with the corners
+ * named and shaded by the work; and the jobs as cards, a lane per owner.
+ */
+const SAMPLE_CHART = { id: 'ch', text: 'How big each job is', at: { x: 52, y: 760 } }
+const SAMPLE_CHART_CORNERS = ['Many hands', 'Big jobs', 'Small jobs', 'Long hauls']
+const SAMPLE_BOARD = { id: 'bd', text: 'Who does what', at: { x: 52, y: 1240 } }
 
 /** The sample map's lines: two cross-links and an arrow, each with its words. */
 const SAMPLE_MAP_LINKS: MapLink[] = [
@@ -1436,7 +1480,7 @@ function sampleMapNodes(taskId: (title: string) => number, dayKey: (days: number
   /** Column ids are numbered across the map; `grid` is the column ids by name of the grid a node is a row of. */
   let columnCount = 0
   const walk = (specs: readonly MapSpec[], parentId: string | null, grid?: ReadonlyMap<string, string>) => specs.forEach((spec, order) => {
-    const columns = spec.grid?.map((name) => ({ id: `c${++columnCount}`, name }))
+    const columns = spec.grid?.map((column): MapGridColumn => ({ id: `c${++columnCount}`, ...column }))
     const cells = spec.cells && grid
       ? Object.fromEntries(Object.entries(spec.cells).flatMap(([name, text]) => { const id = grid.get(name); return id ? [[id, text]] : [] }))
       : undefined
@@ -1456,10 +1500,25 @@ function sampleMapNodes(taskId: (title: string) => number, dayKey: (days: number
       ...(columns ? { form: 'grid' as const, columns } : {}),
       ...(cells ? { cells } : {}),
     })
-    if (spec.kids) walk(spec.kids, spec.id, columns ? new Map(columns.map((c) => [c.name, c.id])) : undefined)
+    // A box inside a grid is a heading row of it: its items are the grid's rows too.
+    if (spec.kids) walk(spec.kids, spec.id, columns ? new Map(columns.map((c) => [c.name, c.id])) : grid)
   })
   walk(SAMPLE_MAP, null)
   nodes.push({ ...SAMPLE_TIMELINE, parentId: null, order: SAMPLE_MAP.length, role: 'timeline' })
+  // The chart and the board read the one table, each column by its id.
+  const table = nodes.find((n) => n.columns !== undefined)
+  const column = (name: string) => table?.columns?.find((c) => c.name === name)?.id
+  if (table) {
+    nodes.push({
+      ...SAMPLE_CHART,
+      parentId: null,
+      order: SAMPLE_MAP.length + 1,
+      role: 'chart',
+      reads: table.id,
+      chart: { x: column('Hours'), y: column('Helpers'), colorBy: column('Owner'), bands: { x: 2, y: 2 }, shadeBy: column('Work'), corners: SAMPLE_CHART_CORNERS },
+    })
+    nodes.push({ ...SAMPLE_BOARD, parentId: null, order: SAMPLE_MAP.length + 2, role: 'board', reads: table.id, board: { lanes: column('Owner') } })
+  }
   return nodes
 }
 
