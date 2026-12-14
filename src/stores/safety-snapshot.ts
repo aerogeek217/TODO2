@@ -19,7 +19,7 @@ export const NO_BACKUP_NOTE = 'No backup was taken.'
  * snapshot the database first. If the snapshot can't be stored (e.g. browser storage is
  * full), nothing has changed yet, so ask "Continue without a backup?" —
  * Cancel is the default and Esc. Continuing leaves a Backup warning in the
- * storage pill until dismissed.
+ * storage status until dismissed.
  *
  * `operation` completes "…before <operation>", e.g. `deleting 7 tasks`.
  *

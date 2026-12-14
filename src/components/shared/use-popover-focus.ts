@@ -23,7 +23,7 @@ export function useReturnFocus(open: boolean, triggerRef: RefObject<HTMLElement 
 
 /**
  * A non-modal popover that holds the keyboard like a dialog while it is open
- * (the storage pill's): the focus moves to its first control when it opens,
+ * (the gear's storage status): the focus moves to its first control when it opens,
  * Tab and Shift+Tab wrap inside it, and the focus returns to the trigger when
  * it closes (`useReturnFocus`). A press outside still closes it — the page
  * behind stays usable, so it is not `aria-modal`.

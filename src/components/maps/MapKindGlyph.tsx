@@ -20,7 +20,7 @@ export function ArrowGlyph({ size = 14 }: { size?: number }) {
   )
 }
 
-/** The map's own glyph (a framed box with lines), as the sidebar's Maps button draws it: on a map's tab. */
+/** The map's own glyph (a framed box with lines), as the top row's Maps button draws it: on a map's tab. */
 export function MapGlyph({ size = 12 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6}

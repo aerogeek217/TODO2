@@ -26,7 +26,7 @@ import { MAP_KIND_ICON_CHOICES } from './map-kind-icon-choices'
 import rows from '../shared/EntityRows.module.css'
 import styles from './MapKindsSettings.module.css'
 
-/** The Settings section list's icon for Maps: the map glyph, as the sidebar's Maps button and a map's tab draw it. */
+/** The Settings section list's icon for Maps: the map glyph, as the top row's Maps button and a map's tab draw it. */
 export function MapsSettingsIcon() {
   return <MapGlyph size={14} />
 }
