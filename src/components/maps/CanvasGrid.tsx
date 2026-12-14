@@ -16,7 +16,7 @@ import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WI
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useUndoStore } from '../../stores/undo-store'
-import { extractColumnTemplate } from '../../utils/maps/map-duplicate'
+import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map-duplicate'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
 import { keyOf, rowDay } from '../../utils/maps/map-dates'
@@ -836,6 +836,20 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
 
   const copiedColumn = useMapDialogsStore((s) => s.copiedColumn)
+  /**
+   * Paste column settings onto column `columnId`, or Add copied column (null): held to the rules of
+   * editing a column by hand, so settings whose formula does not read here are refused, with the reason.
+   */
+  const takeCopiedColumn = (columnId: string | null) => {
+    if (copiedColumn === null) return
+    const fault = columnTemplateFault(map, part.id, columnId, copiedColumn)
+    if (fault !== null) {
+      useUndoStore.getState().notify(`${columnId === null ? 'Couldn’t add the copied column' : 'Couldn’t paste the column settings'}. ${fault}`)
+      return
+    }
+    if (columnId === null) store().addColumnFromTemplate(part.id, copiedColumn)
+    else store().applyColumnTemplate(part.id, columnId, copiedColumn)
+  }
   /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
     if (key === ITEM || key === START || key === END) {
@@ -847,7 +861,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         ...(key === ITEM && copiedColumn !== null
           ? [
             { kind: 'separator' as const },
-            { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => { store().addColumnFromTemplate(part.id, copiedColumn) } },
+            { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => takeCopiedColumn(null) },
           ]
           : []),
       ]
@@ -890,8 +904,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       },
       ...(copiedColumn !== null
         ? [
-          { kind: 'item' as const, label: 'Paste column settings', onSelect: () => { store().applyColumnTemplate(part.id, id, copiedColumn) } },
-          { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => { store().addColumnFromTemplate(part.id, copiedColumn) } },
+          { kind: 'item' as const, label: 'Paste column settings', onSelect: () => takeCopiedColumn(id) },
+          { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => takeCopiedColumn(null) },
         ]
         : []),
       { kind: 'separator' },

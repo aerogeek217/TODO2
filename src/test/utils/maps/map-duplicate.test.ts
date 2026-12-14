@@ -4,10 +4,13 @@ import { canvasKey } from '../../../utils/maps/canvas-keys'
 import {
   addColumnFromTemplate,
   applyColumnTemplate,
+  columnTemplateFault,
   duplicateColumn,
   duplicateSelection,
   extractColumnTemplate,
 } from '../../../utils/maps/map-duplicate'
+import { setColumnColors } from '../../../utils/maps/map-colors'
+import { setColumnFormula, setColumnOptions } from '../../../utils/maps/map-grid'
 
 const T0 = new Date('2026-12-01T09:00:00.000Z')
 
@@ -167,6 +170,87 @@ describe('column duplication and settings reuse', () => {
     expect(targetCol.formula).toBe('=Impact - Effort')
     expect(targetCol.options).toBeUndefined()
     expect(targetCol.colors).toEqual(tpl.colors)
+  })
+})
+
+describe('copied column settings follow the rules of editing a column by hand', () => {
+  /** The sample with a plain column `c5` on its table and a second table `T2` whose columns have other names. */
+  function twoTables(): MapDoc {
+    const doc = sampleDoc()
+    return {
+      ...doc,
+      nodes: [
+        ...doc.nodes.map((n) => (n.id === 'T1' ? { ...n, columns: [...(n.columns ?? []), { id: 'c5', name: 'Spare' }] } : n)),
+        { id: 'T2', parentId: null, order: 9, role: 'part', text: 'Other', at: { x: 40, y: 900 }, form: 'grid', columns: [{ id: 'c6', name: 'Weight' }, { id: 'c7', name: 'Stage', options: ['Open', 'Shut'] }] },
+      ],
+    }
+  }
+  const columnOf = (doc: MapDoc, part: string, id: string) => doc.nodes.find((n) => n.id === part)?.columns?.find((c) => c.id === id)
+
+  it('stores a pasted formula as a typed one is stored', () => {
+    const doc = twoTables()
+    const pasted = applyColumnTemplate(doc, 'T1', 'c5', { name: 'Score', formula: '  Impact - Effort ' })
+    expect(columnOf(pasted, 'T1', 'c5')).toEqual({ id: 'c5', name: 'Spare', formula: '=Impact - Effort' })
+    expect(pasted).toEqual(setColumnFormula(doc, 'T1', 'c5', 'Impact - Effort'))
+  })
+
+  it('refuses a formula that names the column it is pasted onto, and one naming a column the table lacks', () => {
+    const doc = twoTables()
+    const template = { name: 'Score', formula: '=Impact - Effort' }
+    expect(applyColumnTemplate(doc, 'T1', 'c1', template)).toBe(doc)
+    expect(columnTemplateFault(doc, 'T1', 'c1', template)).toBe('Its formula names this column, so it would refer to itself.')
+    expect(applyColumnTemplate(doc, 'T2', 'c6', template)).toBe(doc)
+    expect(columnTemplateFault(doc, 'T2', 'c6', template)).toBe('Its formula doesn’t read in this table: No column named “Impact”.')
+    const added = addColumnFromTemplate(doc, 'T2', template, { makeUniqueName: true })
+    expect([added.doc, added.id]).toEqual([doc, null])
+    expect(columnTemplateFault(doc, 'T2', null, template)).toBe('Its formula doesn’t read in this table: No column named “Impact”.')
+    // Where it reads, nothing is refused.
+    expect(columnTemplateFault(doc, 'T1', 'c5', template)).toBeNull()
+    expect(columnTemplateFault(doc, 'T1', null, template)).toBeNull()
+    expect(columnTemplateFault(doc, 'T2', 'c6', { name: 'Plain', options: ['a'] })).toBeNull()
+  })
+
+  it('stores pasted options and colors as Options… and Color rules… store them', () => {
+    const doc = twoTables()
+    const template = {
+      name: 'Kind',
+      options: [' Early ', 'early', '', 'Late'],
+      colors: { kind: 'rules' as const, rules: [{ test: 'is' as const, value: 'Early', color: '#4fb286' }, { test: 'is' as const, value: 'Late', color: 'no color' }] },
+    }
+    const pasted = applyColumnTemplate(doc, 'T1', 'c5', template)
+    expect(columnOf(pasted, 'T1', 'c5')).toEqual({
+      id: 'c5',
+      name: 'Spare',
+      options: ['Early', 'Late'],
+      colors: { kind: 'rules', rules: [{ test: 'is', value: 'Early', color: '#4fb286' }] },
+    })
+    const added = addColumnFromTemplate(doc, 'T2', template, { makeUniqueName: true })
+    expect(columnOf(added.doc, 'T2', added.id ?? '')).toMatchObject({ name: 'Kind', options: ['Early', 'Late'], colors: { kind: 'rules', rules: [{ test: 'is', value: 'Early', color: '#4fb286' }] } })
+  })
+
+  it('on a column a board reads for its lanes, does what taking the options off by hand does: the board keeps its pick and waits', () => {
+    const doc = twoTables()
+    const pasted = applyColumnTemplate(doc, 'T1', 'c4', { name: 'Plain' })
+    expect(pasted).toEqual(setColumnColors(setColumnOptions(doc, 'T1', 'c4', null), 'T1', 'c4', null))
+    expect(columnOf(pasted, 'T1', 'c4')).toEqual({ id: 'c4', name: 'Stage' })
+    expect(pasted.nodes.find((n) => n.id === 'B1')?.board).toEqual({ lanes: 'c4', unassigned: true, total: { columnId: 'c2', fn: 'sum' } })
+    // The rows' cells are left as they are, as Options… leaves them.
+    expect(pasted.nodes.find((n) => n.id === 'r1')?.cells).toEqual({ c1: '2', c2: '5', c4: 'Active' })
+  })
+
+  it('a formula pasted onto a column with options takes the options off first, as by hand; options onto a formula the other way', () => {
+    const doc = twoTables()
+    const formula = applyColumnTemplate(doc, 'T1', 'c4', { name: 'Score', formula: '=Impact - Effort' })
+    expect(formula).toEqual(setColumnFormula(setColumnOptions(doc, 'T1', 'c4', null), 'T1', 'c4', '=Impact - Effort'))
+    expect(columnOf(formula, 'T1', 'c4')).toEqual({ id: 'c4', name: 'Stage', formula: '=Impact - Effort' })
+    const options = applyColumnTemplate(doc, 'T1', 'c3', { name: 'Stage', options: ['Queued', 'Done'] })
+    expect(columnOf(options, 'T1', 'c3')).toEqual({ id: 'c3', name: 'Score', options: ['Queued', 'Done'], width: 112 })
+  })
+
+  it('is the same map when the settings are the column’s own', () => {
+    const doc = twoTables()
+    const own = extractColumnTemplate(doc.nodes.find((n) => n.id === 'T1') ?? {}, 'c3')
+    expect(own && applyColumnTemplate(doc, 'T1', 'c3', own)).toBe(doc)
   })
 })
 

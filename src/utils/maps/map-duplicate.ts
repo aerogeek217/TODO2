@@ -13,7 +13,9 @@ import {
   type MapNode,
   type MapPoint,
 } from '../../models/maps/map-doc'
-import { columnsOf } from './map-grid'
+import { setColumnColors } from './map-colors'
+import { FORMULA_CYCLE, readColumnFormula } from './map-formula'
+import { columnsOf, setColumnFormula, setColumnOptions, setColumnWidth } from './map-grid'
 
 /**
  * Duplicating canvas selections and reusing column settings, pure over `MapDoc`.
@@ -282,7 +284,85 @@ function uniqueCopyName(baseName: string, columns: readonly MapGridColumn[]): st
   return first
 }
 
-/** Adds a new column to table `partId` populated from `template` (formula, options, colors, width). */
+/**
+ * Table `part`'s columns with a plain new one for `template` among them
+ * (after `afterColumnId`, else last), and that column's id and name. Null at
+ * `MAP_COLUMN_LIMIT`.
+ */
+function withNewColumn(
+  doc: Pick<MapDoc, 'nodes'>,
+  part: MapNode,
+  template: CopiedColumnTemplate,
+  opts: { afterColumnId?: string; makeUniqueName?: boolean },
+): { id: string; columns: MapGridColumn[] } | null {
+  const existing = columnsOf(part)
+  if (existing.length >= MAP_COLUMN_LIMIT) return null
+  const id = makeIdAllocator(allColumnIds(doc), 'c')()
+  const name = opts.makeUniqueName
+    ? uniqueCopyName(template.name, existing)
+    : (template.name.trim() || DEFAULT_COLUMN_NAME).slice(0, MAP_COLUMN_NAME_MAX)
+  const afterIdx = opts.afterColumnId !== undefined ? existing.findIndex((c) => c.id === opts.afterColumnId) : -1
+  const columns = afterIdx >= 0
+    ? [...existing.slice(0, afterIdx + 1), { id, name }, ...existing.slice(afterIdx + 1)]
+    : [...existing, { id, name }]
+  return { id, columns }
+}
+
+/**
+ * Why `template` cannot be the settings of a column of table `partId`
+ * (`columnId`: the column pasted onto; null: a new column made from it), as
+ * a sentence; null when it can. A copied formula is held to the rule of one
+ * typed in Formula… (`map-formula.readColumnFormula`): it must read in this
+ * table (every name a column here) and not name its own column.
+ */
+export function columnTemplateFault(
+  doc: Pick<MapDoc, 'nodes'>,
+  partId: string,
+  columnId: string | null,
+  template: CopiedColumnTemplate,
+  opts: { afterColumnId?: string; makeUniqueName?: boolean } = { makeUniqueName: true },
+): string | null {
+  if (template.formula === undefined) return null
+  const part = doc.nodes.find((n) => n.id === partId && n.role === 'part')
+  if (!part) return null
+  const made = columnId === null ? withNewColumn(doc, part, template, opts) : null
+  const id = columnId ?? made?.id
+  if (id === undefined) return null
+  const read = readColumnFormula(template.formula, id, made?.columns ?? columnsOf(part))
+  if (!('fault' in read)) return null
+  return read.fault === FORMULA_CYCLE
+    ? 'Its formula names this column, so it would refer to itself.'
+    : `Its formula doesn’t read in this table: ${read.fault}.`
+}
+
+/**
+ * Column `columnId` of table `partId` given `template`'s settings, each
+ * through the edit that sets it by hand (`setColumnFormula`,
+ * `setColumnOptions`, `setColumnColors`, `setColumnWidth`), so each is
+ * stored as that edit stores it. A column has a formula or options, never
+ * both: the one the template lacks is taken off first. A template without a
+ * width leaves the column's own.
+ */
+function withTemplateSettings(doc: MapDoc, partId: string, columnId: string, template: CopiedColumnTemplate): MapDoc {
+  let next = doc
+  if (template.formula !== undefined) {
+    next = setColumnOptions(next, partId, columnId, null)
+    next = setColumnFormula(next, partId, columnId, template.formula)
+  } else {
+    next = setColumnFormula(next, partId, columnId, null)
+    next = setColumnOptions(next, partId, columnId, template.options ?? null)
+  }
+  next = setColumnColors(next, partId, columnId, template.colors ?? null)
+  if (template.width !== undefined) next = setColumnWidth(next, partId, { columnId }, template.width)
+  return next
+}
+
+/**
+ * Adds a new column to table `partId` with `template`'s settings (formula or
+ * options, colors, width), set as editing the column by hand sets them. The
+ * same map, and no id, at the column limit and for a template whose formula
+ * does not read in this table (`columnTemplateFault`).
+ */
 export function addColumnFromTemplate(
   doc: MapDoc,
   partId: string,
@@ -291,29 +371,10 @@ export function addColumnFromTemplate(
 ): { doc: MapDoc; id: string | null } {
   const part = doc.nodes.find((n) => n.id === partId && n.role === 'part')
   if (!part) return { doc, id: null }
-  const existing = columnsOf(part)
-  if (existing.length >= MAP_COLUMN_LIMIT) return { doc, id: null }
-  const nextColId = makeIdAllocator(allColumnIds(doc), 'c')
-  const id = nextColId()
-  const name = opts.makeUniqueName
-    ? uniqueCopyName(template.name, existing)
-    : (template.name.trim() || DEFAULT_COLUMN_NAME).slice(0, MAP_COLUMN_NAME_MAX)
-  const col = cloneColumn({
-    id,
-    name,
-    ...(template.formula !== undefined ? { formula: template.formula } : {}),
-    ...(template.options !== undefined && template.formula === undefined ? { options: template.options } : {}),
-    ...(template.colors !== undefined ? { colors: template.colors } : {}),
-    ...(template.width !== undefined ? { width: template.width } : {}),
-  }, id, name)
-  const afterIdx = opts.afterColumnId !== undefined ? existing.findIndex((c) => c.id === opts.afterColumnId) : -1
-  const columns = afterIdx >= 0
-    ? [...existing.slice(0, afterIdx + 1), col, ...existing.slice(afterIdx + 1)]
-    : [...existing, col]
-  return {
-    doc: { ...doc, nodes: doc.nodes.map((n) => (n.id === partId ? { ...n, columns } : n)) },
-    id,
-  }
+  const made = withNewColumn(doc, part, template, opts)
+  if (!made || columnTemplateFault(doc, partId, null, template, opts) !== null) return { doc, id: null }
+  const placed: MapDoc = { ...doc, nodes: doc.nodes.map((n) => (n.id === partId ? { ...n, columns: made.columns } : n)) }
+  return { doc: withTemplateSettings(placed, partId, made.id, template), id: made.id }
 }
 
 /** Duplicates column `columnId` (its formula, options, colors, and width) right next to itself inside table `partId`. */
@@ -325,22 +386,16 @@ export function duplicateColumn(doc: MapDoc, partId: string, columnId: string): 
   return addColumnFromTemplate(doc, partId, template, { afterColumnId: columnId, makeUniqueName: true })
 }
 
-/** Applies a copied column template's formula, options, colors, and width onto an existing column `columnId`. */
+/**
+ * Gives existing column `columnId` of table `partId` a copied template's
+ * formula or options, colors and width, set as editing the column by hand
+ * sets them. The same map for a template whose formula does not read in
+ * this table or names the column itself (`columnTemplateFault`), and when
+ * nothing would change.
+ */
 export function applyColumnTemplate(doc: MapDoc, partId: string, columnId: string, template: CopiedColumnTemplate): MapDoc {
   const part = doc.nodes.find((n) => n.id === partId && n.role === 'part')
-  if (!part) return doc
-  const existing = columnsOf(part)
-  const target = existing.find((c) => c.id === columnId)
-  if (!target) return doc
-  const nextCol: MapGridColumn = {
-    id: target.id,
-    name: target.name,
-    ...(template.formula !== undefined ? { formula: template.formula } : {}),
-    ...(template.options !== undefined && template.formula === undefined ? { options: [...template.options] } : {}),
-    ...(template.colors !== undefined ? { colors: cloneColors(template.colors) } : {}),
-    ...(template.width !== undefined ? { width: template.width } : target.width !== undefined ? { width: target.width } : {}),
-  }
-  if (JSON.stringify(nextCol) === JSON.stringify(target)) return doc
-  const columns = existing.map((c) => (c.id === columnId ? nextCol : c))
-  return { ...doc, nodes: doc.nodes.map((n) => (n.id === partId ? { ...n, columns } : n)) }
+  if (!part || !columnsOf(part).some((c) => c.id === columnId)) return doc
+  if (columnTemplateFault(doc, partId, columnId, template) !== null) return doc
+  return withTemplateSettings(doc, partId, columnId, template)
 }

@@ -139,6 +139,32 @@ test('duplicates table structure only and copies/adds column settings across tab
   expect(addedCol).toMatchObject({ name: 'Weighted copy', formula: '=Impact * 2', width: 110 })
 })
 
+test('pasted column settings follow Formula…’s rules: a formula that would name its own column is refused, with the reason', async ({ page }) => {
+  await openMap(page)
+  const column = async (i: number) => (await storedMap(page)).nodes.find((n) => n.id === 'T1')?.columns?.[i]
+  await page.locator('[data-canvas-box="T1"] th[data-grid-column="c3"]').click()
+  await page.getByRole('menuitem', { name: 'Copy column settings' }).click()
+  await expect(page.locator('[data-snackbar-live]')).toContainText('Copied settings from')
+
+  // Weighted is =Impact * 2: pasted onto Impact it would refer to itself.
+  await page.locator('[data-canvas-box="T1"] th[data-grid-column="c2"]').click()
+  await page.getByRole('menuitem', { name: 'Paste column settings' }).click()
+  await expect(page.locator('[data-snackbar-live]')).toContainText('Couldn’t paste the column settings. Its formula names this column, so it would refer to itself.')
+  expect(await column(1)).toEqual({ id: 'c2', name: 'Impact' })
+
+  // Onto a column it does not name it is set as Formula… and Color rules… set it: one step.
+  await page.locator('[data-canvas-box="T1"] th[data-grid-column="c1"]').click()
+  await page.getByRole('menuitem', { name: 'Paste column settings' }).click()
+  await stored(() => column(0)).toEqual({
+    id: 'c1',
+    name: 'Effort',
+    formula: '=Impact * 2',
+    colors: { kind: 'rules', rules: [{ test: 'atLeast', value: '8', color: '#4fb286' }] },
+    width: 110,
+  })
+  await expect(page.locator('[data-snackbar-live]')).toContainText('Pasted settings onto column “Effort”')
+})
+
 test('exports only selected chart and board as a tightly framed PNG using full source data, with clipboard refusal fallback', async ({ page }, info) => {
   await openMap(page)
 

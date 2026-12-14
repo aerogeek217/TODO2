@@ -3,14 +3,10 @@ import { MAP_FORMULA_MAX, type MapGridColumn, type MapNode } from '../../models/
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { previewColumnFormula } from '../../utils/maps/map-cells'
 import {
-  FORMULA_CYCLE,
   formatColumnRef,
-  formulaColumns,
   formulaSuggestions,
   insertFormulaRef,
-  isFormulaFault,
-  parseFormula,
-  storedFormula,
+  readColumnFormula,
   type FormulaSuggestion,
 } from '../../utils/maps/map-formula'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
@@ -18,21 +14,6 @@ import { usePopoverFocus } from '../shared/use-popover-focus'
 import { MapFormulaAssist } from './MapFormulaAssist'
 import { MapFormulaField } from './MapFormulaField'
 import styles from './MapFormulaPopover.module.css'
-
-/** What typed text does to a column's formula: sets it, takes it off (blank), or does not read (`fault` says why). */
-type Typed = { formula: string | null } | { fault: string }
-
-/** Reads what was typed as the formula of `column`, one of the table's `columns`. */
-function readTyped(text: string, column: MapGridColumn, columns: readonly MapGridColumn[]): Typed {
-  if (text.trim().replace(/^=/, '').trim() === '') return { formula: null }
-  const formula = storedFormula(text)
-  if (formula === null) return { fault: `Longer than ${MAP_FORMULA_MAX} characters` }
-  const parsed = parseFormula(formula, columns)
-  if (isFormulaFault(parsed)) return { fault: parsed.fault }
-  // The column's own name in its formula is every row's own cell: it would lead back to itself.
-  if (formulaColumns(parsed).includes(column.id)) return { fault: FORMULA_CYCLE }
-  return { formula }
-}
 
 /**
  * A column's formula, in a popover under its header (the line label's
@@ -118,7 +99,7 @@ export function MapFormulaPopover({ mapId, part, kids, column, columns, anchor, 
 
   /** Writes what was typed, if it reads; whether it did. */
   const keep = (typed: string): boolean => {
-    const read = readTyped(typed, column, columns)
+    const read = readColumnFormula(typed, column.id, columns)
     if ('fault' in read) {
       setFault(read.fault)
       return false

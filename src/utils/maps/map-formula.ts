@@ -561,6 +561,30 @@ export function insertFormulaRef(text: string, selStart: number, selEnd: number,
   return { value, caret: before.length + padBefore.length + ref.length }
 }
 
+// ── A column's formula ───────────────────────────────────────────────────
+
+/** What text does to a column's formula: sets it (as stored), takes it off (blank), or does not read (`fault` says why). */
+export type ColumnFormulaRead = { formula: string | null } | { fault: string }
+
+/**
+ * Reads `text` as the formula of column `columnId`, one of the table's
+ * `columns`: the one rule for a formula typed in Formula… and one that
+ * comes with a copied column's settings. Blank takes the formula off. A
+ * formula past `MAP_FORMULA_MAX`, one that does not read (a name no column
+ * of the table has, a fault of the language) and one that names its own
+ * column (`FORMULA_CYCLE`) are faults.
+ */
+export function readColumnFormula(text: string, columnId: string, columns: readonly MapGridColumn[]): ColumnFormulaRead {
+  if (text.trim().replace(/^=/, '').trim() === '') return { formula: null }
+  const formula = storedFormula(text)
+  if (formula === null) return { fault: `Longer than ${MAP_FORMULA_MAX} characters` }
+  const parsed = parseFormula(formula, columns)
+  if (isFormulaFault(parsed)) return { fault: parsed.fault }
+  // The column's own name in its formula is every row's own cell: it would lead back to itself.
+  if (formulaColumns(parsed).includes(columnId)) return { fault: FORMULA_CYCLE }
+  return { formula }
+}
+
 // ── Renaming a column ────────────────────────────────────────────────────
 
 /**
