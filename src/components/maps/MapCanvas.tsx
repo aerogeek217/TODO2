@@ -376,6 +376,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const bgPress = useRef<BackgroundPress | null>(null)
   /** A pan just ended: the click its release makes on whatever it started on is not a click on that thing. */
   const panned = useRef(false)
+  /** Which press in a row the one under way is (the browser's count: 2 for a double-click's second), read from the mouse event after a pointer press. */
+  const presses = useRef(1)
   /** A width handle being dragged: the node's element, where the press began, its width then (canvas units) and its inline width. */
   const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean; snap: { x: number; y: number; h: number; others: SnapBox[] } | null } | null>(null)
   /** The guides a width grip's edge snapped to while it is dragged (canvas units). */
@@ -2026,6 +2028,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (isTop) {
       const sel = latest.current.selection
       if (p.onWords && sel.size === 1 && sel.has(p.node.id)) {
+        // A double-click's second press on a task note opens its task (`onDoubleClick`): a caret here would
+        // take the words out from under the press, and the browser then sends no double-click at all.
+        if (presses.current >= 2 && taskByNodeRef.current.get(p.node.id)) return
         editSelected(p.node.id, caretAt(clientX, clientY, p.node))
         return
       }
@@ -3400,9 +3405,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         }}
         data-linking={linking ? '' : undefined}
         onPointerDown={(e) => {
+          presses.current = 1
           clearFreshIfOutside(e.target)
           onPointerDown(e)
         }}
+        onMouseDownCapture={(e) => { presses.current = e.detail }}
         onFocusCapture={(e) => clearFreshIfOutside(e.target)}
         // A pan's end makes no click of its own: what the drag started on (a row's words, a dot, a card, a chevron) is not clicked.
         onClickCapture={(e) => {

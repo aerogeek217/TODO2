@@ -145,6 +145,17 @@ test.describe('a task item: a click as a plain item’s, a double-click opens th
     await expect(popup(page)).toBeVisible()
     await expect(popup(page).getByRole('textbox', { name: 'Task title' })).toHaveValue('Paint the signs')
     await page.keyboard.press('Escape')
+    await expect(popup(page)).toHaveCount(0)
+
+    // A note not selected yet: the double-click selects it and opens the task, with no caret in its words.
+    await page.mouse.click(900, 900)
+    await expect(page.locator('[data-canvas-note="N"]')).not.toHaveAttribute('data-selected', '')
+    await note.dblclick()
+    await expect(popup(page)).toBeVisible()
+    await expect(popup(page).getByRole('textbox', { name: 'Task title' })).toHaveValue('Paint the signs')
+    await page.keyboard.press('Escape')
+    await expect(popup(page)).toHaveCount(0)
+    await expect(page.locator('textarea[data-canvas-field="N"]')).toHaveCount(0)
 
     // An Unsorted line.
     await page.locator('[data-canvas-unsorted-row="U"] [data-map-words]').first().click()
