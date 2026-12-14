@@ -99,7 +99,8 @@ backup the newer copy made.
     reference insertion, live result previews and diagnostics, override indicators with **Restore column formula**, and
     a confirmation dialog before removing a column referenced by formulas. Drag or use Shift+Click / Shift+Arrows across
     cells to fill values, set options, clear ranges, or copy and paste tab-separated values from spreadsheets (or copy
-    explicit formulas between Maps tables) in one undo step.
+    explicit formulas between Maps tables) in one undo step. A formula's suggestions stay under their cell while the
+    canvas pans or zooms.
   - **A chart** (the Chart tool, C) draws a table's rows as dots, one column across and one up, colored by box or by a
     column's colors. Bands cut it into a grid (2 by 2 up to 12 by 12) that a column's rules can shade; at 2 by 2 each
     corner takes a name. Pointing at a dot lights its row and a click takes you to it.
@@ -113,7 +114,9 @@ backup the newer copy made.
   - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
     unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
     report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures
-    Auto or fixed min/max bounds and independent axis reversal; a reversed axis takes the corner names with it.
+    Auto or fixed min/max bounds and independent axis reversal; a reversed axis takes the corner names with it. Axes…,
+    Column width…, Fill… and the list of omitted items keep Tab inside while open and give the focus back when closed;
+    the board's count of unassigned rows is reached with Tab.
   - **Items that are tasks.** Make a task opens Quick Add on an item's words — carrying the item's map dates into Planned
     and Due (with a single-day Planned/Due switch and editing or clearing before creating, while `/plan` and `/due` in
     Quick Add take precedence) — and Add tasks… brings existing tasks onto the map, found by a filter typed as in the
