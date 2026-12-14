@@ -3,7 +3,7 @@ import type { MapChart, MapColumnColors, MapDoc, MapGridColumn, MapNode } from '
 import { gridValues } from '../../../utils/maps/map-cells'
 import { mixColors } from '../../../utils/maps/map-colors'
 import { kidsByParent, mapTables, readTable } from '../../../utils/maps/map-tables'
-import { CHART_PLOT, axisColumns, chartDefaults, defaultAxes, placeDots, readChart, shadeColumns, type ChartRead } from '../../../utils/maps/map-chart'
+import { CHART_PLOT, axisColumns, chartDefaults, cornerSlot, defaultAxes, placeDots, readChart, shadeColumns, type ChartRead } from '../../../utils/maps/map-chart'
 
 /** What a chart reads of a table: its axes, dots, bands, shades, corners and keys, and where the dots are drawn. */
 
@@ -330,6 +330,29 @@ describe('bands', () => {
     expect(drawn(seedlings({ x: 'c1', y: 'c2', bands: { x: 2, y: 3 } })).corners).toBeNull()
     expect(drawn(seedlings({ x: 'c1', y: 'c2', bands: { x: 2, y: 2 } })).corners).toEqual(['', '', '', ''])
     expect(drawn(seedlings({ x: 'c1', y: 'c2', bands: { x: 2, y: 2 }, corners: ['Slow', '', 'Small'] })).corners).toEqual(['Slow', '', 'Small', ''])
+  })
+
+  it('keeps a corner’s name with its quarter of the data: a reversed axis moves it with the dots', () => {
+    // Kept as the corners of the chart with neither axis reversed: few and tall, many and tall, few and short, many and short.
+    const corners = ['Few tall', 'Many tall', 'Few short', 'Many short']
+    const read = (xAxis?: MapChart['xAxis'], yAxis?: MapChart['yAxis']) => drawn(seedlings({ x: 'c1', y: 'c2', bands: { x: 2, y: 2 }, corners, ...(xAxis ? { xAxis } : {}), ...(yAxis ? { yAxis } : {}) }))
+    expect(read().corners).toEqual(['Few tall', 'Many tall', 'Few short', 'Many short'])
+    // Across reversed: the low end is at the right, so left and right change places.
+    expect(read({ reverse: true }).corners).toEqual(['Many tall', 'Few tall', 'Many short', 'Few short'])
+    // Up reversed: top and bottom change places. Both: every corner goes to its opposite.
+    expect(read(undefined, { reverse: true }).corners).toEqual(['Few short', 'Many short', 'Few tall', 'Many tall'])
+    expect(read({ reverse: true }, { reverse: true }).corners).toEqual(['Many short', 'Few short', 'Many tall', 'Few tall'])
+
+    // The name drawn where a row's dot is stays the name of that row's quarter. Sage (5, 2) is among the many and short.
+    for (const [xAxis, yAxis] of [[undefined, undefined], [{ reverse: true }, undefined], [undefined, { reverse: true }], [{ reverse: true }, { reverse: true }]] as const) {
+      const chart = read(xAxis, yAxis)
+      const sage = chart.dots.find((d) => d.id === 'sage')
+      const drawnAt = (sage && sage.x > 0.5 ? 1 : 0) + (sage && sage.y > 0.5 ? 0 : 2)
+      expect(chart.corners?.[drawnAt]).toBe('Many short')
+      // The corner as drawn and the place its name is kept lead to each other.
+      for (const i of [0, 1, 2, 3]) expect(cornerSlot(cornerSlot(i, chart.x, chart.y), chart.x, chart.y)).toBe(i)
+      expect(corners[cornerSlot(drawnAt, chart.x, chart.y)]).toBe('Many short')
+    }
   })
 })
 

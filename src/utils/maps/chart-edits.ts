@@ -172,7 +172,11 @@ export function setChartBands(doc: MapDoc, id: string, bands: MapChartBands | nu
   return withChart(doc, id, (chart) => (bands === null ? without(chart, 'bands') : { ...chart, bands: { x: bandCount(bands.x), y: bandCount(bands.y) } }))
 }
 
-/** Names corner `index` of chart `id` (0 top left, 1 top right, 2 bottom left, 3 bottom right; cut to `MAP_CHART_CORNER_MAX`, blank: unnamed). */
+/**
+ * Names corner `index` of chart `id` (cut to `MAP_CHART_CORNER_MAX`, blank: unnamed). `index` is the name's place
+ * as kept: 0 top left, 1 top right, 2 bottom left, 3 bottom right of the chart with neither axis reversed
+ * (`map-chart.cornerSlot` gives it for a corner as drawn).
+ */
 export function setChartCorner(doc: MapDoc, id: string, index: number, name: string): MapDoc {
   if (!Number.isInteger(index) || index < 0 || index > 3) return doc
   return withChart(doc, id, (chart) => {

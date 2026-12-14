@@ -237,6 +237,40 @@ test.describe('a chart’s picks', () => {
 })
 
 test.describe('bands', () => {
+  test('a corner’s name stays with its quarter of the data when an axis is reversed, on the canvas and in a print', async ({ page }) => {
+    // Kept as the top left of the chart with neither axis reversed: the low end of the axis across, the high end up.
+    await openChart(page, { x: 'c1', y: 'c2', bands: { x: 2, y: 2 }, corners: ['Spare', '', '', ''], xAxis: { reverse: true } })
+    await expect(chartEl(page).locator('[data-chart-axis="x"]')).toHaveAttribute('data-reversed', '')
+    // Across reversed, the low end is at the right: the name is drawn top right, with its dots.
+    await expect(plot(page).locator('[data-chart-corner="1"]')).toHaveText('Spare')
+    await expect(plot(page).locator('[data-chart-corner="0"]')).toHaveAttribute('data-unnamed', '')
+
+    // A name typed top left is kept for the quarter drawn there: the top right of the chart unreversed.
+    await plot(page).locator('[data-chart-corner="0"]').click()
+    await expect(page.getByRole('textbox', { name: 'Top left corner' })).toBeFocused()
+    await page.keyboard.type('Keep')
+    await page.keyboard.press('Enter')
+    await stored(async () => (await settings(page))?.corners).toEqual(['Spare', 'Keep', '', ''])
+    await expect(plot(page).locator('[data-chart-corner="0"]')).toHaveText('Keep')
+
+    // A print draws them where the canvas does.
+    await page.evaluate(() => {
+      window.print = () => { window.dispatchEvent(new Event('beforeprint')) }
+    })
+    await page.locator('[data-map-tab="1"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Print / Save as PDF…' }).click()
+    const printed = page.locator('[data-map-print] [data-map-export] [data-map-chart="K"]')
+    await expect(printed.locator('[data-chart-corner="0"]')).toHaveText('Keep')
+    await expect(printed.locator('[data-chart-corner="1"]')).toHaveText('Spare')
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+
+    // Corner names › lists them as they are drawn.
+    await chartEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
+    await page.getByRole('menuitem', { name: /^Corner names/ }).hover()
+    await expect(page.getByRole('menuitem', { name: /^Top (left|right)/ })).toHaveText([/Keep/, /Spare/])
+    await page.keyboard.press('Escape')
+  })
+
   test('2 by 2 cuts the plot in four, and a corner takes a name typed in place', async ({ page }) => {
     await openChart(page, { x: 'c1', y: 'c2' })
     await expect(plot(page)).not.toHaveAttribute('data-chart-bands')

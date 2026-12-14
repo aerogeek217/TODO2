@@ -102,6 +102,12 @@ describe('a chart’s menu', () => {
     expect(named).toEqual([2])
   })
 
+  it('Corner names › names the corners as they are drawn: with an axis reversed a name is listed where it now sits', async () => {
+    await seed({ x: 'c2', y: 'c3', bands: { x: 2, y: 2 }, corners: ['', 'Deep beds', '', ''], xAxis: { reverse: true } })
+    const entry = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).at(-1)
+    expect(items(entry?.children ?? []).map((e) => [e.label, e.note])).toEqual([['Top left', 'Deep beds'], ['Top right', undefined], ['Bottom left', undefined], ['Bottom right', undefined]])
+  })
+
   it('Corner names is off while no plot is drawn, and not there at other bands', async () => {
     await seed({ bands: { x: 2, y: 2 } })
     const waiting = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).at(-1)

@@ -376,7 +376,11 @@ export type ChartRead =
     shades: ChartShade[]
     /** The column it is shaded by, when it is. */
     shadeBy: MapGridColumn | null
-    /** The names of its four corners (top left, top right, bottom left, bottom right; blank: unnamed) at 2 by 2; else null. */
+    /**
+     * The names of its four corners as drawn (top left, top right, bottom left, bottom right; blank: unnamed) at 2
+     * by 2; else null. A name belongs to its quarter of the data, so a reversed axis moves it with the dots, the
+     * bands and the shades (`cornerSlot`).
+     */
     corners: [string, string, string, string] | null
     colorKey: ChartKey | null
     shadeKey: ChartKey | null
@@ -525,7 +529,7 @@ export function readChart(
   }
 
   const corners = across.axis.bands.length === 2 && up.axis.bands.length === 2
-    ? ([0, 1, 2, 3].map((i) => chart.corners?.[i] ?? '') as [string, string, string, string])
+    ? ([0, 1, 2, 3].map((i) => chart.corners?.[cornerSlot(i, across.axis, up.axis)] ?? '') as [string, string, string, string])
     : null
   // The boxes tell the dots apart only when the rows are in more than one.
   const colorKey = colorColumn
@@ -545,6 +549,18 @@ export function readChart(
     colorKey,
     shadeKey: shadeColumn && formula && shades.length > 0 ? columnKey(shadeColumn, cells) : null,
   }
+}
+
+/**
+ * Where the name of the corner drawn at `index` (0 top left, 1 top right, 2
+ * bottom left, 3 bottom right) is kept in `MapChart.corners`, whose places
+ * are the corners of a chart with neither axis reversed: the low end of the
+ * axis across is its left, the high end of the axis up its top. An axis
+ * reversed turns the corners round with it, so a name stays with its quarter
+ * of the data. The same turn leads back: a place's corner as drawn.
+ */
+export function cornerSlot(index: number, x: Pick<ChartAxis, 'reversed'>, y: Pick<ChartAxis, 'reversed'>): number {
+  return index ^ (x.reversed ? 1 : 0) ^ (y.reversed ? 2 : 0)
 }
 
 // ── Placing the dots ─────────────────────────────────────────────────────

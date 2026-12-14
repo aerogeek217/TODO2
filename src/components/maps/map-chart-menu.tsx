@@ -120,7 +120,7 @@ function axesSummary(node: MapNode): string {
   return 'Auto'
 }
 
-/** The corners of a chart cut 2 by 2, as they are named to a reader, in the order their names are kept. */
+/** The corners of a chart cut 2 by 2, as they are named to a reader, in the order they are drawn (`ChartRead.corners`). */
 export const CHART_CORNERS = ['Top left', 'Top right', 'Bottom left', 'Bottom right'] as const
 
 /**

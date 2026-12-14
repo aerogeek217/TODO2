@@ -113,7 +113,7 @@ backup the newer copy made.
   - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
     unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
     report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures
-    Auto or fixed min/max bounds and independent axis reversal.
+    Auto or fixed min/max bounds and independent axis reversal; a reversed axis takes the corner names with it.
   - **Items that are tasks.** Make a task opens Quick Add on an item's words — carrying the item's map dates into Planned
     and Due (with a single-day Planned/Due switch and editing or clearing before creating, while `/plan` and `/due` in
     Quick Add take precedence) — and Add tasks… brings existing tasks onto the map, found by a filter typed as in the
