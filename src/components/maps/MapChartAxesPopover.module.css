@@ -158,7 +158,7 @@
 .primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: var(--color-on-accent, #fff);
+  color: var(--color-text-on-accent);
   font-weight: var(--font-weight-medium);
 }
 

@@ -24,12 +24,12 @@ import { MAP_FORMULA_MAX, type MapGridColumn } from '../../models/maps/map-doc'
  */
 
 /** The functions a formula can call. */
-export type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
+type FormulaFunction = 'sum' | 'min' | 'max' | 'avg' | 'count' | 'round'
 
 const FUNCTIONS: readonly FormulaFunction[] = ['sum', 'min', 'max', 'avg', 'count', 'round']
 
 /** Metadata for formula editor function suggestions. */
-export const FORMULA_FUNCTION_INFO: readonly { name: FormulaFunction; signature: string; description: string }[] = [
+const FORMULA_FUNCTION_INFO: readonly { name: FormulaFunction; signature: string; description: string }[] = [
   { name: 'sum', signature: 'sum(Column)', description: 'Total across rows or values' },
   { name: 'avg', signature: 'avg(Column)', description: 'Average across rows or values' },
   { name: 'min', signature: 'min(Column)', description: 'Lowest value' },

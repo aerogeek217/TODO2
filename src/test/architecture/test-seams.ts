@@ -138,6 +138,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/list-order.ts': ['placeInOrder', 'rankBetween'],
   'utils/maps/item-selection.ts': ['itemRun', 'UNSORTED_ITEMS'],
   'utils/maps/map-colors.ts': ['mixColors', 'storedColors'],
+  'utils/maps/map-grid-bulk.ts': ['parseTsvClipboard', 'serializeTsv'],
   'utils/neglect-labels.ts': [
     'NEGLECT_LABEL_GAP_PX', 'NEGLECT_LABEL_HEIGHT_PX', 'NEGLECT_LABEL_MAX_PX', 'NEGLECT_LABEL_MIN_PX', 'NEGLECT_LABEL_WORK_MAX',
   ],

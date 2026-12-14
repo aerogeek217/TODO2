@@ -36,7 +36,7 @@ interface CanvasZoomRequest {
 }
 
 /** An export asked of the Maps page for map `mapId` (Save picture, Copy picture, Print); `token` as a reveal's. */
-export interface MapExportRequest {
+interface MapExportRequest {
   mapId: number
   kind: 'picture' | 'print'
   /** For picture exports: save to file (default) or copy PNG to clipboard. */

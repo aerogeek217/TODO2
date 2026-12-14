@@ -107,7 +107,7 @@ interface ChartBand {
 }
 
 /** Why an item row was omitted from a chart plot. */
-export type ChartOmitKind = 'missing' | 'invalidOption' | 'nonNumeric' | 'formula' | 'outOfRange'
+type ChartOmitKind = 'missing' | 'invalidOption' | 'nonNumeric' | 'formula' | 'outOfRange'
 
 /** An item row of the chart's table that is not plotted, with its reason. */
 export interface ChartOmittedItem {

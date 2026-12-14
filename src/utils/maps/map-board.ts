@@ -29,7 +29,7 @@ import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
  */
 
 /** One lane: its option, the option's color in the column (null: none), card count, and optional numeric total. */
-export interface BoardLane {
+interface BoardLane {
   option: string
   color: string | null
   count: number
@@ -42,7 +42,7 @@ export interface BoardLane {
 }
 
 /** One row of the board: the box it is (null: the rows in no box, or every row), and its cards by lane. */
-export interface BoardRow {
+interface BoardRow {
   box: MapNode | null
   /** The cards of each lane (as many lists as the board has lanes), each in the table's order. */
   lanes: MapNode[][]

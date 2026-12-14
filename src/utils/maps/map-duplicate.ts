@@ -37,7 +37,7 @@ export interface DuplicateSelectionOptions {
   places?: ReadonlyMap<string, MapPoint>
 }
 
-export interface DuplicateSelectionResult {
+interface DuplicateSelectionResult {
   doc: MapDoc
   /** Newly created top-level root IDs, in the same order as the copied source roots. */
   ids: string[]

@@ -670,7 +670,7 @@
 .fillApply {
   border: none;
   background: var(--color-accent);
-  color: var(--color-accent-contrast);
+  color: var(--color-text-on-accent);
 }
 
 /* Referenced column removal confirmation dialog. */
@@ -723,7 +723,7 @@
   border: none;
   border-radius: var(--radius-md);
   background: var(--color-danger);
-  color: var(--color-accent-contrast);
+  color: var(--color-surface);
   font: inherit;
   font-weight: var(--font-weight-semibold);
   cursor: pointer;

@@ -94,7 +94,7 @@
 .apply {
   border: none;
   background: var(--color-accent);
-  color: var(--color-accent-contrast);
+  color: var(--color-text-on-accent);
 }
 
 .apply:hover {

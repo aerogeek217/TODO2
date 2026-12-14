@@ -25,7 +25,7 @@ export interface CellRange {
   focus: CellCoord
 }
 
-export interface NormalizedRange {
+interface NormalizedRange {
   r0: number
   r1: number
   c0: number
@@ -140,7 +140,7 @@ export function serializeTsv(rows: readonly (readonly string[])[]): string {
 
 export const MAP_CELLS_MIME = 'application/x-todo2-map-cells'
 
-export interface CopiedCellItem {
+interface CopiedCellItem {
   displayed: string
   /** Explicit cell formula (only when the cell itself stored a formula, not an inherited column formula). */
   formula?: string
@@ -150,7 +150,7 @@ export interface CopiedCellItem {
   headingDateGap?: boolean
 }
 
-export interface MapsCellClipboardPayload {
+interface MapsCellClipboardPayload {
   version: 1
   tsv: string
   cells: CopiedCellItem[][]
@@ -228,7 +228,7 @@ export type BulkCellEdit =
   | { kind: 'cell'; nodeId: string; columnId: string; value: string }
   | { kind: 'date'; nodeId: string; field: 'start' | 'end'; key: string | null }
 
-export type BulkPlanResult =
+type BulkPlanResult =
   | { ok: true; edits: BulkCellEdit[]; cellCount: number; rowCount: number }
   | { ok: false; error: string }
 
