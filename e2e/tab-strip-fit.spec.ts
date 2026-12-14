@@ -143,7 +143,8 @@ test('in a narrow column a long active tab still shows (squeezed beside +N), nev
   const active = wsCell(page, 'k1').locator('[data-ws-tab="l1"]')
   const seen: Array<{ window: number; tab: number; inside: boolean }> = []
   const step = Math.max(1, Math.floor((aloneAt - DESKTOP_MIN_WIDTH) / 40))
-  for (let width = aloneAt; width >= DESKTOP_MIN_WIDTH; width -= step) {
+  // From one px under it: at the boundary's own px the strip shows one tab or two, by the width it came from.
+  for (let width = aloneAt - 1; width >= DESKTOP_MIN_WIDTH; width -= step) {
     const state = await stripAt(page, 'k1', width)
     // Never no tab at all: the active one, beside `+N`.
     expect(state.overflow, `${width}: +N`).toBe(true)
