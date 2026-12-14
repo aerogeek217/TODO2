@@ -538,6 +538,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   useLayoutEffect(() => { emitFrame() }, [view, emitFrame])
 
+  // A pan or a zoom moves the canvas under whatever is open over it, and to the app's popovers that is a scroll:
+  // one on an anchor (Formula…, Options…, Axes…) follows its anchor, a menu at a point of the canvas closes. The
+  // world moves by a transform, which scrolls nothing, so the canvas says so itself, once the move is drawn.
+  useLayoutEffect(() => { worldRef.current?.dispatchEvent(new Event('scroll')) }, [view])
+
   /** The size (canvas units) last measured for top-level node `id`, or its drawn size now. */
   const sizeOf = useCallback((id: string): { w: number; h: number } => {
     const r = rects.current?.get(id)
@@ -3657,13 +3662,14 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Items" entries={pickMenuEntries(pickActions)} restoreFocus closeOnScroll onClose={() => setMenu(null)} />
       )}
       {menu?.kind === 'selection' && (
-        <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Selection" entries={selectionEntries()} restoreFocus onClose={() => setMenu(null)} />
+        <MenuPopover point={{ x: menu.x, y: menu.y }} width={220} label="Selection" entries={selectionEntries()} restoreFocus closeOnScroll onClose={() => setMenu(null)} />
       )}
       {menu?.kind === 'canvas' && (
         <MenuPopover
           point={{ x: menu.x, y: menu.y }}
           width={200}
           label="Canvas"
+          closeOnScroll
           entries={[
             { kind: 'item', label: 'New box here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
             { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },

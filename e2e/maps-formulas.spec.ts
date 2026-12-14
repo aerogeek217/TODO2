@@ -493,4 +493,44 @@ test.describe('formula assist, header insertion, overrides and parsed reference 
     await page.mouse.wheel(0, -2400)
     await expect.poll(() => under(page, cell, assist)).toEqual([0, 4])
   })
+
+  test('a popover opened from a column follows it while the canvas pans and zooms; a menu on the canvas closes', async ({ page }) => {
+    await openMap(page, COST)
+    await openFormula(page, 'Cost')
+    const column = '[data-grid="Stall"] th[data-grid-column="c3"]'
+    const popover = '[role="dialog"][aria-label^="Formula of column"]'
+    const at = await under(page, column, popover)
+    expect(at).not.toBeNull()
+    const before = await page.locator(column).boundingBox()
+
+    // The wheel pans the canvas: the column moves, and its popover with it.
+    await page.mouse.move(1100, 760)
+    await page.mouse.wheel(-60, -90)
+    await expect.poll(async () => Math.round(((await page.locator(column).boundingBox())?.y ?? 0) - (before?.y ?? 0))).toBe(90)
+    await expect.poll(() => under(page, column, popover)).toEqual(at)
+
+    // Ctrl + wheel zooms it: the popover keeps its place under the column, at its own size.
+    const width = (await page.locator(popover).boundingBox())?.width
+    const near = await page.locator(column).boundingBox()
+    await page.mouse.move((near?.x ?? 0) - 100, (near?.y ?? 0) + 12)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -240)
+    await page.keyboard.up('Control')
+    await expect.poll(async () => ((await page.locator(column).boundingBox())?.width ?? 0) > (before?.width ?? 0) + 4).toBe(true)
+    await expect.poll(async () => (await under(page, column, popover))?.[1]).toBe(at?.[1])
+    expect((await page.locator(popover).boundingBox())?.width).toBe(width)
+
+    // What was typed and the caret stay: the popover was moved, not opened again.
+    await expect(formulaField(page)).toHaveValue('=Hours * Rate')
+    await expect(formulaField(page)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator(popover)).toHaveCount(0)
+
+    // A menu opened at a point of the canvas has nothing to follow: a pan closes it.
+    await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 1200, y: 820 } })
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.mouse.move(700, 600)
+    await page.mouse.wheel(0, 60)
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  })
 })
