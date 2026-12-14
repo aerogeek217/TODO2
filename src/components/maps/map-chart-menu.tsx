@@ -1,7 +1,7 @@
 import type { MapChartBands, MapDoc, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { gridValues } from '../../utils/maps/map-cells'
-import { axisColumns, shadeColumns } from '../../utils/maps/map-chart'
+import { axisColumns, readChart, shadeColumns } from '../../utils/maps/map-chart'
 import { columnsOf } from '../../utils/maps/map-grid'
 import { mapTables, readTable } from '../../utils/maps/map-tables'
 import { LineIcon } from '../shared/icons'
@@ -18,7 +18,8 @@ import { LineColorGlyph } from './MapLineGlyphs'
  * numbers or options), **Color by ›** (Box, or a column that has colors),
  * **Bands ›** (None, 2 by 2 to 5 by 5, Other…) and **Shade by ›** (None, or
  * a column that has colors and a formula of the two axes). Each pick is one
- * undo step (`maps-store`).
+ * undo step (`maps-store`). At 2 by 2 its menu also has **Corner names ›**:
+ * a row per corner saying its name, which puts the caret in that corner.
  */
 
 type Kids = ReadonlyMap<string | null, readonly MapNode[]>
@@ -119,28 +120,50 @@ function axesSummary(node: MapNode): string {
   return 'Auto'
 }
 
-/** The picks of chart `node` as menu rows, plus Axes… when axes can be configured. */
+/** The corners of a chart cut 2 by 2, as they are named to a reader, in the order their names are kept. */
+export const CHART_CORNERS = ['Top left', 'Top right', 'Bottom left', 'Bottom right'] as const
+
+/**
+ * The six picks of chart `node` as menu rows, each naming its choice and
+ * opening its rows, with Axes… (`openAxes`) after Up so picking an axis and
+ * setting it sit together; then, cut 2 by 2, Corner names › (`nameCorner`:
+ * types in that corner), off while the chart draws no plot.
+ */
 export function chartMenuEntries(
   map: Pick<MapDoc, 'nodes' | 'manualOrder'>,
   kids: Kids,
   node: MapNode,
   otherBands: () => void,
   openAxes: () => void,
+  nameCorner: (index: number) => void,
 ): MenuEntry[] {
   const table = readTable(map, node)
   const hasAxis = table !== null && (node.chart?.x !== undefined || node.chart?.y !== undefined)
-  const rows = CHART_PICKS.map(({ pick, label }): MenuEntry => (pickWaits(map, node, pick)
+  const picks = CHART_PICKS.map(({ pick, label }): MenuEntry => (pickWaits(map, node, pick)
     ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
     : { kind: 'item', label, note: pickedName(map, node, pick), children: chartPickEntries(map, kids, node, pick, otherBands), childrenWidth: 220 }))
-  // Insert Axes… right after Up so axis selection and axis configuration sit together.
-  rows.splice(3, 0, {
+  picks.splice(3, 0, {
     kind: 'item',
     label: 'Axes…',
     note: axesSummary(node),
     disabled: !hasAxis,
     onSelect: openAxes,
   })
-  return rows
+  const bands = node.chart?.bands
+  if (bands?.x !== 2 || bands.y !== 2) return picks
+  const read = node.folded ? null : readChart(map, kids, node)
+  const corners = read?.state === 'drawn' ? read.corners : null
+  return [
+    ...picks,
+    corners === null
+      ? { kind: 'item', label: 'Corner names', disabled: true }
+      : {
+          kind: 'item',
+          label: 'Corner names',
+          children: CHART_CORNERS.map((label, i): MenuEntry => ({ kind: 'item', label, ...(corners[i] ? { note: corners[i] } : {}), onSelect: () => nameCorner(i) })),
+          childrenWidth: 220,
+        },
+  ]
 }
 
 const PICK_ICONS: Readonly<Record<ChartPick, () => ActionBarItem['icon']>> = {

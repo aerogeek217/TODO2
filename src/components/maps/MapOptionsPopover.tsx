@@ -9,6 +9,7 @@ import { foundOptions } from '../../utils/maps/map-grid'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { DragHandle } from '../shared/DragHandle'
 import { RemoveButton } from '../shared/RemoveButton'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import { PlusIcon } from '../shared/icons'
 import styles from './MapOptionsPopover.module.css'
 
@@ -138,6 +139,8 @@ export function MapOptionsPopover({ mapId, partId, column, anchor, onClose }: {
   const addRef = useRef<HTMLButtonElement>(null)
   const draftRef = useRef<HTMLInputElement>(null)
   const done = useRef(false)
+  // Tab and Shift+Tab go round inside it, as in the app's other popovers that hold the keyboard.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
   /** The new option's field is left by a key that settled it: its leaving keeps nothing. */
   const settled = useRef(false)
   const full = options.length >= MAP_OPTION_LIMIT
@@ -268,6 +271,7 @@ export function MapOptionsPopover({ mapId, partId, column, anchor, onClose }: {
         className={styles.popover}
         data-map-options=""
         onKeyDown={(e) => {
+          onTab(e)
           // Esc anywhere in it closes it (a row held by the keyboard is put back first: dnd-kit's own Esc).
           if (e.key !== 'Escape' || dragging) return
           e.preventDefault()

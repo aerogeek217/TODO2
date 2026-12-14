@@ -1,6 +1,6 @@
-# Maps: dates and timelines
+# Maps: dates and the timeline
 
-An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. **Charts** and **boards** (the other two canvas objects) are in [maps-views](maps-views.md); a box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. The other two objects, the chart and the board, read a table and are in [maps-chart-board](maps-chart-board.md). A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
@@ -14,7 +14,7 @@ An item or a box of a map can have dates, and a **timeline** is an object placed
 
 ## The timeline
 
-A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's three objects (`map-doc.isMapObjectRole`; the others are charts and boards in [maps-views](maps-views.md)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
+A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's three objects (`map-doc.isMapObjectRole`; the others are [the chart](maps-chart-board.md#the-chart) and [the board](maps-chart-board.md#the-board)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
 
 **What the read keeps** (`map-rules`): a timeline with a parent goes to the top, one without a place is placed at the origin, a node that sat in one goes to Unsorted (its place dropped), what only items and boxes have (type, color, details, task, numbering, dates, width, form, columns, cells) is dropped, a line touching one is dropped, a `shows` that does not read is reset and a box id that names no top-level box is dropped. A node that is not a timeline has no `shows`.
 
@@ -45,8 +45,8 @@ A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's 
 
 ### Behavior
 
-- **Dragging a mark** (`TimelineBody`): a bar dragged moves both its dates, either end (a 7px target, cursor `ew-resize`) moves that date, never past the other (onto it: one day), a diamond moves as a point; a box's bracket is dragged the same way. Days are whole (`map-timeline.draggedDates`, `daysDragged`). While dragged, the mark alone is drawn moved, ringed (a bracket drawn in the accent); the axis keeps its scale until it is let go. Let go, it is one step (`Set the dates of “…”`); Esc mid-drag puts it back. A press on a mark never takes the timeline, a selection or a pan. A task item's bar is look-only, its tooltip `The task’s dates · …`.
-- **Pointing at a row** lights its item where it sits (or the box it is collapsed into), as a lit line's end is drawn (`data-timeline-lit`, styled with `data-link-end`); the row takes the stack's hover and its mark the accent ring.
+- **Dragging a mark** (`TimelineBody`): a bar dragged moves both its dates, either end (a 7px target, cursor `ew-resize`) moves that date, never past the other (onto it: one day), a diamond moves as a point; a box's bracket is dragged the same way. Days are whole (`map-timeline.draggedDates`, `daysDragged`). While dragged, the mark alone is drawn moved, ringed (a bracket drawn in the accent); the axis keeps its scale until it is let go. Let go, it is one step (`Set the dates of “…”`); Esc mid-drag puts it back. A press on a mark never takes the timeline or a selection; with the Hand tool or Space held it pans ([pan and zoom](maps-canvas.md#pan-and-zoom)). A task item's bar is look-only, its tooltip `The task’s dates · …`.
+- **Pointing at a row** lights its item where it sits (or the box it is collapsed into), as a lit line's end is drawn (`data-object-lit`, styled with `data-link-end`); the row takes the stack's hover and its mark the accent ring.
 - **A click on a row's words** reveals the item (`map-dialogs-store.revealNode`: into view and marked); a task's, double-clicked (its words or label, not its square), opens the task details. **A right-click on a row** opens that item's own menu (Dates… at hand).
 - **On the canvas** it is placed, dragged by its header, pushed and settled as a box is (`settleCanvas`), measured as a box is. It is selected as a box is (a click, the selection box, Ctrl+A) and moves with the selection; a press on its body takes the timeline, as its header does. A drag never takes it into a box or Unsorted, and nothing is dropped into it: a note dropped on it is moved off it.
 - **Save picture and Print** from the Canvas draw it as it is, light (`MapExportStage` draws the objects beside the boxes and notes; Expand all leaves a collapsed one so).

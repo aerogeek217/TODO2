@@ -454,9 +454,9 @@ test.describe('a card and its row', () => {
   test('light each other; a click on a card puts the caret in its item; a right-click opens the item’s menu', async ({ page }) => {
     await openBoard(page)
     await card(page, 'Twine').hover()
-    await expect(page.locator('[data-map-node="Twine"][data-timeline-lit]')).toHaveCount(1)
+    await expect(page.locator('[data-map-node="Twine"][data-object-lit]')).toHaveCount(1)
     await page.mouse.move(5, 500)
-    await expect(page.locator('[data-timeline-lit]')).toHaveCount(0)
+    await expect(page.locator('[data-object-lit]')).toHaveCount(0)
     await expect(boardEl(page).locator('[data-board-lit]')).toHaveCount(0)
 
     await page.locator('tr[data-grid-row="Twine"]').hover()

@@ -46,7 +46,6 @@ const NO_API: CanvasApi = {
   openBoardPick: () => {},
   createBoardFromColumn: () => {},
   getZoom: () => 1,
-  isPanningTool: () => false,
   setColumnResizing: () => {},
   emitFrame: () => {},
 }

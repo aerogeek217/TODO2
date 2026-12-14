@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { MAP_CHART_CORNER_MAX, type MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartOmittedItem, type ChartRead } from '../../utils/maps/map-chart'
+import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartOmittedItem, type ChartRead } from '../../utils/maps/map-chart'
 import { gridValues } from '../../utils/maps/map-cells'
 import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { MoreIcon, WidgetKindIcon } from '../shared/icons'
 import { Chevron, Words } from './CanvasNodes'
-import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, useCanvas, type ChartPick } from './canvas-context'
+import { CHART_CORNERS } from './map-chart-menu'
+import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ChartPick } from './canvas-context'
 import canvasStyles from './MapCanvas.module.css'
 import styles from './MapChart.module.css'
 
@@ -132,15 +133,19 @@ function cornerPlace(index: number): CSSProperties {
   return { ...(index % 2 === 0 ? { left: 4 } : { right: 4 }), ...(index < 2 ? { top: 3 } : { bottom: 3 }) }
 }
 
-const CORNER_NAMES = ['Top left', 'Top right', 'Bottom left', 'Bottom right'] as const
-
 /** The plot: its axes, bands and shades, its dots and their words, its corners' names and its key. */
 function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, { state: 'drawn' }> }) {
-  const { map, api } = useCanvas()
+  const { map, api, corner: asked } = useCanvas()
   const { w, h } = CHART_PLOT
   const marks = useMemo(() => placeDots(chart.dots), [chart.dots])
   const [lit, setLit] = useState<string | null>(null)
   const [corner, setCorner] = useState<number | null>(null)
+  // Corner names › in the chart's menu: the caret goes into the corner asked for, once per request.
+  const [answered, setAnswered] = useState(asked?.token ?? null)
+  if (asked && asked.token !== answered) {
+    setAnswered(asked.token)
+    if (asked.id === node.id && chart.corners) setCorner(asked.index)
+  }
   const plotRef = useRef<HTMLDivElement>(null)
   // Esc in a corner's field: what was typed is dropped, though the field's blur follows.
   const dropped = useRef(false)
@@ -180,8 +185,8 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
     'data-chart-lit': lit === mark.id ? '' : undefined,
     onPointerEnter: (e: { currentTarget: Element }) => point(e.currentTarget, mark.id),
     onPointerLeave: (e: { currentTarget: Element }) => point(e.currentTarget, null),
-    // The press is the dot's own: it neither selects nor drags the chart.
-    onPointerDown: (e: { button: number; stopPropagation: () => void }) => { if (e.button === 0) e.stopPropagation() },
+    // The press is the dot's own: it neither selects nor drags the chart. With the Hand tool or Space held it pans the canvas.
+    onPointerDown: (e: { button: number; currentTarget: Element; stopPropagation: () => void }) => { if (e.button === 0 && !pressPans(e.currentTarget)) e.stopPropagation() },
     onClick: () => pick(mark),
   })
 
@@ -238,10 +243,13 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
                 style={cornerPlace(i)}
                 defaultValue={name}
                 maxLength={MAP_CHART_CORNER_MAX}
-                aria-label={`${CORNER_NAMES[i]} corner`}
+                aria-label={`${CHART_CORNERS[i]} corner`}
                 autoFocus
                 data-chart-corner={i}
-                onFocus={(e) => e.currentTarget.select()}
+                onFocus={(e) => {
+                  dropped.current = false
+                  e.currentTarget.select()
+                }}
                 onBlur={(e) => keepCorner(i, e.currentTarget.value)}
                 onKeyDown={(e) => {
                   // The field's keys are its own: none of the canvas's.
@@ -250,6 +258,11 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
                   if (e.key === 'Enter') {
                     e.preventDefault()
                     e.currentTarget.blur()
+                  } else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    // Tab keeps the name and goes on to the next corner (Shift+Tab: the one before), round the four.
+                    e.preventDefault()
+                    e.currentTarget.blur()
+                    setCorner((i + (e.shiftKey ? 3 : 1)) % 4)
                   } else if (e.key === 'Escape') {
                     e.preventDefault()
                     dropped.current = true
@@ -266,14 +279,13 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
                 className={styles.corner}
                 style={cornerPlace(i)}
                 tabIndex={-1}
-                aria-label={`${CORNER_NAMES[i]} corner${name === '' ? '' : `: ${name}`}`}
-                data-map-control=""
+                aria-label={`${CHART_CORNERS[i]} corner${name === '' ? '' : `: ${name}`}`}
+                // A name is part of the drawing, so a picture or a print keeps it: no `data-map-control`.
                 data-chart-corner={i}
                 data-unnamed={name === '' ? '' : undefined}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   e.stopPropagation()
-                  dropped.current = false
                   setCorner(i)
                 }}
               >
@@ -286,7 +298,7 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
               className={styles.label}
               style={{
                 top: mark.py,
-                maxWidth: CHART_LABEL_MAX,
+                maxWidth: mark.room,
                 ...(mark.side === 'right' ? { left: mark.px + reach - 2 } : { right: w - mark.px + reach - 2 }),
               }}
               data-chart-label={mark.id}

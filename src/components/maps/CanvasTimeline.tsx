@@ -12,7 +12,7 @@ import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
 import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
-import { GRAB_ATTR, OBJECT_ATTR, TIMELINE_ATTR, TIMELINE_ROW_ATTR, lightNode, useCanvas } from './canvas-context'
+import { GRAB_ATTR, OBJECT_ATTR, TIMELINE_ATTR, TIMELINE_ROW_ATTR, lightNode, pressPans, useCanvas } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
 /**
@@ -126,8 +126,9 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
     dates: drag?.id === id ? drag.dates : dates,
     dragging: drag?.id === id ? drag.grip : null,
     onGrip: (e, grip) => {
-      if (e.button !== 0) return
-      // The mark's own: never the timeline's drag, a selection or a pan.
+      // With the Hand tool or Space held, the press pans the canvas, as anywhere on it.
+      if (e.button !== 0 || pressPans(e.currentTarget)) return
+      // The mark's own: never the timeline's drag or a selection.
       e.preventDefault()
       e.stopPropagation()
       const body = bodyRef.current

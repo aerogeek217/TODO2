@@ -81,6 +81,7 @@ import {
   STACK_ATTR,
   TASK_ATTR,
   focusGridCell,
+  pressPans,
   useCanvas,
 } from './canvas-context'
 import canvasStyles from './MapCanvas.module.css'
@@ -928,7 +929,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
 
   /** Starts a column resize drag from a header's edge handle. */
   const startColumnResize = (key: string, e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || api.isPanningTool()) return
+    if (e.button !== 0 || pressPans(e.currentTarget)) return
     const th = e.currentTarget.closest('th')
     if (!th) return
     e.preventDefault()
@@ -959,7 +960,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         data-map-control=""
         data-tooltip="Resize · double-click to reset"
         onPointerDown={(e) => startColumnResize(key, e)}
-        onMouseDown={(e) => { if (!api.isPanningTool()) e.stopPropagation() }}
+        onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => {
           e.preventDefault()
@@ -1000,9 +1001,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       aria-label={`Column ${name}`}
       aria-haspopup="menu"
       data-map-control=""
-      onMouseDown={(e) => { if (!api.isPanningTool()) e.preventDefault() }}
+      onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.preventDefault() }}
       onClick={(e) => {
-        if (api.isPanningTool() || suppressHeadClick.current) return
+        if (pressPans(e.currentTarget) || suppressHeadClick.current) return
         e.stopPropagation()
         if (e.detail > 1) return
         openColumnMenu(key, e.currentTarget.closest('th') ?? e.currentTarget)
@@ -1027,9 +1028,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           e.stopPropagation()
           openColumnMenu(key, e.currentTarget)
         }}
-        onMouseDown={(e) => { if (!api.isPanningTool()) e.preventDefault() }}
+        onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.preventDefault() }}
         onClick={(e) => {
-          if (api.isPanningTool() || suppressHeadClick.current) return
+          if (pressPans(e.currentTarget) || suppressHeadClick.current) return
           openColumnMenu(key, e.currentTarget)
         }}
       >
@@ -1142,7 +1143,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         data-grid-range-anchor={isAnchor ? '' : undefined}
         {...{ [GRID_CELL_ATTR]: col }}
         onPointerDown={(e) => {
-          if (e.button !== 0 || api.isPanningTool() || e.detail >= 2) return
+          if (e.button !== 0 || pressPans(e.currentTarget) || e.detail >= 2) return
           if (typing) return
           if (editRef.current) return
           const c = coordOf(node.id, col)
@@ -1260,10 +1261,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
                   }}
                   // Clicking an added column header while composing a formula inserts its reference and keeps the editor open.
                   onMouseDown={(e) => {
-                    if (naming?.id !== c.id && !api.isPanningTool()) e.preventDefault()
+                    if (naming?.id !== c.id && !pressPans(e.currentTarget)) e.preventDefault()
                   }}
                   onClick={(e) => {
-                    if (naming?.id === c.id || api.isPanningTool() || suppressHeadClick.current) return
+                    if (naming?.id === c.id || pressPans(e.currentTarget) || suppressHeadClick.current) return
                     if (composingFormula) {
                       e.stopPropagation()
                       insertHeaderIntoFormula(c)
@@ -1273,7 +1274,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
                     openColumnMenu(key, e.currentTarget)
                   }}
                   onDoubleClick={(e) => {
-                    if (api.isPanningTool() || composingFormula) return
+                    if (pressPans(e.currentTarget) || composingFormula) return
                     e.stopPropagation()
                     setColMenu(null)
                     setNaming({ id: c.id, draft: c.name, token: ++namingSerial })
@@ -1380,7 +1381,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           className={styles.addRow}
           data-map-control=""
           data-grid-add-row={part.id}
-          onPointerDown={(e) => { if (!api.isPanningTool()) e.stopPropagation() }}
+          onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
           onDoubleClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -1389,8 +1390,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
               api.toPage()
             }
           }}
-          onClick={() => {
-            if (api.isPanningTool()) return
+          onClick={(e) => {
+            if (pressPans(e.currentTarget)) return
             if (!commit()) return
             api.addItem(part.id)
           }}

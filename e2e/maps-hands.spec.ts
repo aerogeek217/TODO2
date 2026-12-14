@@ -5,7 +5,8 @@ import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
  * How the Canvas is handled, in a real browser with trusted mouse and keys:
- * a drag on the empty canvas selects, Space / Hand pan, a click selects and
+ * a drag on the empty canvas selects, Space / Hand pan (from a timeline's
+ * mark, a chart's dot and a board's card too), a click selects and
  * a double-click / Enter / typing edits, Delete and the arrows act on the
  * selection, the tool palette places parts, notes, timelines and lines (by
  * click, drag and key), a part's + line, Tab in a note, Unsorted's pill, the
@@ -151,6 +152,66 @@ test.describe('selecting and moving', () => {
     await page.mouse.up({ button: 'middle' })
     after = await at()
     expect([Math.round(after.x - before.x), Math.round(after.y - before.y)]).toEqual([60, 20])
+  })
+
+  test('Space or the Hand tool pans from a timeline’s mark, a chart’s dot and a board’s card too: nothing is moved, and the drag’s end is no click', async ({ page }) => {
+    const nodes: MapNode[] = [
+      part('Beds', 60, 40, 0, { form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Depth' }, { id: 'c3', name: 'Spot', options: ['Sun', 'Shade'] }] }),
+      item('Carrots', 'Beds', 0, { cells: { c1: '2', c2: '4', c3: 'Sun' }, start: '2026-12-03', end: '2026-12-12' }),
+      item('Leeks', 'Beds', 1, { cells: { c1: '4', c2: '2', c3: 'Shade' }, start: '2026-12-08', end: '2026-12-20' }),
+      timeline('T', 60, 240, 1),
+      { id: 'K', parentId: null, order: 2, role: 'chart', text: 'Chart', at: { x: 60, y: 480 }, reads: 'Beds', chart: { x: 'c1', y: 'c2' } },
+      { id: 'B', parentId: null, order: 3, role: 'board', text: 'Board', at: { x: 720, y: 480 }, reads: 'Beds', board: { lanes: 'c3' } },
+    ]
+    await openCanvas(page, nodes)
+    const before = await storedMap(page)
+    const origin = async () => pointIn(topEl(page, 'Beds'), 0, 0)
+    const grips: Array<[string, Locator]> = [
+      ['a timeline’s bar', page.locator('[data-map-timeline="T"] [data-timeline-row="Carrots"] [data-timeline-mark="bar"]')],
+      ['a chart’s dot', page.locator('[data-map-chart="K"] g[data-chart-dot="Leeks"]')],
+      ['a dot’s words', page.locator('[data-map-chart="K"] [data-chart-label="Carrots"]')],
+      ['a board’s card', page.locator('[data-map-board="B"] [data-board-card="Carrots"]')],
+    ]
+    /** The canvas moved by the drag and by nothing else: no field opened, nothing selected, the map as it was. */
+    const panned = async (what: string, by: { x: number; y: number }, was: { x: number; y: number }) => {
+      const now = await origin()
+      expect([what, Math.round(now.x - was.x), Math.round(now.y - was.y)]).toEqual([what, by.x, by.y])
+      await expect(page.locator('[data-canvas-field]'), what).toHaveCount(0)
+      await expect(page.locator('[data-board-drag], [data-dragging]'), what).toHaveCount(0)
+      await expect(selected(page), what).toHaveCount(0)
+      expect((await storedMap(page)).nodes, what).toEqual(before.nodes)
+    }
+
+    // Space held: the press on each is the canvas's, as it is on a box or a note.
+    for (const [what, grip] of grips) {
+      const from = await pointIn(grip)
+      const was = await origin()
+      await page.keyboard.down('Space')
+      await expect(canvas(page)).toHaveAttribute('data-space', '')
+      await drag(page, from, { x: from.x + 40, y: from.y + 30 })
+      await page.keyboard.up('Space')
+      await panned(what, { x: 40, y: 30 }, was)
+    }
+
+    // The Hand tool: the same with a plain drag.
+    await page.keyboard.press('h')
+    await expect(tool(page, 'Hand')).toHaveAttribute('aria-pressed', 'true')
+    for (const [what, grip] of grips) {
+      const from = await pointIn(grip)
+      const was = await origin()
+      await drag(page, from, { x: from.x - 40, y: from.y - 30 })
+      await panned(`Hand: ${what}`, { x: -40, y: -30 }, was)
+    }
+
+    // Back on Select, the same drags are the mark's and the card's own again.
+    await page.keyboard.press('v')
+    const card = page.locator('[data-map-board="B"] [data-board-card="Carrots"]')
+    await drag(page, await pointIn(card), await pointIn(page.locator('[data-map-board="B"] [data-board-cell="Shade"]'), 0.5, 0.8))
+    await stored(async () => (await nodeOf(page, 'Carrots'))?.cells?.c3).toBe('Shade')
+    const bar = page.locator('[data-map-timeline="T"] [data-timeline-row="Leeks"] [data-timeline-mark="bar"]')
+    const at = await pointIn(bar)
+    await drag(page, at, { x: at.x + 60, y: at.y })
+    await stored(async () => (await nodeOf(page, 'Leeks'))?.start).not.toBe('2026-12-08')
   })
 
   test('Ctrl+A selects every top-level thing; Delete removes them as one step with the undo bar, and Ctrl+Z brings them back', async ({ page }) => {

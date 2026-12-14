@@ -434,6 +434,45 @@ describe('where the dots are drawn', () => {
     const narrow = placeDots([dot('a', 0.9, 0.5, 'a rather long line of words')], { w: 100, h: 100 })
     expect(narrow[0]?.side).toBe('left')
   })
+
+  it('gives words the room up to the plot’s edge, and no more than their limit', () => {
+    const [near, far] = placeDots([dot('a', 0.1, 0.9, 'sage'), dot('b', 0.9, 0.1, 'sage')])
+    // 420 wide: the dot at 42, its words from 51.5; the limit is 128.
+    expect(near).toMatchObject({ side: 'right', room: 128 })
+    // The dot at 378, its words from 387.5 to the edge.
+    expect(far).toMatchObject({ side: 'right', room: 32.5 })
+  })
+
+  it('cuts words short of the next dot on their line, staying on the right while the left has not half as much room again', () => {
+    const [a, b] = placeDots([dot('a', 0.25, 0.5, 'a rather long line of words'), dot('b', 0.5, 0.5, 'sage')])
+    // From 114.5 to 4 short of the dot at 210 (its edge at 205.5); the left has 95.5.
+    expect(a).toMatchObject({ side: 'right', room: 87 })
+    expect(b).toMatchObject({ side: 'right', room: 128 })
+    // Close to the next dot, the left has far more: the words go there.
+    const [c] = placeDots([dot('c', 0.4, 0.5, 'a rather long line of words'), dot('d', 0.5, 0.5, 'sage')])
+    expect(c).toMatchObject({ side: 'left', room: 128 })
+  })
+
+  it('keeps the words of two dots on one line off each other', () => {
+    const long = 'a rather long line of words'
+    // The second has no room on its right (it would run out of the plot), and its left is taken by the first's words.
+    const [a, b] = placeDots([dot('a', 0.3, 0.5, long), dot('b', 0.7, 0.5, long)])
+    expect(a).toMatchObject({ px: 126, side: 'right' })
+    expect(b).toMatchObject({ px: 294, side: 'right', room: 116.5 })
+    // The first's words end short of the second's dot.
+    expect(a?.room).toBe(128)
+    expect(126 + 9.5 + (a?.room ?? 0)).toBeLessThanOrEqual(294 - 4.5 - 4)
+    // Short words fit beside each other: the second's go left of its dot, the first's end before them.
+    const [c, d] = placeDots([dot('c', 0.3, 0.5, 'sage'), dot('d', 0.95, 0.5, 'thyme and mint')])
+    expect(c).toMatchObject({ px: 126, side: 'right', room: 128 })
+    expect(d).toMatchObject({ px: 399, side: 'left', room: 128 })
+  })
+
+  it('lets words on different lines pass each other', () => {
+    const long = 'a rather long line of words'
+    const marks = placeDots([dot('a', 0.3, 0.5, long), dot('b', 0.4, 0.6, long)])
+    expect(marks.map((m) => [m.side, m.room])).toEqual([['right', 128], ['right', 128]])
+  })
 })
 
 describe('fixed axes, reversal, and missing-row coverage', () => {

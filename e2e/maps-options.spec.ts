@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { newestUndoStep } from './fixtures/workspace'
+import { drag, newestUndoStep } from './fixtures/workspace'
 import { cell, cellsOf, columnMenu, columnOf, grid, openTableMap, stored, tableBox, tableItem, tableNodes } from './fixtures/maps-table'
 import type { MapGridColumn, MapNode } from '../src/models/maps/map-doc'
 
 /**
  * A table column's options, in a real browser: Options… in the column's
- * menu, the list it starts from, adding, reordering and renaming; a cell of
+ * menu, the list it starts from, adding, reordering (by the keyboard and by
+ * a drag) and renaming, Tab kept inside the popover; a cell of
  * the column opening its list in the field's place, picked from by keyboard
  * and by mouse; what Formula… and Options… rule out for each other.
  */
@@ -89,6 +90,67 @@ test.describe('Options…', () => {
     await expect(dialog(page)).toHaveCount(0)
     await stored(() => optionsOf(page)).toEqual(['Top', 'Floor', 'Attic'])
     expect(await newestUndoStep(page)).toBe('Set the options of column “Shelf”')
+  })
+
+  test('an option dragged by its handle with the mouse is reordered in one step; let go where it was, nothing is written', async ({ page }) => {
+    await openTableMap(page, tableNodes(SHELVES, rows()))
+    await columnMenu(page, 'Shelf', 'Options…')
+    await expect(dialog(page)).toBeVisible()
+    const handle = (name: string) => dialog(page).getByRole('button', { name: `Move ${name}`, exact: true })
+    const middleOf = async (name: string) => {
+      const box = await handle(name).boundingBox()
+      if (!box) throw new Error(`no handle for ${name}`)
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+
+    // Floor, the last, dragged above Top: the rows make room on the way, and letting go writes the order.
+    const floor = await middleOf('Floor')
+    const top = await middleOf('Top')
+    await drag(page, floor, { x: top.x, y: top.y - 4 })
+    await stored(() => optionsOf(page)).toEqual(['Floor', 'Top', 'Middle'])
+    expect(await optionNames(page)).toEqual(['Floor', 'Top', 'Middle'])
+    expect(await newestUndoStep(page)).toBe('Reordered the options of column “Shelf”')
+    // The cells keep their options; the popover is still open, as after any edit in it.
+    await expect(cell(page, 'Pears', 'c1')).toHaveText('Floor')
+    await expect(dialog(page)).toBeVisible()
+
+    // Top dragged down past Middle, to the end.
+    const from = await middleOf('Top')
+    const end = await middleOf('Middle')
+    await drag(page, from, { x: end.x, y: end.y + 6 })
+    await stored(() => optionsOf(page)).toEqual(['Floor', 'Middle', 'Top'])
+
+    // Let go where it was taken: no step.
+    const at = await middleOf('Middle')
+    await drag(page, at, { x: at.x, y: at.y + 2 })
+    await expect(dialog(page)).toBeVisible()
+    expect(await optionsOf(page)).toEqual(['Floor', 'Middle', 'Top'])
+
+    await page.keyboard.press('Control+z')
+    await stored(() => optionsOf(page)).toEqual(['Floor', 'Top', 'Middle'])
+    await page.keyboard.press('Control+z')
+    await stored(() => optionsOf(page)).toEqual(['Top', 'Middle', 'Floor'])
+  })
+
+  test('Tab and Shift+Tab go round inside the popover, never out to the canvas behind it', async ({ page }) => {
+    await openTableMap(page, tableNodes(SHELVES, rows()))
+    await columnMenu(page, 'Shelf', 'Options…')
+    const add = dialog(page).getByRole('button', { name: 'Add an option' })
+    await expect(add).toBeFocused()
+    // Add an option is its last stop: Tab goes round to the first row's handle, and Shift+Tab back.
+    await page.keyboard.press('Tab')
+    await expect(dialog(page).getByRole('button', { name: 'Move Top', exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(add).toBeFocused()
+    // Round all of it: a handle, a field and a Remove per option, then Add an option again.
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab')
+      expect(await dialog(page).evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    }
+    await expect(add).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
   })
 
   test('renaming an option rewrites the cells that hold it, in one step', async ({ page }) => {

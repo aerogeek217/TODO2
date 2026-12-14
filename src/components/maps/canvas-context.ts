@@ -38,8 +38,6 @@ export interface CanvasApi {
   createBoardFromColumn: (partId: string, columnId: string) => void
   /** Current canvas zoom factor (1 = 100%). */
   getZoom: () => number
-  /** Whether Hand or Space-pan is currently active on the canvas. */
-  isPanningTool: () => boolean
   /** Marks a table column resize drag in progress so canvas settling waits until commit. */
   setColumnResizing: (active: boolean) => void
   /** Notifies overlays (links, bars) after a live layout preview frame. */
@@ -84,7 +82,16 @@ export interface CanvasState {
   dates: ReadonlyMap<string, MapDates>
   /** The item Show on map came to, marked until the next press or key. */
   marked: string | null
+  /** The corner of a chart whose name its menu asked to type (`token` changes with each request). */
+  corner?: ChartCornerAsk | null
   api: CanvasApi
+}
+
+/** A chart (its id) and one of its four corners (0 to 3: top left, top right, bottom left, bottom right). */
+export interface ChartCornerAsk {
+  id: string
+  index: number
+  token: number
 }
 
 export const CanvasContext = createContext<CanvasState | null>(null)
@@ -125,8 +132,8 @@ export const OBJECT_ATTR = 'data-map-object'
 /** Marks a timeline (its id), and each of its rows (the item's id). */
 export const TIMELINE_ATTR = 'data-map-timeline'
 export const TIMELINE_ROW_ATTR = 'data-timeline-row'
-/** Marks the item a timeline's row or a chart's dot is pointed at: drawn as a lit line's end. */
-const TIMELINE_LIT_ATTR = 'data-timeline-lit'
+/** Marks the item an object's row, dot or card is pointed at: drawn as a lit line's end. */
+const OBJECT_LIT_ATTR = 'data-object-lit'
 /** Marks a chart (its id), and each of its dots (the item's id). */
 export const CHART_ATTR = 'data-map-chart'
 export const CHART_DOT_ATTR = 'data-chart-dot'
@@ -136,15 +143,29 @@ export const BOARD_CARD_ATTR = 'data-board-card'
 
 /**
  * Lights node `id` where it is drawn on the canvas `from` is on, as a lit
- * line's end (`TIMELINE_LIT_ATTR`), and puts out whatever was lit before;
- * null lights nothing. What an object's row or dot does while it is
+ * line's end (`OBJECT_LIT_ATTR`), and puts out whatever was lit before;
+ * null lights nothing. What an object's row, dot or card does while it is
  * pointed at.
  */
 export function lightNode(from: Element, id: string | null): void {
   const world = from.closest(`[${TOP_ATTR}]`)?.parentElement
   if (!world) return
-  for (const el of world.querySelectorAll(`[${TIMELINE_LIT_ATTR}]`)) el.removeAttribute(TIMELINE_LIT_ATTR)
-  if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(TIMELINE_LIT_ATTR, '')
+  for (const el of world.querySelectorAll(`[${OBJECT_LIT_ATTR}]`)) el.removeAttribute(OBJECT_LIT_ATTR)
+  if (id !== null) world.querySelector(`[${NODE_ATTR}="${id.replace(/["\\]/g, '\\$&')}"]`)?.setAttribute(OBJECT_LIT_ATTR, '')
+}
+
+/** Marks the canvas (its map's id), and on it the armed tool and Space held. */
+export const CANVAS_ATTR = 'data-map-canvas'
+export const CANVAS_TOOL_ATTR = 'data-tool'
+export const CANVAS_SPACE_ATTR = 'data-space'
+
+/**
+ * Whether a press on `el` pans its canvas: the Hand tool is armed, or Space
+ * is held. A drag then pans wherever it starts, so a mark, a dot or a card
+ * leaves such a press to the canvas.
+ */
+export function pressPans(el: Element): boolean {
+  return el.closest(`[${CANVAS_ATTR}]:is([${CANVAS_TOOL_ATTR}="hand"], [${CANVAS_SPACE_ATTR}])`) !== null
 }
 
 /**

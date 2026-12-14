@@ -157,6 +157,11 @@ test.describe('a column’s formula', () => {
     await formulaField(page).fill('=Cost + 1')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('alert')).toHaveText('Refers to itself')
+    // Tab stays in the popover: its one field keeps the focus, nothing behind it takes it.
+    await page.keyboard.press('Tab')
+    await expect(formulaField(page)).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(formulaField(page)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(formulaField(page)).toHaveCount(0)
     expect(await formulaOf(page, 'c3')).toBe('=Hours * Rate')

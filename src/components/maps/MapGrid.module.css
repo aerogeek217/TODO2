@@ -488,7 +488,7 @@
   text-overflow: ellipsis;
 }
 
-.heading:is([data-link-end], [data-link-candidate], [data-timeline-lit]),
+.heading:is([data-link-end], [data-link-candidate], [data-object-lit]),
 .headingMarked {
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }

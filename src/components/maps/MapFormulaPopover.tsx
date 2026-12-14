@@ -14,6 +14,7 @@ import {
   type FormulaSuggestion,
 } from '../../utils/maps/map-formula'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import { MapFormulaAssist } from './MapFormulaAssist'
 import { MapFormulaField } from './MapFormulaField'
 import styles from './MapFormulaPopover.module.css'
@@ -70,6 +71,8 @@ export function MapFormulaPopover({ mapId, part, kids, column, columns, anchor, 
   const ignoreHeaderClose = useRef(false)
   const faultId = useId()
   const done = useRef(false)
+  // Tab and Shift+Tab go round inside it, as in the app's other popovers that hold the keyboard.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
 
   useLayoutEffect(() => {
     const field = fieldRef.current
@@ -181,7 +184,7 @@ export function MapFormulaPopover({ mapId, part, kids, column, columns, anchor, 
 
   return (
     <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={() => { if (!ignoreHeaderClose.current) close(false) }} dialogLabel={`Formula of column ${column.name}`}>
-      <div ref={panelRef} className={styles.popover} data-map-formula="">
+      <div ref={panelRef} className={styles.popover} data-map-formula="" onKeyDown={onTab}>
         <div className={styles.body}>
           <div className={styles.row}>
             <span className={styles.fx} aria-hidden="true">fx</span>

@@ -118,8 +118,12 @@ import {
   UNSORTED_ATTR,
   UNSORTED_ROW_ATTR,
   WORDS_ATTR,
+  CANVAS_ATTR,
+  CANVAS_SPACE_ATTR,
+  CANVAS_TOOL_ATTR,
   type CanvasApi,
   type BoardPick,
+  type ChartCornerAsk,
   type CanvasEditing,
   type ChartPick,
   type CanvasState,
@@ -215,6 +219,9 @@ interface Press {
 }
 
 /** A drag over the empty canvas: a selection box, or a pan (the middle button, Hand, Space held). */
+/** Counts the requests to name a chart's corner, so each is answered once. */
+let cornerAsks = 0
+
 interface BackgroundPress {
   pointerId: number
   start: MapPoint
@@ -343,6 +350,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [bandsFor, setBandsFor] = useState<{ id: string } | null>(null)
   /** Axes… of a chart: under its bar's Axes button, else its title. */
   const [axesFor, setAxesFor] = useState<{ id: string } | null>(null)
+  /** The chart corner Corner names › asked to type in. */
+  const [cornerFor, setCornerFor] = useState<ChartCornerAsk | null>(null)
   /** The color picker of parts and notes (the selection bar's Color, or the menu's Custom color…). */
   const [nodeColorFor, setNodeColorFor] = useState<{ ids: readonly string[]; find: () => HTMLElement | null } | null>(null)
   /** The selection being nudged with the arrows (the bar hides until they are let go or the pointer moves). */
@@ -365,6 +374,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const newItemRef = useRef<HTMLTextAreaElement>(null)
   const press = useRef<Press | null>(null)
   const bgPress = useRef<BackgroundPress | null>(null)
+  /** A pan just ended: the click its release makes on whatever it started on is not a click on that thing. */
+  const panned = useRef(false)
   /** A width handle being dragged: the node's element, where the press began, its width then (canvas units) and its inline width. */
   const resize = useRef<{ id: string; pointerId: number; el: HTMLElement; startX: number; startW: number; width: string; maxWidth: string; w: number; moved: boolean; snap: { x: number; y: number; h: number; others: SnapBox[] } | null } | null>(null)
   /** The guides a width grip's edge snapped to while it is dragged (canvas units). */
@@ -1570,7 +1581,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       },
       createBoardFromColumn: (partId, columnId) => createBoardFromTable(partId, columnId),
       getZoom: () => latest.current.view.zoom,
-      isPanningTool: () => tool === 'hand' || spaceHeld,
       setColumnResizing: (active) => {
         columnResizing.current = active
         setColResizing(active)
@@ -1600,14 +1610,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
     createBoardFromColumn: (partId, columnId) => handlers.current?.createBoardFromColumn(partId, columnId),
     getZoom: () => handlers.current?.getZoom() ?? 1,
-    isPanningTool: () => handlers.current?.isPanningTool() ?? false,
     setColumnResizing: (active) => handlers.current?.setColumnResizing(active),
     emitFrame: () => handlers.current?.emitFrame(),
   }))
 
   const state = useMemo<CanvasState>(
-    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, api, focusId: focus?.id }),
-    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked, focus?.id],
+    () => ({ map, kinds, kids, editing, selection: shownSelection, picked: pickedSet, lifted, tasks: taskByNode, notes: notesByNode, dates: datesByNode, marked, corner: cornerFor, api, focusId: focus?.id }),
+    [api, editing, kids, kinds, lifted, map, shownSelection, pickedSet, taskByNode, notesByNode, datesByNode, marked, cornerFor, focus?.id],
   )
 
   // ── Pan and zoom ───────────────────────────────────────────────────────
@@ -2295,6 +2304,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       if (!b || b.pointerId !== e.pointerId) return
       bgPress.current = null
       setPanning(false)
+      if (!b.marquee && b.moved) {
+        panned.current = true
+        window.setTimeout(() => { panned.current = false }, 0)
+      }
       if (b.marquee && b.moved) {
         const a = canvasPoint(b.start.x, b.start.y)
         const z = canvasPoint(e.clientX, e.clientY)
@@ -2845,11 +2858,21 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   /**
-   * A chart's menu: its picks (`map-chart-menu`), each naming its choice
-   * and opening its rows, plus Duplicate, Copy/Save as picture, and Remove.
+   * A chart's menu: its six picks (`map-chart-menu`), each naming its choice
+   * and opening its rows, Axes… after Up, Corner names › at 2 by 2 (a row
+   * puts the caret in that corner, so its name is typed where it sits), then
+   * Duplicate, Copy and Save as picture, and Remove (the object alone; its
+   * table stays as it is). Its name is typed in place.
    */
   const chartEntries = (node: MapNode, collapse = false): MenuEntry[] => [
-    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id }), () => setAxesFor({ id: node.id })),
+    ...chartMenuEntries(
+      map,
+      kids,
+      node,
+      () => setBandsFor({ id: node.id }),
+      () => setAxesFor({ id: node.id }),
+      (index) => setCornerFor({ id: node.id, index, token: ++cornerAsks }),
+    ),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
@@ -3359,7 +3382,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           resizing !== null || colResizing ? styles.resizing : '',
         ].join(' ')}
         style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
-        data-map-canvas={map.id}
+        {...{ [CANVAS_ATTR]: map.id, [CANVAS_TOOL_ATTR]: tool, [CANVAS_SPACE_ATTR]: spaceHeld ? '' : undefined }}
         data-focused-box={focus?.id}
         onPaste={(e) => {
           const field = e.target
@@ -3376,13 +3399,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           run('Pasted items', (doc) => pasteBranches(doc, id, branches, kinds), true)
         }}
         data-linking={linking ? '' : undefined}
-        data-tool={tool}
-        data-space={spaceHeld ? '' : undefined}
         onPointerDown={(e) => {
           clearFreshIfOutside(e.target)
           onPointerDown(e)
         }}
         onFocusCapture={(e) => clearFreshIfOutside(e.target)}
+        // A pan's end makes no click of its own: what the drag started on (a row's words, a dot, a card, a chevron) is not clicked.
+        onClickCapture={(e) => {
+          if (!panned.current) return
+          panned.current = false
+          e.stopPropagation()
+          e.preventDefault()
+        }}
         onContextMenu={onContextMenu}
         onDoubleClick={onDoubleClick}
         onClick={(e) => {

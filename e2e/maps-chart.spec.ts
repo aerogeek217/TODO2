@@ -8,7 +8,8 @@ import type { MapChart, MapGridColumn, MapNode } from '../src/models/maps/map-do
  * reads the map's table and draws a dot per row that has both values; its
  * picks (Table, Across, Up, Color by, Bands, Shade by) from its empty state,
  * its menu and its bar, each one undo step; bands, a corner's name typed in
- * place, Other…'s two counts, shades from a column's rules; a dot and its row
+ * place (reached by a click, or from the menu's Corner names › by the
+ * keyboard), Other…'s two counts, shades from a column's rules; a dot and its row
  * lighting each other; and the chart as an object: no line to it, not in the
  * Outline, drawn in Print and Save picture, removed and brought back.
  */
@@ -272,6 +273,58 @@ test.describe('bands', () => {
     await stored(async () => (await settings(page))?.corners ?? null).toBeNull()
   })
 
+  test('by the keyboard: Corner names › in its menu puts the caret in a corner; Tab keeps the name and goes on to the next', async ({ page }) => {
+    await openChart(page, { x: 'c1', y: 'c2', bands: { x: 2, y: 2 }, corners: ['', 'Mend first', '', ''] })
+    await chartEl(page).locator('> header').click({ position: { x: 200, y: 12 } })
+    await page.keyboard.press('Shift+F10')
+    const entry = page.getByRole('menuitem', { name: /^Corner names/ })
+    await expect(entry).toBeVisible()
+    for (let i = 0; i < 12 && !(await entry.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown')
+    await expect(entry).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    // A row per corner, each saying its name.
+    await expect(page.getByRole('menu').last().getByRole('menuitem')).toHaveText([/^Top left$/, /^Top right\s*Mend first$/, /^Bottom left$/, /^Bottom right$/])
+    await expect(page.getByRole('menuitem', { name: /^Top left/ })).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    // The menu is gone and the caret is in that corner, its name selected.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Top left corner' })).toBeFocused()
+    await page.keyboard.type('Leave be')
+    await page.keyboard.press('Tab')
+    await stored(async () => (await settings(page))?.corners).toEqual(['Leave be', 'Mend first', '', ''])
+    const next = page.getByRole('textbox', { name: 'Top right corner' })
+    await expect(next).toBeFocused()
+    await expect(next).toHaveValue('Mend first')
+    // Shift+Tab goes back; from the first, round to the last.
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('textbox', { name: 'Top left corner' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('textbox', { name: 'Bottom right corner' })).toBeFocused()
+    await page.keyboard.type('Replace')
+    await page.keyboard.press('Enter')
+    await stored(async () => (await settings(page))?.corners).toEqual(['Leave be', 'Mend first', '', 'Replace'])
+    await expect(plot(page).locator('input')).toHaveCount(0)
+    // Enter gives the keys back to the page, the chart still selected: its menu opens again.
+    await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
+    await page.keyboard.press('Shift+F10')
+    await expect(page.getByRole('menuitem', { name: /^Corner names/ })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // Each name was one step. At another count, or collapsed, there is nothing to name.
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await settings(page))?.corners).toEqual(['Leave be', 'Mend first', '', ''])
+    await chartEl(page).getByRole('button', { name: 'Collapse', exact: true }).click()
+    await chartEl(page).locator('> header').click({ button: 'right', position: { x: 60, y: 12 } })
+    await expect(page.getByRole('menuitem', { name: /^Corner names/ })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await chartEl(page).getByRole('button', { name: 'Expand', exact: true }).click()
+    await menuPick(page, 'Bands', '3 by 3')
+    await chartEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
+    await expect(page.getByRole('menuitem', { name: /^Bands/ })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /^Corner names/ })).toHaveCount(0)
+  })
+
   test('Other… takes a count across and one up, 2 to 12', async ({ page }) => {
     await openChart(page, { x: 'c1', y: 'c2' })
     await menuPick(page, 'Bands', 'Other…')
@@ -286,6 +339,13 @@ test.describe('bands', () => {
     await expect(across).toHaveAttribute('aria-invalid', 'true')
     await expect(dialog).toBeVisible()
     expect((await settings(page))?.bands).toBeUndefined()
+    // Tab goes round its two fields, never out to the canvas behind it.
+    await page.keyboard.press('Tab')
+    await expect(up).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(across).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(up).toBeFocused()
     await across.fill('3')
     await up.fill('6')
     await page.keyboard.press('Enter')
@@ -348,9 +408,9 @@ test.describe('a dot and its row', () => {
     const row = page.locator('tr[data-grid-row="Twine"]')
     await dot(page, 'Twine').hover()
     await expect(dot(page, 'Twine')).toHaveAttribute('data-chart-lit', '')
-    await expect(page.locator('[data-map-node="Twine"][data-timeline-lit]')).toHaveCount(1)
+    await expect(page.locator('[data-map-node="Twine"][data-object-lit]')).toHaveCount(1)
     await page.mouse.move(5, 500)
-    await expect(page.locator('[data-timeline-lit]')).toHaveCount(0)
+    await expect(page.locator('[data-object-lit]')).toHaveCount(0)
     await expect(chartEl(page).locator('[data-chart-lit]')).toHaveCount(0)
 
     await row.hover()
@@ -460,6 +520,7 @@ test.describe('the chart as an object', () => {
     await expect(printed.locator('[data-chart-band]')).toHaveCount(2)
     // A named corner is drawn; an unnamed one, the menu button and the chevron are not.
     await expect(printed.locator('[data-chart-corner]')).toHaveText(['Spare'])
+    expect(await printed.locator('[data-chart-corner]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible')
     await expect(printed.getByRole('button', { name: 'Chart menu' })).toHaveCount(0)
     expect(await printed.evaluate((el) => getComputedStyle(el.closest('[data-map-export]') as Element).backgroundColor)).toBe('rgb(255, 255, 255)')
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
