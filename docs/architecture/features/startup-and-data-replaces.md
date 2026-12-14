@@ -21,7 +21,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 - Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way JSON exports, never read back automatically.
 - **Every backup is a new file**, named like a manual export with its UTC time (`todo2-backup-2026-11-29_21-05-03-123.json`); a name already in the folder gets `-2`, `-3`, … — a file is never written over.
-- **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and the storage pill's **Backup due** is the reminder.
+- **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and **Backup due** on the Settings gear is the reminder.
 - **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). The newest 5 backup files are never deleted, whatever their age. A file not named like a backup is never touched.
 - **A file that fails its self-check** is kept but stamps no backup and prunes nothing, and the error says so. The next automatic try waits **Back up every** from it (Back up now runs at once). Only the newest such file is kept: the next backup written removes the one before, by the name recorded with the folder's state.
 
@@ -33,7 +33,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 Completed tasks past the retention are **never purged silently**, and launch opens no dialog about them.
 
-- The storage pill shows a **purge notice** (`17 old completed`), and so does the phone's status sheet. It comes after any backup warning or reminder, which outranks it.
+- The Settings gear shows a **purge notice** (a gray mark; `17 old completed` in its tooltip and its popover), and so does the phone's status sheet. It comes after any backup warning or reminder, which outranks it.
 - Its section offers **Review…** and **Not now**. **Review…** opens the purge dialog (**Export & delete** / **Delete** / **Not now**; a backup snapshot first), the only way anything is deleted.
 - It is offered at most once every N days, counted from when the user was last asked (the dialog opened, or **Not now**). A notice merely shown stamps nothing, so one left unanswered is there at the next launch.
 - A change that leaves none expired (deleted, reopened, retention off) removes it.

@@ -125,7 +125,7 @@
 }
 
 /* The Content toggle's word gives way first in a narrow bar (its eye and its name stay). */
-@media (max-width: 1180px) {
+@media (max-width: 1260px) {
   .contentLabel {
     display: none;
   }

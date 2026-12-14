@@ -472,7 +472,7 @@ test('map tabs: make the first map, add, rename, switch, remove with Undo, and a
   expect(maps?.map((m) => m.name)).toEqual(['Spring fair', 'Garden plan'])
 })
 
-test('a new map from the rail: three lines typed are still there after a reload @smoke', async ({ page }) => {
+test('a new map from the top row: three lines typed are still there after a reload @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await seedTaskList(page, { tasks: [{ title: 'Anything' }] })
   await page.getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Maps' }).click()

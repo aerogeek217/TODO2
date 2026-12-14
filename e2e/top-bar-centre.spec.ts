@@ -3,8 +3,8 @@ import { seedWorkspace, withSpareLayouts, type WorkspaceSeed, wsRow } from './fi
 import { filterField, filterPills } from './fixtures/filters'
 
 /**
- * The top bar in three groups: the layout tabs on the left, the filter tray
- * in the middle, History and New task on the right. At
+ * The top bar's groups: the spaces and the gear first, then the layout tabs,
+ * the filter tray in the middle, History and New task on the right. At
  * rest (no chip, no counter) the tray is centred in the bar, at least 20px
  * clear of both neighbours; a chip or the counter grows it rightwards — the
  * field never moves under the user — until it would reach the right zone. Short of room it sits as near
@@ -90,8 +90,8 @@ async function pickAisha(page: Page) {
   await expect(filterPills(page)).toHaveText([/@/])
 }
 
-// (The 440px field centres down to about 1000px; narrower, the tray sits at the tabs' least gap — the narrowing test.)
-for (const width of [1920, 1440, 1280, 1100]) {
+// (The 440px field centres down to about 1240px; narrower, the tray sits at the tabs' least gap — the narrowing test.)
+for (const width of [1920, 1440, 1280]) {
   test(`at ${width}px, at rest, the filter tray is centred in the bar, clear of both neighbours`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await seedWorkspace(page, SEED)
@@ -128,7 +128,7 @@ test('typing @name in the field filters without sliding the field under the care
 
 test('with six layout tabs the group is off centre, still clear of them', async ({ page }) => {
   // Wide enough for six tabs beside the tray and the right zone (History, New task).
-  await page.setViewportSize({ width: 1480, height: 900 })
+  await page.setViewportSize({ width: 1570, height: 900 })
   await seedWorkspace(page, withSpareLayouts(SEED, 4))
   const g = await settled(page)
   expect(g.fold).toBe('none')

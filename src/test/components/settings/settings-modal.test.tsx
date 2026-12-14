@@ -126,7 +126,7 @@ describe('SettingsModal', () => {
       fireEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'About' }))
       expect(localStorage.getItem(SETTINGS_SECTION_KEY)).toBe('about')
       expect(readLastSettingsSection()).toBe('about')
-      // An explicit target (the storage pill's Import / Export) shows its own section, and is then the last one.
+      // An explicit target (the storage status's Import / Export) shows its own section, and is then the last one.
       act(() => useUIStore.getState().closeSettings())
       open('import-export')
       expect(sectionHeading()).toBe('Database')

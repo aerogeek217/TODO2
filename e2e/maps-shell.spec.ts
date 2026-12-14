@@ -1,25 +1,31 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   enterLayoutEdit,
+  layoutEditBar,
   openCellLayoutMenu,
   pickSplit,
   seedTaskList,
   seedWorkspace,
+  settingsGear,
+  settingsMark,
+  statusPopover,
   type WorkspaceSeed,
   type WsLayoutSeed,
 } from './fixtures/workspace'
 import { filterField, filterPills } from './fixtures/filters'
 
 /**
- * The shell's sidebar (Maps phase 1): a 44px rail on the left picks between
- * Tasks (`#/`) and Maps (`#/maps`); the storage status and the gear sit at
- * its foot. The Tasks top bar, without those two, still folds, centers its
- * filter tray and draws the tally; switching space is a route change, so an
- * unsaved layout edit asks; the screen filter is kept between the two
- * spaces; a phone at `#/maps` lands on `#/`.
+ * The shell's two spaces: a group at the start of every desktop top row
+ * picks between Tasks (`#/`) and Maps (`#/maps`) and holds the Settings
+ * gear, which carries the storage status. The group sits in the same place
+ * in the Tasks bar, the layout edit bar and Maps' row. The Tasks top bar,
+ * with the group first, still folds, centers its filter tray and draws the
+ * tally; switching space is a route change, so an unsaved layout edit asks;
+ * the screen filter is kept between the two spaces; a phone at `#/maps`
+ * lands on `#/`.
  */
 
-const rail = (page: Page) => page.getByRole('navigation', { name: 'Spaces' })
+const group = (page: Page) => page.getByRole('navigation', { name: 'Spaces' })
 const mapsPage = (page: Page) => page.getByRole('region', { name: 'Maps' })
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true })
 
@@ -35,13 +41,18 @@ const geometry = (page: Page) => page.locator('header').evaluate((bar) => {
   const box = bar.getBoundingClientRect()
   const tray = bar.querySelector('[data-filter-row]')!.getBoundingClientRect()
   const tabs = bar.querySelector('[data-fold-part="layout"]')!.getBoundingClientRect()
+  const nav = bar.querySelector('nav[aria-label="Spaces"]')!.getBoundingClientRect()
   const right = [...bar.querySelectorAll('[data-fold-part="spring"] > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0)
   const tally = bar.querySelector('[data-tally]')?.getBoundingClientRect()
   const parts = [...bar.querySelectorAll('button, input')].map((p) => p.getBoundingClientRect()).filter((r) => r.width > 0)
   return {
     fold: bar.dataset.fold,
     barLeft: box.left,
+    barWidth: box.width,
     barCenter: box.left + box.width / 2,
+    groupLeft: nav.left,
+    groupRight: nav.right,
+    tabsLeft: tabs.left,
     tabsRight: tabs.right,
     trayLeft: tray.left,
     trayRight: tray.right,
@@ -77,16 +88,21 @@ async function settled(page: Page) {
   return geometry(page)
 }
 
-// The bar is the window less the 44px rail: at 1024 the tray no longer fits centered, and sits at the tabs' least gap.
+// The bar is the window's whole width, the group at its start: at 1024 the tray no longer fits centered, and sits at the tabs' least gap.
 for (const width of [1440, 1280, 1024]) {
-  test(`at ${width}px the Tasks top bar starts after the rail, on one line, its tray clear of both neighbors and the tally between them${width === 1280 ? ' @smoke' : ''}`, async ({ page }) => {
+  test(`at ${width}px the Tasks top bar spans the window, the group first, on one line, its tray clear of both neighbors and the tally between them${width === 1280 ? ' @smoke' : ''}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await seedTaskList(page, { people: ['Aisha Rahman'], tasks: TASKS })
     await expect(page.getByRole('button', { name: '7 done today. Show them' })).toBeVisible()
-    const railBox = await rail(page).boundingBox()
-    expect(railBox?.width).toBe(44)
     const g = await settled(page)
-    expect(g.barLeft).toBe(44)
+    // No rail beside it: the bar and the page under it start at the window's edge.
+    expect(g.barLeft).toBe(0)
+    expect(g.barWidth).toBe(width)
+    expect((await page.locator('[data-ws-area]').boundingBox())?.x).toBe(0)
+    // The group: 8px in, three 32px buttons and the rule, then 8px to the layout tabs.
+    expect(g.groupLeft).toBe(8)
+    expect(g.groupRight - g.groupLeft).toBe(115)
+    expect(g.tabsLeft - g.groupRight).toBe(8)
     expect(g.oneLine, 'one line').toBe(true)
     expect(g.fold).toBe('none')
     expect(g.trayLeft - g.tabsRight, 'gap to the tabs').toBeGreaterThanOrEqual(19)
@@ -110,11 +126,11 @@ test('the bar folds its layout tabs into the picker when they no longer fit, nev
   expect((await settled(page)).oneLine).toBe(true)
 })
 
-test('the rail switches spaces: Maps has its own top row and page, Tasks comes back @smoke', async ({ page }) => {
+test('Tasks and Maps in the top row switch spaces: Maps has its own top row and page, Tasks comes back @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await seedTaskList(page, { tasks: [{ title: 'Open one' }] })
-  const tasks = rail(page).getByRole('button', { name: 'Tasks' })
-  const maps = rail(page).getByRole('button', { name: 'Maps' })
+  const tasks = group(page).getByRole('button', { name: 'Tasks' })
+  const maps = group(page).getByRole('button', { name: 'Maps' })
   await expect(tasks).toHaveAttribute('aria-current', 'page')
 
   await maps.click()
@@ -156,33 +172,160 @@ test('the palette on Tasks offers Go to Maps, and it goes there', async ({ page 
   await expect(mapsPage(page)).toBeVisible()
 })
 
-test('the storage status opens its popover beside the rail, on Tasks and on Maps; its Settings… and the gear open Settings @smoke', async ({ page }) => {
+/** Where the group and each of its buttons sit, to the pixel. */
+const groupBoxes = (page: Page) => group(page).evaluate((nav) => [nav, ...nav.querySelectorAll('button'), nav.lastElementChild!].map((el) => {
+  const r = el.getBoundingClientRect()
+  return [r.left, r.top, r.width, r.height]
+}))
+
+test('the group sits in the same place in the Tasks bar, the layout edit bar and Maps’ row; the edit bar fits at 1280px @smoke', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await seedWorkspace(page, { layouts: [notesCalendar('Main'), notesCalendar('Second')] })
+  const names = () => group(page).getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  const atRest = await groupBoxes(page)
+  // 8px in, centered in the bar (40px with its hairline): three 32px buttons (the gear 6px further), then the 1px by 16px rule.
+  expect(atRest).toEqual([
+    [8, 3.5, 115, 32],
+    [8, 3.5, 32, 32],
+    [42, 3.5, 32, 32],
+    [82, 3.5, 32, 32],
+    [122, 11.5, 1, 16],
+  ])
+  await expect(group(page).locator('svg')).toHaveCount(3)
+  for (const icon of await group(page).locator('svg').all()) await expect(icon).toHaveAttribute('width', '18')
+  // The Tasks icon is a task's square, not a circle.
+  await expect(group(page).getByRole('button', { name: 'Tasks' }).locator('svg rect')).toHaveAttribute('rx', '3.1')
+  await expect(group(page).getByRole('button', { name: 'Tasks' }).locator('svg circle')).toHaveCount(0)
+
+  // The layout edit bar: the same group, Tasks still lit, and the bar whole on one line.
+  await enterLayoutEdit(page)
+  await expect(layoutEditBar(page).getByRole('navigation', { name: 'Spaces' })).toBeVisible()
+  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  expect(await groupBoxes(page)).toEqual(atRest)
+  await expect(group(page).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
+  const edit = await layoutEditBar(page).evaluate((bar) => {
+    const box = bar.getBoundingClientRect()
+    const parts = [...bar.querySelectorAll('button')].filter((b) => !b.closest('[data-layout-edit-tray], [role="tablist"]')).map((b) => b.getBoundingClientRect())
+    return {
+      oneLine: box.height === 40 && bar.scrollWidth === bar.clientWidth,
+      whole: parts.every((r) => r.width > 0 && r.left >= box.left && r.right <= box.right + 0.5 && r.top >= box.top && r.bottom <= box.bottom),
+    }
+  })
+  expect(edit).toEqual({ oneLine: true, whole: true })
+  await expect(layoutEditBar(page).getByRole('button', { name: 'Done', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(layoutEditBar(page).getByTestId('layout-edit-content')).toHaveText('Content')
+  await layoutEditBar(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(layoutEditBar(page)).toHaveCount(0)
+
+  // Maps' row: the same group again, Maps lit.
+  await group(page).getByRole('button', { name: 'Maps' }).click()
+  await expect(page.getByRole('banner', { name: 'Maps' }).getByRole('navigation', { name: 'Spaces' })).toBeVisible()
+  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  expect(await groupBoxes(page)).toEqual(atRest)
+  await expect(group(page).getByRole('button', { name: 'Maps' })).toHaveAttribute('aria-current', 'page')
+  await expect(group(page).getByRole('button', { name: 'Tasks' })).not.toHaveAttribute('aria-current')
+})
+
+test('on Maps’ row the group’s buttons take Enter and Space as their press and nothing else; a right-click on the group opens nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await seedTaskList(page, { tasks: [{ title: 'Open one' }] })
-  const pill = rail(page).getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'local')
-  await expect(pill).toHaveAttribute('data-tooltip', /.+/)
+  await group(page).getByRole('button', { name: 'Maps' }).click()
+  await expect(mapsPage(page)).toBeVisible()
+  const gear = settingsGear(page)
+
+  // Enter on the gear: Settings, and nothing made on the map.
+  await gear.focus()
+  await page.keyboard.press('Enter')
+  await expect(settings(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
+  // Space too.
+  await gear.focus()
+  await page.keyboard.press('Space')
+  await expect(settings(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/maps$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // A right-click anywhere on the group: no menu of the row's, of a tab's or of the page's.
+  for (const name of ['Tasks', 'Maps', 'Settings']) {
+    await group(page).getByRole('button', { name }).click({ button: 'right' })
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
+  // Past the group the row's own right-click still opens its menu.
+  const bar = page.getByRole('banner', { name: 'Maps' })
+  const box = (await bar.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // Space on Tasks goes to Tasks; Enter on Maps comes back.
+  await group(page).getByRole('button', { name: 'Tasks' }).focus()
+  await page.keyboard.press('Space')
+  await expect(page).toHaveURL(/#\/$/)
+  await expect(page.locator('[data-ws-area]')).toBeVisible()
+  await group(page).getByRole('button', { name: 'Maps' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#\/maps$/)
+  await expect(mapsPage(page)).toBeVisible()
+})
+
+test('a marked gear opens the storage status under it, on Tasks and on Maps, not Settings; its Settings… goes on; unmarked, the gear opens Settings @smoke', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // An old completed task past the retention: the notice marks the gear.
+  await seedTaskList(page, {
+    settings: { completedRetentionDays: '30' },
+    tasks: [{ title: 'Open one' }, { title: 'Done long ago', completedInDays: -40 }],
+  })
+  const gear = settingsGear(page)
+  const popover = statusPopover(page)
+  await expect(gear).toHaveAttribute('data-state', 'purge')
+  await expect(gear).toHaveAttribute('data-tooltip', '1 old completed')
+  await expect(settingsMark(page)).toHaveAttribute('data-tone', 'notice')
 
   for (const where of ['Tasks', 'Maps'] as const) {
-    if (where === 'Maps') await rail(page).getByRole('button', { name: 'Maps' }).click()
-    await pill.click()
-    const popover = page.getByTestId('storage-popover')
+    if (where === 'Maps') {
+      await group(page).getByRole('button', { name: 'Maps' }).click()
+      await expect(mapsPage(page)).toBeVisible()
+      await expect(settingsMark(page)).toHaveAttribute('data-tone', 'notice')
+    }
+    await gear.click()
     await expect(popover).toBeVisible()
+    await expect(settings(page)).toHaveCount(0)
+    await expect(popover.locator('[data-warning="purge"]')).toContainText('1 completed task is older than 30 days.')
     const p = await popover.boundingBox()
-    const r = await rail(page).boundingBox()
-    if (!p || !r) throw new Error('no box')
-    expect(p.x, `beside the rail on ${where}`).toBeGreaterThanOrEqual(r.x + r.width)
+    const g = await gear.boundingBox()
+    if (!p || !g) throw new Error('no box')
+    expect(Math.round(p.x), `starts at the gear on ${where}`).toBe(Math.round(g.x))
+    expect(p.y, `under the gear on ${where}`).toBeGreaterThanOrEqual(g.y + g.height)
     expect(p.y + p.height, `inside the window on ${where}`).toBeLessThanOrEqual(800)
+    // A second click closes it; then its Settings… row.
+    await gear.click()
+    await expect(popover).toHaveCount(0)
+    await gear.click()
     await popover.getByRole('button', { name: 'Settings…' }).click()
+    await expect(popover).toHaveCount(0)
     await expect(settings(page)).toBeVisible()
     await expect(settings(page).getByRole('heading', { level: 2, name: 'Database' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(settings(page)).toHaveCount(0)
   }
 
+  // Not now: the notice cleared, the popover closes with it and the mark goes.
   await expect(page).toHaveURL(/#\/maps$/)
-  await rail(page).getByRole('button', { name: 'Settings' }).click()
+  await gear.click()
+  await popover.getByRole('button', { name: 'Not now' }).click()
+  await expect(popover).toHaveCount(0)
+  await expect(settingsMark(page)).toHaveCount(0)
+  await expect(gear).toHaveAccessibleName('Settings')
+
+  // The plain gear opens Settings, the route as it was.
+  await gear.click()
   await expect(settings(page)).toBeVisible()
+  await expect(popover).toHaveCount(0)
   await expect(page).toHaveURL(/#\/maps$/)
 })
 
@@ -205,15 +348,16 @@ test('switching to Maps with an unsaved layout edit asks: Keep editing stays, Di
   await pickSplit(page, 'Below')
   await expect.poll(() => page.locator('[data-ws-table] [data-ws-cell]').count()).toBe(3)
 
+  // The edit bar's own Maps button.
   const question = page.getByRole('dialog', { name: 'Save changes to layout “Main”?' })
-  await rail(page).getByRole('button', { name: 'Maps' }).click()
+  await layoutEditBar(page).getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Maps' }).click()
   await expect(question).toBeVisible()
   await question.getByRole('button', { name: 'Keep editing' }).click()
   await expect(question).toHaveCount(0)
   await expect(page).toHaveURL(/#\/$/)
   await expect(page.locator('[data-layout-edit-bar]')).toBeVisible()
 
-  await rail(page).getByRole('button', { name: 'Maps' }).click()
+  await group(page).getByRole('button', { name: 'Maps' }).click()
   await question.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(/#\/maps$/)
   await expect(mapsPage(page)).toBeVisible()
@@ -227,9 +371,9 @@ test('the screen filter is kept from Tasks to Maps and back', async ({ page }) =
   await page.keyboard.press('Enter')
   await expect(page.locator('header [data-filter-row]')).toHaveAttribute('data-filtered', 'true')
 
-  await rail(page).getByRole('button', { name: 'Maps' }).click()
+  await group(page).getByRole('button', { name: 'Maps' }).click()
   await expect(mapsPage(page)).toBeVisible()
-  await rail(page).getByRole('button', { name: 'Tasks' }).click()
+  await group(page).getByRole('button', { name: 'Tasks' }).click()
   await expect(page.locator('[data-ws-area]')).toBeVisible()
   await expect(filterPills(page)).toHaveText([/@/])
   await expect(page.locator('header [data-filter-row]')).toHaveAttribute('data-filtered', 'true')
@@ -237,11 +381,12 @@ test('the screen filter is kept from Tasks to Maps and back', async ({ page }) =
 
 const PHONE_SEED: WorkspaceSeed = { tasks: [{ title: 'Open one' }], layouts: [notesCalendar('Main')] }
 
-test('a phone at #/maps lands on the workspace, with its tab bar and no rail @smoke', async ({ page }) => {
+test('a phone at #/maps lands on the workspace, with its tab bar and no group of spaces @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await seedWorkspace(page, PHONE_SEED, { url: '/#/maps' })
   await expect(page).toHaveURL(/#\/$/)
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-  await expect(rail(page)).toHaveCount(0)
+  await expect(group(page)).toHaveCount(0)
+  await expect(settingsGear(page)).toHaveCount(0)
   await expect(mapsPage(page)).toHaveCount(0)
 })

@@ -10,8 +10,8 @@ import { useTodoStore } from '../../stores/todo-store'
 import { isExportStale } from '../../utils/backup-freshness'
 import { backupIntervalMs } from '../../utils/backup-folder-settings'
 
-/** What the storage pill in the sidebar (and mobile status button) shows. */
-type StoragePillKind =
+/** What the storage status says: on the Settings gear (desktop) and the phone's status button. */
+type StorageStatusKind =
   | 'local'
   | 'folder'
   | 'backup-due'
@@ -19,7 +19,7 @@ type StoragePillKind =
   | 'error'
   | 'purge'
 
-export interface StoragePillInput {
+export interface StorageStatusInput {
   folderConnected: boolean
   folderName: string | null
   needsPermission: boolean
@@ -37,9 +37,9 @@ export type SyncWarning =
   | { kind: 'backup-due'; needsPermission: boolean; folderName: string | null }
   | { kind: 'purge'; count: number; retentionDays: number }
 
-interface StoragePillState {
-  kind: StoragePillKind
-  /** Short pill label, tooltip text when healthy. */
+interface StorageStatusState {
+  kind: StorageStatusKind
+  /** The status in a few words (`Backup due`, `17 old completed`; `Local only` while all is well). */
   text: string
   folderName: string | null
   /** Total number of active warnings/notices. */
@@ -47,7 +47,7 @@ interface StoragePillState {
 }
 
 /** Active warnings and notices, sorted most urgent first. */
-export function syncWarnings(s: StoragePillInput): SyncWarning[] {
+export function syncWarnings(s: StorageStatusInput): SyncWarning[] {
   const warnings: SyncWarning[] = []
   if (s.folderError != null) {
     warnings.push({ kind: 'error', error: s.folderError, folderName: s.folderName })
@@ -64,8 +64,8 @@ export function syncWarnings(s: StoragePillInput): SyncWarning[] {
   return warnings
 }
 
-/** Pill kind, label text, and warning count derived from current status inputs. */
-export function storagePillState(s: StoragePillInput): StoragePillState {
+/** The status's kind, words and warning count, from the current inputs. */
+export function storageStatusState(s: StorageStatusInput): StorageStatusState {
   const warnings = syncWarnings(s)
   const first = warnings[0]
   if (first) {
@@ -92,14 +92,19 @@ export function storagePillState(s: StoragePillInput): StoragePillState {
   return { kind: 'local', text: 'Local only', folderName: null, warningCount: 0 }
 }
 
-/** Accessible name for the pill / mobile status button. */
-export function storagePillLabel(state: StoragePillState): string {
+/** The status as an accessible name: the phone's status button's, and the marked gear's after `Settings`. */
+export function storageStatusLabel(state: StorageStatusState): string {
   const base = `Storage: ${state.text}`
   return state.warningCount > 1 ? `${base}, ${state.warningCount} warnings` : base
 }
 
-/** Visual severity tone of a pill state or warning kind. */
-export function warningTone(kind: StoragePillKind): 'danger' | 'warning' | 'notice' | null {
+/** The marked gear's tooltip: the most urgent warning's words, then how many there are when more than one. */
+export function storageStatusWords(state: StorageStatusState): string {
+  return state.warningCount > 1 ? `${state.text} · ${state.warningCount} warnings` : state.text
+}
+
+/** The tone of a status or a warning kind: red, amber, the quiet notice, or none while all is well. */
+export function warningTone(kind: StorageStatusKind): 'danger' | 'warning' | 'notice' | null {
   switch (kind) {
     case 'error':
       return 'danger'
@@ -176,8 +181,8 @@ export async function exportJsonBackupNow(onPhone = false): Promise<boolean> {
   return recordJsonBackupSaved(saved, fileName, now, onPhone)
 }
 
-/** Hook returning the derived pill state and ordered active warnings for status surfaces. */
-export function useStorageStatus(): { state: StoragePillState; warnings: SyncWarning[] } {
+/** The status and the active warnings, most urgent first, for the gear and the phone's status button. */
+export function useStorageStatus(): { state: StorageStatusState; warnings: SyncWarning[] } {
   const folder = useBackupFolderStore(useShallow((s) => ({
     isConnected: s.isConnected,
     folderName: s.folderName,
@@ -205,7 +210,7 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
   const backupInterval = useSettingsStore((s) => s.backupInterval)
   const backupDue = !needsPermission && todoCount > 0 && isExportStale(freshness, true, new Date(), backupIntervalMs(backupInterval))
 
-  const input: StoragePillInput = {
+  const input: StorageStatusInput = {
     folderConnected: folder.isConnected,
     folderName: folder.folderName,
     needsPermission,
@@ -216,7 +221,7 @@ export function useStorageStatus(): { state: StoragePillState; warnings: SyncWar
     retentionDays,
   }
   return {
-    state: storagePillState(input),
+    state: storageStatusState(input),
     warnings: syncWarnings(input),
   }
 }

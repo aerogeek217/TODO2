@@ -286,13 +286,17 @@ for (const size of SIZES) {
           await ui(page, 'openFilterPanel')
           await page.waitForTimeout(300)
         })
-        await shot('storage-pill', async () => {
-          await page.getByTestId('storage-pill').click()
-          await page.getByRole('dialog').first().waitFor()
-        })
+        // The gear's status popover, while a warning marks the gear (all well, its click opens Settings: no shot).
+        if (await page.getByTestId('settings-mark').count() > 0) {
+          await shot('gear-status', async () => {
+            await page.getByTestId('settings-button').click()
+            await page.getByTestId('storage-popover').waitFor()
+          })
+        }
         for (const section of ['Database', 'Appearance', 'Tasks', 'People, statuses & tags', 'Keyboard shortcuts', 'About']) {
           await shot(`settings-${section.split(/[ ,]/)[0]!.toLowerCase()}`, async () => {
-            await page.getByRole('button', { name: 'Settings', exact: true }).click()
+            // Through the store: a gear marked with a warning opens its status popover, not Settings.
+            await ui(page, 'openSettings')
             const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
             await dialog.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: section, exact: true }).click()
             await dialog.getByRole('heading', { level: 2, name: section }).waitFor()

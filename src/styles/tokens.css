@@ -147,7 +147,7 @@
   --font-size-avatar: 8px;
   --font-size-avatar-md: 9px;
   --font-size-avatar-lg: 10px;
-  /* A count in a 14–16px round badge (a filter count, the storage pill's
+  /* A count in a 14–16px round badge (a filter count, the phone's storage
      warnings, a drag's tab count, a Neglect map dot's number). */
   --font-size-badge: 10px;
   /* A list tab's due / follow-up capsule, 14px tall (`BadgeCapsule`). */
@@ -401,9 +401,9 @@
   /* Danger ghost hover, Urgent toggle on. */
   --color-danger-bg: rgba(238, 125, 119, 0.12);
   --color-warning: #f5a623;
-  /* All is well: the storage pill's dot while nothing about backups needs you. */
+  /* Done and well: a resolved item's check on a map. */
   --color-success: var(--hue-green);
-  /* Storage status (storage pill, its popover, the launch question): amber =
+  /* Storage status (the gear's mark, its popover, the launch question): amber =
      waiting for you, red = something failed. Mixed from warning / danger so
      theme colour overrides carry over; text keeps 4.5:1. */
   --color-warning-text: var(--color-warning);

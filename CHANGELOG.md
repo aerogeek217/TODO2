@@ -26,11 +26,11 @@ backup the newer copy made.
 ### Added
 
 - **Maps**, a second space beside Tasks for laying out a large problem and turning it into pieces you can act on
-  (desktop only). A sidebar on the left picks between Tasks and Maps. A map holds boxes (titled frames), the items
-  inside them and items inside items, notes, lines between them, and an Unsorted list for thoughts not yet placed,
-  which always ends with a New item line to type into. Maps are tabs in Maps' own top bar, each with a name, an icon
-  and a color of its own as a layout has (Name, icon and color… in its tab's menu, and in New map… and Duplicate
-  map…); the open map's tab glows in its color.
+  (desktop only). Two buttons at the start of the top bar pick between Tasks and Maps. A map holds boxes (titled
+  frames), the items inside them and items inside items, notes, lines between them, and an Unsorted list for
+  thoughts not yet placed, which always ends with a New item line to type into. Maps are tabs in Maps' own top
+  bar, each with a name, an icon and a color of its own as a layout has (Name, icon and color… in its tab's menu,
+  and in New map… and Duplicate map…); the open map's tab glows in its color.
   - Type on the Canvas with nothing selected, or press Alt+I, to capture an item in Unsorted. Paste a list to keep its
     indentation. Group selected items into a box, or move them to a box you search for (both in the items' menu).
   - **Compare options…** (a box's menu, the palette) lays a box's options side by side. Add option adds one and its ×
@@ -141,8 +141,13 @@ backup the newer copy made.
 
 ### Changed
 
-- The Settings gear and the storage status moved from the top bar to the foot of the sidebar. The storage status
-  is its dot or warning icon there, its words in the tooltip.
+- The Settings gear moved from the end of the top bar to its start, beside the Tasks and Maps buttons, and it is
+  in the same place while you edit a layout and on Maps.
+- The storage status moved onto the gear. While all is well the gear is plain and a click opens Settings; how your
+  data is stored and backed up is in Settings › Database. A backup error (red), a backup warning or a backup due
+  (amber) or old completed tasks to review (gray) puts a small mark on the gear and its words in the tooltip. A
+  click then opens the status under the gear, with its actions and a Settings… row. `G` then `S` and the command
+  palette still open Settings directly.
 - The screen filter stays on when you go to Maps and come back.
 - The command palette (Ctrl+K) lists first the results whose name contains exactly what you typed, so Enter opens
   that task or map item instead of a command that only loosely matches the letters.

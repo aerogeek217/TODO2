@@ -347,7 +347,7 @@ interface UIState {
    * (`openSettings(section)`, a deep link to a part) shows its own.
    */
   settingsSection: SettingsSectionId
-  /** A part of it to scroll to (a deep link such as the storage pill's); cleared once shown. */
+  /** A part of it to scroll to (a deep link such as the storage status's); cleared once shown. */
   settingsPart: SettingsPartId | null
   /**
    * The check-in dialog (`CheckinDialog`): the people it was opened for

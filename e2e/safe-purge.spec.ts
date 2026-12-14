@@ -6,7 +6,7 @@ import { readStore, readStores, writeStores } from './fixtures/db'
 import { dismissPurgeNotice, openPurgeNotice, purgeDialog, reviewPurge } from './fixtures/purge-notice'
 
 /**
- * Safe purge: the storage pill's notice for completed tasks past the
+ * Safe purge: the Settings gear's notice for completed tasks past the
  * retention setting (no dialog at launch), its purge dialog, "Export &
  * delete" to a task archive, and the append
  * import's duplicate picker — dialogs + focus + real file pickers, so a real
@@ -79,17 +79,17 @@ test('purge notice: no dialog at launch; Review… opens the dialog and stamps; 
 
   await page.reload()
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
-  // No dialog at launch: the pill says it, and nothing is stamped until the user is asked.
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveText('2 old completed')
-  await expect(pill).toHaveAttribute('data-state', 'purge')
+  // No dialog at launch: the gear's mark says it, and nothing is stamped until the user is asked.
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-tooltip', '2 old completed')
+  await expect(gear).toHaveAttribute('data-state', 'purge')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const section = await openPurgeNotice(page)
   await expect(section).toContainText('2 completed tasks are older than 30 days.')
   expect((await readStore<{ key: string }>(page, 'settings')).some((r) => r.key === 'purgePromptLastAt')).toBe(false)
   // A reload with the notice unanswered: it is there again.
   await page.reload()
-  await expect(pill).toHaveText('2 old completed')
+  await expect(gear).toHaveAttribute('data-tooltip', '2 old completed')
 
   const prompt = await reviewPurge(page, { count: 2 })
   await expect(prompt.getByTestId('purge-task-list')).toContainText('Old A')
@@ -106,11 +106,11 @@ test('purge notice: no dialog at launch; Review… opens the dialog and stamps; 
   await prompt.getByRole('button', { name: 'Not now' }).click()
   await expect(prompt).toBeHidden()
   expect((await dbTodos(page)).map((t) => t.title).sort()).toEqual(['Active', 'Old A', 'Old B', 'Old B', 'Recent done'])
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
   await page.reload()
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 
   // Once the interval has passed: the notice again.
   await writeStores(page, { put: { settings: [{ key: 'purgePromptLastAt', value: new Date(Date.now() - 7 * 86_400_000).toISOString() }] } })
@@ -125,13 +125,13 @@ test('purge notice: no dialog at launch; Review… opens the dialog and stamps; 
   expect(archive.todos.map((t) => t.title).sort()).toEqual(['Old A', 'Old B'])
   expect((await dbTodos(page)).map((t) => t.title).sort()).toEqual(['Active', 'Old B', 'Recent done'])
 
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 
   // Next launch: nothing expired, no notice.
   await page.reload()
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 
   // Append the archive back: Old B is a title duplicate of the active task.
   await gotoSettingsDeepLink(page)
@@ -220,7 +220,7 @@ async function importBackupWithExpiredTask(page: Page, settings: Array<{ key: st
   }, { name: IMPORT_FILE, text })
 
   // No notice at launch: the browser had nothing expired.
-  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'local')
+  await expect(page.getByTestId('settings-button')).toHaveAttribute('data-state', 'local')
 
   await gotoSettingsDeepLink(page)
   const io = await openSettings(page, 'Import / Export')
@@ -235,8 +235,8 @@ async function importBackupWithExpiredTask(page: Page, settings: Array<{ key: st
  */
 test('importing a backup with expired tasks brings up the notice for them, not a dialog @smoke', async ({ page }) => {
   await importBackupWithExpiredTask(page)
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveText('1 old completed')
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-tooltip', '1 old completed')
   await expect(purgeDialog(page)).toHaveCount(0)
   await page.keyboard.press('Escape') // Settings
   await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
@@ -244,7 +244,7 @@ test('importing a backup with expired tasks brings up the notice for them, not a
   await expect(prompt.getByTestId('purge-task-list')).toContainText('Old file task')
   await prompt.getByRole('button', { name: 'Not now' }).click()
   await expect(prompt).toBeHidden()
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 })
 
 test('importing a backup whose prompt showed within its interval asks nothing @smoke', async ({ page }) => {
@@ -254,7 +254,7 @@ test('importing a backup whose prompt showed within its interval asks nothing @s
   ])
   // The backup loaded (its task is here) …
   await expect.poll(async () => (await dbTodos(page)).map((t) => t.title)).toEqual(['Old file task'])
-  await expect(page.getByTestId('storage-pill')).toHaveAttribute('data-state', 'local')
+  await expect(page.getByTestId('settings-button')).toHaveAttribute('data-state', 'local')
   // … and nothing asked about it.
   await expect(purgeDialog(page)).toHaveCount(0)
   await expect(page.getByTestId('storage-popover')).toHaveCount(0)
@@ -267,9 +267,9 @@ test('Not now in the notice: nothing deleted, no dialog, not offered again withi
   await dismissPurgeNotice(page)
   await expect(purgeDialog(page)).toHaveCount(0)
   expect((await dbTodos(page)).map((t) => t.title).sort()).toEqual(['Keep', 'Stale'])
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-state', 'local')
   await page.reload()
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 })

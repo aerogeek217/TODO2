@@ -24,6 +24,7 @@ import { TallyMarks } from './TallyMarks'
 import { LayoutEditBar } from './LayoutEditBar'
 import { HistoryButton } from './HistoryButton'
 import { MapsTopBar } from '../maps/MapsTopBar'
+import { SpaceNav } from './SpaceNav'
 
 /**
  * The most layouts shown as tabs: more than a bar can hold anyway, so past
@@ -47,13 +48,13 @@ function layoutTabsKey(s: ReturnType<typeof useWorkspaceStore.getState>): string
  * The app's top bar (desktop): at rest the layout tabs, the screen-filter
  * tray and the right zone (`RestingTopBar`); while the layout edit mode is
  * on, the mode's bar in its place (`LayoutEditBar`). In the Maps space, Maps'
- * own top row (`MapsTopBar`). The storage status and the gear are the
- * sidebar's (`Sidebar`).
+ * own top row (`MapsTopBar`). Each starts with the same group: the spaces
+ * and the Settings gear (`SpaceNav`), handed to Maps' row as a node.
  */
 export function TopBar() {
   const editing = useWorkspaceStore((s) => s.editing != null)
   const pathname = useLocation().pathname
-  if (pathname === ROUTE_MAPS) return <MapsTopBar />
+  if (pathname === ROUTE_MAPS) return <MapsTopBar start={<SpaceNav />} />
   return editing && pathname === ROUTE_WORKSPACE ? <LayoutEditBar /> : <RestingTopBar />
 }
 
@@ -114,6 +115,8 @@ function RestingTopBar() {
       >
         {/* Ambience: the sky over the glass, under the controls (absolute: the fold skips it). */}
         <AmbienceSky />
+        {/* The spaces and the gear: no fold part, so the fold counts them in its base. */}
+        <SpaceNav />
         {isWorkspace && (
           <div className={styles.layoutSlot} data-fold-part={FOLD_PART.layout}>
             <LayoutControls mode={tabsFolded(fold) || manyLayouts ? 'menu' : 'tabs'} />

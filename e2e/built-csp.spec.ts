@@ -453,24 +453,24 @@ test('one-way backup folder works from the offline file under its CSP without bl
 
     const settings = await openSettings(page, 'Backup folder')
     await settings.getByRole('button', { name: 'Choose folder…' }).click()
-    const pill = page.getByTestId('storage-pill')
-    await expect(pill).toHaveAttribute('data-state', 'folder')
-    await expect(pill).toHaveAttribute('data-tooltip', 'Folder backup · Automatic · every 1 day')
+    const gear = page.getByTestId('settings-button')
+    await expect(gear).toHaveAttribute('data-state', 'folder')
+    await expect(gear.getByTestId('settings-mark')).toHaveCount(0)
     await expect.poll(backedUpTitles).toEqual(['Before folder backup'])
 
     await page.keyboard.press('Escape')
     await quickAdd(page, 'Added after folder backup')
 
-    // Simulate browser restart resetting session permission -> non-blocking startup, pill shows backup-due.
+    // Simulate browser restart resetting session permission -> non-blocking startup, the gear's status is backup-due.
     await page.evaluate(() => sessionStorage.removeItem('__e2eDirPerm'))
     await page.reload()
     await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
     await expect(taskRowByTitle(page, 'Added after folder backup')).toBeVisible()
-    await expect(pill).toHaveAttribute('data-state', 'backup-due')
+    await expect(gear).toHaveAttribute('data-state', 'backup-due')
 
-    await pill.click()
+    await gear.click()
     await page.getByRole('button', { name: 'Grant access & back up' }).click()
-    await expect(pill).toHaveAttribute('data-state', 'folder')
+    await expect(gear).toHaveAttribute('data-state', 'folder')
     await expect.poll(backedUpTitles).toEqual(['Added after folder backup', 'Before folder backup'])
 
     expect(requests.all()).toContain(fileUrl)

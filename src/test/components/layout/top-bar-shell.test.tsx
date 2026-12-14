@@ -12,7 +12,12 @@ import { useUIStore } from '../../../stores/ui-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useBackupFolderStore } from '../../../services/backup-folder-store'
 import { useBackupStatusStore } from '../../../stores/backup-status-store'
-import { makeTodo } from '../../helpers'
+import { useWorkspaceStore } from '../../../stores/workspace-store'
+import { useMapDialogsStore } from '../../../stores/maps/map-dialogs-store'
+import { layoutRepository } from '../../../data/layout-repository'
+import { createTab } from '../../../models/workspace-layout'
+import { makeTodo, resetDb } from '../../helpers'
+import { cell, grid } from '../../helpers/layout-builders'
 
 function renderBar() {
   return render(
@@ -42,10 +47,40 @@ describe('TopBar — app shell', () => {
     expect(useUIStore.getState().quickAddOpen).toBe(true)
   })
 
-  it('holds neither the gear nor the storage status (they are the sidebar’s)', () => {
+  it('starts with the spaces and the gear, outside the fold’s parts (its base counts them)', () => {
     renderBar()
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
-    expect(screen.queryByTestId('storage-pill')).toBeNull()
+    const bar = screen.getByRole('banner')
+    const group = within(bar).getByRole('navigation', { name: 'Spaces' })
+    expect(group.parentElement).toBe(bar)
+    expect(group).not.toHaveAttribute('data-fold-part')
+    // Before every part of the bar: the layout tabs, the tray, the right zone.
+    for (const part of bar.querySelectorAll('[data-fold-part]')) {
+      expect(group.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
+    // The gear opens Settings from here.
+    fireEvent.click(within(group).getByRole('button', { name: 'Settings' }))
+    expect(useUIStore.getState().settingsOpen).toBe(true)
+  })
+
+  it('the layout edit bar starts with the same group', async () => {
+    await resetDb()
+    const at = new Date('2026-09-01T09:00:00.000Z')
+    const id = await layoutRepository.insert({
+      name: 'Daily', createdAt: at, modifiedAt: at,
+      ...grid([[cell('a', [createTab('notes', 'n1')], { activeTabId: 'n1' })]]),
+    })
+    await layoutRepository.setActiveId(id)
+    await useWorkspaceStore.getState().init()
+    await act(async () => { await useWorkspaceStore.getState().enterEdit() })
+    renderBar()
+    const bar = screen.getByRole('banner', { name: 'Edit layout' })
+    const group = within(bar).getByRole('navigation', { name: 'Spaces' })
+    expect(bar.firstElementChild).toBe(group)
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
+    expect(group.compareDocumentPosition(screen.getByTestId('layout-edit-label')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('on /maps it is Maps’ own top row: no filter tray, no History, no New task', () => {
@@ -58,6 +93,30 @@ describe('TopBar — app shell', () => {
     expect(screen.queryByRole('group', { name: 'Screen filters — apply to every widget' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
+  })
+
+  it('Maps’ row starts with the same group, Maps lit; a right-click on it opens nothing', () => {
+    render(
+      <MemoryRouter initialEntries={['/maps']}>
+        <TopBar />
+      </MemoryRouter>,
+    )
+    const bar = screen.getByRole('banner', { name: 'Maps' })
+    const group = within(bar).getByRole('navigation', { name: 'Spaces' })
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getByRole('button', { name: 'Maps' })).toHaveAttribute('aria-current', 'page')
+    expect(within(group).getByRole('button', { name: 'Tasks' })).not.toHaveAttribute('aria-current')
+    // Before the row's own controls: its buttons are the row's first.
+    expect(within(bar).getAllByRole('button').slice(0, 3)).toEqual(within(group).getAllByRole('button'))
+    // The row's own right-click (the open map's tab menu) is not the group's, nor is the browser's menu.
+    for (const name of ['Tasks', 'Maps', 'Settings']) {
+      expect(fireEvent.contextMenu(within(group).getByRole('button', { name }))).toBe(false)
+    }
+    expect(fireEvent.contextMenu(group)).toBe(false)
+    expect(useMapDialogsStore.getState().tabMenu).toBeNull()
+    // Past the group it is the row's again.
+    fireEvent.contextMenu(bar)
+    expect(useMapDialogsStore.getState().tabMenu).not.toBeNull()
   })
 
   it('has no theme toggle', () => {

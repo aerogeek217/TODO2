@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 /**
- * The storage pill's notice about completed tasks past the retention
+ * The storage status's notice about completed tasks past the retention
  * setting (`services/purge-completed` fills it; `PurgeNoticeHost` reads how
  * many are still expired; the pill and the phone's storage sheet show it).
  * Nothing here deletes anything: the notice only opens the purge dialog,
