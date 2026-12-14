@@ -72,6 +72,8 @@ import { countUnder } from './canvas-shape'
 import { taskLineProps } from './map-task'
 import {
   BOX_ATTR,
+  CANVAS_ATTR,
+  CANVAS_FRAME_EVENT,
   CHILD_ATTR,
   GRAB_ATTR,
   GRID_ATTR,
@@ -106,6 +108,10 @@ const shiftOnly = (e: ReactKeyboardEvent) => e.shiftKey && !e.ctrlKey && !e.meta
 
 /** A date cell names no columns. */
 const NO_COLUMNS: readonly MapGridColumn[] = []
+
+/** The formula assist's gap to its cell, and to the window's edge, in px. */
+const ASSIST_GAP = 4
+const ASSIST_EDGE = 8
 
 /** Where an arrow moves: rows down, columns right. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
@@ -1239,11 +1245,40 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     )
   }
 
-  // Position floating assist card below active cell editor when showing formula preview / suggestions / restore.
+  // The formula assist floats under the cell being typed in, when it has a preview, suggestions or Restore to show.
   const activeCellEl = edit?.anchor ?? null
   const showCellAssist = edit !== null && edit.col.startsWith('c:') && activeCellEl !== null
     && (cellPreview !== null || (cellCompletion !== null && cellCompletion.items.length > 0) || cellEditOverride !== null)
-  const cellAssistBox = showCellAssist ? activeCellEl.getBoundingClientRect() : null
+  const assistCell = showCellAssist ? activeCellEl : null
+  const assistRef = useRef<HTMLDivElement>(null)
+  // It is drawn over the page, so it is placed from the cell's own box: after every render (what is typed changes
+  // its size) and on each canvas frame (`CANVAS_FRAME_EVENT`: a pan, a zoom, a push drawn), as the selection's bar
+  // is. Under the cell, above it where there is no room below, inside the window; not shown while the cell is out
+  // of the canvas's sight.
+  useLayoutEffect(() => {
+    const el = assistRef.current
+    if (!el || !assistCell) return
+    const place = () => {
+      const cell = assistCell.getBoundingClientRect()
+      const frame = assistCell.closest(`[${CANVAS_ATTR}]`)?.getBoundingClientRect()
+      el.hidden = frame !== undefined && (cell.bottom < frame.top || cell.top > frame.bottom || cell.right < frame.left || cell.left > frame.right)
+      if (el.hidden) return
+      const below = cell.bottom + ASSIST_GAP
+      const fitsBelow = below + el.offsetHeight <= window.innerHeight - ASSIST_EDGE
+      el.style.left = `${Math.max(ASSIST_EDGE, Math.min(cell.left, window.innerWidth - el.offsetWidth - ASSIST_EDGE))}px`
+      el.style.top = `${fitsBelow ? below : Math.max(ASSIST_EDGE, cell.top - ASSIST_GAP - el.offsetHeight)}px`
+    }
+    place()
+    const world = assistCell.closest('[data-canvas-world]')
+    world?.addEventListener(CANVAS_FRAME_EVENT, place)
+    world?.addEventListener('transitionend', place)
+    window.addEventListener('resize', place)
+    return () => {
+      world?.removeEventListener(CANVAS_FRAME_EVENT, place)
+      world?.removeEventListener('transitionend', place)
+      window.removeEventListener('resize', place)
+    }
+  })
 
   const multiOptCol = multiRange ? singleOptionsCol(multiRange) : null
   const multiDims = multiRange ? rangeDimensions(multiRange) : null
@@ -1421,15 +1456,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           <span>Add row</span>
         </button>
       )}
-      {cellAssistBox && edit && createPortal(
-        <div
-          className={styles.cellAssist}
-          style={{
-            left: Math.max(8, Math.min(cellAssistBox.left, window.innerWidth - 316)),
-            top: Math.min(cellAssistBox.bottom + 4, window.innerHeight - 220),
-          }}
-          data-grid-cell-assist=""
-        >
+      {assistCell && edit && createPortal(
+        <div ref={assistRef} className={styles.cellAssist} data-grid-cell-assist="">
           <MapFormulaAssist
             preview={cellPreview}
             completion={cellCompletion}

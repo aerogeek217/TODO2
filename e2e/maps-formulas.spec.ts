@@ -58,6 +58,11 @@ const cellsOf = async (page: Page, id: string) => (await nodeOf(page, id))?.cell
 const formulaOf = async (page: Page, columnId: string) => (await nodeOf(page, 'Stall'))?.columns?.find((c) => c.id === columnId)?.formula ?? null
 
 const grid = (page: Page) => page.locator('[data-grid="Stall"]')
+/** Where `inner` sits against `outer`: its left edge against the other's, its top against the other's bottom, in px. */
+async function under(page: Page, outer: string, inner: string): Promise<[number, number] | null> {
+  const [a, b] = await Promise.all([page.locator(outer).boundingBox(), page.locator(inner).boundingBox()])
+  return a && b ? [Math.round(b.x - a.x) + 0, Math.round(b.y - (a.y + a.height)) + 0] : null
+}
 const cell = (page: Page, row: string, columnId: string) => page.locator(`tr[data-grid-row="${row}"] > td[data-grid-cell="c:${columnId}"]`)
 const head = (page: Page, columnId: string) => grid(page).locator(`th[data-grid-column="${columnId}"]`)
 const align = (page: Page, row: string, columnId: string) => cell(page, row, columnId).evaluate((el) => getComputedStyle(el).textAlign)
@@ -451,5 +456,41 @@ test.describe('formula assist, header insertion, overrides and parsed reference 
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await expect(page.getByRole('dialog', { name: /Remove column/ })).toHaveCount(0)
     await stored(async () => ((await nodeOf(page, 'Stall'))?.columns ?? []).map((c) => c.name)).toEqual(['Rating', 'Score'])
+  })
+
+  test('the formula assist stays under its cell while the canvas pans and zooms', async ({ page }) => {
+    await openMap(page)
+    const cell = 'tr[data-grid-row="Frame"] > td[data-grid-cell="c:c3"]'
+    const assist = '[data-grid-cell-assist]'
+    await page.locator(cell).dblclick()
+    await page.keyboard.type('=Ho')
+    await expect(page.locator(`${assist} [data-formula-suggestion="c1"]`)).toBeVisible()
+    // Under the cell: its left edge on the cell's, a small gap below it.
+    expect(await under(page, cell, assist)).toEqual([0, 4])
+    const before = await page.locator(cell).boundingBox()
+
+    // The wheel pans the canvas: the cell moves, and the assist with it.
+    await page.mouse.move(1100, 760)
+    await page.mouse.wheel(60, 90)
+    await expect.poll(async () => Math.round(((await page.locator(cell).boundingBox())?.y ?? 0) - (before?.y ?? 0))).toBe(-90)
+    await expect.poll(() => under(page, cell, assist)).toEqual([0, 4])
+
+    // Ctrl + wheel zooms it: the cell is drawn larger elsewhere, the assist still under it at its own size.
+    const width = (await page.locator(assist).boundingBox())?.width
+    const near = await page.locator(cell).boundingBox()
+    await page.mouse.move((near?.x ?? 0) + 200, (near?.y ?? 0) + 120)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -240)
+    await page.keyboard.up('Control')
+    await expect.poll(async () => ((await page.locator(cell).boundingBox())?.width ?? 0) > (before?.width ?? 0) + 4).toBe(true)
+    await expect.poll(() => under(page, cell, assist)).toEqual([0, 4])
+    expect((await page.locator(assist).boundingBox())?.width).toBe(width)
+
+    // The field kept its text and its caret throughout; panned out of sight, the assist is not left at the window's edge.
+    await expect(page.locator(`${cell} input`)).toHaveValue('=Ho')
+    await page.mouse.wheel(0, 2400)
+    await expect(page.locator(assist)).toBeHidden()
+    await page.mouse.wheel(0, -2400)
+    await expect.poll(() => under(page, cell, assist)).toEqual([0, 4])
   })
 })
