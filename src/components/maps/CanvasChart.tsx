@@ -362,9 +362,11 @@ function ChartCoverage({ mapId, shown, total, omitted }: {
         aria-expanded={open}
         aria-haspopup="dialog"
         onMouseDown={(e) => e.preventDefault()}
-        onPointerDown={(e) => e.stopPropagation()}
+        // The press is the button's own: it neither selects nor drags the chart. With the Hand tool or Space held it pans the canvas.
+        onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
         onClick={(e) => {
           e.stopPropagation()
+          if (pressPans(e.currentTarget)) return
           setOpen((v) => !v)
         }}
       >

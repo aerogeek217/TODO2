@@ -373,12 +373,16 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
               <button
                 type="button"
                 className={styles.unassignedToggle}
-                tabIndex={-1}
                 data-board-unassigned-count={board.unassignedCount}
+                aria-label={`${board.unassignedCount} unassigned: show the Unassigned lane`}
                 onMouseDown={(e) => e.preventDefault()}
-                onPointerDown={(e) => e.stopPropagation()}
+                // The press is the button's own: it neither selects nor drags the board. With the Hand tool or Space held it pans the canvas.
+                onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
                 onClick={(e) => {
                   e.stopPropagation()
+                  if (pressPans(e.currentTarget)) return
+                  // Pressed by key, the button goes with what it showed: the keys are the page's again.
+                  if (document.activeElement === e.currentTarget) api.toPage()
                   if (useMapsStore.getState().openMapId === map.id) useMapsStore.getState().setBoardUnassigned(node.id, true)
                 }}
               >

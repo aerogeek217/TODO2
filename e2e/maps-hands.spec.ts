@@ -154,6 +154,79 @@ test.describe('selecting and moving', () => {
     expect([Math.round(after.x - before.x), Math.round(after.y - before.y)]).toEqual([60, 20])
   })
 
+  test('Space or the Hand tool pans from a table’s and a chart’s and a board’s own controls too: none of them is pressed', async ({ page }) => {
+    const nodes: MapNode[] = [
+      part('Beds', 60, 40, 0, { form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Depth' }, { id: 'c3', name: 'Spot', options: ['Sun', 'Shade'] }] }),
+      item('Carrots', 'Beds', 0, { cells: { c1: '2', c2: '4', c3: 'Sun' } }),
+      item('Leeks', 'Beds', 1, { cells: { c1: '4', c3: 'Shade' } }),
+      item('Chard', 'Beds', 2, { cells: { c1: '3', c2: '1' } }),
+      { id: 'K', parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 60, y: 360 }, reads: 'Beds', chart: { x: 'c1', y: 'c2' } },
+      { id: 'B', parentId: null, order: 2, role: 'board', text: 'Board', at: { x: 720, y: 360 }, reads: 'Beds', board: { lanes: 'c3', unassigned: true } },
+      { id: 'B2', parentId: null, order: 3, role: 'board', text: 'Other board', at: { x: 720, y: 640 }, reads: 'Beds', board: { lanes: 'c3' } },
+    ]
+    await openCanvas(page, nodes)
+    // Room for the chart's foot and the second board's.
+    await page.setViewportSize({ width: 1700, height: 1250 })
+    const before = await storedMap(page)
+    const origin = async () => pointIn(topEl(page, 'Beds'), 0, 0)
+    // A column's grip is the last 8 px of its header; it is not drawn while a press would pan, so it is found by its place.
+    await expect(page.locator('[data-grid="Beds"] [data-grid-resize="c:c1"]')).toBeVisible()
+    const grips: Array<[string, Locator, number?]> = [
+      ['Add row', page.locator('[data-grid-add-row="Beds"]')],
+      ['a column’s grip', page.locator('[data-grid="Beds"] th[data-grid-column="c1"]'), 0.97],
+      ['a column’s header', page.locator('[data-grid="Beds"] th[data-grid-column="c2"]')],
+      ['the chart’s count of items shown', page.locator('[data-map-chart="K"] [data-chart-coverage]')],
+      ['an Unassigned card', page.locator('[data-map-board="B"] [data-board-unassigned-cell] [data-board-card="Chard"]')],
+      ['a board’s count of unassigned rows', page.locator('[data-map-board="B2"] button[data-board-unassigned-count]')],
+    ]
+    /** The canvas moved by the drag and by nothing else: no row added, no menu or list opened, no width or lane set. */
+    const panned = async (what: string, by: { x: number; y: number }, was: { x: number; y: number }) => {
+      const now = await origin()
+      expect([what, Math.round(now.x - was.x), Math.round(now.y - was.y)]).toEqual([what, by.x, by.y])
+      await expect(page.locator('[data-canvas-field]'), what).toHaveCount(0)
+      await expect(page.getByRole('menu'), what).toHaveCount(0)
+      await expect(page.locator('[data-chart-omitted], [data-board-drag], [data-dragging]'), what).toHaveCount(0)
+      await expect(selected(page), what).toHaveCount(0)
+      await expect(page.locator('[data-grid-col-resizing], [data-map-column-width]'), what).toHaveCount(0)
+      expect((await storedMap(page)).nodes, what).toEqual(before.nodes)
+    }
+
+    for (const [what, grip, fx] of grips) {
+      await expect(grip, what).toBeVisible()
+      const from = await pointIn(grip, fx)
+      const was = await origin()
+      await page.keyboard.down('Space')
+      await expect(canvas(page)).toHaveAttribute('data-space', '')
+      await drag(page, from, { x: from.x + 40, y: from.y + 30 })
+      await page.keyboard.up('Space')
+      await panned(what, { x: 40, y: 30 }, was)
+    }
+
+    await page.keyboard.press('h')
+    await expect(tool(page, 'Hand')).toHaveAttribute('aria-pressed', 'true')
+    for (const [what, grip, fx] of grips) {
+      await expect(grip, `Hand: ${what}`).toBeVisible()
+      const from = await pointIn(grip, fx)
+      const was = await origin()
+      await drag(page, from, { x: from.x - 40, y: from.y - 30 })
+      await panned(`Hand: ${what}`, { x: -40, y: -30 }, was)
+    }
+
+    // Back on Select they are pressed as ever, and the board's count is reached by Tab and pressed by key.
+    await page.keyboard.press('v')
+    await page.locator('[data-map-chart="K"] [data-chart-coverage]').click()
+    await expect(page.locator('[data-chart-omitted]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    const count = page.locator('[data-map-board="B2"] button[data-board-unassigned-count]')
+    await expect(count).toHaveAccessibleName('1 unassigned: show the Unassigned lane')
+    expect(await count.evaluate((el) => (el as HTMLElement).tabIndex)).toBe(0)
+    await count.focus()
+    await page.keyboard.press('Enter')
+    await stored(async () => (await nodeOf(page, 'B2'))?.board?.unassigned).toBe(true)
+    await expect(page.locator('[data-map-board="B2"] [data-board-unassigned-cell] [data-board-card="Chard"]')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
+  })
+
   test('Space or the Hand tool pans from a timeline’s mark, a chart’s dot and a board’s card too: nothing is moved, and the drag’s end is no click', async ({ page }) => {
     const nodes: MapNode[] = [
       part('Beds', 60, 40, 0, { form: 'grid', columns: [{ id: 'c1', name: 'Rows' }, { id: 'c2', name: 'Depth' }, { id: 'c3', name: 'Spot', options: ['Sun', 'Shade'] }] }),
