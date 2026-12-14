@@ -4,7 +4,7 @@ import { parseFollowupInput } from '../followup'
 import { registerModuleReset } from '../module-reset'
 import { formulaColumns, isFormula, isFormulaFault, parseFormula } from './map-formula'
 import { isFormulaOverride, type GridValues } from './map-cells'
-import { keyOf, rowDay, type MapDates } from './map-dates'
+import { DATE_TEXT_HINT, isDayKey, keyOf, rowDay, type MapDates } from './map-dates'
 import { setNodeDates } from './map-edits'
 import { columnsOf, optionIndex, setCell } from './map-grid'
 
@@ -146,8 +146,6 @@ interface CopiedCellItem {
   formula?: string
   /** Calendar date ISO key (`YYYY-MM-DD`) when copied from Start or End. */
   dateIso?: string
-  /** True for non-existent Start/End positions on a heading row. */
-  headingDateGap?: boolean
 }
 
 interface MapsCellClipboardPayload {
@@ -163,22 +161,63 @@ export function rememberCopiedCells(payload: MapsCellClipboardPayload): void {
   lastCopied = payload
 }
 
-/** Recovers Maps rich cell payload from MIME data or in-app memory if its TSV matches the pasted plain text. */
-export function matchCopiedCells(plainText: string, rawMime?: string | null): MapsCellClipboardPayload | null {
-  if (rawMime) {
-    try {
-      const parsed = JSON.parse(rawMime) as Partial<MapsCellClipboardPayload>
-      if (parsed.version === 1 && Array.isArray(parsed.cells) && typeof parsed.tsv === 'string') {
-        return parsed as MapsCellClipboardPayload
-      }
-    } catch {
-      // Ignore malformed clipboard payload and fall back to TSV.
-    }
+/** A copied cell as a clipboard gave it, when it reads as one: its text, an own formula that is text from `=`, a date that is a day. */
+function readCopiedCell(value: unknown): CopiedCellItem | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { displayed, formula, dateIso } = value as Record<string, unknown>
+  if (typeof displayed !== 'string') return null
+  if (formula !== undefined && (typeof formula !== 'string' || !isFormula(formula))) return null
+  if (dateIso !== undefined && !isDayKey(dateIso)) return null
+  return { displayed, ...(formula !== undefined ? { formula } : {}), ...(dateIso !== undefined ? { dateIso } : {}) }
+}
+
+/**
+ * The Maps payload a clipboard holds, or null for anything that is not one —
+ * the clipboard is another program's to write. It reads only when every part
+ * does: version 1, its text, rows of cells that each read (`readCopiedCell`),
+ * and cells that are that text's own (their shown values, written as TSV,
+ * are it), so a formula or a date is never taken for a cell it did not come
+ * with. Only what is read is kept.
+ */
+function readCopiedCells(raw: string): MapsCellClipboardPayload | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
   }
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const { version, tsv, cells } = parsed as Record<string, unknown>
+  if (version !== 1 || typeof tsv !== 'string' || !Array.isArray(cells)) return null
+  const rows: CopiedCellItem[][] = []
+  for (const row of cells as unknown[]) {
+    if (!Array.isArray(row)) return null
+    const items: CopiedCellItem[] = []
+    for (const cell of row as unknown[]) {
+      const item = readCopiedCell(cell)
+      if (item === null) return null
+      items.push(item)
+    }
+    rows.push(items)
+  }
+  if (serializeTsv(rows.map((row) => row.map((item) => item.displayed))) !== tsv) return null
+  return { version: 1, tsv, cells: rows }
+}
+
+/**
+ * The Maps cells behind a pasted text: the clipboard's own payload
+ * (`MAP_CELLS_MIME`) when it reads and is that text's, else what this page
+ * last copied when that is the text. Null — the paste is then the plain text
+ * alone — for a payload that is malformed or another text's.
+ */
+export function matchCopiedCells(plainText: string, rawMime?: string | null): MapsCellClipboardPayload | null {
   const normalized = plainText.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const stripped = normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized
-  if (lastCopied && (lastCopied.tsv === normalized || lastCopied.tsv === stripped)) return lastCopied
-  return null
+  const isText = (payload: MapsCellClipboardPayload | null): payload is MapsCellClipboardPayload =>
+    payload !== null && (payload.tsv === normalized || payload.tsv === stripped)
+  const given = rawMime ? readCopiedCells(rawMime) : null
+  if (isText(given)) return given
+  return isText(lastCopied) ? lastCopied : null
 }
 
 /** Builds both TSV interchange text (displayed values) and Maps formula-preserving metadata for a range. */
@@ -202,7 +241,7 @@ export function buildRangeCopy(
       if (!col) continue
       if (col === 'start' || col === 'end') {
         if (row.heading) {
-          outRow.push({ displayed: '', headingDateGap: true })
+          outRow.push({ displayed: '' })
         } else {
           const d = dates.get(row.id)
           const iso = col === 'start' ? d?.start : d?.end
@@ -258,7 +297,7 @@ function validateCellWrite(
     const parsed = parseFollowupInput(rawText, now, 'future')
     if (parsed.kind === 'invalid') {
       const label = col === 'start' ? 'Start' : 'End'
-      return { ok: false, error: `Invalid date “${rawText.trim()}” in ${label}. Try 2026-12-20, 12/20, fri, or 2w.` }
+      return { ok: false, error: `Invalid date “${rawText.trim()}” in ${label}. ${DATE_TEXT_HINT}.` }
     }
     return { ok: true, edit: { kind: 'date', nodeId: row.id, field: col, key: parsed.kind === 'empty' ? null : keyOf(parsed.date) } }
   }

@@ -19,7 +19,7 @@ import { useUndoStore } from '../../stores/undo-store'
 import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map-duplicate'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
-import { keyOf, rowDay } from '../../utils/maps/map-dates'
+import { DATE_TEXT_HINT, keyOf, rowDay } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { gridValues, isFormulaOverride, previewCellFormula } from '../../utils/maps/map-cells'
@@ -95,9 +95,6 @@ const END = 'end'
 const columnKey = (id: string) => `c:${id}`
 const widthKeyOf = (key: string): GridColumnWidthKey => (key === ITEM || key === START || key === END ? key : { columnId: key.slice(2) })
 const colWidthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w })
-
-/** What a date cell's typing says when it does not read. */
-const BAD_DATE = 'Try 2w, fri, 1/18 or Jan 18'
 
 /** Numbers each request to name a column (a fresh `token` selects its name again). */
 let namingSerial = 0
@@ -472,7 +469,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const e = editRef.current
     if (!e) return true
     if (e.draft !== e.initial && !write(e.row, e.col, e.draft)) {
-      setEdit({ ...e, error: BAD_DATE })
+      setEdit({ ...e, error: DATE_TEXT_HINT })
       return false
     }
     setEdit(null)

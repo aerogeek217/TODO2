@@ -203,4 +203,18 @@ test.describe('bulk table editing', () => {
     await expect(notice).toContainText('Unsupported formula')
     expect((await cellsOf(page, 'A')).c1).toBe('6')
   })
+
+  test('a Maps clipboard payload that does not read is passed over: the plain text is pasted', async ({ page }) => {
+    await openMap(page)
+    await cell(page, 'X', 'c:d3').click()
+    await page.keyboard.press('Shift+ArrowDown')
+    // Its cells are another text's, one formula is no formula, and it carries a date that is no day.
+    const bad = JSON.stringify({ version: 1, tsv: '1\n2', cells: [[{ displayed: '1', formula: 42 }], [{ displayed: '9', dateIso: 'soon' }]] })
+    await pasteOnFocused(page, '1\r\n2\r\n', bad)
+    await stored(async () => [(await cellsOf(page, 'X')).d3, (await cellsOf(page, 'Y')).d3]).toEqual(['1', '2'])
+    expect(await newestUndoStep(page)).toBe('Pasted 2 cells')
+    // Not even JSON: the same.
+    await pasteOnFocused(page, '3\r\n4\r\n', '{"version":1,')
+    await stored(async () => [(await cellsOf(page, 'X')).d3, (await cellsOf(page, 'Y')).d3]).toEqual(['3', '4'])
+  })
 })

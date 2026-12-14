@@ -17,6 +17,9 @@ export interface MapDates {
 
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/
 
+/** What to try, said where typed text is no date: in a table's date cell, and for a date filled or pasted into one. */
+export const DATE_TEXT_HINT = 'Try 2w, fri, 1/18 or Jan 18'
+
 /** Whether `v` is a real calendar day as `YYYY-MM-DD` (not `2026-02-30`). */
 export function isDayKey(v: unknown): v is string {
   if (typeof v !== 'string') return false

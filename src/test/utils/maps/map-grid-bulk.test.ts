@@ -15,6 +15,7 @@ import {
   validateBulkRestoreFormula,
   type VisibleGridRow,
 } from '../../../utils/maps/map-grid-bulk'
+import { DATE_TEXT_HINT } from '../../../utils/maps/map-dates'
 
 function makeDoc(nodes: MapNode[]): MapDoc {
   return { name: 'Bulk', sortOrder: 0, view: 'canvas', nodes, links: [], createdAt: new Date(0), modifiedAt: new Date(0) }
@@ -197,5 +198,63 @@ describe('bulk table validation and atomic edits', () => {
     if (!pasteIncompat.ok) return
     const pastedIncompat = applyBulkCellEdits(d, pasteIncompat.edits)
     expect(pastedIncompat.nodes.find((n) => n.id === 'y')?.cells?.c12).toBe('5')
+  })
+
+  it('reads the clipboard’s own Maps payload only when every part of it reads and it is the pasted text’s; anything else is the plain text', () => {
+    const d = sampleDoc()
+    const t2 = d.nodes.find((n) => n.id === 'T2')!
+    const rows2 = visibleRowsOf(d, 'T2')
+    const now = new Date(2026, 11, 13)
+    const t2Cols = ['start', 'end', 'c:c10', 'c:c11', 'c:c12']
+    const good = { version: 1, tsv: '5', cells: [[{ displayed: '5', formula: '=Impact + Effort' }]] }
+    const mime = (payload: unknown) => matchCopiedCells('5', typeof payload === 'string' ? payload : JSON.stringify(payload))
+
+    // One that reads is taken, and only what was read of it is kept.
+    expect(mime({ ...good, extra: 1, cells: [[{ ...good.cells[0]?.[0], headingDateGap: true, more: {} }]] })).toEqual(good)
+    expect(matchCopiedCells('5\r\n', JSON.stringify(good))).toEqual(good)
+
+    // Not a payload at all.
+    for (const raw of ['{not json', 'null', '7', '"text"', '[]']) expect(mime(raw), raw).toBeNull()
+    // A part that does not read: the version, the text, the rows, a cell, a cell's formula or date.
+    const broken: unknown[] = [
+      { ...good, version: 2 },
+      { ...good, tsv: 5 },
+      { ...good, cells: 'rows' },
+      { ...good, cells: [null] },
+      { ...good, cells: ['5'] },
+      { ...good, cells: [[null]] },
+      { ...good, cells: [['5']] },
+      { ...good, cells: [[{ displayed: 5 }]] },
+      { ...good, cells: [[{ displayed: '5', formula: 42 }]] },
+      { ...good, cells: [[{ displayed: '5', formula: 'Impact + Effort' }]] },
+      { ...good, cells: [[{ displayed: '5', dateIso: 20261220 }]] },
+      { ...good, cells: [[{ displayed: '5', dateIso: '2026-02-30' }]] },
+      { ...good, cells: [[{ displayed: '5', dateIso: 'soon' }]] },
+    ]
+    for (const payload of broken) expect(mime(payload), JSON.stringify(payload)).toBeNull()
+    // Cells that are not the text's: another shape, other values, or a payload of another text.
+    expect(mime({ ...good, cells: [[{ displayed: '5' }, { displayed: '6' }]] })).toBeNull()
+    expect(mime({ ...good, cells: [[{ displayed: '9', formula: '=Impact + Effort' }]] })).toBeNull()
+    expect(mime({ ...good, cells: [] })).toBeNull()
+    expect(matchCopiedCells('8', JSON.stringify(good))).toBeNull()
+
+    // A malformed payload leaves the paste to the plain text: a date that is no day is never written.
+    const plain = '2026-12-20'
+    const bad = JSON.stringify({ version: 1, tsv: plain, cells: [[{ displayed: plain, dateIso: 'soon' }]] })
+    const paste = validateBulkPaste(t2, rows2, t2Cols, { anchor: { rowIndex: 0, colIndex: 0 }, focus: { rowIndex: 0, colIndex: 0 } }, plain, matchCopiedCells(plain, bad), now)
+    expect(paste).toMatchObject({ ok: true, edits: [{ kind: 'date', field: 'start', key: '2026-12-20' }] })
+
+    // What this page copied last stands in when the clipboard's payload does not read, and only for its own text.
+    rememberCopiedCells({ version: 1, tsv: '5', cells: [[{ displayed: '5', formula: '=Impact * 2' }]] })
+    expect(mime('{not json')?.cells[0]?.[0]?.formula).toBe('=Impact * 2')
+    expect(matchCopiedCells('8', '{not json')).toBeNull()
+  })
+
+  it('says what to try, in the date cell’s own words, when a pasted date is no date', () => {
+    const d = sampleDoc()
+    const part = d.nodes.find((n) => n.id === 'T1')!
+    const paste = validateBulkPaste(part, visibleRowsOf(d, 'T1'), DATA_COLS, { anchor: { rowIndex: 0, colIndex: 0 }, focus: { rowIndex: 0, colIndex: 0 } }, 'whenever', null, new Date(2026, 11, 13))
+    expect(paste).toEqual({ ok: false, error: `Invalid date “whenever” in Start. ${DATE_TEXT_HINT}.` })
+    expect(DATE_TEXT_HINT).toBe('Try 2w, fri, 1/18 or Jan 18')
   })
 })
