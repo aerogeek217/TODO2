@@ -10,6 +10,7 @@ import { incomingPlaced } from '../../utils/layout-transfer'
 import topBarStyles from './TopBar.module.css'
 import { attrSelector, LAYOUT_EDIT_TRAY_ATTR, LAYOUT_PICKER_ATTR } from '../../utils/dom-contract'
 import styles from './LayoutEditBar.module.css'
+import { SpaceNav } from './SpaceNav'
 
 /** Where a press or a key may sit without the mode's Esc being its: a popover, a menu, a dialog. */
 const LAYER_SELECTOR = '[data-popover-level], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
@@ -99,7 +100,8 @@ function useLayoutRequestsInMode(): void {
 }
 
 /**
- * The top bar while the layout edit mode is on: in
+ * The top bar while the layout edit mode is on: the spaces and the gear
+ * where they always are (`SpaceNav`), then, in
  * place of the bar's contents, `Editing “Default”`, the layouts as tabs
  * (shown, disabled: leaving the layout goes through Done or Cancel), the
  * widget tray (`LAYOUT_EDIT_TRAY_ATTR`, `LayoutEditTray`: the kinds as chips
@@ -127,6 +129,7 @@ export function LayoutEditBar() {
 
   return (
     <header className={`${topBarStyles.topBar} ${styles.bar}`} data-layout-edit-bar="" aria-label="Edit layout">
+      <SpaceNav />
       <span className={styles.label} data-testid="layout-edit-label">
         <span className={styles.dot} aria-hidden="true" />
         Editing “{name}”

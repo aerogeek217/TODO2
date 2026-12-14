@@ -1,0 +1,58 @@
+/* The group at the start of every desktop top row: the spaces (Tasks, Maps),
+ * the Settings gear, then a rule before the row's own controls. */
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  /* With the bar's gap: 8px from the rule to the row's own controls. */
+  margin-right: 4px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* The space on screen. */
+.current,
+.current:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
+/* The gear: a little apart from the spaces. */
+.gear {
+  margin-left: 6px;
+}
+
+/* The gear while Settings or its status popover is open. */
+.open,
+.open:hover {
+  background: var(--color-tint-12);
+  color: var(--color-text-primary);
+}
+
+.rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin-left: 6px;
+  background: var(--color-border);
+}

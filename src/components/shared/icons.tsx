@@ -498,6 +498,16 @@ export function CheckCircleIcon({ size = 14 }: { size?: number }) {
   )
 }
 
+/** A check in a task's own square (its rounded box): the Tasks space. */
+export function TaskSquareIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="3.1" />
+      <path d="M5.3 8.3l1.9 1.9 3.6-4.2" />
+    </Svg>
+  )
+}
+
 /** A head and shoulders: a person. */
 export function PersonIcon({ size = 14 }: { size?: number }) {
   return (

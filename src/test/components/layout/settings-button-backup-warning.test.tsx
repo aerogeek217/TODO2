@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
-import { StoragePill } from '../../../components/layout/StoragePill'
+import { SettingsButton } from '../../../components/layout/SettingsButton'
 import { useFileOpsStore } from '../../../stores/file-ops-store'
 import { useBackupFolderStore } from '../../../services/backup-folder-store'
 import { useBackupStatusStore } from '../../../stores/backup-status-store'
@@ -18,21 +18,23 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-describe('storage pill — backup snapshot self-check warning', () => {
-  it('a snapshot that would not restore turns the pill to Backup warning, until dismissed', async () => {
+describe('the Settings gear — backup snapshot self-check warning', () => {
+  it('a snapshot that would not restore marks the gear with Backup warning, until dismissed', async () => {
     await db.todos.add(makeTodo({ id: 1, title: '' }))
 
-    render(<StoragePill />)
-    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'folder')
+    render(<SettingsButton />)
+    expect(screen.getByTestId('settings-button')).toHaveAttribute('data-state', 'folder')
+    expect(screen.queryByTestId('settings-mark')).toBeNull()
     await act(async () => {
       await backupRepository.createSnapshot('auto')
     })
 
-    const pill = screen.getByRole('button', { name: 'Storage: Backup warning' })
-    expect(pill).toHaveAttribute('data-state', 'backup')
+    const gear = screen.getByRole('button', { name: 'Settings, Storage: Backup warning' })
+    expect(gear).toHaveAttribute('data-state', 'backup')
+    expect(screen.getByTestId('settings-mark')).toHaveAttribute('data-tone', 'warning')
     // Announced once, politely.
     expect(screen.getByTestId('sync-announcer')).toHaveTextContent(/^Backup warning: Backup snapshot \(auto\) would not restore/)
-    fireEvent.click(pill)
+    fireEvent.click(gear)
     const popover = screen.getByRole('dialog', { name: 'Backup warning' })
     expect(popover).toHaveTextContent('Backup snapshot (auto) would not restore')
     expect(popover).toHaveTextContent('bad field "title"')
@@ -41,6 +43,7 @@ describe('storage pill — backup snapshot self-check warning', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(useFileOpsStore.getState().snapshotWarning).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByTestId('storage-pill')).toHaveAttribute('data-state', 'folder')
+    expect(screen.getByTestId('settings-button')).toHaveAttribute('data-state', 'folder')
+    expect(screen.queryByTestId('settings-mark')).toBeNull()
   })
 })

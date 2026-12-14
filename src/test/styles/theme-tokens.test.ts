@@ -113,7 +113,7 @@ describe('theming lives in tokens.css', () => {
     // The panels a light-theme fork used to put on the surface.
     const panels: Array<[string, string]> = [
       ['components/shared/MenuPopover.module.css', '.menu'],
-      ['components/layout/StoragePill.module.css', '.popover'],
+      ['components/layout/SettingsButton.module.css', '.popover'],
       ['components/shared/followup/Followup.module.css', '.popover'],
       ['components/workspace/list/EditList.module.css', '.popover'],
       ['components/workspace/list/ListWidget.module.css', '.bulkBar'],

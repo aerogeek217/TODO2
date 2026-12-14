@@ -185,7 +185,7 @@ export function useTopBarFold(
   const fold = topBarFold(measure, tabsKey)
   const latest = useLatestRef({ fold, tabsKey })
   // Measured after each resize of the bar or one of its parts (the window,
-  // a renamed layout, the storage pill's state); the fold follows on the
+  // a renamed layout, the counter's digits); the fold follows on the
   // next frame. Never synchronously inside the callback: that would flush
   // other components' pending renders while observations are delivered, and
   // resize what this and other observers watch again.

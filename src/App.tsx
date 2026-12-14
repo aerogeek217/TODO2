@@ -6,7 +6,6 @@ import { appliedScreenFilter, useFilterStore } from './stores/filter-store'
 import { useSettingsStore } from './stores/settings-store'
 import { useWorkspaceStore } from './stores/workspace-store'
 import { TopBar } from './components/layout/TopBar'
-import { Sidebar } from './components/layout/Sidebar'
 import { StartScreen } from './components/layout/StartScreen'
 import { useUIStore } from './stores/ui-store'
 import { BulkConfirmDialog } from './components/overlays/BulkConfirmDialog'
@@ -343,7 +342,7 @@ function SettingsModalHost() {
   )
 }
 
-/** The two spaces the sidebar picks between. */
+/** The two spaces the top row's Tasks and Maps buttons pick between. */
 const SPACE_ROUTES: ReadonlySet<string> = new Set([ROUTE_WORKSPACE, ROUTE_MAPS])
 
 /** `#/maps`: the Maps space on desktop; a phone is sent to the workspace. */
@@ -411,7 +410,7 @@ function AppShell() {
     runAppStartup({ onStep: setLaunchStep })
       .then(({ expiredUids }) => {
         // Completed tasks past retention are never purged silently, and
-        // launch opens no dialog about them: the storage pill's notice
+        // launch opens no dialog about them: the Settings gear's notice
         // offers any expired tasks cleanly without blocking startup.
         offerPurgeNotice(expiredUids)
         setInitialized(true)
@@ -485,7 +484,6 @@ function AppShell() {
     // Show on map in a task's menu (Maps' entry in `TaskMenuExtrasContext`); Maps is desktop only.
     <MapsTaskMenu enabled={!isMobile}>
     <div className={styles.app}>
-      {!isMobile && <Sidebar />}
       <div className={styles.mainColumn}>
         {!isMobile && <TopBar />}
         <div className={styles.content}>

@@ -35,3 +35,8 @@
   background: linear-gradient(to right, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent 70%);
   pointer-events: none;
 }
+
+/* The shell's group (the spaces, the gear): laid out as the bar's own child. */
+.start {
+  display: contents;
+}
