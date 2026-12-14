@@ -85,20 +85,40 @@ backup the newer copy made.
     words takes you there, and dragging a bar, one of its ends, a diamond or a box's bracket changes the dates.
   - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
     at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
-    arrows and Tab to move). Back to a list, the columns are kept.
-  - **Items that are tasks.** Make a task opens Quick Add on an item's words, and Add tasks… brings existing tasks
-    onto the map, found by a filter typed as in the top bar. A task item is drawn as a task row: its checkbox where a
-    plain item has its dot, a done task struck through, its due date colored as in Tasks. Checking it off checks off
-    the task, typing over its words renames the task, and a double-click (or Open, F2) opens it; its details are the
-    task's notes. A task is on one map at most, and a task's menu in Tasks has Show on map, which opens the map at
-    the item. A task deleted in Tasks leaves the item on the map with the same words.
+    arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
+    double-click reset, or Column width…). Back to a list, the columns and widths are kept.
+  - **Formulas and bulk table editing.** Formula editing offers column and function autocomplete, header-click column
+    reference insertion, live result previews and diagnostics, override indicators with **Restore column formula**, and
+    a confirmation dialog before removing a column referenced by formulas. Drag or use Shift+Click / Shift+Arrows across
+    cells to fill values, set options, clear ranges, or copy and paste tab-separated values from spreadsheets (or copy
+    explicit formulas between Maps tables) in one undo step.
+  - **Charts, boards and timelines from your data.** Tables and boxes offer **Create chart**, **Create board** (and
+    **Create board from this column** on options columns), and **Create timeline**, binding directly to the chosen
+    source and placing beside it. Named charts, boards and timelines are searchable in **Find in map** and the command
+    palette.
+  - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
+    unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
+    report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures
+    Auto or fixed min/max bounds and independent axis reversal.
+  - **Items that are tasks.** Make a task opens Quick Add on an item's words — carrying the item's map dates into Planned
+    and Due (with a single-day Planned/Due switch and editing or clearing before creating, while `/plan` and `/due` in
+    Quick Add take precedence) — and Add tasks… brings existing tasks onto the map, found by a filter typed as in the
+    top bar. A task item is drawn as a task row: its checkbox where a plain item has its dot, a done task struck
+    through, its due date colored as in Tasks. Checking it off checks off the task, typing over its words renames the
+    task, and a double-click (or Open, F2) opens it; its details are the task's notes. A task is on one map at most, and
+    a task's menu in Tasks has Show on map, which opens the map at the item. A task deleted in Tasks leaves the item on
+    the map with the same words.
   - **The command palette on Maps** has Maps' own commands under a Maps heading (new boxes, notes, timelines and
     Unsorted items, everything the menu of the item with the caret offers, the map's name, icon and color, the
     drawing, zoom, the exports, Add tasks…, Map Types…) and Go to Tasks; the Tasks side has Go to Maps. Typing finds
-    items on every map (the open map's first, each naming its map) and tasks on no map; picking an item opens its
-    map at it, picking a task opens its details.
-  - **Presenting and exporting.** Collapse all for walking through a map on a shared screen; Copy as text, Save
-    picture (a light PNG) and Print / Save as PDF from a map's tab or the palette.
+    items and named charts, boards and timelines on every map (the open map's first, each naming its map) and tasks on
+    no map; picking an item or object opens its map at it, picking a task opens its details.
+  - **Duplicating, presenting and exporting.** **Duplicate** (`Ctrl+D`) clones selected boxes, notes, tables, charts,
+    boards and timelines in one undo step (remapping internal links and linked views copied together with their source),
+    **Duplicate structure** clones a table without its rows, and columns support **Duplicate column**, **Copy column
+    settings**, **Paste column settings** and **Add copied column**. Collapse all for walking through a map on a shared
+    screen; Copy as text, Save picture (a light PNG) and Print / Save as PDF from a map's tab or the palette, plus
+    **Copy as picture** and **Save as picture** for individual or multi-selected objects on the canvas.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
   with a tick, plus, minus, warning, light bulb and arrow.
 

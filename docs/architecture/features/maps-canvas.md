@@ -50,9 +50,9 @@ While a box, note or timeline is dragged (alone or with the selection), it snaps
 
 ## The canvas's keys
 
-`utils/maps/canvas-keys.canvasKey` reads a key pressed with no field holding the caret; `MapCanvas` listens on the window, ahead of the page's own keys. Space, Esc, Shift+1, Shift+0, Ctrl+A, Delete and Backspace, the arrows, Enter, F2 and the tools' letters are Maps' own: never the app's shortcut registry.
+`utils/maps/canvas-keys.canvasKey` reads a key pressed with no field holding the caret; `MapCanvas` listens on the window, ahead of the page's own keys. Space, Esc, Shift+1, Shift+0, Ctrl+A, Ctrl+D (Cmd+D on macOS), Delete and Backspace, the arrows, Enter, F2 and the tools' letters are Maps' own: never the app's shortcut registry.
 
-- **On the page** (or with the focus fallen to the body): all of them, by the selection — Delete, Backspace and the arrows with something selected, Enter and F2 with one thing.
+- **On the page** (or with the focus fallen to the body): all of them, by the selection — Ctrl+D duplicates the selected top-level things, Delete, Backspace and the arrows act with something selected, Enter and F2 with one thing.
 - **On a top-row control, the tool palette or the focus bar**: Shift+1, Shift+0, Esc and the tools' letters only.
 - A tool's letter arms its tool whether or not anything is selected. With nothing selected and the Select tool armed, any other character starts an Unsorted item ([Capturing items](#capturing-items)).
 - **Esc** lets go of an open popover first, then an armed tool (Hand too), then a selected line, then the selection. Selected items: [maps-selection](maps-selection.md#several-items).
@@ -83,6 +83,12 @@ No right-click on the Maps page shows the browser's menu (but in a field with te
 - Unsorted (its header, the pill, its blank line): **Add tasks…** and **Collapse** / **Expand**; the zoom readout: its menu; the tool palette: none (nor the browser's); elsewhere the canvas's — the item's bar and the items' bar included.
 
 A field keeps the browser's menu only while text is selected in it, for Copy and Paste by mouse (`hooks/maps/map-key-target.keepsBrowserMenu`). The Outline opens the nearest line's menu past its lines, and the Maps top row the open map's tab menu past its tabs ([maps](maps.md)).
+
+## Duplicating and exporting selected objects
+
+- **Duplicate** (`Ctrl+D` / `Cmd+D` on the canvas, or **Duplicate** in a box's, note's, object's, or multi-selection menu) clones the selected top-level items via `utils/maps/map-duplicate.duplicateSelection` in one undo step: allocates fresh map-unique node, column, and link IDs, preserves descendants, cells, column widths and settings, remaps links connecting duplicated items, and rebinds duplicated charts, boards, and timelines when copied together with their source (a view duplicated on its own keeps pointing at the original source). Follows Duplicate map's one-place task rule by stripping `taskId` while keeping words. Places copies in nearby free space (`placeClear`) and selects them.
+- **Duplicate structure** (on a table's menu) duplicates a table's frame, columns, widths, formulas, options, and color rules without copying its rows.
+- **Copy as picture** and **Save as picture** (in the menu of any selected box, note, chart, board, timeline, or multi-selection) render only the selected top-level items and links between them tightly framed (`MapExportStage`, no Unsorted strip) while building `CanvasContext` from the full map so linked views render their full source data even when their source table is not selected. **Copy as picture** writes PNG to the clipboard via `ClipboardItem` (`MapExportHost`) and shows a notice with a **Save as picture** fallback if the browser denies clipboard access.
 
 ## Pan and zoom
 
