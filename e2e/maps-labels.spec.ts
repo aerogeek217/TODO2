@@ -96,7 +96,7 @@ test.describe('the Maps words', () => {
 
     // A timeline: Boxes shown ›, a row per box, then Notes.
     await rightClick(page, page.locator('[data-map-timeline="Timeline"] > header'), 0.95, 0.5)
-    expect(await entries(page, 'Item Timeline')).toEqual(['Boxes shown', 'Remove'])
+    expect(await entries(page, 'Item Timeline')).toEqual(['Boxes shown', 'Duplicate', 'Copy as picture', 'Save as picture', 'Remove'])
     await page.getByRole('menuitem', { name: 'Boxes shown' }).click()
     await expect.poll(() => page.getByRole('menuitemcheckbox').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-label')))).toEqual(['Stalls', 'Notes'])
   })

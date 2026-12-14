@@ -91,13 +91,13 @@ test.describe('sorting a table', () => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     for (const column of ['Item', 'Start', 'End']) {
       await columnMenu(page, column)
-      expect(await menuEntries(page)).toEqual(['Sort ascending', 'Sort descending'])
+      expect(await menuEntries(page)).toEqual(['Sort ascending', 'Sort descending', 'Column width…', 'Reset width'])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
     }
     // An added column's menu, in order.
     await columnMenu(page, 'Weight')
-    expect(await menuEntries(page)).toEqual(['Rename', 'Formula…', 'Options…', 'Color rules…', 'Sort ascending', 'Sort descending', 'Move left', 'Move right', 'Remove'])
+    expect(await menuEntries(page)).toEqual(['Rename', 'Formula…', 'Options…', 'Color rules…', 'Duplicate column', 'Copy column settings', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', 'Move left', 'Move right', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A click anywhere on the header opens it, as on an added column.

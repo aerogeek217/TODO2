@@ -51,10 +51,15 @@ test.describe('Options…', () => {
     await expect(dialog(page).getByRole('button', { name: 'Add an option' })).toBeFocused()
 
     // Moved from the keyboard, by its handle: Middle up over Attic and Floor.
-    await dialog(page).getByRole('button', { name: 'Move Middle', exact: true }).focus()
+    const handle = dialog(page).getByRole('button', { name: 'Move Middle', exact: true })
+    const live = dialog(page).getByRole('status')
+    await handle.focus()
     await page.keyboard.press('Space')
+    await expect(handle).toHaveAttribute('aria-pressed', 'true')
     await page.keyboard.press('ArrowUp')
+    await expect(live).toContainText('Attic')
     await page.keyboard.press('ArrowUp')
+    await expect(live).toContainText('Floor')
     await page.keyboard.press('Space')
     await stored(() => optionsOf(page)).toEqual(['Top', 'Middle', 'Floor', 'Attic'])
     expect(await newestUndoStep(page)).toBe('Reordered the options of column “Shelf”')
