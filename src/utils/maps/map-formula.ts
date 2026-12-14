@@ -564,7 +564,7 @@ export function insertFormulaRef(text: string, selStart: number, selEnd: number,
 // ── A column's formula ───────────────────────────────────────────────────
 
 /** What text does to a column's formula: sets it (as stored), takes it off (blank), or does not read (`fault` says why). */
-export type ColumnFormulaRead = { formula: string | null } | { fault: string }
+type ColumnFormulaRead = { formula: string | null } | { fault: string }
 
 /**
  * Reads `text` as the formula of column `columnId`, one of the table's
