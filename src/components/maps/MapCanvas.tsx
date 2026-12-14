@@ -1440,6 +1440,76 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
   }))
 
+  /** Duplicates the selected top-level canvas items into nearby free space and selects the copies (one undo step). */
+  const duplicateTopSelection = (ids: readonly string[], structureOnly = false) => {
+    const doc = docNow()
+    const topIds = ids.filter((id) => {
+      const n = doc.nodes.find((x) => x.id === id)
+      return n !== undefined && n.parentId === null && n.at !== undefined
+    })
+    if (topIds.length === 0) return
+    const boxes = topIds.flatMap((id) => {
+      const b = boxOf(id)
+      return b ? [{ id, ...b }] : []
+    })
+    const places = new Map<string, MapPoint>()
+    if (boxes.length > 0) {
+      const minX = Math.min(...boxes.map((b) => b.x))
+      const minY = Math.min(...boxes.map((b) => b.y))
+      const maxX = Math.max(...boxes.map((b) => b.x + b.w))
+      const maxY = Math.max(...boxes.map((b) => b.y + b.h))
+      const groupW = Math.max(120, maxX - minX)
+      const groupH = Math.max(48, maxY - minY)
+      const spot = clearSpot({ x: maxX + CANVAS_GAP * 2, y: minY }, groupW, groupH)
+      const dx = Math.round(spot.x - minX)
+      const dy = Math.round(spot.y - minY)
+      for (const id of topIds) {
+        const at = doc.nodes.find((n) => n.id === id)?.at
+        if (at) places.set(id, { x: Math.round(at.x + dx), y: Math.round(at.y + dy) })
+      }
+    }
+    const out = store().duplicateSelection(topIds, { structureOnly, places })
+    if (out.notice) {
+      useUndoStore.getState().notify(out.notice)
+      return
+    }
+    if (out.ids.length === 0) return
+    setEditing(null)
+    setPicks(null)
+    setSelectedLine(null)
+    setSelection(new Set(out.ids))
+    rootRef.current?.focus({ preventScroll: true })
+    requestAnimationFrame(() => { if (out.ids[0]) intoView(out.ids[0]) })
+  }
+
+  /** Requests a tight-framed PNG export (save or copy to clipboard) for the chosen top-level canvas items. */
+  const exportSelectionPicture = (ids: readonly string[], mode: 'save' | 'copy') => {
+    const doc = docNow()
+    const topIds = ids.filter((id) => {
+      const n = doc.nodes.find((x) => x.id === id)
+      return n !== undefined && n.parentId === null && n.at !== undefined
+    })
+    if (topIds.length === 0) return
+    const only = topIds.length === 1 ? doc.nodes.find((n) => n.id === topIds[0]) : undefined
+    const label = only ? (only.text.trim() || doc.name) : `${doc.name} selection`
+    useMapDialogsStore.getState().requestExport(mapId, 'picture', { mode, selectedIds: topIds, label })
+  }
+
+  const dupExportHandlers = useRef<{
+    duplicate: typeof duplicateTopSelection
+    exportPic: typeof exportSelectionPicture
+  } | null>(null)
+  useLayoutEffect(() => {
+    dupExportHandlers.current = {
+      duplicate: duplicateTopSelection,
+      exportPic: exportSelectionPicture,
+    }
+  })
+  const [dupExportApi] = useState(() => ({
+    duplicate: (ids: readonly string[], structureOnly = false) => dupExportHandlers.current?.duplicate(ids, structureOnly),
+    exportPic: (ids: readonly string[], mode: 'save' | 'copy') => dupExportHandlers.current?.exportPic(ids, mode),
+  }))
+
   useLayoutEffect(() => {
     handlers.current = {
       onFieldKey,
@@ -2358,7 +2428,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const root = rootRef.current
       const target = e.target
       // Esc belongs to an open popover or picker first (the innermost thing closes, nothing else).
-      if (e.key === 'Escape' && (colorFor || nodeColorFor || labelFor || notesFor || datesFor || kindFor || pickerFor || bandsFor || menu)) return
+      if (e.key === 'Escape' && (colorFor || nodeColorFor || labelFor || notesFor || datesFor || kindFor || pickerFor || bandsFor || axesFor || menu)) return
       // The focus fallen to the page's body (a popover closed under it) is the page's.
       const onBody = (target === document.body || target === document.documentElement) && isMapsKeyTarget(root, root)
       if (onBody) root?.focus({ preventScroll: true })
@@ -2454,6 +2524,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           take()
           setSelectedLine(null)
           setSelection(new Set(canvasTops(docNow()).map((n) => n.id)))
+          return
+        case 'duplicate':
+          take()
+          duplicateTopSelection([...sel])
           return
         case 'remove':
           take()
@@ -2704,6 +2778,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         ]
         : []),
       { kind: 'separator' },
+      { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate(ids) },
+      { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic(ids, 'copy') },
+      { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic(ids, 'save') },
+      { kind: 'separator' },
       {
         kind: 'item',
         label: 'Remove',
@@ -2758,18 +2836,25 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       { kind: 'item', label: 'Boxes shown', children: shows, childrenWidth: 240 },
       ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
       { kind: 'separator' },
+      { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
+      { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
+      { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+      { kind: 'separator' },
       { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
     ]
   }
 
   /**
-   * A chart's menu: its six picks (`map-chart-menu`), each naming its choice
-   * and opening its rows, and Remove (the object alone; its table stays as
-   * it is). Its name is typed in place.
+   * A chart's menu: its picks (`map-chart-menu`), each naming its choice
+   * and opening its rows, plus Duplicate, Copy/Save as picture, and Remove.
    */
   const chartEntries = (node: MapNode, collapse = false): MenuEntry[] => [
     ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id }), () => setAxesFor({ id: node.id })),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
+    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
+    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
   ]
@@ -2777,13 +2862,16 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const chartNode = (id: string): MapNode | undefined => map.nodes.find((n) => n.id === id && n.role === 'chart')
 
   /**
-   * A board's menu: its three picks (`map-board-menu`), each naming its
-   * choice and opening its rows, and Remove (the object alone; its table
-   * stays as it is). Its name is typed in place.
+   * A board's menu: its picks (`map-board-menu`), plus Duplicate, Copy/Save
+   * as picture, and Remove.
    */
   const boardEntries = (node: MapNode, collapse = false): MenuEntry[] => [
     ...boardMenuEntries(map, kids, node),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
+    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
+    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
   ]
@@ -2896,6 +2984,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           : []),
       ]
       entries.splice(-2, 0, ...createEntries)
+    }
+    if (isCanvasTop(node.id)) {
+      const topActions: MenuEntry[] = [
+        { kind: 'separator' },
+        { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
+        ...(isTable
+          ? [{ kind: 'item' as const, label: 'Duplicate structure', onSelect: () => dupExportApi.duplicate([node.id], true) }]
+          : []),
+        { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
+        { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+      ]
+      entries.splice(-2, 0, ...topActions)
     }
     // A row of a table a board draws: its lanes, before Move to… (another box).
     const lanes = cardMoveEntry(map, kids, node, boardId)

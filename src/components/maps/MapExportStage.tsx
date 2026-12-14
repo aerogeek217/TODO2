@@ -73,7 +73,12 @@ interface Frame {
  * parts first) — for this drawing only, nothing is written. Then it frames
  * the map, places the strip and tells `onReady` its size.
  */
-export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady: (stage: HTMLElement, size: StageSize) => void }) {
+export function MapExportStage({ map, selectedIds, onReady }: {
+  map: PersistedMapDoc
+  /** When provided, exports only these top-level nodes (and their contents / internal lines) while linked views still read the full map. */
+  selectedIds?: readonly string[]
+  onReady: (stage: HTMLElement, size: StageSize) => void
+}) {
   const kinds = useMapsStore((s) => s.kinds)
   const { tasks: taskIndex, loaded } = useTaskIndex()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -87,7 +92,9 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
   const doc = useMemo((): PersistedMapDoc => (places && places.size > 0 ? { ...setPlaces(opened, places), id: opened.id } : opened), [opened, places])
   const top = useMemo(() => outlineTop(doc), [doc])
   // The timelines as they are (Expand all leaves a collapsed one so), among the parts and notes.
-  const tops = useMemo(() => [...top.placed, ...objectsOf(doc)], [top, doc])
+  const allTops = useMemo(() => [...top.placed, ...objectsOf(doc)], [top, doc])
+  const selectedSet = useMemo(() => (selectedIds ? new Set(selectedIds) : null), [selectedIds])
+  const tops = useMemo(() => (selectedSet ? allTops.filter((n) => selectedSet.has(n.id)) : allTops), [allTops, selectedSet])
   const state = useMemo<CanvasState>(() => {
     const kids = new Map<string | null, MapNode[]>()
     for (const n of doc.nodes) {
@@ -107,6 +114,19 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
     }
     return { map: doc, kinds, kids, editing: null, selection: NO_SELECTION, picked: NO_SELECTION, lifted: NO_SELECTION, tasks: taskByNode, notes: new Map(), dates, marked: null, api: NO_API }
   }, [doc, kinds, taskIndex, loaded])
+
+  // For selection exports, draw only lines whose BOTH ends live inside the selected subtrees.
+  const linksDoc = useMemo((): PersistedMapDoc => {
+    if (!selectedSet) return doc
+    const included = new Set<string>()
+    const collect = (id: string) => {
+      if (included.has(id)) return
+      included.add(id)
+      for (const child of state.kids.get(id) ?? []) collect(child.id)
+    }
+    for (const n of tops) collect(n.id)
+    return { ...doc, links: doc.links.filter((l) => included.has(l.from) && included.has(l.to)) }
+  }, [doc, selectedSet, state.kids, tops])
 
   // 1. The opened parts settled apart (as the canvas would on Expand all), once.
   useLayoutEffect(() => {
@@ -148,10 +168,10 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
       maxY = 0
     }
     const mapWidth = maxX - minX
-    const hasStrip = top.unsorted.length > 0
+    const hasStrip = selectedSet === null && top.unsorted.length > 0
     const strip = hasStrip ? { x: (mapWidth > 0 ? mapWidth + PAD + STRIP_GAP : PAD), y: PAD } : null
     setFrame({ ox: PAD - minX, oy: PAD - minY, width: mapWidth + PAD * 2, height: maxY - minY + PAD * 2, strip })
-  }, [frame, places, top])
+  }, [frame, places, selectedSet, top])
 
   // 3. Laid out (the lines to Unsorted drawn to the strip where it now is): the size told.
   useLayoutEffect(() => {
@@ -194,7 +214,7 @@ export function MapExportStage({ map, onReady }: { map: PersistedMapDoc; onReady
           {tops.map((n) => <CanvasTop key={n.id} node={n} lifted={false} />)}
           {/* Drawn anew at each step (its first drawing runs before this layer's ref is set):
               along the settled parts, then to the strip where it now is. */}
-          <CanvasLinks key={`${places ? 'settled' : 'stored'}-${frame ? 'framed' : 'loose'}`} map={doc} worldRef={worldRef} stripRef={stripRef} viewportRef={rootRef} zoom={1} picking={null} />
+          <CanvasLinks key={`${places ? 'settled' : 'stored'}-${frame ? 'framed' : 'loose'}`} map={linksDoc} worldRef={worldRef} stripRef={stripRef} viewportRef={rootRef} zoom={1} picking={null} />
         </div>
       </CanvasContext.Provider>
     </div>

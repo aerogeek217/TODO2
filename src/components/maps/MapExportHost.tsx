@@ -48,10 +48,19 @@ function addPageRule(landscape: boolean | null): HTMLStyleElement {
  *   the outline, the outline as a document. Always light. Saving it as a PDF
  *   is the print dialog's.
  */
+/** Writes a PNG blob to the system clipboard; throws when unavailable or permission is denied. */
+async function copyPngToClipboard(blob: Blob): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    throw new Error('Clipboard image copy unavailable')
+  }
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+}
+
 export function MapExportHost({ map }: { map: PersistedMapDoc }) {
   const request = useMapDialogsStore((s) => s.exportRequest)
-  // A picture asked of this map is drawn until it is saved (the request is taken then).
-  const pictureToken = request?.kind === 'picture' && request.mapId === map.id ? request.token : null
+  // A picture asked of this map is drawn until it is saved or copied (the request is taken then).
+  const pictureRequest = request?.kind === 'picture' && request.mapId === map.id ? request : null
+  const pictureToken = pictureRequest?.token ?? null
   const [printing, setPrinting] = useState(false)
   const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null)
   const pageRule = useRef<HTMLStyleElement | null>(null)
@@ -68,20 +77,41 @@ export function MapExportHost({ map }: { map: PersistedMapDoc }) {
     return () => cancelAnimationFrame(frame)
   }, [request, map.id])
 
+  const pictureMode = pictureRequest?.mode ?? 'save'
+  const pictureLabel = pictureRequest?.label ?? name
+
   const onPictureReady = useCallback((stage: HTMLElement, size: StageSize) => {
     const token = pictureToken
-    const fileName = pictureFileName(name)
+    const fileName = pictureFileName(pictureLabel)
+    const mode = pictureMode
     void stagePng(stage, size.width, size.height)
-      .then((blob) => {
+      .then(async (blob) => {
+        if (mode === 'copy') {
+          try {
+            await copyPngToClipboard(blob)
+            useUndoStore.getState().notify('Copied picture to clipboard.')
+          } catch {
+            useUndoStore.getState().notify('Couldn’t copy picture — clipboard access was denied.', {
+              action: {
+                label: 'Save as picture',
+                run: () => {
+                  downloadBlob(blob, fileName)
+                  useUndoStore.getState().notify(`Downloaded ${fileName} — check your Downloads folder.`)
+                },
+              },
+            })
+          }
+          return
+        }
         downloadBlob(blob, fileName)
         useUndoStore.getState().notify(`Downloaded ${fileName} — check your Downloads folder.`)
       })
       .catch((err: unknown) => {
         console.warn('[maps] the picture could not be made', err)
-        useUndoStore.getState().notify('Couldn’t save the picture.')
+        useUndoStore.getState().notify(mode === 'copy' ? 'Couldn’t copy the picture.' : 'Couldn’t save the picture.')
       })
       .finally(() => { if (token !== null) useMapDialogsStore.getState().exportTaken(token) })
-  }, [name, pictureToken])
+  }, [pictureLabel, pictureMode, pictureToken])
 
   // Printing: the copy mounts before the browser lays the page out for print, and goes after.
   useEffect(() => {
@@ -122,7 +152,7 @@ export function MapExportHost({ map }: { map: PersistedMapDoc }) {
     <>
       {pictureToken !== null && (
         <div className={styles.offscreen} aria-hidden="true" inert>
-          <MapExportStage key={pictureToken} map={map} onReady={onPictureReady} />
+          <MapExportStage key={pictureToken} map={map} selectedIds={pictureRequest?.selectedIds} onReady={onPictureReady} />
         </div>
       )}
       {printing && createPortal(

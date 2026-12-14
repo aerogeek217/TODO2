@@ -191,7 +191,7 @@ function MapMakeTaskSession({ mapId, nodeId, rawTitle, initialDates }: {
                 </div>
                 {carried.doDate !== null && (
                   <RemoveButton
-                    size={22}
+                    size={24}
                     label="Clear planned date"
                     tooltip
                     onClick={() => {
@@ -218,7 +218,7 @@ function MapMakeTaskSession({ mapId, nodeId, rawTitle, initialDates }: {
                 </div>
                 {carried.dueDate !== null && (
                   <RemoveButton
-                    size={22}
+                    size={24}
                     label="Clear due date"
                     tooltip
                     onClick={() => {

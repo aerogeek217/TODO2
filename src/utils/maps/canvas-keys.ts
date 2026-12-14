@@ -85,6 +85,7 @@ type CanvasKey =
   | { kind: 'fit' }
   | { kind: 'actual' }
   | { kind: 'selectAll' }
+  | { kind: 'duplicate' }
   | { kind: 'remove' }
   | { kind: 'nudge'; dx: number; dy: number }
   | { kind: 'edit' }
@@ -111,6 +112,7 @@ export function canvasKey(e: CanvasKeyPress, selected: number): CanvasKey | null
   if (e.shiftKey && !anyMod && e.code === 'Digit0') return { kind: 'actual' }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') return { kind: 'selectAll' }
   if (selected > 0) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd') return { kind: 'duplicate' }
     if ((e.key === 'Delete' || e.key === 'Backspace') && none) return { kind: 'remove' }
     const arrow = ARROWS[e.key]
     if (arrow && !anyMod) {

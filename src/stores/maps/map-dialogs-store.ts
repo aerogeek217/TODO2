@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { TaskItemsTarget } from '../../utils/maps/map-edits'
+import type { CopiedColumnTemplate } from '../../utils/maps/map-duplicate'
 import type { ReviewMode } from '../../utils/maps/review'
 import type { ItemPicks } from '../../utils/maps/item-selection'
 
@@ -34,10 +35,16 @@ interface CanvasZoomRequest {
   token: number
 }
 
-/** An export asked of the Maps page for map `mapId` (Save picture, Print); `token` as a reveal's. */
-interface MapExportRequest {
+/** An export asked of the Maps page for map `mapId` (Save picture, Copy picture, Print); `token` as a reveal's. */
+export interface MapExportRequest {
   mapId: number
   kind: 'picture' | 'print'
+  /** For picture exports: save to file (default) or copy PNG to clipboard. */
+  mode?: 'save' | 'copy'
+  /** Top-level node IDs to export; omitted = whole map. */
+  selectedIds?: readonly string[]
+  /** Optional filename stem (defaults to map name). */
+  label?: string
   token: number
 }
 
@@ -94,6 +101,9 @@ interface MapDialogsState {
   exportRequest: MapExportRequest | null
   /** The open map's tab menu asked at a point (a right-click on the Maps top row past its tabs); `token` as a reveal's. */
   tabMenu: { x: number; y: number; token: number } | null
+  /** Last copied table column settings (formula, options, color rules, width) for reuse across tables. */
+  copiedColumn: CopiedColumnTemplate | null
+  setCopiedColumn: (template: CopiedColumnTemplate | null) => void
   openDialog: (dialog: MapDialog) => void
   closeDialog: () => void
   focusFirstLine: (mapId: number | null) => void
@@ -108,7 +118,7 @@ interface MapDialogsState {
   zoomCanvas: (mapId: number, to: CanvasZoomRequest['to']) => void
   /** The canvas took the zoom (`token`). */
   canvasZoomed: (token: number) => void
-  requestExport: (mapId: number, kind: MapExportRequest['kind']) => void
+  requestExport: (mapId: number, kind: MapExportRequest['kind'], opts?: { mode?: 'save' | 'copy'; selectedIds?: readonly string[]; label?: string }) => void
   /** The Maps page took the export (`token`). */
   exportTaken: (token: number) => void
   askTabMenu: (x: number, y: number) => void
@@ -150,6 +160,8 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   canvasZoom: null,
   exportRequest: null,
   tabMenu: null,
+  copiedColumn: null,
+  setCopiedColumn: (copiedColumn) => set({ copiedColumn }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),
   focusFirstLine: (mapId) => set({ focusFirstLineOf: mapId }),
@@ -166,7 +178,7 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   unmark: () => { if (get().marked) set({ marked: null }) },
   zoomCanvas: (mapId, to) => set({ canvasZoom: { mapId, to, token: ++zoomSerial } }),
   canvasZoomed: (token) => { if (get().canvasZoom?.token === token) set({ canvasZoom: null }) },
-  requestExport: (mapId, kind) => set({ exportRequest: { mapId, kind, token: ++exportSerial } }),
+  requestExport: (mapId, kind, opts) => set({ exportRequest: { mapId, kind, ...opts, token: ++exportSerial } }),
   exportTaken: (token) => { if (get().exportRequest?.token === token) set({ exportRequest: null }) },
   askTabMenu: (x, y) => set({ tabMenu: { x, y, token: ++tabMenuSerial } }),
   tabMenuTaken: (token) => { if (get().tabMenu?.token === token) set({ tabMenu: null }) },

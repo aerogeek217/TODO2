@@ -49,6 +49,7 @@ import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, se
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
+import { addColumnFromTemplate, applyColumnTemplate, duplicateColumn, duplicateSelection, type CopiedColumnTemplate, type DuplicateSelectionOptions } from '../../utils/maps/map-duplicate'
 import { setColumnColors } from '../../utils/maps/map-colors'
 import type { MapDates } from '../../utils/maps/map-dates'
 import { sortGrid, type GridSortBy } from '../../utils/maps/map-sort'
@@ -307,6 +308,14 @@ interface MapsState {
   setColumnWidth: (id: string, key: GridColumnWidthKey, width: number | null, mergeKey?: string) => boolean
   /** Removes a column of part `id` and every cell under it: one step. */
   removeColumn: (id: string, columnId: string) => boolean
+  /** Duplicates a table column (formula, options, color rules, width) beside it: one step. */
+  duplicateColumn: (id: string, columnId: string) => string | null
+  /** Adds a new column to table `id` from a copied column template: one step. */
+  addColumnFromTemplate: (id: string, template: CopiedColumnTemplate) => string | null
+  /** Applies a copied column template's formula, options, colors, and width to column `columnId`: one step. */
+  applyColumnTemplate: (id: string, columnId: string, template: CopiedColumnTemplate) => boolean
+  /** Duplicates top-level canvas selection `ids` (boxes, notes, comparisons, tables, charts, boards, timelines) in one step. */
+  duplicateSelection: (ids: readonly string[], opts?: DuplicateSelectionOptions) => { ids: string[]; notice?: string }
   /** Sets node `id`'s text in column `columnId` (blank clears it): one quiet step, merged with the next to the same cell. */
   setCell: (id: string, columnId: string, text: string) => boolean
   /** Applies a validated batch of bulk cell / date edits in one atomic undo step. */
@@ -899,6 +908,35 @@ export const useMapsStore = create<MapsState>((set, get) => {
     removeColumn(id, columnId) {
       const name = get().maps.find((m) => m.id === get().openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)?.name
       return get().edit(`Removed column ${quoted(name ?? '')} from ${nodeName(id)}`, (doc) => removeColumn(doc, id, columnId))
+    },
+
+    duplicateColumn(id, columnId) {
+      const name = openColumn(id, columnId)?.name ?? 'Column'
+      return editWithId(`Duplicated column ${quoted(name)}`, (doc) => duplicateColumn(doc, id, columnId))
+    },
+
+    addColumnFromTemplate(id, template) {
+      return editWithId(`Added column ${quoted(template.name)}`, (doc) => addColumnFromTemplate(doc, id, template, { makeUniqueName: true }))
+    },
+
+    applyColumnTemplate(id, columnId, template) {
+      const name = openColumn(id, columnId)?.name ?? 'Column'
+      return get().edit(`Pasted settings onto column ${quoted(name)}`, (doc) => applyColumnTemplate(doc, id, columnId, template))
+    },
+
+    duplicateSelection(ids, opts) {
+      let result: { ids: string[]; notice?: string } = { ids: [] }
+      const label = opts?.structureOnly
+        ? 'Duplicated table structure'
+        : ids.length === 1
+          ? `Duplicated ${nodeName(ids[0] ?? '')}`
+          : `Duplicated ${ids.length} items`
+      get().edit(label, (doc) => {
+        const out = duplicateSelection(doc, ids, opts)
+        result = { ids: out.ids, notice: out.notice }
+        return out.doc
+      })
+      return result
     },
 
     setCell(id, columnId, text) {

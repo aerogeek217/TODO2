@@ -202,7 +202,7 @@ test.describe('a chart’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openChart(page, { x: 'c1', y: 'c2' })
     await chartEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Across\s*Wear/, /^Up\s*Use/, /^Axes…\s*Auto/, /^Color by\s*Box/, /^Bands\s*None/, /^Shade by\s*None/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Across\s*Wear/, /^Up\s*Use/, /^Axes…\s*Auto/, /^Color by\s*Box/, /^Bands\s*None/, /^Shade by\s*None/, /^Duplicate/, /^Copy as picture/, /^Save as picture/, /^Remove/])
     await expect(page.getByRole('menuitem', { name: /^Shade by/ })).toBeDisabled()
     await page.getByRole('menuitem', { name: /^Across/ }).click()
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()

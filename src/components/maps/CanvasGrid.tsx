@@ -14,7 +14,9 @@ import {
 import { createPortal } from 'react-dom'
 import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WIDTH_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useUndoStore } from '../../stores/undo-store'
+import { extractColumnTemplate } from '../../utils/maps/map-duplicate'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
 import { keyOf, rowDay } from '../../utils/maps/map-dates'
@@ -832,11 +834,22 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     ]
   }
 
+  const copiedColumn = useMapDialogsStore((s) => s.copiedColumn)
   /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
     if (key === ITEM || key === START || key === END) {
       const label = key === ITEM ? 'Item' : key === START ? 'Start' : 'End'
-      return [...sortEntries(key), { kind: 'separator' }, ...widthEntries(key, label, head)]
+      return [
+        ...sortEntries(key),
+        { kind: 'separator' },
+        ...widthEntries(key, label, head),
+        ...(key === ITEM && copiedColumn !== null
+          ? [
+            { kind: 'separator' as const },
+            { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => { store().addColumnFromTemplate(part.id, copiedColumn) } },
+          ]
+          : []),
+      ]
     }
     const i = columns.findIndex((c) => columnKey(c.id) === key)
     const column = columns[i]
@@ -861,6 +874,24 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       { kind: 'item', label: 'Color rules…', onSelect: () => setPopover({ kind: 'colors', id, anchor: head }) },
       ...((column.options?.length ?? 0) > 0
         ? [{ kind: 'item' as const, label: 'Create board from this column', onSelect: () => api.createBoardFromColumn(part.id, id) }]
+        : []),
+      { kind: 'separator' },
+      { kind: 'item', label: 'Duplicate column', onSelect: () => { store().duplicateColumn(part.id, id) } },
+      {
+        kind: 'item',
+        label: 'Copy column settings',
+        onSelect: () => {
+          const tpl = extractColumnTemplate(part, id)
+          if (!tpl) return
+          useMapDialogsStore.getState().setCopiedColumn(tpl)
+          useUndoStore.getState().notify(`Copied settings from “${name}”.`)
+        },
+      },
+      ...(copiedColumn !== null
+        ? [
+          { kind: 'item' as const, label: 'Paste column settings', onSelect: () => { store().applyColumnTemplate(part.id, id, copiedColumn) } },
+          { kind: 'item' as const, label: `Add copied column (“${copiedColumn.name}”)`, onSelect: () => { store().addColumnFromTemplate(part.id, copiedColumn) } },
+        ]
         : []),
       { kind: 'separator' },
       ...sortEntries({ columnId: id }),

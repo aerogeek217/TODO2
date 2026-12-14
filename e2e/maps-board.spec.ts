@@ -363,7 +363,7 @@ test.describe('a board’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openBoard(page)
     await boardEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Duplicate/, /^Copy as picture/, /^Save as picture/, /^Remove/])
     await page.getByRole('menuitem', { name: /^Lanes from/ }).click()
     expect(await radios(page)).toEqual(['State', 'Shelf'])
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
