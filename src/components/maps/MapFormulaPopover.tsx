@@ -220,7 +220,8 @@ export function MapFormulaPopover({ mapId, part, kids, column, columns, anchor, 
                   setActiveIdx((i) => (e.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length))
                   return
                 }
-                if (list.length > 0 && e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                // Tab takes a suggestion as Enter does: not when the name is already whole, unless one was moved to.
+                if (completion && list.length > 0 && (!completion.exactColumn || navigated) && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
                   const chosen = list[clampedIdx]
                   if (chosen) {
                     e.preventDefault()

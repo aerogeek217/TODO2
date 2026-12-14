@@ -91,6 +91,32 @@ describe('Formula…', () => {
     expect(onClose).toHaveBeenCalledExactlyOnceWith(true)
   })
 
+  it('a column name of two words: whole, Enter keeps the formula as typed; part typed, Enter completes it once', async () => {
+    const columns: MapGridColumn[] = [{ id: 'c1', name: 'Hours' }, { id: 'c2', name: 'Unit cost' }, { id: 'c3', name: 'Cost' }]
+    await seed(columns)
+    const whole = open()
+    fireEvent.change(whole.field, { target: { value: '=Hours * Unit cost' } })
+    // Nothing is left to complete, so Tab is the popover's own and Enter keeps the formula.
+    expect(document.querySelector('[data-formula-suggestions]')).toBeNull()
+    fireEvent.keyDown(whole.field, { key: 'Tab' })
+    expect(whole.field.value).toBe('=Hours * Unit cost')
+    fireEvent.keyDown(whole.field, { key: 'Enter' })
+    expect(formulaNow()).toBe('=Hours * Unit cost')
+    expect(whole.onClose).toHaveBeenCalledExactlyOnceWith(true)
+    cleanup()
+
+    const part = open()
+    fireEvent.change(part.field, { target: { value: '=Unit co' } })
+    expect([...document.querySelectorAll('[data-formula-suggestion]')].map((el) => el.getAttribute('data-formula-suggestion'))).toEqual(['c2'])
+    fireEvent.keyDown(part.field, { key: 'Enter' })
+    expect(part.field.value).toBe('=Unit cost')
+    expect(part.onClose).not.toHaveBeenCalled()
+    // The name is whole now: the next Enter keeps it.
+    fireEvent.keyDown(part.field, { key: 'Enter' })
+    expect(formulaNow()).toBe('=Unit cost')
+    expect(part.onClose).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
   it('Esc drops what was typed', async () => {
     await seed()
     const { field, onClose } = open()

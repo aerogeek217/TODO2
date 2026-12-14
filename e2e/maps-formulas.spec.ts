@@ -363,6 +363,49 @@ test.describe('formula assist, header insertion, overrides and parsed reference 
     await expect(cell(page, 'Setup', 'c3')).toHaveText('105')
   })
 
+  test('a column name of two words is one name: whole, Enter keeps it and Tab moves on; part typed, Enter completes it once', async ({ page }) => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Hours' },
+      { id: 'c2', name: 'Unit cost' },
+      { id: 'c3', name: 'Cost' },
+      { id: 'c4', name: 'Net' },
+    ]
+    await openMap(page, cols)
+    const assist = page.locator('[data-grid-cell-assist] [data-formula-suggestions]')
+
+    // In a cell, the whole name typed: Enter keeps the formula as typed.
+    await cell(page, 'Frame', 'c3').click()
+    await page.keyboard.type('=Hours * Unit cost')
+    await expect(assist).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await stored(() => cellsOf(page, 'Frame')).toEqual({ c1: '3', c2: '20', c3: '=Hours * Unit cost' })
+    await expect(cell(page, 'Frame', 'c3')).toHaveText('60')
+
+    // Tab keeps it too and moves on to the next cell.
+    await cell(page, 'Signs', 'c3').click()
+    await page.keyboard.type('=Unit cost')
+    await page.keyboard.press('Tab')
+    await stored(() => cellsOf(page, 'Signs')).toEqual({ c1: '1.5', c2: '30', c3: '=Unit cost' })
+    await expect(cell(page, 'Signs', 'c4')).toBeFocused()
+
+    // Part of the name: Enter completes it, replacing every word typed of it, and the next Enter keeps it.
+    await cell(page, 'Till', 'c3').click()
+    await page.keyboard.type('=Unit co')
+    await expect(assist.locator('[data-formula-suggestion="c2"]')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(cell(page, 'Till', 'c3').locator('input')).toHaveValue('=Unit cost')
+    await page.keyboard.press('Enter')
+    await stored(() => cellsOf(page, 'Till')).toEqual({ c1: '8', c2: '0', c3: '=Unit cost' })
+
+    // The same in Formula….
+    await openFormula(page, 'Net')
+    await page.keyboard.type('Hours * Unit co')
+    await page.keyboard.press('Enter')
+    await expect(formulaField(page)).toHaveValue('=Hours * Unit cost')
+    await page.keyboard.press('Enter')
+    await stored(() => formulaOf(page, 'c4')).toBe('=Hours * Unit cost')
+  })
+
   test('manual and custom formula overrides are marked and Restore column formula restores the column formula', async ({ page }) => {
     await openMap(page, COST)
     // Manual override on Frame.

@@ -316,6 +316,33 @@ describe('formula suggestions and reference insertion', () => {
     expect(fnOnly?.items.map((i) => i.insert)).toEqual(['round('])
   })
 
+  it('reads a name of several words as one name: whole, it is not offered again; part typed, all of it is replaced', () => {
+    // The whole name, alone or after other pieces: nothing left to complete, so Enter and Tab are the editor's own.
+    expect(formulaSuggestions('=Cost per head', 14, COLUMNS)).toBeNull()
+    expect(formulaSuggestions('=Reach / cost PER head', 22, COLUMNS)).toBeNull()
+
+    // Part of it: the one suggestion replaces every word typed of it, not the last word alone.
+    const part = formulaSuggestions('=Cost per he', 12, COLUMNS)
+    expect(part?.items.map((i) => i.insert)).toEqual(['Cost per head'])
+    expect([part?.replaceStart, part?.replaceEnd, part?.exactColumn]).toEqual([1, 12, false])
+    const after = formulaSuggestions('=Reach * (Cost p', 16, COLUMNS)
+    expect(after?.items.map((i) => i.insert)).toEqual(['Cost per head'])
+    expect(after?.replaceStart).toBe(10)
+
+    // A whole name that begins another: both are offered and the fragment is the whole of what was typed.
+    const both = formulaSuggestions('=Reach', 6, [...COLUMNS, { id: 'c8', name: 'Reach per day' }])
+    expect([both?.exactColumn, both?.items.map((i) => i.insert)]).toEqual([true, ['Reach', 'Reach per day']])
+    const longer = formulaSuggestions('=Reach per day', 14, [...COLUMNS, { id: 'c8', name: 'Reach per day' }])
+    expect(longer).toBeNull()
+
+    // Words that begin no column's name stay apart: only the last is completed.
+    const apart = formulaSuggestions('=Reach Co', 9, COLUMNS)
+    expect(apart?.replaceStart).toBe(7)
+    // A space after a name offers nothing, and a word of a name that starts with a digit is still part of it.
+    expect(formulaSuggestions('=Cost ', 6, COLUMNS)).toBeNull()
+    expect(formulaSuggestions('=Stage 2', 8, [{ id: 's', name: 'Stage 2' }, { id: 't', name: 'Stage 20' }])?.exactColumn).toBe(true)
+  })
+
   it('inserts an escaped column reference cleanly at the caret without merging tokens', () => {
     expect(insertFormulaRef('=', 1, 1, 'Reach')).toEqual({ value: '=Reach', caret: 6 })
     expect(insertFormulaRef('=Reach * ', 9, 9, '[Hours (est.)]')).toEqual({ value: '=Reach * [Hours (est.)]', caret: 23 })

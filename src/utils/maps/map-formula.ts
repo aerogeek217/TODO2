@@ -444,8 +444,28 @@ export interface FormulaCompletion {
 }
 
 /**
- * Suggests valid column names and supported functions for the partial token
- * ending at `caret` in formula `text`.
+ * Where the name being typed at `pos` starts when it runs over more than its
+ * last word (which starts at `wordStart`): the earliest start of a word, back
+ * to `from` and short of any character of the grammar, from which the text up
+ * to `pos` begins the name of a column that is written bare. Null when no
+ * earlier word belongs to it.
+ */
+function nameStart(text: string, from: number, wordStart: number, pos: number, columns: readonly MapGridColumn[]): number | null {
+  const names = columns.filter((c) => writtenBare(c.name)).map((c) => c.name.toLowerCase())
+  let found: number | null = null
+  for (let at = wordStart - 1; at >= from; at--) {
+    const ch = text.charAt(at)
+    if (GRAMMAR.test(ch)) break
+    if (SPACE.test(ch) || (at > from && continuesName(text[at - 1])) || !startsName(ch)) continue
+    const typed = text.slice(at, pos).toLowerCase()
+    if (names.some((name) => name.startsWith(typed))) found = at
+  }
+  return found
+}
+
+/**
+ * Suggests valid column names and supported functions for the partial name
+ * ending at `caret` in formula `text`. A name of several words is one name.
  */
 export function formulaSuggestions(
   text: string,
@@ -473,9 +493,13 @@ export function formulaSuggestions(
   } else {
     let start = pos
     while (start > bodyStart && continuesName(text[start - 1])) start--
-    replaceStart = start
-    query = text.slice(start, pos)
-    if (query === '' || /^\d/.test(query)) return null
+    if (start === pos) return null
+    // A name of several words (`Unit cost`) is one name: the words before the caret's that begin a column's
+    // name with it are part of what is being typed, so its completion replaces all of them.
+    const named = nameStart(text, bodyStart, start, pos, columns)
+    replaceStart = named ?? start
+    query = text.slice(replaceStart, pos)
+    if (named === null && /^\d/.test(query)) return null
   }
 
   const q = query.trim().toLowerCase()
