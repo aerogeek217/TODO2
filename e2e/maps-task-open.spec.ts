@@ -141,7 +141,6 @@ test.describe('a task item: a click as a plain item’s, a double-click opens th
     await note.click()
     await expect(page.locator('[data-canvas-note="N"]')).toHaveAttribute('data-selected', '')
     await expect(popup(page)).toHaveCount(0)
-    await page.mouse.click(5, 995)
     await note.dblclick()
     await expect(popup(page)).toBeVisible()
     await expect(popup(page).getByRole('textbox', { name: 'Task title' })).toHaveValue('Paint the signs')

@@ -1152,15 +1152,37 @@ const SETTINGS_PART_SECTION: Readonly<Record<string, string>> = {
   'Data integrity': 'Database',
 }
 
+/** The Settings gear at the start of the desktop top row. It carries the storage status: its `data-state`, and a mark while there is a warning. */
+export function settingsGear(page: Page): Locator {
+  return page.getByTestId('settings-button')
+}
+
+/** The gear's mark (`data-tone`: `danger`, `warning` or `notice`), there only while a warning or notice is. */
+export function settingsMark(page: Page): Locator {
+  return settingsGear(page).getByTestId('settings-mark')
+}
+
+/** The storage status popover a click on the marked gear opens under it. */
+export function statusPopover(page: Page): Locator {
+  return page.getByTestId('storage-popover')
+}
+
 /**
- * The Settings modal, opened with the sidebar's gear unless it is already
+ * The Settings modal, opened with the top row's gear unless it is already
  * open (e.g. after `gotoSettingsDeepLink`); optionally switched to a section
  * by its label — or to a merged section's part (`Backups` → Database,
- * scrolled to its heading).
+ * scrolled to its heading). A gear marked with a warning opens its status
+ * popover instead: its Settings… row then goes on to Settings, which opens
+ * on Database unless `section` says where.
  */
 export async function openSettings(page: Page, section?: string): Promise<Locator> {
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
-  if (!(await dialog.isVisible())) await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  if (!(await dialog.isVisible())) {
+    const popover = statusPopover(page)
+    if (!(await popover.isVisible())) await settingsGear(page).click()
+    await expect(dialog.or(popover).first()).toBeVisible()
+    if (!(await dialog.isVisible())) await popover.getByRole('button', { name: 'Settings…' }).click()
+  }
   await expect(dialog).toBeVisible()
   if (section) {
     const nav = SETTINGS_PART_SECTION[section] ?? section

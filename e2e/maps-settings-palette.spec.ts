@@ -6,7 +6,7 @@ import { MAP_STARTER_KINDS } from '../src/models/maps/map-kind'
 
 /**
  * Maps phase 7 in a real browser: Settings › Maps (the kinds editor, reached
- * from the rail's gear and from the palette on Maps; add, rename, color,
+ * from the top row's gear and from the palette on Maps; add, rename, color,
  * glyph, reorder, Remove with its undo on the map; every kind removed stays
  * removed), and the palette on Maps (its map commands, each doing what the
  * Maps UI does).
@@ -61,7 +61,7 @@ async function palette(page: Page, query: string, expected: RegExp): Promise<voi
   await expect(field).toHaveCount(0)
 }
 
-test('Settings › Maps from the rail’s gear and from the palette; kinds added, renamed, recolored, reglyphed and reordered', async ({ page }) => {
+test('Settings › Maps from the top row’s gear and from the palette; kinds added, renamed, recolored, reglyphed and reordered', async ({ page }) => {
   await seed(page, [mapRow(1, 'Event', [item('a', null, 0, 'Late caterer', { kindId: 5 })])])
   await page.getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Settings' }).click()
   await settings(page).getByRole('button', { name: 'Maps', exact: true }).click()

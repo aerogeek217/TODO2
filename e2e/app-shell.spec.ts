@@ -1,17 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSettings, seedWorkspace, withSpareLayouts, wsListWidget, type WorkspaceSeed, wsRow } from './fixtures/workspace'
+import { openSettings, seedWorkspace, settingsGear, statusPopover, withSpareLayouts, wsListWidget, type WorkspaceSeed, wsRow } from './fixtures/workspace'
 import {
   clearAllFilters, completedChip, filterClear, filterField, filterFunnel, filterPause, filterMenu, filterMenuButton, filterMenuRow, filterPills, openFilterMenu,
   openFilterPicker, setShowCompleted,
 } from './fixtures/filters'
 
 /**
- * The app shell in a real browser: one top bar (New task, the layout tabs,
- * the screen-filter tray, the storage pill, the Settings gear), the Settings
- * modal, and the Filter button with its menu and chips. The unsaved-layout case (Settings
- * never prompts) lives in `workspace-layout.spec.ts`, the layout tabs and
- * the measured fold in `layout-tabs.spec.ts`; the storage pill's
- * warning states in `storage-pill.spec.ts`.
+ * The app shell in a real browser: one top bar (the spaces and the Settings
+ * gear, the layout tabs, the screen-filter tray, History, New task), the
+ * Settings modal, and the Filter button with its menu and chips. The
+ * unsaved-layout case (Settings never prompts) lives in
+ * `workspace-layout.spec.ts`, the layout tabs and the measured fold in
+ * `layout-tabs.spec.ts`; the storage status on the gear in
+ * `gear-status.spec.ts`, the group's place in every bar in `maps-shell.spec.ts`.
  */
 
 const team: WorkspaceSeed = {
@@ -25,6 +26,13 @@ const team: WorkspaceSeed = {
   layouts: [
     { name: 'Main', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 't1', kind: 'lens', listDefIdx: 0 }] })] }] },
   ],
+}
+
+/** `team` with a completed task past the retention: its notice marks the gear, so a click opens the status popover. */
+const teamWithNotice: WorkspaceSeed = {
+  ...team,
+  settings: { completedRetentionDays: '30' },
+  tasks: [...(team.tasks ?? []), { title: 'Done long ago', completedInDays: -40 }],
 }
 
 const tray = (page: Page) => page.getByRole('group', { name: 'Screen filters — apply to every widget' })
@@ -212,17 +220,29 @@ test('in a narrow bar the chips fold into the Filter button, which counts them; 
   await expect(menu).toBeHidden()
 })
 
-test('the storage pill’s popover opens Settings on Database, at Backup folder', async ({ page }) => {
+test('all well, the gear has no popover: its click opens Settings', async ({ page }) => {
   await seedWorkspace(page, team)
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'local')
-  await expect(pill).toHaveText('Local only')
-  await pill.click()
-  const popover = page.getByRole('dialog', { name: 'Stored in this browser' })
+  const gear = settingsGear(page)
+  await expect(gear).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAccessibleName('Settings')
+  await expect(gear.getByTestId('settings-mark')).toHaveCount(0)
+  await gear.click()
+  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(statusPopover(page)).toHaveCount(0)
+  // The all-well details are Settings › Database's: no card of them hangs from the top bar.
+  await expect(page.getByRole('dialog', { name: 'Stored in this browser' })).toHaveCount(0)
+})
+
+test('the marked gear’s status popover opens Settings on Database, at Backup folder', async ({ page }) => {
+  await seedWorkspace(page, teamWithNotice)
+  const gear = settingsGear(page)
+  await expect(gear).toHaveAttribute('data-state', 'purge')
+  await gear.click()
+  const popover = page.getByRole('dialog', { name: 'Old completed tasks' })
   await expect(popover).toBeVisible()
   await popover.getByRole('button', { name: 'Settings…' }).click()
   await expect(popover).toBeHidden()
-  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Database')
   await expect(settings.getByRole('heading', { level: 3 })).toHaveText(['Import / Export', 'Backup folder', 'Backups', 'Data integrity'])
   await expect(settings.getByRole('heading', { level: 3, name: 'Backup folder' })).toBeInViewport()
@@ -231,15 +251,15 @@ test('the storage pill’s popover opens Settings on Database, at Backup folder'
   await expect(page.getByText('Your data is stored locally')).toHaveCount(0)
 })
 
-test('without a folder picker, the pill’s settings button opens Database scrolled to Import / Export', async ({ page }) => {
+test('without a folder picker, the status popover’s Settings… opens Database scrolled to Import / Export', async ({ page }) => {
   await page.addInitScript(() => {
     delete (Window.prototype as unknown as Record<string, unknown>).showDirectoryPicker
     delete (window as unknown as Record<string, unknown>).showDirectoryPicker
   })
-  await seedWorkspace(page, team)
-  await page.getByTestId('storage-pill').click()
-  await page.getByRole('dialog', { name: 'Stored in this browser' }).getByRole('button', { name: 'Settings…' }).click()
-  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await seedWorkspace(page, teamWithNotice)
+  await settingsGear(page).click()
+  await page.getByRole('dialog', { name: 'Old completed tasks' }).getByRole('button', { name: 'Settings…' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Database')
   const part = settings.getByRole('heading', { level: 3, name: 'Import / Export' })
   await expect(part).toBeInViewport()

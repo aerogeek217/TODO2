@@ -1,27 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
-import { seedWorkspace, wsRow } from './fixtures/workspace'
+import { seedWorkspace, settingsGear, settingsMark, wsRow } from './fixtures/workspace'
 import { purgeDialog } from './fixtures/purge-notice'
 
 /**
  * The purge notice gives the storage status its words (`17 old completed`):
- * in the sidebar's rail it is the notice's icon, the words its tooltip and
- * accessible name, so the rail keeps its 44px and the top bar (which no
- * longer holds it) still never wraps.
+ * on the Settings gear it is a gray mark, the words the gear's tooltip and
+ * in its name, so the group at the top bar's start keeps its width and the
+ * bar still never wraps.
  */
 
 const header = (page: Page) => page.locator('header')
 
-/** The bar on one line (40px, nothing past its edges) and the pill whole inside the rail. */
+/** The bar on one line (40px, nothing past its edges), the group whole at its start and the mark inside the gear. */
 const fit = (page: Page) => header(page).evaluate((el) => {
   const box = el.getBoundingClientRect()
   const parts = [...el.querySelectorAll('button, input')].map((p) => p.getBoundingClientRect()).filter((r) => r.width > 0)
-  const pill = document.querySelector<HTMLElement>('nav[aria-label="Spaces"] [data-testid="storage-pill"]')!
-  const rail = pill.closest('nav')!.getBoundingClientRect()
-  const p = pill.getBoundingClientRect()
+  const gear = el.querySelector<HTMLElement>('nav[aria-label="Spaces"] [data-testid="settings-button"]')!
+  const group = gear.closest('nav')!.getBoundingClientRect()
+  const g = gear.getBoundingClientRect()
+  const m = gear.querySelector<HTMLElement>('[data-testid="settings-mark"]')!.getBoundingClientRect()
   return {
     oneLine: box.height === 40 && el.scrollWidth === el.clientWidth
       && parts.every((r) => r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5),
-    pillInside: p.left >= rail.left && p.right <= rail.right + 0.5 && rail.width === 44,
+    groupWhole: group.left === box.left + 8 && group.width === 115 && g.width === 32 && g.left >= group.left && g.right <= group.right,
+    markInside: m.left >= g.left && m.right <= g.right && m.top >= g.top && m.bottom <= g.bottom,
     fold: el.dataset.fold,
   }
 })
@@ -48,7 +50,7 @@ async function settled(page: Page) {
   return fit(page)
 }
 
-test('the pill says "17 old completed" with no dialog at launch; the rail keeps it whole and the bar stays on one line from 1600 to 760px', async ({ page }) => {
+test('the gear is marked gray and says "17 old completed" with no dialog at launch; the group stays whole and the bar on one line from 1600 to 760px', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1600, height: 900 })
   await seedWorkspace(page, {
@@ -67,16 +69,18 @@ test('the pill says "17 old completed" with no dialog at launch; the rail keeps 
       { name: 'Lists from upgrade', columns: [] },
     ],
   })
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'purge')
-  await expect(pill).toHaveAttribute('data-tooltip', '17 old completed')
-  await expect(pill).toHaveAccessibleName('Storage: 17 old completed')
-  await expect(pill.getByText('17 old completed')).toBeHidden()
+  const gear = settingsGear(page)
+  await expect(gear).toHaveAttribute('data-state', 'purge')
+  await expect(gear).toHaveAttribute('data-tooltip', '17 old completed')
+  await expect(gear).toHaveAccessibleName('Settings, Storage: 17 old completed')
+  await expect(settingsMark(page)).toHaveAttribute('data-tone', 'notice')
+  // Gray (the muted text color), not amber: nothing is wrong.
+  expect(await settingsMark(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(143, 138, 131)')
   await expect(purgeDialog(page)).toHaveCount(0)
 
   for (let width = 1600; width >= 760; width -= 40) {
     await page.setViewportSize({ width, height: 900 })
     const s = await settled(page)
-    expect(s, `at ${width}px`).toMatchObject({ oneLine: true, pillInside: true })
+    expect(s, `at ${width}px`).toMatchObject({ oneLine: true, groupWhole: true, markInside: true })
   }
 })

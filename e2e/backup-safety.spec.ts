@@ -125,19 +125,19 @@ test('import: a failed backup asks first — Cancel changes nothing, Continue im
   expect(await dbTitles(page)).toEqual(['Exported task'])
   expect((await dbBackups(page)).filter((b) => b.trigger !== 'auto')).toEqual([])
 
-  // The storage pill keeps saying so until dismissed (no strip).
+  // The gear's mark keeps saying so until dismissed (no strip).
   await page.keyboard.press('Escape')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'backup')
-  await expect(pill).toHaveText('Backup warning')
-  await pill.click()
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-state', 'backup')
+  await expect(gear).toHaveAttribute('data-tooltip', 'Backup warning')
+  await gear.click()
   const popover = page.getByRole('dialog', { name: 'Backup warning' })
   await expect(popover).toContainText('No backup was taken before importing the file')
   await expect(popover).toContainText('Free up storage or delete old backups.')
   await popover.getByRole('button', { name: 'Dismiss' }).click()
   await expect(popover).toBeHidden()
-  await expect(pill).toHaveAttribute('data-state', 'local')
+  await expect(gear).toHaveAttribute('data-state', 'local')
 })
 
 test('bulk delete: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the snackbar says no backup was taken @smoke', async ({ page }) => {
@@ -242,7 +242,7 @@ test('Export & delete after a plain download asks "Did the file save?" before de
   expect(await dbTitles(page)).toEqual(['Keep'])
 })
 
-test('launch purge: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the storage pill says so @smoke', async ({ page }) => {
+test('launch purge: a failed backup asks first — Cancel keeps the tasks, Continue deletes and the gear’s status says so @smoke', async ({ page }) => {
   await installBackupFailureSwitch(page)
   await page.goto('/')
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
@@ -263,9 +263,9 @@ test('launch purge: a failed backup asks first — Cancel keeps the tasks, Conti
   await prompt.getByRole('button', { name: 'Continue' }).click()
   await expect(purge).toBeHidden()
   expect(await dbTitles(page)).toEqual([])
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'backup')
-  await pill.click()
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-state', 'backup')
+  await gear.click()
   const warning = page.getByRole('dialog', { name: 'Backup warning' })
   await expect(warning).toContainText('No backup was taken before deleting 1 completed task')
   // Open Backups… lands on the Backups part (the last of Database's parts), scrolled into view.
