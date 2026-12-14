@@ -108,9 +108,11 @@ test('Ctrl+D duplicates table + chart + board independently, preserves one-place
   await expect(page.locator(`[data-map-board="${copiedBoard.id}"] [data-board-lane="Active"] [data-board-lane-total]`)).toHaveText('5')
   await expect(page.locator('[data-map-board="B1"] [data-board-lane="Active"] [data-board-lane-total]')).toHaveText('4')
 
-  // Undo cell edit, then undo Ctrl+D duplication in one step!
+  // Undo the cell edit, then the duplication in one step. An undo pressed while another runs is dropped, so the
+  // second waits for the first to land.
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+z')
+  await stored(async () => (await storedMap(page)).nodes.find((n) => n.id === copiedAlpha.id)?.cells?.[copiedImpactColId]).toBe('4')
   await page.keyboard.press('Control+z')
   await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'chart').length).toBe(1)
 })
