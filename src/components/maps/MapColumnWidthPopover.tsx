@@ -3,6 +3,7 @@ import { MAP_GRID_COL_WIDTH_MAX } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { columnWidthMin, type GridColumnWidthKey } from '../../utils/maps/map-grid'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import styles from './MapColumnWidthPopover.module.css'
 
 /** Parses a typed column width within `[min, max]`, else null. */
@@ -85,10 +86,24 @@ export function MapColumnWidthPopover({ mapId, partId, colKey, label, currentWid
   }, [])
 
   const bad = tried && parseWidth(draft, min) === null
+  // Tab stays in the popover, as in Formula… and Options…: it goes round its own controls, never out to the canvas behind it.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
 
   return (
     <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={() => close(false)} dialogLabel={`Width of ${label}`}>
-      <div ref={panelRef} className={styles.popover} data-map-column-width="">
+      <div
+        ref={panelRef}
+        className={styles.popover}
+        data-map-column-width=""
+        onKeyDown={(e) => {
+          onTab(e)
+          // Esc on Reset or Apply closes it as Esc in the field does, and stops there.
+          if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          e.stopPropagation()
+          close(true)
+        }}
+      >
         <div className={styles.body}>
           <label className={styles.row}>
             <span className={styles.label}>Width (px)</span>
@@ -104,6 +119,8 @@ export function MapColumnWidthPopover({ mapId, partId, colKey, label, currentWid
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return
+                // Tab is the popover's (it goes round); every other key is the field's own and stops here.
+                if (e.key === 'Tab') return
                 e.stopPropagation()
                 if (e.key === 'Enter') {
                   e.preventDefault()

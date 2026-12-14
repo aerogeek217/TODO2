@@ -204,6 +204,42 @@ test.describe('bulk table editing', () => {
     expect((await cellsOf(page, 'A')).c1).toBe('6')
   })
 
+  test('Fill… holds the keyboard: Tab goes round its controls, and closed or filled the focus is back on the range’s cell', async ({ page }) => {
+    await openMap(page)
+    await cell(page, 'A', 'c:c1').click()
+    await page.keyboard.press('Shift+ArrowDown')
+    const bar = page.locator('[data-grid-bulk-bar]')
+    await expect(bar).toContainText('2 cells')
+    await bar.getByRole('button', { name: 'Fill…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Fill 2 cells' })
+    const field = dialog.getByRole('textbox', { name: 'Fill 2 cells' })
+    await expect(field).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Fill', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(field).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Fill', exact: true })).toBeFocused()
+
+    // Esc on a button closes it and writes nothing: the range is still selected, its first cell has the focus.
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(cell(page, 'A', 'c:c1')).toBeFocused()
+    await expect(bar).toContainText('2 cells')
+    expect((await cellsOf(page, 'A')).c1).toBe('2')
+
+    // Filled with Enter, the same: the next key is the table's (Delete clears the range it filled).
+    await bar.getByRole('button', { name: 'Fill…' }).click()
+    await field.fill('7')
+    await page.keyboard.press('Enter')
+    await stored(() => cellsOf(page, 'B')).toMatchObject({ c1: '7' })
+    await expect(cell(page, 'A', 'c:c1')).toBeFocused()
+    await page.keyboard.press('Delete')
+    await stored(async () => [(await cellsOf(page, 'A')).c1, (await cellsOf(page, 'B')).c1]).toEqual([undefined, undefined])
+  })
+
   test('a Maps clipboard payload that does not read is passed over: the plain text is pasted', async ({ page }) => {
     await openMap(page)
     await cell(page, 'X', 'c:d3').click()

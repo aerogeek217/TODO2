@@ -8,6 +8,7 @@ import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { MoreIcon, WidgetKindIcon } from '../shared/icons'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import { Chevron, Words } from './CanvasNodes'
 import { CHART_CORNERS } from './map-chart-menu'
 import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ChartPick } from './canvas-context'
@@ -343,18 +344,9 @@ function ChartCoverage({ mapId, shown, total, omitted }: {
   const [open, setOpen] = useState(false)
   const btnRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPress = (e: PointerEvent) => {
-      const own = panelRef.current?.closest('[data-anchored-picker]')
-      if (own && e.target instanceof Node && own.contains(e.target)) return
-      if (btnRef.current && e.target instanceof Node && btnRef.current.contains(e.target)) return
-      setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPress, true)
-    return () => document.removeEventListener('pointerdown', onPress, true)
-  }, [open])
+  // The list holds the keyboard while it is open: the focus goes to its first row, Tab goes round its rows, and the
+  // focus is the button's again once it closes. A press elsewhere and Esc close it (`AnchoredPicker`).
+  const onTab = usePopoverFocus({ open, panelRef, triggerRef: btnRef })
 
   const label = `${shown} of ${total} ${total === 1 ? 'item' : 'items'} shown`
   if (!api.interactive) {
@@ -379,8 +371,8 @@ function ChartCoverage({ mapId, shown, total, omitted }: {
         {label}
       </button>
       {open && (
-        <AnchoredPicker anchorRef={btnRef} anchorIsInside onClose={() => setOpen(false)} dialogLabel="Omitted items">
-          <div ref={panelRef} className={styles.omittedPopover} data-chart-omitted="">
+        <AnchoredPicker anchorRef={btnRef} anchorIsInside closeOnEscape onClose={() => setOpen(false)} dialogLabel="Omitted items">
+          <div ref={panelRef} className={styles.omittedPopover} data-chart-omitted="" onKeyDown={onTab}>
             <div className={styles.omittedHeader}>
               Not plotted ({omitted.length})
             </div>

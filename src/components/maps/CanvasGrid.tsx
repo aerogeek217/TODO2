@@ -56,6 +56,7 @@ import {
 } from '../../utils/maps/map-grid-bulk'
 import type { GridSortBy } from '../../utils/maps/map-sort'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import { Dialog, DialogActions } from '../shared/Dialog'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { pointBelow } from '../shared/filters/popover-point'
@@ -628,6 +629,15 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const anchorEl = (anchorRow && anchorCol ? cellElOf(anchorRow.id, anchorCol) : null) ?? tableRef.current
     if (!anchorEl) return
     setBulkFill({ anchor: anchorEl, draft: initial })
+  }
+
+  /** Closes Fill…. From inside it (filled, Esc, Cancel) the focus goes back to the cell it was opened on, the range still selected. */
+  const closeBulkFill = (byKey: boolean) => {
+    const opener = bulkFill?.anchor
+    setBulkFill(null)
+    if (!byKey) return
+    if (opener?.isConnected && opener.matches('td')) opener.focus({ preventScroll: true })
+    else api.toPage()
   }
 
   const rangeHandlers = useRef<{ fill: typeof openBulkFillFor } | null>(null)
@@ -1534,10 +1544,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             if (plan.edits.length > 0) {
               store().applyBulkCells(`Filled ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
             }
-            setBulkFill(null)
+            closeBulkFill(true)
             return null
           }}
-          onClose={() => setBulkFill(null)}
+          onClose={closeBulkFill}
         />
       )}
       {removeConfirm && (
@@ -1587,7 +1597,8 @@ function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClos
   cellCount: number
   columns: readonly MapGridColumn[]
   onSubmit: (value: string) => string | null
-  onClose: () => void
+  /** `byKey`: closed from inside it (Esc, Cancel), so the focus is the host's to give back; else by a press elsewhere. */
+  onClose: (byKey: boolean) => void
 }) {
   const anchorRef = useRef<HTMLElement | null>(anchor)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -1610,7 +1621,7 @@ function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClos
     const onPress = (e: PointerEvent) => {
       const own = panelRef.current?.closest('[data-anchored-picker]')
       if (own && e.target instanceof Node && own.contains(e.target)) return
-      onClose()
+      onClose(false)
     }
     document.addEventListener('pointerdown', onPress, true)
     return () => document.removeEventListener('pointerdown', onPress, true)
@@ -1620,10 +1631,24 @@ function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClos
     const err = onSubmit(draft)
     if (err !== null) setError(err)
   }
+  // Tab stays in the popover, as in Formula… and Options…: it goes round its own controls, never out to the canvas behind it.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
 
   return (
-    <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={onClose} dialogLabel={`Fill ${cellCount} cells`}>
-      <div ref={panelRef} className={styles.fillPopover} data-grid-fill-popover="">
+    <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={() => onClose(false)} dialogLabel={`Fill ${cellCount} cells`}>
+      <div
+        ref={panelRef}
+        className={styles.fillPopover}
+        data-grid-fill-popover=""
+        onKeyDown={(e) => {
+          onTab(e)
+          // Esc on Cancel or Fill closes it as Esc in the field does, and stops there.
+          if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          e.stopPropagation()
+          onClose(true)
+        }}
+      >
         <div className={styles.fillBody}>
           <label className={styles.fillLabel}>
             Fill {cellCount} cells
@@ -1643,20 +1668,22 @@ function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClos
               }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return
+                // Tab is the popover's (it goes round); every other key is the field's own and stops here.
+                if (e.key === 'Tab') return
                 e.stopPropagation()
                 if (e.key === 'Enter') {
                   e.preventDefault()
                   submit()
                 } else if (e.key === 'Escape') {
                   e.preventDefault()
-                  onClose()
+                  onClose(true)
                 }
               }}
             />
           </label>
           {error && <p className={styles.fillError} role="alert">{error}</p>}
           <div className={styles.fillActions}>
-            <button type="button" className={styles.fillCancel} onClick={onClose}>Cancel</button>
+            <button type="button" className={styles.fillCancel} onClick={() => onClose(true)}>Cancel</button>
             <button type="button" className={styles.fillApply} onClick={submit}>Fill</button>
           </div>
         </div>

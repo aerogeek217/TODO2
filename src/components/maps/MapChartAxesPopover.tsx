@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type { MapChartAxis, MapGridColumn } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
+import { usePopoverFocus } from '../shared/use-popover-focus'
 import styles from './MapChartAxesPopover.module.css'
 
 interface AxisDraft {
@@ -124,6 +125,9 @@ export function MapChartAxesPopover({ mapId, chartId, xColumn, yColumn, xAxis, y
     return () => document.removeEventListener('pointerdown', onPress, true)
   }, [])
 
+  // Tab stays in the popover, as in Bands › Other…: it goes round its own controls, never out to the canvas behind it.
+  const onTab = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
+
   const onFieldKey = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter') {
@@ -218,7 +222,19 @@ export function MapChartAxesPopover({ mapId, chartId, xColumn, yColumn, xAxis, y
 
   return (
     <AnchoredPicker anchorRef={anchorRef} anchorIsInside={false} onClose={() => close(false)} dialogLabel="Chart axes">
-      <div ref={panelRef} className={styles.popover} data-map-chart-axes="">
+      <div
+        ref={panelRef}
+        className={styles.popover}
+        data-map-chart-axes=""
+        onKeyDown={(e) => {
+          onTab(e)
+          // Esc on a button of it closes it too (a field's own Esc is taken there), and stops there.
+          if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          e.stopPropagation()
+          close(true)
+        }}
+      >
         <div className={styles.body}>
           {renderAxis('Across', xColumn, xIsOptions, xDraft, setXDraft, true)}
           {renderAxis('Up', yColumn, yIsOptions, yDraft, setYDraft, xColumn === null)}

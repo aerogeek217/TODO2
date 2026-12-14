@@ -408,4 +408,25 @@ test.describe('add row and resizable columns', () => {
     await grid(page).locator('[data-grid-resize="item"]').dblclick()
     await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths).toBeUndefined()
   })
+
+  test('Column width… holds the keyboard: Tab goes round its controls, Esc on a button closes it, the keys back on the page', async ({ page }) => {
+    await openMap(page)
+    await grid(page).getByRole('button', { name: 'Column Owner' }).click()
+    await page.getByRole('menuitem', { name: 'Column width…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Width of Owner' })
+    const field = dialog.getByRole('textbox', { name: 'Width of Owner' })
+    await expect(field).toBeFocused()
+    // No width is set yet, so Reset is off: Tab goes to Apply and round to the field, never out to the canvas.
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Apply' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(field).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Apply' })).toBeFocused()
+    // Esc there closes it as Esc in the field does: nothing is written, and the page has the keys.
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()
+    expect((await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c1')?.width).toBeUndefined()
+  })
 })
