@@ -1247,7 +1247,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
     fresh.current = null
     const n = nodeOf(id)
-    if (n && emptyLeaf(docNow(), n === blankOption.current ? { ...n, kindId: undefined } : n)) store().withdrawLastStep()
+    if (n && emptyLeaf(docNow(), n === blankOption.current ? { ...n, kindId: undefined } : n)) store().withdrawLastStep(id)
     blankOption.current = undefined
   }
 

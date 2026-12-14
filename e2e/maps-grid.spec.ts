@@ -336,6 +336,24 @@ test.describe('add row and resizable columns', () => {
       .toEqual(['First empty row'])
   })
 
+  test('a blank new row takes back only its own step: once another step followed, leaving it undoes nothing', async ({ page }) => {
+    await openMap(page)
+    await page.locator('[data-grid-add-row="Plan"]').click()
+    const blank = page.locator('[data-canvas-box="Plan"] textarea[data-canvas-field]')
+    await expect(blank).toBeFocused()
+    // Still blank, the row is moved up past the box inside the table: a step of its own.
+    await page.keyboard.press('Alt+Shift+ArrowUp')
+    const rows = async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Plan').sort((a, b) => a.order - b.order).map((n) => n.text)
+    await stored(rows).toEqual(['Measure', 'Agree', 'Book', '', 'Inner'])
+    const moved = await newestUndoStep(page)
+    expect(moved).not.toBe('Added item')
+    // A press on the empty canvas leaves the row: the move stays, and so does its step.
+    await page.mouse.click(1300, 300)
+    await expect(blank).toHaveCount(0)
+    await stored(rows).toEqual(['Measure', 'Agree', 'Book', '', 'Inner'])
+    expect(await newestUndoStep(page)).toBe(moved)
+  })
+
   test('columns resize by drag at zoom, Esc cancels, double-click resets, keyboard menu sets width, and widths survive reorder, rename, List/Table and reload', async ({ page }) => {
     await openMap(page)
     // Pan Plan near the center of the viewport, then zoom to 150% (100 -> 110 -> 125 -> 150).

@@ -365,11 +365,13 @@ interface MapsState {
    */
   settlePlaces: (moves: ReadonlyMap<string, MapPoint>) => void
   /**
-   * Takes back the newest step, leaving no step behind, when the open map is
-   * exactly as that step left it (a blank note made on the canvas and left
-   * without a word); whether it did.
+   * Takes back the newest step, leaving no step behind, when it is the step
+   * that made node `madeId` and the open map is exactly as it left it (a
+   * blank note or row made on the canvas and left without a word); whether
+   * it did. Any step since, or any other change to the map, and nothing is
+   * taken back.
    */
-  withdrawLastStep: () => boolean
+  withdrawLastStep: (madeId: string) => boolean
   /**
    * Makes a node of the open map the item of task `taskId` (null: of no
    * task). A task sits in one place on one map: any other item holding it,
@@ -1059,11 +1061,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
       commitStep(step.description, [doc], [next], step.openId, { mergeKey: step.mergeKey, quiet: !step.showed })
     },
 
-    withdrawLastStep() {
+    withdrawLastStep(madeId) {
       const { maps, openMapId } = get()
       const doc = maps.find((m) => m.id === openMapId)
       const step = lastStep
-      if (!doc || !step || step.doc !== doc || refusedByReplaceHold()) return false
+      if (!doc || !step || step.doc !== doc) return false
+      // The newest step is the node's own only when the node is not in the map from before it.
+      const has = (d: PersistedMapDoc) => d.nodes.some((n) => n.id === madeId)
+      if (!has(doc) || step.before.some(has) || refusedByReplaceHold()) return false
       const undo = useUndoStore.getState()
       const entry = undo.mergeTarget(step.mergeKey)
       if (!entry) return false

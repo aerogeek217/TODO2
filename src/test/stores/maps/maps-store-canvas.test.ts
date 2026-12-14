@@ -80,10 +80,10 @@ describe('settlePlaces', () => {
 })
 
 describe('withdrawLastStep', () => {
-  it('takes back the newest step, leaving none, when the map is as it left it', async () => {
-    store().addNode({ parentId: null, role: 'item', at: { x: 50, y: 50 } })
+  it('takes back the newest step, leaving none, when it made the node and the map is as it left it', async () => {
+    const made = store().addNode({ parentId: null, role: 'item', at: { x: 50, y: 50 } }) ?? ''
     expect(store().maps[0]?.nodes).toHaveLength(3)
-    expect(store().withdrawLastStep()).toBe(true)
+    expect(store().withdrawLastStep(made)).toBe(true)
     await settleModuleWork()
     expect(store().maps[0]?.nodes).toHaveLength(2)
     expect(undos()).toHaveLength(0)
@@ -92,9 +92,9 @@ describe('withdrawLastStep', () => {
 
   it('shows the map without the node at once, so a drawing switch pressed with it is kept, the node not brought back', async () => {
     const before = store().maps[0]?.nodes
-    store().addNode({ parentId: null, role: 'part', at: { x: 50, y: 50 } })
+    const made = store().addNode({ parentId: null, role: 'part', at: { x: 50, y: 50 } }) ?? ''
     // A blank new part's field blurs as the drawing switch is pressed: taken back, then the switch.
-    expect(store().withdrawLastStep()).toBe(true)
+    expect(store().withdrawLastStep(made)).toBe(true)
     expect(store().maps[0]?.nodes).toEqual(before)
     store().setView('outline')
     await settleModuleWork()
@@ -103,10 +103,40 @@ describe('withdrawLastStep', () => {
     expect(stored).toMatchObject({ view: 'outline', nodes: before })
   })
 
+  it('takes back the node’s own step with the push that joined it', async () => {
+    const made = store().addNode({ parentId: 'A', text: '' }) ?? ''
+    store().settlePlaces(new Map([['B', { x: 0, y: 260 }]]))
+    expect(undos()).toHaveLength(1)
+    expect(store().withdrawLastStep(made)).toBe(true)
+    expect(store().maps[0]?.nodes.map((n) => n.id)).toEqual(['A', 'B'])
+    expect(placeOf('B')).toEqual({ x: 0, y: 200 })
+    expect(undos()).toHaveLength(0)
+  })
+
   it('refuses once something else changed the map', () => {
-    store().addNode({ parentId: null, role: 'item', at: { x: 50, y: 50 } })
+    const made = store().addNode({ parentId: null, role: 'item', at: { x: 50, y: 50 } }) ?? ''
     store().setNodeFolded('A', true)
-    expect(store().withdrawLastStep()).toBe(false)
+    expect(store().withdrawLastStep(made)).toBe(false)
+    expect(undos()).toHaveLength(1)
+  })
+
+  it('takes back nothing once another step followed the one that made the node', async () => {
+    const made = store().addNode({ parentId: 'A', text: '' }) ?? ''
+    // A later step that leaves the blank node as it was: a new box, a neighbor renamed.
+    const box = store().addNode({ parentId: null, role: 'part', at: { x: 400, y: 0 } }) ?? ''
+    expect(store().withdrawLastStep(made)).toBe(false)
+    store().setNodeText('B', 'Renamed')
+    expect(store().withdrawLastStep(made)).toBe(false)
+    await settleModuleWork()
+    expect(store().maps[0]?.nodes.map((n) => n.id)).toEqual(['A', 'B', made, box])
+    expect(store().maps[0]?.nodes.find((n) => n.id === 'B')?.text).toBe('Renamed')
+    expect(undos().map((e) => e.description)).toEqual(['Added item', 'Added box', 'Edited item'])
+  })
+
+  it('takes back nothing for a node the newest step did not make', () => {
+    store().addNode({ parentId: null, role: 'item', at: { x: 50, y: 50 } })
+    expect(store().withdrawLastStep('A')).toBe(false)
+    expect(store().withdrawLastStep('nobody')).toBe(false)
     expect(undos()).toHaveLength(1)
   })
 })
