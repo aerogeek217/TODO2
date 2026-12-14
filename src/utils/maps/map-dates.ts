@@ -90,3 +90,33 @@ export function shiftDay(key: string, days: number): string {
 export function taskDates(task: { doDate?: Date; dueDate?: Date }): MapDates | null {
   return normalDates(task.doDate ? keyOf(task.doDate) : null, task.dueDate ? keyOf(task.dueDate) : null)
 }
+
+/** Carried task dates (`YYYY-MM-DD` local calendar days) prepared when converting a dated map item into a task. */
+export interface CarriedTaskDates {
+  doDate: string | null
+  dueDate: string | null
+}
+
+/** Prefills carried task dates from a map item's own dates: start -> planned, end -> due (single day -> planned). */
+export function initialCarriedDates(dates: MapDates | null): CarriedTaskDates {
+  if (!dates) return { doDate: null, dueDate: null }
+  return { doDate: dates.start, dueDate: dates.end ?? null }
+}
+
+/**
+ * Combines carried map dates with Quick Add's resolved dates. Explicit `/plan`
+ * or `/due` edits in Quick Add always win per field. Carried `YYYY-MM-DD` keys
+ * become local-midnight `Date`s via `dayOf`, preserving local calendar days
+ * across year boundaries and daylight saving changes.
+ */
+export function mergeCarriedTaskDates(
+  resolved: { doDate?: Date; dueDate?: Date },
+  carried?: CarriedTaskDates | null,
+): { doDate?: Date; dueDate?: Date } {
+  const doDate = resolved.doDate ?? (carried?.doDate && isDayKey(carried.doDate) ? dayOf(carried.doDate) : undefined)
+  const dueDate = resolved.dueDate ?? (carried?.dueDate && isDayKey(carried.dueDate) ? dayOf(carried.dueDate) : undefined)
+  return {
+    ...(doDate !== undefined ? { doDate } : {}),
+    ...(dueDate !== undefined ? { dueDate } : {}),
+  }
+}
