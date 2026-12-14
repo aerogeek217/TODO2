@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -45,8 +45,8 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
-import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, type BoardRows } from '../../utils/maps/board-edits'
-import { addChart, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
+import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
+import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
 import { setColumnColors } from '../../utils/maps/map-colors'
@@ -255,6 +255,8 @@ interface MapsState {
   setChartColumn: (id: string, key: ChartColumnKey, columnId: string | null) => boolean
   /** Cuts chart `id` into bands across and up (null: none): one step. */
   setChartBands: (id: string, bands: MapChartBands | null) => boolean
+  /** Sets chart `id`'s Across/Up axis bounds and reversal: one step. */
+  setChartAxes: (id: string, axes: { xAxis?: MapChartAxis | null; yAxis?: MapChartAxis | null }) => boolean
   /** Names corner `index` of chart `id` (blank: unnamed): one step. */
   setChartCorner: (id: string, index: number, name: string) => boolean
   /** A new board at `at` on the canvas, named `Board` (or `opts.name`), reading `opts.reads` (and optional `opts.lanes`) or the map's sole table: one quiet step; its id. */
@@ -265,6 +267,10 @@ interface MapsState {
   setBoardLanes: (id: string, columnId: string | null) => boolean
   /** Sets board `id`'s rows, the boxes inside its table or one row: one step. */
   setBoardRows: (id: string, rows: BoardRows) => boolean
+  /** Shows or hides the Unassigned lane on board `id`: one step. */
+  setBoardUnassigned: (id: string, on: boolean) => boolean
+  /** Sets or clears board `id`'s lane total metric (Sum or Average of a numeric column): one step. */
+  setBoardTotal: (id: string, total: MapBoardTotal | null) => boolean
   /** Moves item row `itemId`'s card on board `id` to the lane of `option` (the row's cell says it): one step, `Moved “…” to …`. */
   moveBoardCard: (id: string, itemId: string, option: string) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
@@ -779,6 +785,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`${bands === null ? 'Removed' : 'Set'} the bands of ${nodeName(id)}`, (doc) => setChartBands(doc, id, bands))
     },
 
+    setChartAxes(id, axes) {
+      return get().edit(`Changed the axes of ${nodeName(id)}`, (doc) => setChartAxes(doc, id, axes))
+    },
+
     setChartCorner(id, index, name) {
       return get().edit(`Named a corner of ${nodeName(id)}`, (doc) => setChartCorner(doc, id, index, name))
     },
@@ -809,6 +819,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setBoardRows(id, rows) {
       return get().edit(`Changed the rows of ${nodeName(id)}`, (doc) => setBoardRows(doc, id, rows))
+    },
+
+    setBoardUnassigned(id, on) {
+      return get().edit(`${on ? 'Showed' : 'Hid'} unassigned cards on ${nodeName(id)}`, (doc) => setBoardUnassigned(doc, id, on))
+    },
+
+    setBoardTotal(id, total) {
+      return get().edit(`${total === null ? 'Cleared' : 'Set'} lane totals on ${nodeName(id)}`, (doc) => setBoardTotal(doc, id, total))
     },
 
     moveBoardCard(id, itemId, option) {

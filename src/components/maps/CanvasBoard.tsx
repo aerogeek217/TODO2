@@ -154,7 +154,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
   /** A drag just ended: the click that follows it is not a click on a card. */
   const dragged = useRef(false)
   const options = useRef<readonly string[]>([])
-  useEffect(() => { options.current = board.lanes.map((l) => l.option) })
+  useEffect(() => { options.current = board.lanes.filter((l) => !l.unassigned).map((l) => l.option) })
 
   const named = board.byBox && board.rows.some((r) => r.box !== null)
   const cards = useMemo(() => new Map(board.rows.flatMap((r) => r.lanes.flat()).map((c) => [c.id, c])), [board.rows])
@@ -285,10 +285,29 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
         }}
       >
         {board.lanes.map((lane, i) => (
-          <div key={i} className={styles.laneHead} style={{ gridColumn: first + i, gridRow: 1 }} data-first-lane={i === 0 ? '' : undefined} data-board-lane={lane.option} data-count={lane.count} data-color={lane.color ?? undefined}>
+          <div
+            key={lane.unassigned ? '__unassigned' : i}
+            className={`${styles.laneHead} ${lane.unassigned ? styles.unassignedHead : ''}`}
+            style={{ gridColumn: first + i, gridRow: 1 }}
+            data-first-lane={i === 0 ? '' : undefined}
+            data-board-lane={lane.unassigned ? undefined : lane.option}
+            data-board-unassigned-lane={lane.unassigned ? '' : undefined}
+            data-count={lane.count}
+            data-color={lane.color ?? undefined}
+          >
             {lane.color !== null && <span className={styles.laneDot} style={{ background: lane.color }} aria-hidden="true" />}
             <span className={styles.laneName} data-tooltip={lane.option}>{lane.option}</span>
             <span className={styles.laneCount} aria-label={`${lane.count} ${lane.count === 1 ? 'card' : 'cards'}`}>{lane.count}</span>
+            {board.totalMetric !== null && lane.totalText !== undefined && (
+              <span
+                className={`${styles.laneTotal} ${lane.total === null ? styles.laneTotalEmpty : ''}`}
+                data-board-lane-total={lane.total === null ? '' : lane.totalText}
+                data-total-empty={lane.total === null ? '' : undefined}
+                aria-label={`${board.totalMetric.fn === 'sum' ? 'Sum' : 'Average'} of ${board.totalMetric.column.name}: ${lane.total === null ? 'no numeric values' : lane.totalText}`}
+              >
+                {lane.totalText}
+              </span>
+            )}
           </div>
         ))}
         {board.rows.map((row, r) => (
@@ -298,32 +317,36 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
                 {row.box && <span data-tooltip={row.box.text || undefined}>{row.box.text.trim() || 'Box'}</span>}
               </div>
             )}
-            {row.lanes.map((items, i) => (
-              <div
-                key={i}
-                className={styles.cell}
-                style={{ gridColumn: first + i, gridRow: r + 2 }}
-                data-first-lane={i === 0 ? '' : undefined}
-                data-board-cell={board.lanes[i]?.option ?? ''}
-                data-row={row.box?.id ?? ''}
-              >
-                {items.map((item) => (
-                  <div
-                    key={item.id}
-                    className={styles.card}
-                    {...{ [BOARD_CARD_ATTR]: item.id }}
-                    data-board-lit={lit === item.id ? '' : undefined}
-                    data-dragging={drag?.id === item.id ? '' : undefined}
-                    onPointerEnter={(e) => point(e.currentTarget, item.id)}
-                    onPointerLeave={(e) => point(e.currentTarget, null)}
-                    onPointerDown={(e) => grip(e, item, i)}
-                    onClick={(e) => { if (!onTaskControl(e.target as Element)) pick(item) }}
-                  >
-                    <CardFace item={item} />
-                  </div>
-                ))}
-              </div>
-            ))}
+            {row.lanes.map((items, i) => {
+              const lane = board.lanes[i]
+              return (
+                <div
+                  key={lane?.unassigned ? '__unassigned' : i}
+                  className={`${styles.cell} ${lane?.unassigned ? styles.unassignedCell : ''}`}
+                  style={{ gridColumn: first + i, gridRow: r + 2 }}
+                  data-first-lane={i === 0 ? '' : undefined}
+                  data-board-cell={lane?.unassigned ? undefined : (lane?.option ?? '')}
+                  data-board-unassigned-cell={lane?.unassigned ? '' : undefined}
+                  data-row={row.box?.id ?? ''}
+                >
+                  {items.map((item) => (
+                    <div
+                      key={item.id}
+                      className={styles.card}
+                      {...{ [BOARD_CARD_ATTR]: item.id }}
+                      data-board-lit={lit === item.id ? '' : undefined}
+                      data-dragging={drag?.id === item.id ? '' : undefined}
+                      onPointerEnter={(e) => point(e.currentTarget, item.id)}
+                      onPointerLeave={(e) => point(e.currentTarget, null)}
+                      onPointerDown={(e) => grip(e, item, i)}
+                      onClick={(e) => { if (!onTaskControl(e.target as Element)) pick(item) }}
+                    >
+                      <CardFace item={item} unmatched={lane?.unassigned ? board.unmatchedText.get(item.id) : undefined} />
+                    </div>
+                  ))}
+                </div>
+              )
+            })}
           </Fragment>
         ))}
         {drag && drag.over !== null && drag.over !== drag.from && (
@@ -335,36 +358,74 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
           </div>
         )}
       </div>
+      {(board.totalMetric !== null || (!board.showUnassigned && board.unassignedCount > 0)) && (
+        <div className={styles.footer} data-board-footer="">
+          {board.totalMetric !== null && (
+            <span className={styles.metricNote} data-board-total-label="">
+              {board.totalMetric.fn === 'sum' ? 'Sum' : 'Average'} of {board.totalMetric.column.name}
+            </span>
+          )}
+          {!board.showUnassigned && board.unassignedCount > 0 && (
+            api.interactive ? (
+              <button
+                type="button"
+                className={styles.unassignedToggle}
+                tabIndex={-1}
+                data-board-unassigned-count={board.unassignedCount}
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (useMapsStore.getState().openMapId === map.id) useMapsStore.getState().setBoardUnassigned(node.id, true)
+                }}
+              >
+                {board.unassignedCount} unassigned
+              </button>
+            ) : (
+              <span className={styles.unassignedNote} data-board-unassigned-count={board.unassignedCount}>
+                {board.unassignedCount} unassigned
+              </span>
+            )
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
 /** A card's face, drawn as its item's line is in a box: a task's square, its type's glyph or a bullet, then its words (a task's: its title, with a task row's done look). */
-function CardFace({ item }: { item: MapNode }) {
+function CardFace({ item, unmatched }: { item: MapNode; unmatched?: string }) {
   const { kinds, tasks } = useCanvas()
   const kind = kinds.find((k) => k.id === item.kindId)
   const task = tasks.get(item.id) ?? null
   const tint: CSSProperties | undefined = kind ? { color: kind.color } : undefined
   return (
-    <span
-      className={styles.face}
-      {...taskLineProps(task)}
-      // A task's card double-clicked (not its square): the task details, as on a task row.
-      onDoubleClick={(e) => {
-        if (!task || onTaskControl(e.target as Element)) return
-        e.stopPropagation()
-        if (task.live) openTask(task.id)
-      }}
-    >
-      {task && <MapTaskSquare task={task} />}
-      {(kind || !task) && (
-        <span className={`${canvasStyles.kind} ${styles.lead} ${task ? '' : canvasStyles.lead}`} style={tint}>
-          {kind ? <MapKindMark kind={kind} /> : <span className={canvasStyles.dot} />}
+    <>
+      <span
+        className={styles.face}
+        {...taskLineProps(task)}
+        // A task's card double-clicked (not its square): the task details, as on a task row.
+        onDoubleClick={(e) => {
+          if (!task || onTaskControl(e.target as Element)) return
+          e.stopPropagation()
+          if (task.live) openTask(task.id)
+        }}
+      >
+        {task && <MapTaskSquare task={task} />}
+        {(kind || !task) && (
+          <span className={`${canvasStyles.kind} ${styles.lead} ${task ? '' : canvasStyles.lead}`} style={tint}>
+            {kind ? <MapKindMark kind={kind} /> : <span className={canvasStyles.dot} />}
+          </span>
+        )}
+        <span className={`${canvasStyles.words} ${taskWordsClass(task)}`}>
+          {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : item.text || 'Item'}
+        </span>
+      </span>
+      {unmatched !== undefined && (
+        <span className={styles.unmatchedTag} data-board-unmatched="" data-tooltip={`Unrecognized option: ${unmatched}`}>
+          {unmatched}
         </span>
       )}
-      <span className={`${canvasStyles.words} ${taskWordsClass(task)}`}>
-        {task ? <span className={TASK_TEXT_CLASS}>{task.title}</span> : item.text || 'Item'}
-      </span>
-    </span>
+    </>
   )
 }

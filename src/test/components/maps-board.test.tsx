@@ -83,22 +83,28 @@ afterEach(() => {
 })
 
 describe('a board’s menu', () => {
-  it('has its three picks in order, each naming its choice', async () => {
+  it('has its picks and Show Unassigned lane in order, each naming its choice', async () => {
     await seed({ lanes: 'c2', rows: 'none' })
     const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow()))
-    expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Lanes from', 'Stage'], ['Rows from', 'None']])
-    expect(menu.every((e) => e.children !== undefined && !e.disabled)).toBe(true)
+    expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Lanes from', 'Stage'], ['Rows from', 'None'], ['Lane total', 'None'], ['Show Unassigned lane', undefined]])
+    expect(menu.every((e) => !e.disabled)).toBe(true)
   })
 
-  it('with nothing picked: None, None and Boxes, the lanes waiting for a table', async () => {
+  it('with nothing picked: None, None, Boxes, None, and lanes/total/unassigned waiting for a table', async () => {
     await seed(undefined, null)
     const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow()))
-    expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([['Table', 'None', false], ['Lanes from', 'None', true], ['Rows from', 'Boxes', false]])
+    expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
+      ['Table', 'None', false],
+      ['Lanes from', 'None', true],
+      ['Rows from', 'Boxes', false],
+      ['Lane total', 'None', true],
+      ['Show Unassigned lane', undefined, true],
+    ])
   })
 
   it('a column that lost its options is no pick any more', async () => {
     await seed({ lanes: 'c1' })
-    expect(items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow())).map((e) => e.note)).toEqual(['Beds', 'None', 'Boxes'])
+    expect(items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow())).map((e) => e.note)).toEqual(['Beds', 'None', 'Boxes', 'None', undefined])
   })
 })
 
@@ -159,7 +165,7 @@ describe('the board’s bar', () => {
     const open = vi.fn()
     const bar = boardBarItems('lanes', open)
     expect(bar.map((b) => [b.id, b.label, b.popup, b.expanded])).toEqual([
-      ['board-table', 'Table', 'menu', false], ['board-lanes', 'Lanes from', 'menu', true], ['board-rows', 'Rows from', 'menu', false],
+      ['board-table', 'Table', 'menu', false], ['board-lanes', 'Lanes from', 'menu', true], ['board-rows', 'Rows from', 'menu', false], ['board-total', 'Lane total', 'menu', false],
     ])
     expect(bar.every((b) => b.icon !== undefined)).toBe(true)
     const button = document.createElement('button')

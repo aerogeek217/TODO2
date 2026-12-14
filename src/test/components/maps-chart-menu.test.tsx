@@ -70,24 +70,24 @@ afterEach(() => {
 })
 
 describe('a chart’s menu', () => {
-  it('has its six picks in order, each naming its choice', async () => {
+  it('has its picks and Axes… in order, each naming its choice', async () => {
     await seed({ x: 'c2', y: 'c3', colorBy: 'c1', bands: { x: 5, y: 5 }, shadeBy: 'c4' })
-    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}))
-    expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Across', 'Rows'], ['Up', 'Yield'], ['Color by', 'Kind'], ['Bands', '5 by 5'], ['Shade by', 'Load']])
-    expect(menu.every((e) => e.children !== undefined && !e.disabled)).toBe(true)
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}))
+    expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Across', 'Rows'], ['Up', 'Yield'], ['Axes…', 'Auto'], ['Color by', 'Kind'], ['Bands', '5 by 5'], ['Shade by', 'Load']])
+    expect(menu.every((e) => !e.disabled)).toBe(true)
   })
 
   it('with nothing picked: None, Box, and the columns waiting for a table', async () => {
     await seed(undefined, null)
-    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}))
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}))
     expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
-      ['Table', 'None', false], ['Across', 'None', true], ['Up', 'None', true], ['Color by', 'Box', true], ['Bands', 'None', false], ['Shade by', 'None', true],
+      ['Table', 'None', false], ['Across', 'None', true], ['Up', 'None', true], ['Axes…', 'Auto', true], ['Color by', 'Box', true], ['Bands', 'None', false], ['Shade by', 'None', true],
     ])
   })
 
   it('Shade by waits for bands', async () => {
     await seed({ x: 'c2', y: 'c3' })
-    const shade = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {})).find((e) => e.label === 'Shade by')
+    const shade = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {})).find((e) => e.label === 'Shade by')
     expect([shade?.disabled, shade?.children]).toEqual([true, undefined])
   })
 })
@@ -178,16 +178,19 @@ describe('Shade by ›', () => {
 })
 
 describe('the selected chart’s bar', () => {
-  it('has a button per pick, each a menu’s, the open one pressed', () => {
+  it('has a button per pick plus Axes…, the open one pressed', () => {
     const open = vi.fn()
-    const bar = chartBarItems('bands', open)
+    const openAxes = vi.fn()
+    const bar = chartBarItems('bands', open, openAxes)
     expect(bar.map((b) => [b.id, b.label, b.popup, b.expanded])).toEqual([
       ['chart-table', 'Table', 'menu', false], ['chart-x', 'Across', 'menu', false], ['chart-y', 'Up', 'menu', false],
-      ['chart-colorBy', 'Color by', 'menu', false], ['chart-bands', 'Bands', 'menu', true], ['chart-shadeBy', 'Shade by', 'menu', false],
+      ['chart-axes', 'Axes…', 'dialog', false], ['chart-colorBy', 'Color by', 'menu', false], ['chart-bands', 'Bands', 'menu', true], ['chart-shadeBy', 'Shade by', 'menu', false],
     ])
     const button = document.createElement('button')
     bar[2]?.onPress(button, false)
     expect(open).toHaveBeenCalledWith('y', button)
+    bar[3]?.onPress(button, false)
+    expect(openAxes).toHaveBeenCalledTimes(1)
   })
 })
 

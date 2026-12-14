@@ -279,3 +279,64 @@ describe('a board’s rows', () => {
     expect(drawn(d).lanes.map((l) => l.count)).toEqual([3, 1, 2])
   })
 })
+
+describe('unassigned lane and lane totals', () => {
+  const buildBoard = (board: MapNode['board']): MapDoc => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Stage', options: ['Todo', 'Doing', 'Done'] },
+      { id: 'c2', name: 'Points' },
+      { id: 'c3', name: 'Double', formula: '=Points * 2' },
+    ]
+    return doc([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Work', at: { x: 0, y: 0 }, form: 'grid', columns: cols },
+      { id: 'g1', parentId: 'p', order: 0, role: 'part', text: 'Core' },
+      item('a', 'g1', 0, { c1: 'Todo', c2: '0' }),
+      item('b', 'g1', 1, { c1: 'Todo', c2: 'bad' }),
+      item('c', 'p', 1, { c1: 'Doing', c2: '4', c3: '10' }),
+      item('d', 'g1', 2, { c1: 'Doing', c2: '6' }),
+      item('e', 'p', 2, { c1: '' }),
+      item('f', 'g1', 3, { c1: 'Legacy', c2: '5' }),
+      item('g', 'p', 3, { c1: 'Done' }),
+      { id: 'b', parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 0, y: 500 }, reads: 'p', board },
+    ])
+  }
+
+  it('counts blank and unrecognized rows outside visible lanes and shows them in the optional Unassigned lane without losing unmatched text', () => {
+    const off = drawn(buildBoard({ lanes: 'c1' }))
+    expect(off.unassignedCount).toBe(2)
+    expect(off.showUnassigned).toBe(false)
+    expect(off.lanes.map((l) => [l.option, l.count])).toEqual([['Todo', 2], ['Doing', 2], ['Done', 1]])
+    expect(off.unmatchedText.get('f')).toBe('Legacy')
+    expect(off.unmatchedText.has('e')).toBe(false)
+
+    const on = drawn(buildBoard({ lanes: 'c1', unassigned: true }))
+    expect(on.showUnassigned).toBe(true)
+    expect(on.unassignedCount).toBe(2)
+    expect(on.lanes.at(-1)).toMatchObject({ option: 'Unassigned', count: 2, unassigned: true })
+    expect(on.rows.flatMap((r) => r.lanes[3] ?? []).map((n) => n.id)).toEqual(['e', 'f'])
+  })
+
+  it('computes Sum and Average totals using evaluated values and overrides, including zero, distinguishing no numeric values from zero, and handling removed columns', () => {
+    // Sum of Points: Todo has 0 and 'bad' -> total 0 ('0'); Doing has 4 + 6 -> 10; Done has blank -> null ('—'); Unassigned has blank + 5 -> 5.
+    const sumPoints = drawn(buildBoard({ lanes: 'c1', unassigned: true, total: { columnId: 'c2', fn: 'sum' } }))
+    expect(sumPoints.lanes.map((l) => [l.option, l.count, l.total, l.totalText])).toEqual([
+      ['Todo', 2, 0, '0'],
+      ['Doing', 2, 10, '10'],
+      ['Done', 1, null, '—'],
+      ['Unassigned', 2, 5, '5'],
+    ])
+
+    // Average of Double (formula '=Points * 2', override '10' on item c, 6*2=12 on item d -> avg(10, 12) = 11).
+    const avgDouble = drawn(buildBoard({ lanes: 'c1', total: { columnId: 'c3', fn: 'avg' } }))
+    expect(avgDouble.lanes.map((l) => [l.option, l.total, l.totalText])).toEqual([
+      ['Todo', 0, '0'],
+      ['Doing', 11, '11'],
+      ['Done', null, '—'],
+    ])
+
+    // Removed metric column degrades gracefully without throwing or showing stale totals.
+    const removed = drawn(buildBoard({ lanes: 'c1', total: { columnId: 'gone', fn: 'sum' } }))
+    expect(removed.totalMetric).toBeNull()
+    expect(removed.lanes.every((l) => l.total === undefined && l.totalText === undefined)).toBe(true)
+  })
+})

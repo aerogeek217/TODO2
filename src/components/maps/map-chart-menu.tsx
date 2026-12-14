@@ -8,7 +8,7 @@ import { LineIcon } from '../shared/icons'
 import type { MenuEntry } from '../shared/MenuPopover'
 import type { ChartPick } from './canvas-context'
 import type { ActionBarItem } from './MapActionBar'
-import { AcrossGlyph, BandsGlyph, UpGlyph } from './MapBarGlyphs'
+import { AcrossGlyph, AxesGlyph, BandsGlyph, UpGlyph } from './MapBarGlyphs'
 import { LineColorGlyph } from './MapLineGlyphs'
 
 /**
@@ -107,11 +107,40 @@ function pickWaits(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: ChartPick): 
   return pick === 'shadeBy' && node.chart?.bands === undefined
 }
 
-/** The six picks of chart `node` as menu rows, each naming its choice and opening its rows. */
-export function chartMenuEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids, node: MapNode, otherBands: () => void): MenuEntry[] {
-  return CHART_PICKS.map(({ pick, label }): MenuEntry => (pickWaits(map, node, pick)
+/** Summary note for a chart's custom axis settings (bounds / reversal). */
+function axesSummary(node: MapNode): string {
+  const x = node.chart?.xAxis
+  const y = node.chart?.yAxis
+  const hasBounds = x?.min !== undefined || x?.max !== undefined || y?.min !== undefined || y?.max !== undefined
+  const hasReverse = x?.reverse === true || y?.reverse === true
+  if (hasBounds && hasReverse) return 'Custom'
+  if (hasBounds) return 'Fixed'
+  if (hasReverse) return 'Reversed'
+  return 'Auto'
+}
+
+/** The picks of chart `node` as menu rows, plus Axes… when axes can be configured. */
+export function chartMenuEntries(
+  map: Pick<MapDoc, 'nodes' | 'manualOrder'>,
+  kids: Kids,
+  node: MapNode,
+  otherBands: () => void,
+  openAxes: () => void,
+): MenuEntry[] {
+  const table = readTable(map, node)
+  const hasAxis = table !== null && (node.chart?.x !== undefined || node.chart?.y !== undefined)
+  const rows = CHART_PICKS.map(({ pick, label }): MenuEntry => (pickWaits(map, node, pick)
     ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
     : { kind: 'item', label, note: pickedName(map, node, pick), children: chartPickEntries(map, kids, node, pick, otherBands), childrenWidth: 220 }))
+  // Insert Axes… right after Up so axis selection and axis configuration sit together.
+  rows.splice(3, 0, {
+    kind: 'item',
+    label: 'Axes…',
+    note: axesSummary(node),
+    disabled: !hasAxis,
+    onSelect: openAxes,
+  })
+  return rows
 }
 
 const PICK_ICONS: Readonly<Record<ChartPick, () => ActionBarItem['icon']>> = {
@@ -123,9 +152,13 @@ const PICK_ICONS: Readonly<Record<ChartPick, () => ActionBarItem['icon']>> = {
   shadeBy: () => <LineIcon name="wall" />,
 }
 
-/** The six picks as the buttons of the selected chart's bar: each opens its rows under itself (`open`); `expanded`: the pick whose rows are open. */
-export function chartBarItems(expanded: ChartPick | null, open: (pick: ChartPick, button: HTMLButtonElement) => void): ActionBarItem[] {
-  return CHART_PICKS.map(({ pick, label }): ActionBarItem => ({
+/** The picks as the buttons of the selected chart's bar: each opens its rows under itself (`open`), plus Axes…. */
+export function chartBarItems(
+  expanded: ChartPick | 'axes' | null,
+  open: (pick: ChartPick, button: HTMLButtonElement) => void,
+  openAxes: () => void,
+): ActionBarItem[] {
+  const items = CHART_PICKS.map(({ pick, label }): ActionBarItem => ({
     id: `chart-${pick}`,
     label,
     popup: 'menu',
@@ -133,4 +166,13 @@ export function chartBarItems(expanded: ChartPick | null, open: (pick: ChartPick
     icon: PICK_ICONS[pick](),
     onPress: (button) => open(pick, button),
   }))
+  items.splice(3, 0, {
+    id: 'chart-axes',
+    label: 'Axes…',
+    popup: 'dialog',
+    expanded: expanded === 'axes',
+    icon: <AxesGlyph />,
+    onPress: openAxes,
+  })
+  return items
 }

@@ -768,4 +768,65 @@ describe('the audit and a stored map', () => {
     expect(repaired.warnings[0]).toContain('column widths dropped')
     expect(repaired.warnings[0]).toContain('table of an item dropped')
   })
+
+  it('round-trips valid board unassigned/total and chart axis bounds/reversal, and repairs malformed imports', () => {
+    const good = sampleMap({
+      nodes: [
+        {
+          id: 'p', parentId: null, order: 0, role: 'part', text: 'Scores', at: { x: 0, y: 0 }, form: 'grid',
+          columns: [
+            { id: 'c1', name: 'Stage', options: ['Open', 'Done'] },
+            { id: 'c2', name: 'Cost' },
+            { id: 'c3', name: 'Value' },
+          ],
+        },
+        {
+          id: 'b', parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 400, y: 0 }, reads: 'p',
+          board: { lanes: 'c1', unassigned: true, total: { columnId: 'c2', fn: 'avg' } },
+        },
+        {
+          id: 'ch', parentId: null, order: 2, role: 'chart', text: 'Chart', at: { x: 800, y: 0 }, reads: 'p',
+          chart: { x: 'c2', y: 'c3', xAxis: { min: 1, max: 5, reverse: true }, yAxis: { min: 0, max: 10 } },
+        },
+      ],
+      links: [],
+    })
+    const ok = prepareImport(fileWith({ maps: [good] }))
+    if (!ok.ok) throw new Error(ok.error)
+    expect(ok.warnings).toEqual([])
+    expect(ok.data.maps[0]?.nodes[1]?.board).toEqual({ lanes: 'c1', unassigned: true, total: { columnId: 'c2', fn: 'avg' } })
+    expect(ok.data.maps[0]?.nodes[2]?.chart).toEqual({ x: 'c2', y: 'c3', xAxis: { min: 1, max: 5, reverse: true }, yAxis: { min: 0, max: 10 } })
+
+    const bad = sampleMap({
+      nodes: [
+        {
+          id: 'p', parentId: null, order: 0, role: 'part', text: 'Scores', at: { x: 0, y: 0 }, form: 'grid',
+          columns: [{ id: 'c1', name: 'Stage', options: ['Open'] }],
+        },
+        {
+          id: 'b', parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 400, y: 0 }, reads: 'p',
+          board: { lanes: 'c1', unassigned: 'yes', total: { columnId: 'missing', fn: 'sum' } },
+        } as never,
+        {
+          id: 'b2', parentId: null, order: 2, role: 'board', text: 'Board 2', at: { x: 400, y: 200 }, reads: 'p',
+          board: { lanes: 'c1', total: { columnId: 'c1', fn: 'median' } },
+        } as never,
+        {
+          id: 'ch', parentId: null, order: 3, role: 'chart', text: 'Chart', at: { x: 800, y: 0 }, reads: 'p',
+          chart: { x: 'c1', xAxis: { min: 5, max: 1, reverse: true }, yAxis: { min: 'low', max: 10, reverse: 'yes' } },
+        } as never,
+      ],
+      links: [],
+    })
+    const repaired = prepareImport(fileWith({ maps: [bad] }))
+    if (!repaired.ok) throw new Error(repaired.error)
+    const byId = new Map(repaired.data.maps[0]?.nodes.map((n) => [n.id, n]))
+    expect(byId.get('b')?.board).toEqual({ lanes: 'c1' })
+    expect(byId.get('b2')?.board).toEqual({ lanes: 'c1' })
+    expect(byId.get('ch')?.chart).toEqual({ x: 'c1', xAxis: { reverse: true }, yAxis: { max: 10 } })
+    expect(repaired.warnings[0]).toContain('board’s unassigned setting dropped')
+    expect(repaired.warnings[0]).toContain('board’s total dropped')
+    expect(repaired.warnings[0]).toContain('chart’s axis bounds dropped')
+    expect(repaired.warnings[0]).toContain('chart’s axis direction dropped')
+  })
 })

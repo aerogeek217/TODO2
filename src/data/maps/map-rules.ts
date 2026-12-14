@@ -33,6 +33,7 @@ import {
   isMapView,
   type MapBoard,
   type MapChart,
+  type MapChartAxis,
   type MapColorRule,
   type MapColumnColors,
   type MapDoc,
@@ -348,12 +349,38 @@ function isBandCount(v: unknown): v is number {
   return Number.isInteger(v) && (v as number) >= MAP_CHART_BANDS_MIN && (v as number) <= MAP_CHART_BANDS_MAX
 }
 
+/** One axis's stored bounds and direction: finite increasing min/max (optional) and reverse flag. */
+function pickChartAxis(v: unknown, fixes: Fixes): MapChartAxis | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v)) {
+    fixes.add('chart’s axis settings dropped')
+    return undefined
+  }
+  const out: MapChartAxis = {}
+  const hasMin = v.min !== undefined && v.min !== null
+  const hasMax = v.max !== undefined && v.max !== null
+  const min = isFiniteNum(v.min) ? v.min : undefined
+  const max = isFiniteNum(v.max) ? v.max : undefined
+  if (hasMin && min === undefined) fixes.add('chart’s axis bound dropped', 'chart’s axis bounds dropped')
+  if (hasMax && max === undefined) fixes.add('chart’s axis bound dropped', 'chart’s axis bounds dropped')
+  if (min !== undefined && max !== undefined && !(min < max)) {
+    fixes.add('chart’s axis bounds dropped')
+  } else {
+    if (min !== undefined) out.min = min
+    if (max !== undefined) out.max = max
+  }
+  if (v.reverse === true) out.reverse = true
+  else if (v.reverse !== undefined && v.reverse !== null && v.reverse !== false) fixes.add('chart’s axis direction dropped')
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 /**
  * What a chart draws as stored: its columns each an id (`repairReaders`
  * checks them against its table), its bands two whole numbers from
  * `MAP_CHART_BANDS_MIN` to `MAP_CHART_BANDS_MAX`, its corners four names
- * each cut to `MAP_CHART_CORNER_MAX` (all blank: none). What does not read
- * is dropped; nothing left is no settings.
+ * each cut to `MAP_CHART_CORNER_MAX` (all blank: none), and optional axis
+ * bounds/direction (`xAxis`, `yAxis`). What does not read is dropped;
+ * nothing left is no settings.
  */
 function pickChart(v: unknown, fixes: Fixes): MapChart | undefined {
   if (v === undefined || v === null) return undefined
@@ -383,6 +410,10 @@ function pickChart(v: unknown, fixes: Fixes): MapChart | undefined {
   } else if (v.corners !== undefined && v.corners !== null) {
     fixes.add('chart’s corner names dropped')
   }
+  const xAxis = pickChartAxis(v.xAxis, fixes)
+  if (xAxis !== undefined) out.xAxis = xAxis
+  const yAxis = pickChartAxis(v.yAxis, fixes)
+  if (yAxis !== undefined) out.yAxis = yAxis
   return Object.keys(out).length > 0 ? out : undefined
 }
 
@@ -391,8 +422,9 @@ const CHART_COLUMN_KEYS = ['x', 'y', 'colorBy', 'shadeBy'] as const
 
 /**
  * What a board draws as stored: its lanes' column an id (`repairReaders`
- * checks it against its table), its rows `none` or absent. What does not
- * read is dropped; nothing left is no settings.
+ * checks it against its table), its rows `none` or absent, optional
+ * `unassigned` flag, and optional lane `total` metric. What does not read
+ * is dropped; nothing left is no settings.
  */
 function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
   if (v === undefined || v === null) return undefined
@@ -405,6 +437,15 @@ function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
   else if (v.lanes !== undefined && v.lanes !== null) fixes.add('board’s column dropped', 'board’s columns dropped')
   if (v.rows === 'none') out.rows = 'none'
   else if (v.rows !== undefined && v.rows !== null) fixes.add('board’s rows reset')
+  if (v.unassigned === true) out.unassigned = true
+  else if (v.unassigned !== undefined && v.unassigned !== null && v.unassigned !== false) fixes.add('board’s unassigned setting dropped')
+  if (v.total !== undefined && v.total !== null) {
+    if (isRecord(v.total) && isMapId(v.total.columnId) && (v.total.fn === 'sum' || v.total.fn === 'avg')) {
+      out.total = { columnId: v.total.columnId, fn: v.total.fn }
+    } else {
+      fixes.add('board’s total dropped')
+    }
+  }
   return Object.keys(out).length > 0 ? out : undefined
 }
 
@@ -496,6 +537,10 @@ function repairReaders(nodes: MapNode[], fixes: Fixes): void {
       if (n.board.lanes !== undefined && !columns.has(n.board.lanes)) {
         delete n.board.lanes
         fixes.add('board’s column dropped', 'board’s columns dropped')
+      }
+      if (n.board.total !== undefined && !columns.has(n.board.total.columnId)) {
+        delete n.board.total
+        fixes.add('board’s total dropped')
       }
       if (Object.keys(n.board).length === 0) delete n.board
     }

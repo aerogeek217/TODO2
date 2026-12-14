@@ -1,20 +1,23 @@
 import type { MapDoc, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { cardBoard, laneColumns, lanesColumn } from '../../utils/maps/map-board'
+import { gridValues } from '../../utils/maps/map-cells'
+import { cardBoard, laneColumns, lanesColumn, totalColumns } from '../../utils/maps/map-board'
+import { columnsOf } from '../../utils/maps/map-grid'
 import { mapTables, readTable, type MapKids } from '../../utils/maps/map-tables'
 import { LayoutIcon, LineIcon } from '../shared/icons'
 import type { MenuEntry } from '../shared/MenuPopover'
 import type { BoardPick } from './canvas-context'
 import type { ActionBarItem } from './MapActionBar'
-import { RowsGlyph } from './MapBarGlyphs'
+import { RowsGlyph, TotalGlyph } from './MapBarGlyphs'
 
 /**
  * A board's picks, as its menu (right-click, Shift+F10, its title bar's
  * button), its bar and its empty state offer them: **Table ›** (the map's
  * boxes shown as tables), **Lanes from ›** (the table's columns that have
- * options) and **Rows from ›** (Boxes, None). Each pick is one undo step
- * (`maps-store`). And **Move to lane ›** in the menu of an item that is a
- * card: the lanes, the one it is in checked.
+ * options), **Rows from ›** (Boxes, None), **Lane total ›** (None, Sum or
+ * Average of a numeric column), and **Show Unassigned lane**. Each pick is
+ * one undo step (`maps-store`). And **Move to lane ›** in the menu of an
+ * item that is a card: the lanes, the one it is in checked.
  */
 
 /** The picks in the order they are offered, each with its name. */
@@ -22,6 +25,7 @@ export const BOARD_PICKS: readonly { pick: BoardPick; label: string }[] = [
   { pick: 'table', label: 'Table' },
   { pick: 'lanes', label: 'Lanes from' },
   { pick: 'rows', label: 'Rows from' },
+  { pick: 'total', label: 'Lane total' },
 ]
 
 const tableName = (table: MapNode) => table.text.trim() || 'Box'
@@ -46,6 +50,36 @@ export function boardPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kid
     ]
   }
   if (!table) return [nothing('Pick a table first')]
+  if (pick === 'total') {
+    const active = node.board?.total
+    const values = gridValues(kids, table)
+    const columns = totalColumns(table, values, active?.columnId)
+    const activeValid = active !== undefined && columns.some((c) => c.id === active.columnId)
+    return [
+      { kind: 'item', label: 'None', radio: true, checked: !activeValid, onSelect: () => { store().setBoardTotal(node.id, null) } },
+      ...(columns.length === 0
+        ? [{ kind: 'separator' } satisfies MenuEntry, nothing('No numeric columns')]
+        : [
+          { kind: 'separator' } satisfies MenuEntry,
+          ...columns.flatMap((c): MenuEntry[] => [
+            {
+              kind: 'item',
+              label: `Sum of ${c.name}`,
+              radio: true,
+              checked: active?.columnId === c.id && active.fn === 'sum',
+              onSelect: () => { store().setBoardTotal(node.id, { columnId: c.id, fn: 'sum' }) },
+            },
+            {
+              kind: 'item',
+              label: `Average of ${c.name}`,
+              radio: true,
+              checked: active?.columnId === c.id && active.fn === 'avg',
+              onSelect: () => { store().setBoardTotal(node.id, { columnId: c.id, fn: 'avg' }) },
+            },
+          ]),
+        ]),
+    ]
+  }
   const columns = laneColumns(table)
   if (columns.length === 0) return [nothing('No column has options')]
   const current = lanesColumn(table, node)
@@ -57,20 +91,37 @@ function pickedName(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: BoardPick):
   if (pick === 'rows') return node.board?.rows === 'none' ? 'None' : 'Boxes'
   const table = readTable(map, node)
   if (pick === 'table') return table ? tableName(table) : 'None'
+  if (pick === 'total') {
+    const total = node.board?.total
+    const col = total && table ? columnsOf(table).find((c) => c.id === total.columnId && (c.options?.length ?? 0) === 0) : undefined
+    return total && col ? `${total.fn === 'sum' ? 'Sum' : 'Avg'} · ${col.name}` : 'None'
+  }
   return (table ? lanesColumn(table, node)?.name : undefined) ?? 'None'
 }
 
-/** The three picks of board `node` as menu rows, each naming its choice and opening its rows (Lanes from waits for a table). */
+/** The picks of board `node` as menu rows, plus the Show Unassigned lane toggle. */
 export function boardMenuEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode): MenuEntry[] {
-  return BOARD_PICKS.map(({ pick, label }): MenuEntry => (pick === 'lanes' && !readTable(map, node)
-    ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
-    : { kind: 'item', label, note: pickedName(map, node, pick), children: boardPickEntries(map, kids, node, pick), childrenWidth: 220 }))
+  const hasTable = readTable(map, node) !== null
+  return [
+    ...BOARD_PICKS.map(({ pick, label }): MenuEntry => ((pick === 'lanes' || pick === 'total') && !hasTable
+      ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
+      : { kind: 'item', label, note: pickedName(map, node, pick), children: boardPickEntries(map, kids, node, pick), childrenWidth: 230 })),
+    {
+      kind: 'item',
+      label: 'Show Unassigned lane',
+      checkbox: true,
+      checked: node.board?.unassigned === true,
+      disabled: !hasTable,
+      onSelect: () => { useMapsStore.getState().setBoardUnassigned(node.id, node.board?.unassigned !== true) },
+    },
+  ]
 }
 
 const PICK_ICONS: Readonly<Record<BoardPick, () => ActionBarItem['icon']>> = {
   table: () => <LineIcon name="table" />,
   lanes: () => <LayoutIcon />,
   rows: () => <RowsGlyph />,
+  total: () => <TotalGlyph />,
 }
 
 /** The three picks as the buttons of the selected board's bar: each opens its rows under itself (`open`); `expanded`: the pick whose rows are open. */

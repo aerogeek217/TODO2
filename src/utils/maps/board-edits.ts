@@ -1,13 +1,14 @@
-import { DEFAULT_BOARD_NAME, type MapBoard, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
+import { DEFAULT_BOARD_NAME, type MapBoard, type MapBoardTotal, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { boardDefaults, laneColumns, lanesColumn } from './map-board'
 import { addNode } from './map-edits'
-import { optionIndex, setCell } from './map-grid'
+import { columnsOf, optionIndex, setCell } from './map-grid'
 import { readTable } from './map-tables'
 
 /**
  * A board's edits, each pure over the map document: placing one, picking
- * its table, the column its lanes come from and its rows, and moving a
- * card to another lane. The same map comes back when nothing changes.
+ * its table, the column its lanes come from, its rows, its Unassigned lane
+ * toggle, its lane total metric, and moving a card to another lane. The
+ * same map comes back when nothing changes.
  */
 
 /** A board's rows: the boxes inside its table, or one row. */
@@ -19,16 +20,21 @@ function withBoard(doc: MapDoc, id: string, fn: (board: MapBoard, node: MapNode)
   if (!node || node.role !== 'board') return doc
   const before = node.board ?? {}
   const after = fn(before, node)
-  if (after.lanes === before.lanes && after.rows === before.rows) return doc
+  if (JSON.stringify(after) === JSON.stringify(before)) return doc
   const { board: _old, ...rest } = node
   void _old
   const next: MapNode = Object.keys(after).length > 0 ? { ...rest, board: after } : rest
   return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
 }
 
-/** `board`'s settings with its lanes' column set to `lanes` (undefined: none). */
-function withLanes(board: MapBoard, lanes: string | undefined): MapBoard {
-  return { ...(lanes !== undefined ? { lanes } : {}), ...(board.rows !== undefined ? { rows: board.rows } : {}) }
+/** `board`'s settings with `lanes` updated, keeping rows, unassigned, and total. */
+function withLanes(board: MapBoard, lanes: string | undefined, keepTotal = true): MapBoard {
+  return {
+    ...(lanes !== undefined ? { lanes } : {}),
+    ...(board.rows !== undefined ? { rows: board.rows } : {}),
+    ...(board.unassigned === true ? { unassigned: true as const } : {}),
+    ...(keepTotal && board.total !== undefined ? { total: board.total } : {}),
+  }
 }
 
 /**
@@ -64,8 +70,9 @@ export function addBoard(
 
 /**
  * Has board `id` read table `tableId` (a part shown as a grid; null: none).
- * Its lanes' column was the old table's, so it goes, and the new table's
- * first column with options makes the lanes. Its rows stay as they were.
+ * Its lanes' column and lane total column were the old table's, so they go,
+ * and the new table's first column with options makes the lanes. Its rows
+ * and Unassigned toggle stay as they were.
  */
 export function setBoardTable(doc: MapDoc, id: string, tableId: string | null): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
@@ -75,7 +82,7 @@ export function setBoardTable(doc: MapDoc, id: string, tableId: string | null): 
   const { reads: _reads, board: _board, ...rest } = node
   void _reads
   void _board
-  const board = withLanes(node.board ?? {}, table ? laneColumns(table)[0]?.id : undefined)
+  const board = withLanes(node.board ?? {}, table ? laneColumns(table)[0]?.id : undefined, false)
   const next: MapNode = { ...rest, ...(table ? { reads: table.id } : {}), ...(Object.keys(board).length > 0 ? { board } : {}) }
   return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
 }
@@ -91,7 +98,34 @@ export function setBoardLanes(doc: MapDoc, id: string, columnId: string | null):
 
 /** Sets board `id`'s rows: the boxes inside its table, or one row. */
 export function setBoardRows(doc: MapDoc, id: string, rows: BoardRows): MapDoc {
-  return withBoard(doc, id, (board) => ({ ...(board.lanes !== undefined ? { lanes: board.lanes } : {}), ...(rows === 'none' ? { rows } : {}) }))
+  return withBoard(doc, id, (board) => ({
+    ...(board.lanes !== undefined ? { lanes: board.lanes } : {}),
+    ...(rows === 'none' ? { rows } : {}),
+    ...(board.unassigned === true ? { unassigned: true as const } : {}),
+    ...(board.total !== undefined ? { total: board.total } : {}),
+  }))
+}
+
+/** Shows or hides the Unassigned lane on board `id`. */
+export function setBoardUnassigned(doc: MapDoc, id: string, on: boolean): MapDoc {
+  return withBoard(doc, id, (board) => {
+    const { unassigned: _old, ...rest } = board
+    void _old
+    return on ? { ...rest, unassigned: true as const } : rest
+  })
+}
+
+/** Sets or clears board `id`'s optional lane total metric (column must belong to the board's table and have no options). */
+export function setBoardTotal(doc: MapDoc, id: string, total: MapBoardTotal | null): MapDoc {
+  return withBoard(doc, id, (board, node) => {
+    const { total: _old, ...rest } = board
+    void _old
+    if (total === null) return rest
+    const table = readTable(doc, node)
+    const col = table ? columnsOf(table).find((c) => c.id === total.columnId && (c.options?.length ?? 0) === 0) : undefined
+    if (!col) return board
+    return { ...rest, total: { columnId: col.id, fn: total.fn } }
+  })
 }
 
 /** Whether `node` is somewhere under node `aboveId` of `doc`. */

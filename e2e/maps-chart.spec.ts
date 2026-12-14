@@ -202,7 +202,7 @@ test.describe('a chart’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openChart(page, { x: 'c1', y: 'c2' })
     await chartEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Across\s*Wear/, /^Up\s*Use/, /^Color by\s*Box/, /^Bands\s*None/, /^Shade by\s*None/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Across\s*Wear/, /^Up\s*Use/, /^Axes…\s*Auto/, /^Color by\s*Box/, /^Bands\s*None/, /^Shade by\s*None/, /^Remove/])
     await expect(page.getByRole('menuitem', { name: /^Shade by/ })).toBeDisabled()
     await page.getByRole('menuitem', { name: /^Across/ }).click()
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
@@ -218,7 +218,7 @@ test.describe('a chart’s picks', () => {
     // Selected, its bar holds the picks and Remove; Shift+F10 opens its menu.
     await chartEl(page).locator('> header').click({ position: { x: 200, y: 12 } })
     const bar = page.getByRole('toolbar', { name: 'Chart' })
-    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Table', 'Across', 'Up', 'Color by', 'Bands', 'Shade by', 'Remove'])
+    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Table', 'Across', 'Up', 'Axes…', 'Color by', 'Bands', 'Shade by', 'Remove'])
     await bar.getByRole('button', { name: 'Up' }).click()
     await expect(page.getByRole('menu', { name: 'Up' })).toBeVisible()
     await page.getByRole('menuitemradio', { name: 'Wear', exact: true }).click()

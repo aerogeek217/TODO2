@@ -54,6 +54,7 @@ import { MapDatesPopover } from './MapDatesPopover'
 import { MapKindPicker } from './MapKindPicker'
 import { MapKindMark } from './MapKindGlyph'
 import { MapNodeColorPopover } from './MapNodeColorPopover'
+import { MapChartAxesPopover } from './MapChartAxesPopover'
 import { MapChartBandsPopover } from './MapChartBandsPopover'
 import { BOARD_PICKS, boardBarItems, boardMenuEntries, boardPickEntries, cardMoveEntry } from './map-board-menu'
 import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from './map-chart-menu'
@@ -65,7 +66,7 @@ import { addOption, compareOptions, groupRows, moveRows, type CompareTarget } fr
 import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
-import { gridOwnerOf } from '../../utils/maps/map-grid'
+import { columnsOf, gridOwnerOf } from '../../utils/maps/map-grid'
 import { gridValues, isFormulaOverride } from '../../utils/maps/map-cells'
 import { UnsortedStrip } from './UnsortedStrip'
 import { CanvasZoom } from './CanvasZoom'
@@ -340,6 +341,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [colorFor, setColorFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
   /** Bands › Other… of a chart: under its bar's Bands button, else its title. */
   const [bandsFor, setBandsFor] = useState<{ id: string } | null>(null)
+  /** Axes… of a chart: under its bar's Axes button, else its title. */
+  const [axesFor, setAxesFor] = useState<{ id: string } | null>(null)
   /** The color picker of parts and notes (the selection bar's Color, or the menu's Custom color…). */
   const [nodeColorFor, setNodeColorFor] = useState<{ ids: readonly string[]; find: () => HTMLElement | null } | null>(null)
   /** The selection being nudged with the arrows (the bar hides until they are let go or the pointer moves). */
@@ -2765,7 +2768,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
    * it is). Its name is typed in place.
    */
   const chartEntries = (node: MapNode, collapse = false): MenuEntry[] => [
-    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id })),
+    ...chartMenuEntries(map, kids, node, () => setBandsFor({ id: node.id }), () => setAxesFor({ id: node.id })),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
@@ -2994,6 +2997,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   useMapPalette(rootRef, map.id, (el) => el.closest(`[${FIELD_ATTR}]`)?.getAttribute(FIELD_ATTR) ?? (el.closest(`[${GRID_CELL_ATTR}]`) ? nodeIdOf(el) : null), paletteEntries)
 
   const menuNode = menu?.kind === 'item' ? map.nodes.find((n) => n.id === menu.id) : undefined
+  const axesChart = axesFor ? chartNode(axesFor.id) : undefined
+  const axesTable = axesChart?.reads !== undefined ? map.nodes.find((n) => n.id === axesChart.reads && n.role === 'part' && n.form === 'grid') : undefined
+  const axesCols = axesTable ? columnsOf(axesTable) : []
+  const axesXCol = axesChart?.chart?.x !== undefined ? axesCols.find((c) => c.id === axesChart.chart?.x) ?? null : null
+  const axesYCol = axesChart?.chart?.y !== undefined ? axesCols.find((c) => c.id === axesChart.chart?.y) ?? null : null
   const menuLine = menu?.kind === 'line' || menu?.kind === 'lineStyle' || menu?.kind === 'lineEnds' ? map.links.find((l) => l.id === menu.id) : undefined
   const selectedLineObj = lineSelected ? map.links.find((l) => l.id === lineSelected) : undefined
 
@@ -3096,7 +3104,17 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       return {
         label: 'Chart',
         items: [
-          ...chartBarItems(menu?.kind === 'chart' && menu.id === only.id ? menu.pick : bandsFor?.id === only.id ? 'bands' : null, (pick, b) => setMenu({ kind: 'chart', id: only.id, pick, x: below(b).left, y: below(b).bottom + 4 })),
+          ...chartBarItems(
+            menu?.kind === 'chart' && menu.id === only.id
+              ? menu.pick
+              : bandsFor?.id === only.id
+                ? 'bands'
+                : axesFor?.id === only.id
+                  ? 'axes'
+                  : null,
+            (pick, b) => setMenu({ kind: 'chart', id: only.id, pick, x: below(b).left, y: below(b).bottom + 4 }),
+            () => setAxesFor({ id: only.id }),
+          ),
           { ...removeItem, divided: true },
         ],
       }
@@ -3593,6 +3611,23 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             ?? worldRef.current?.querySelector<HTMLElement>(`[${OBJECT_ATTR}="${quote(bandsFor.id)}"] > header`) ?? null}
           onClose={() => {
             setBandsFor(null)
+            rootRef.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
+      {axesFor && axesChart && (
+        <MapChartAxesPopover
+          key={axesFor.id}
+          mapId={map.id}
+          chartId={axesFor.id}
+          xColumn={axesXCol}
+          yColumn={axesYCol}
+          xAxis={axesChart.chart?.xAxis}
+          yAxis={axesChart.chart?.yAxis}
+          findAnchor={() => viewportRef.current?.querySelector<HTMLElement>(`[${SELECTION_BAR_ATTR}] [data-action="chart-axes"]`)
+            ?? worldRef.current?.querySelector<HTMLElement>(`[${OBJECT_ATTR}="${quote(axesFor.id)}"] > header`) ?? null}
+          onClose={() => {
+            setAxesFor(null)
             rootRef.current?.focus({ preventScroll: true })
           }}
         />

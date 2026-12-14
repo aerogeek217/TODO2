@@ -58,3 +58,13 @@ export function CompareGlyph() {
 export function FocusGlyph() {
   return <Glyph><path d="M2 6V3a1 1 0 0 1 1-1h3m4 0h3a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1h-3m-4 0H3a1 1 0 0 1-1-1v-3" /><circle cx="8" cy="8" r="2" /></Glyph>
 }
+
+/** Sigma mark: a board's lane total metric. */
+export function TotalGlyph() {
+  return <Glyph><path d="M12.5 3.5H4.5l4 4.5-4 4.5h8" /></Glyph>
+}
+
+/** Axis bounds and direction: a chart's Axes… dialog. */
+export function AxesGlyph() {
+  return <Glyph><path d="M3 2.5v11h10.5M5.5 11.5v2M9.5 11.5v2M1.5 6h2M1.5 9.5h2M6.5 6.5l3-3m0 0H7m2.5 0V6" /></Glyph>
+}

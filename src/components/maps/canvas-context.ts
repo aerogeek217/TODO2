@@ -49,8 +49,8 @@ export interface CanvasApi {
 /** What a chart's menu picks: its table, the column across or up, what colors its dots, its bands, what shades them. */
 export type ChartPick = 'table' | 'x' | 'y' | 'colorBy' | 'bands' | 'shadeBy'
 
-/** What a board's menu picks: its table, the column its lanes come from, its rows. */
-export type BoardPick = 'table' | 'lanes' | 'rows'
+/** What a board's menu picks: its table, the column its lanes come from, its rows, its lane total. */
+export type BoardPick = 'table' | 'lanes' | 'rows' | 'total'
 
 /** Marks a task item's node (its task's id). */
 export const TASK_ATTR = 'data-map-task'

@@ -1,0 +1,168 @@
+/* A chart's Axes… popover: range bounds and independent reversal for Across and Up. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 268px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  box-sizing: border-box;
+  font-size: var(--font-size-sm);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section + .section {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.axisTitle {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axisSub {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.bounds {
+  display: flex;
+  gap: 8px;
+}
+
+.bound {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.boundLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.field {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.field:focus,
+.field:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: none;
+}
+
+.field.invalid,
+.field.invalid:focus {
+  border-color: var(--color-danger);
+}
+
+.optionsNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.reverseLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  user-select: none;
+}
+
+.reverseLabel input {
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+.rightActions {
+  display: flex;
+  gap: 6px;
+}
+
+.button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-tint-8);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fff);
+  font-weight: var(--font-weight-medium);
+}
+
+.primary:hover:not(:disabled) {
+  opacity: 0.92;
+  background: var(--color-accent);
+}

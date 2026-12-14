@@ -363,7 +363,7 @@ test.describe('a board’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openBoard(page)
     await boardEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Remove/])
     await page.getByRole('menuitem', { name: /^Lanes from/ }).click()
     expect(await radios(page)).toEqual(['State', 'Shelf'])
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
@@ -379,7 +379,7 @@ test.describe('a board’s picks', () => {
     // Selected, its bar holds the picks and Remove; Shift+F10 opens its menu.
     await boardEl(page).locator('> header').click({ position: { x: 200, y: 12 } })
     const bar = page.getByRole('toolbar', { name: 'Board' })
-    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Table', 'Lanes from', 'Rows from', 'Remove'])
+    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Table', 'Lanes from', 'Rows from', 'Lane total', 'Remove'])
     await bar.getByRole('button', { name: 'Rows from' }).click()
     await expect(page.getByRole('menu', { name: 'Rows from' })).toBeVisible()
     expect(await radios(page)).toEqual(['Boxes', 'None'])

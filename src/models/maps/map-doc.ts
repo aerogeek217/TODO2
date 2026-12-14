@@ -72,24 +72,44 @@ export const MAP_CHART_BANDS_MIN = 2
 export const MAP_CHART_BANDS_MAX = 12
 export const MAP_CHART_CORNER_MAX = 60
 
+/** How a board aggregates a numeric column across cards in each lane. */
+export type MapBoardTotalFn = 'sum' | 'avg'
+
+/** Optional lane total metric on a board: a numeric column and aggregation function. */
+export interface MapBoardTotal {
+  columnId: string
+  fn: MapBoardTotalFn
+}
+
 /**
  * What a board draws of its table (`MapNode.reads`): the column whose
  * options are its lanes, by its id (absent, or naming no column with
- * options: no lanes), and its rows (absent: one per box inside the table,
- * the item rows directly in the table first; `none`: one row).
+ * options: no lanes), its rows (absent: one per box inside the table,
+ * the item rows directly in the table first; `none`: one row), whether an
+ * Unassigned lane is shown for blank/unrecognized values (`unassigned`),
+ * and an optional numeric total beside each lane's card count (`total`).
  */
 export interface MapBoard {
   lanes?: string
   rows?: 'none'
+  unassigned?: true
+  total?: MapBoardTotal
+}
+
+/** Per-axis range and direction settings on a chart (absent = auto bounds, normal direction). */
+export interface MapChartAxis {
+  min?: number
+  max?: number
+  reverse?: true
 }
 
 /**
  * What a chart draws of its table (`MapNode.reads`), each column by its id:
  * the column across and the column up, the column its dots are colored by
  * (absent: by the box inside the table each row is in), its bands (absent:
- * none), the column its bands are shaded by (absent: lines only), and the
+ * none), the column its bands are shaded by (absent: lines only), the
  * names of its four corners at 2 by 2 (top left, top right, bottom left,
- * bottom right; a blank one unnamed).
+ * bottom right; a blank one unnamed), and optional per-axis bounds/reversal.
  */
 export interface MapChart {
   x?: string
@@ -98,6 +118,8 @@ export interface MapChart {
   bands?: MapChartBands
   shadeBy?: string
   corners?: string[]
+  xAxis?: MapChartAxis
+  yAxis?: MapChartAxis
 }
 
 /** A box can display a table or a side-by-side comparison instead of its usual list. */

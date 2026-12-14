@@ -435,3 +435,106 @@ describe('where the dots are drawn', () => {
     expect(narrow[0]?.side).toBe('left')
   })
 })
+
+describe('fixed axes, reversal, and missing-row coverage', () => {
+  it('keeps a fixed 1–5 range with 5 bands centered on 1..5 even when data only spans 2–4', () => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Effort' },
+      { id: 'c2', name: 'Impact' },
+      { id: 'c3', name: 'Score', formula: '=Impact - Effort', colors: { kind: 'rules', rules: [{ test: 'atLeast', value: '2', color: GREEN }] } },
+    ]
+    const d = doc([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Ideas', at: { x: 0, y: 0 }, form: 'grid', columns: cols },
+      item('a', 'p', 0, { c1: '2', c2: '4' }),
+      item('b', 'p', 1, { c1: '3', c2: '3' }),
+      item('c', 'p', 2, { c1: '4', c2: '2' }),
+      {
+        id: 'k', parentId: null, order: 1, role: 'chart', text: 'Matrix', at: { x: 500, y: 0 }, reads: 'p',
+        chart: { x: 'c1', y: 'c2', bands: { x: 5, y: 5 }, shadeBy: 'c3', xAxis: { min: 1, max: 5 }, yAxis: { min: 1, max: 5 } },
+      },
+    ])
+    const out = drawn(d)
+    expect(out.x.bands.map((b) => b.middle)).toEqual([1, 2, 3, 4, 5])
+    expect(out.y.bands.map((b) => b.middle)).toEqual([1, 2, 3, 4, 5])
+    expect(out.x.ticks.map((t) => t.label)).toEqual(['1', '2', '3', '4', '5'])
+    near(out.dots.find((dot) => dot.id === 'a')?.x ?? -1, 0.3)
+    near(out.dots.find((dot) => dot.id === 'a')?.y ?? -1, 0.7)
+    expect(out.totalItems).toBe(3)
+    expect(out.omitted).toEqual([])
+  })
+
+  it('reverses numeric and option axes independently while keeping ticks, dots, and band shading aligned and preserving source option order', () => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Effort' },
+      { id: 'c2', name: 'Impact' },
+      { id: 'c3', name: 'Tier', options: ['Low', 'Mid', 'High'] },
+      { id: 'c4', name: 'Score', formula: '=Impact - Effort', colors: { kind: 'rules', rules: [{ test: 'atLeast', value: '3', color: GREEN }] } },
+    ]
+    const d = doc([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Ideas', at: { x: 0, y: 0 }, form: 'grid', columns: cols },
+      item('a', 'p', 0, { c1: '1', c2: '5', c3: 'Low' }),
+      item('b', 'p', 1, { c1: '5', c2: '1', c3: 'High' }),
+      {
+        id: 'k', parentId: null, order: 1, role: 'chart', text: 'Matrix', at: { x: 500, y: 0 }, reads: 'p',
+        chart: { x: 'c1', y: 'c2', bands: { x: 5, y: 5 }, shadeBy: 'c4', xAxis: { min: 1, max: 5, reverse: true }, yAxis: { min: 1, max: 5 } },
+      },
+    ])
+    const out = drawn(d)
+    expect(out.x.reversed).toBe(true)
+    expect(out.y.reversed).toBe(false)
+    // X runs 5 -> 1 left to right: Effort=1 sits at 0.9 (right), Effort=5 sits at 0.1 (left).
+    expect(out.x.ticks.map((t) => t.label)).toEqual(['5', '4', '3', '2', '1'])
+    near(out.dots.find((dot) => dot.id === 'a')?.x ?? -1, 0.9)
+    near(out.dots.find((dot) => dot.id === 'b')?.x ?? -1, 0.1)
+    // Band x=4 (rightmost) has middle=1, y=4 (topmost) has middle=5 -> Impact - Effort = 4 >= 3 -> shaded!
+    expect(out.shades.some((s) => s.x === 4 && s.y === 4)).toBe(true)
+    expect(out.shades.some((s) => s.x === 0 && s.y === 4)).toBe(false)
+
+    // Reversed options axis keeps source column options untouched.
+    const optDoc = {
+      ...d,
+      nodes: d.nodes.map((n) => (n.id === 'k' ? { ...n, chart: { x: 'c3', y: 'c2', xAxis: { reverse: true as const } } } : n)),
+    }
+    const optOut = drawn(optDoc)
+    expect(optOut.x.ticks.map((t) => t.label)).toEqual(['High', 'Mid', 'Low'])
+    expect(optDoc.nodes[0]?.columns?.find((c) => c.id === 'c3')?.options).toEqual(['Low', 'Mid', 'High'])
+  })
+
+  it('reports omitted items with exact reasons (missing, invalid option, formula error, out of range), counts collapsed descendants once, and excludes headings', () => {
+    const cols: MapGridColumn[] = [
+      { id: 'c1', name: 'Effort' },
+      { id: 'c2', name: 'Risk', formula: '=1 / Effort' },
+      { id: 'c3', name: 'Stage', options: ['A', 'B'] },
+    ]
+    const d = doc([
+      { id: 'p', parentId: null, order: 0, role: 'part', text: 'Ideas', at: { x: 0, y: 0 }, form: 'grid', columns: cols },
+      { id: 'h', parentId: 'p', order: 0, role: 'part', text: 'Group', folded: true },
+      item('ok', 'h', 0, { c1: '2', c3: 'A' }),
+      item('missing', 'p', 1, { c1: '', c3: 'A' }),
+      item('badOpt', 'p', 2, { c1: '3', c3: 'Z' }),
+      item('fault', 'p', 3, { c1: '0', c3: 'A' }),
+      item('extreme', 'p', 4, { c1: '9', c3: 'B' }),
+      {
+        id: 'k', parentId: null, order: 1, role: 'chart', text: 'Chart', at: { x: 500, y: 0 }, reads: 'p',
+        chart: { x: 'c1', y: 'c2', xAxis: { min: 1, max: 5 } },
+      },
+    ])
+    const out = drawn(d)
+    // 5 item rows total (heading 'h' excluded; folded child 'ok' included!).
+    expect(out.totalItems).toBe(5)
+    expect(out.dots.map((dot) => dot.id)).toEqual(['ok', 'badOpt'])
+    expect(out.omitted.map((o) => [o.id, o.kind])).toEqual([
+      ['missing', 'missing'],
+      ['fault', 'formula'],
+      ['extreme', 'outOfRange'],
+    ])
+
+    // When plotting Stage (options) on Y, badOpt is omitted with invalidOption.
+    const optChart = drawn({
+      ...d,
+      nodes: d.nodes.map((n) => (n.id === 'k' ? { ...n, chart: { x: 'c1', y: 'c3', xAxis: { min: 1, max: 5 } } } : n)),
+    })
+    expect(optChart.omitted.find((o) => o.id === 'badOpt')?.kind).toBe('invalidOption')
+    expect(optChart.omitted.find((o) => o.id === 'fault')?.kind).toBe('outOfRange')
+  })
+})

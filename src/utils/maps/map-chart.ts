@@ -1,4 +1,4 @@
-import type { MapChart, MapColorTest, MapDoc, MapGridColumn, MapNode } from '../../models/maps/map-doc'
+import type { MapChart, MapChartAxis, MapColorTest, MapDoc, MapGridColumn, MapNode } from '../../models/maps/map-doc'
 import { cellNumber, formatCellNumber, gridValues, type GridValues } from './map-cells'
 import { cellColor, columnColorer, scaleColor } from './map-colors'
 import { evaluateFormula, formulaColumns, isFormulaFault, parseFormula, roundTo, type FormulaNode } from './map-formula'
@@ -106,6 +106,17 @@ interface ChartBand {
   middle: number | null
 }
 
+/** Why an item row was omitted from a chart plot. */
+export type ChartOmitKind = 'missing' | 'invalidOption' | 'nonNumeric' | 'formula' | 'outOfRange'
+
+/** An item row of the chart's table that is not plotted, with its reason. */
+export interface ChartOmittedItem {
+  id: string
+  label: string
+  kind: ChartOmitKind
+  reason: string
+}
+
 /** A column drawn as an axis. */
 export interface ChartAxis {
   column: MapGridColumn
@@ -113,6 +124,8 @@ export interface ChartAxis {
   ticks: ChartTick[]
   /** Its bands, first to last along it; none when the chart has no bands. */
   bands: ChartBand[]
+  /** Whether the axis runs in reverse direction (high-to-low or last-to-first option). */
+  reversed: boolean
 }
 
 /** About how many ticks a number axis has. */
@@ -147,44 +160,156 @@ function axisTicks(from: number, to: number, whole: boolean): ChartTick[] {
   return out
 }
 
-/** A number axis and where a number sits on it; null when the column shows no number. */
-function numberAxis(column: MapGridColumn, values: GridValues, bands: number | null): { axis: ChartAxis; place: (rowId: string) => number | null } | null {
+/** Explains why row `rowId` has no plottable value on axis `column`. */
+function explainAxisFailure(
+  column: MapGridColumn,
+  kind: ChartAxisKind,
+  values: GridValues,
+  rowId: string,
+  axisOpts?: MapChartAxis,
+): { kind: ChartOmitKind; reason: string } | null {
+  const cell = values.cell(rowId, column.id)
+  if (cell.kind === 'fault') {
+    return { kind: 'formula', reason: `Formula error in ${column.name}: ${cell.reason}` }
+  }
+  const shown = values.shown(rowId, column.id).trim()
+  if (shown === '') {
+    return { kind: 'missing', reason: `Missing ${column.name}` }
+  }
+  if (kind === 'options') {
+    if (optionIndex(column, shown) < 0) {
+      return { kind: 'invalidOption', reason: `Invalid option “${shown}” in ${column.name}` }
+    }
+    return null
+  }
+  const n = values.number(rowId, column.id)
+  if (n === null) {
+    return { kind: 'nonNumeric', reason: `Not a number (“${shown}”) in ${column.name}` }
+  }
+  const min = axisOpts?.min !== undefined && Number.isFinite(axisOpts.min) ? axisOpts.min : undefined
+  const max = axisOpts?.max !== undefined && Number.isFinite(axisOpts.max) ? axisOpts.max : undefined
+  if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
+    const bound = min !== undefined && max !== undefined
+      ? `outside ${min}–${max}`
+      : min !== undefined
+        ? `below ${min}`
+        : `above ${max}`
+    return { kind: 'outOfRange', reason: `${column.name} (${shown}) is ${bound}` }
+  }
+  return null
+}
+
+/** A number axis and where a number sits on it; null when the column has no numbers and no fixed range. */
+function numberAxis(
+  column: MapGridColumn,
+  values: GridValues,
+  bands: number | null,
+  axisOpts?: MapChartAxis,
+): { axis: ChartAxis; place: (rowId: string) => number | null } | null {
   const numbers: number[] = []
   for (const id of values.items) {
     const n = values.number(id, column.id)
     if (n !== null) numbers.push(n)
   }
-  if (numbers.length === 0) return null
-  const whole = numbers.every((n) => Number.isInteger(n))
-  const { from, to } = axisEnds(Math.min(...numbers), Math.max(...numbers), whole)
+  const fixedMin = axisOpts?.min !== undefined && Number.isFinite(axisOpts.min) ? axisOpts.min : undefined
+  const fixedMax = axisOpts?.max !== undefined && Number.isFinite(axisOpts.max) ? axisOpts.max : undefined
+  const hasMin = fixedMin !== undefined
+  const hasMax = fixedMax !== undefined
+  if (hasMin && hasMax && !(fixedMin < fixedMax)) return null
+  if (numbers.length === 0 && !(hasMin && hasMax)) return null
+
+  const dataMin = numbers.length > 0 ? Math.min(...numbers) : null
+  const dataMax = numbers.length > 0 ? Math.max(...numbers) : null
+  let lo: number
+  let hi: number
+  if (hasMin && hasMax) {
+    lo = fixedMin
+    hi = fixedMax
+  } else if (hasMin) {
+    lo = fixedMin
+    hi = dataMax !== null && dataMax > lo ? dataMax : lo + 1
+  } else if (hasMax) {
+    hi = fixedMax
+    lo = dataMin !== null && dataMin < hi ? dataMin : hi - 1
+  } else {
+    lo = dataMin!
+    hi = dataMax!
+  }
+
+  const inRange = numbers.filter((n) => (!hasMin || n >= fixedMin) && (!hasMax || n <= fixedMax))
+  const integerBounds = Number.isInteger(lo) && Number.isInteger(hi)
+  const discreteFixed = hasMin && hasMax && integerBounds && bands !== null && hi - lo + 1 === bands
+  const whole = hasMin || hasMax
+    ? discreteFixed || (integerBounds && (inRange.length === 0 || inRange.every((n) => Number.isInteger(n))))
+    : numbers.every((n) => Number.isInteger(n))
+
+  const { from, to } = axisEnds(lo, hi, whole)
   const span = to - from
+  const reversed = axisOpts?.reverse === true
+  const rawTicks = axisTicks(from, to, whole)
+  const ticks = reversed
+    ? rawTicks.map((t) => ({ at: 1 - t.at, label: t.label })).sort((a, b) => a.at - b.at)
+    : rawTicks
   const cut: ChartBand[] = []
   for (let i = 0; bands !== null && i < bands; i++) {
-    cut.push({ from: i / bands, to: (i + 1) / bands, middle: roundTo(from + ((i + 0.5) / bands) * span, 10) })
+    const bFrom = i / bands
+    const bTo = (i + 1) / bands
+    const middle = roundTo(from + ((i + 0.5) / bands) * span, 10)
+    cut.push(reversed
+      ? { from: 1 - bTo, to: 1 - bFrom, middle }
+      : { from: bFrom, to: bTo, middle })
   }
+  if (reversed) cut.sort((a, b) => a.from - b.from)
   return {
-    axis: { column, kind: 'number', ticks: axisTicks(from, to, whole), bands: cut },
+    axis: { column, kind: 'number', ticks, bands: cut, reversed },
     place: (rowId) => {
       const n = values.number(rowId, column.id)
-      return n === null ? null : (n - from) / span
+      if (n === null) return null
+      if (hasMin && n < fixedMin) return null
+      if (hasMax && n > fixedMax) return null
+      const t = (n - from) / span
+      return reversed ? 1 - t : t
     },
   }
 }
 
 /** An axis of options (a place and, with bands, a band per option) and where a row's option sits on it. */
-function optionsAxis(column: MapGridColumn, values: GridValues, banded: boolean): { axis: ChartAxis; place: (rowId: string) => number | null } {
+function optionsAxis(
+  column: MapGridColumn,
+  values: GridValues,
+  banded: boolean,
+  axisOpts?: MapChartAxis,
+): { axis: ChartAxis; place: (rowId: string) => number | null } {
   const options = column.options ?? []
   const count = options.length
+  const reversed = axisOpts?.reverse === true
+  const ticks = options.map((label, i) => {
+    const t = (i + 0.5) / count
+    return { at: reversed ? 1 - t : t, label }
+  })
+  if (reversed) ticks.sort((a, b) => a.at - b.at)
+  const bands: ChartBand[] = banded
+    ? options.map((option, i) => {
+      const bFrom = i / count
+      const bTo = (i + 1) / count
+      const middle = cellNumber(option)
+      return reversed ? { from: 1 - bTo, to: 1 - bFrom, middle } : { from: bFrom, to: bTo, middle }
+    })
+    : []
+  if (reversed) bands.sort((a, b) => a.from - b.from)
   return {
     axis: {
       column,
       kind: 'options',
-      ticks: options.map((label, i) => ({ at: (i + 0.5) / count, label })),
-      bands: banded ? options.map((option, i) => ({ from: i / count, to: (i + 1) / count, middle: cellNumber(option) })) : [],
+      ticks,
+      bands,
+      reversed,
     },
     place: (rowId) => {
       const at = optionIndex(column, values.shown(rowId, column.id))
-      return at < 0 ? null : (at + 0.5) / count
+      if (at < 0) return null
+      const t = (at + 0.5) / count
+      return reversed ? 1 - t : t
     },
   }
 }
@@ -235,14 +360,18 @@ export type ChartRead =
   | { state: 'table' }
   /** Its table, with a column across or up still to pick. */
   | { state: 'columns'; table: MapNode; x: MapGridColumn | null; y: MapGridColumn | null }
-  /** Its table and both columns, and no row with a value in both. */
-  | { state: 'rows'; table: MapNode; x: MapGridColumn; y: MapGridColumn }
+  /** Its table and both columns, and no row with a plottable value in both. */
+  | { state: 'rows'; table: MapNode; x: MapGridColumn; y: MapGridColumn; totalItems: number; omitted: ChartOmittedItem[] }
   | {
     state: 'drawn'
     table: MapNode
     x: ChartAxis
     y: ChartAxis
     dots: ChartDot[]
+    /** Total item rows in the table (collapsed descendants included, heading rows excluded). */
+    totalItems: number
+    /** Item rows omitted from the plot, in reading order, with reasons. */
+    omitted: ChartOmittedItem[]
     /** The shaded cells (none without bands or a column to shade by). */
     shades: ChartShade[]
     /** The column it is shaded by, when it is. */
@@ -301,13 +430,34 @@ export function readChart(
   const yColumn = column(chart.y)
   if (!xColumn || !yColumn) return { state: 'columns', table, x: xColumn, y: yColumn }
   const cells = values ?? gridValues(kids, table)
-  const banded = chart.bands !== undefined
-  const across = (xColumn.options?.length ?? 0) > 0 ? optionsAxis(xColumn, cells, banded) : numberAxis(xColumn, cells, chart.bands?.x ?? null)
-  const up = (yColumn.options?.length ?? 0) > 0 ? optionsAxis(yColumn, cells, banded) : numberAxis(yColumn, cells, chart.bands?.y ?? null)
-  const none: ChartRead = { state: 'rows', table, x: xColumn, y: yColumn }
-  if (!across || !up) return none
-
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+  const banded = chart.bands !== undefined
+  const xKind: ChartAxisKind = (xColumn.options?.length ?? 0) > 0 ? 'options' : 'number'
+  const yKind: ChartAxisKind = (yColumn.options?.length ?? 0) > 0 ? 'options' : 'number'
+  const across = xKind === 'options'
+    ? optionsAxis(xColumn, cells, banded, chart.xAxis)
+    : numberAxis(xColumn, cells, chart.bands?.x ?? null, chart.xAxis)
+  const up = yKind === 'options'
+    ? optionsAxis(yColumn, cells, banded, chart.yAxis)
+    : numberAxis(yColumn, cells, chart.bands?.y ?? null, chart.yAxis)
+
+  const omitted: ChartOmittedItem[] = []
+  const recordOmitted = (id: string, item: MapNode) => {
+    const fx = explainAxisFailure(xColumn, xKind, cells, id, chart.xAxis)
+    const fy = explainAxisFailure(yColumn, yKind, cells, id, chart.yAxis)
+    const primary = fx?.kind === 'formula' ? fx : fy?.kind === 'formula' ? fy : (fx ?? fy)
+    const reason = fx && fy ? `${fx.reason}; ${fy.reason}` : primary?.reason ?? `Missing ${xColumn.name} or ${yColumn.name}`
+    omitted.push({ id, label: wordsOf(item), kind: primary?.kind ?? 'missing', reason })
+  }
+
+  if (!across || !up) {
+    for (const id of cells.items) {
+      const item = byId.get(id)
+      if (item) recordOmitted(id, item)
+    }
+    return { state: 'rows', table, x: xColumn, y: yColumn, totalItems: cells.items.length, omitted }
+  }
+
   const colorColumn = column(chart.colorBy)
   /** The box a row is in: the nearest part round it, the table itself for a row directly in it. */
   const boxOf = (item: MapNode): MapNode => {
@@ -335,9 +485,13 @@ export function readChart(
   const boxes: MapNode[] = []
   for (const id of cells.items) {
     const item = byId.get(id)
+    if (!item) continue
     const x = across.place(id)
     const y = up.place(id)
-    if (!item || x === null || y === null) continue
+    if (x === null || y === null) {
+      recordOmitted(id, item)
+      continue
+    }
     let color: string | null
     if (colorColumn) {
       color = cellColor(colorColumn, cells, id)
@@ -348,7 +502,7 @@ export function readChart(
     }
     dots.push({ id, label: wordsOf(item), x, y, xText: cells.shown(id, xColumn.id), yText: cells.shown(id, yColumn.id), color })
   }
-  if (dots.length === 0) return none
+  if (dots.length === 0) return { state: 'rows', table, x: xColumn, y: yColumn, totalItems: cells.items.length, omitted }
 
   const shadeColumn = banded ? column(chart.shadeBy) : null
   const formula = shadeColumn ? shadeFormula(shadeColumn, columns, xColumn.id, yColumn.id) : null
@@ -383,6 +537,8 @@ export function readChart(
     x: across.axis,
     y: up.axis,
     dots,
+    totalItems: cells.items.length,
+    omitted,
     shades,
     shadeBy: formula ? shadeColumn : null,
     corners,

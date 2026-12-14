@@ -4,6 +4,7 @@ import {
   MAP_CHART_BANDS_MIN,
   MAP_CHART_CORNER_MAX,
   type MapChart,
+  type MapChartAxis,
   type MapChartBands,
   type MapDoc,
   type MapNode,
@@ -91,7 +92,7 @@ export function setChartTable(doc: MapDoc, id: string, tableId: string | null): 
   const { reads: _reads, chart: _chart, ...rest } = node
   void _reads
   void _chart
-  const kept = without(node.chart ?? {}, 'x', 'y', 'colorBy', 'shadeBy')
+  const kept = without(node.chart ?? {}, 'x', 'y', 'colorBy', 'shadeBy', 'xAxis', 'yAxis')
   const chart: MapChart = { ...(table ? defaultAxes(table, kidsByParent(doc)) : {}), ...kept }
   const next: MapNode = { ...rest, ...(table ? { reads: table.id } : {}), ...(Object.keys(chart).length > 0 ? { chart } : {}) }
   return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
@@ -107,8 +108,57 @@ export function setChartColumn(doc: MapDoc, id: string, key: ChartColumnKey, col
   return withChart(doc, id, (chart, node) => {
     const table = readTable(doc, node)
     if (columnId !== null && !(table && columnsOf(table).some((c) => c.id === columnId))) return chart
-    const next: MapChart = columnId === null ? without(chart, key) : { ...chart, [key]: columnId }
+    let next: MapChart = columnId === null ? without(chart, key) : { ...chart, [key]: columnId }
+    if (key === 'x' && chart.x !== (columnId ?? undefined)) next = without(next, 'xAxis')
+    if (key === 'y' && chart.y !== (columnId ?? undefined)) next = without(next, 'yAxis')
     return shadeKept(next, table)
+  })
+}
+
+/** Normalizes an axis configuration against its column kind; returns `null` if bounds are invalid. */
+function cleanChartAxis(axis: MapChartAxis | null, isOptions: boolean): MapChartAxis | undefined | 'invalid' {
+  if (axis === null) return undefined
+  const out: MapChartAxis = {}
+  if (!isOptions) {
+    if (axis.min !== undefined) {
+      if (!Number.isFinite(axis.min)) return 'invalid'
+      out.min = axis.min
+    }
+    if (axis.max !== undefined) {
+      if (!Number.isFinite(axis.max)) return 'invalid'
+      out.max = axis.max
+    }
+    if (out.min !== undefined && out.max !== undefined && !(out.min < out.max)) return 'invalid'
+  }
+  if (axis.reverse === true) out.reverse = true
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/** Updates one or both axis settings (`xAxis` / `yAxis`) on chart `id` in one pure edit; invalid bounds change nothing. */
+export function setChartAxes(
+  doc: MapDoc,
+  id: string,
+  axes: { xAxis?: MapChartAxis | null; yAxis?: MapChartAxis | null },
+): MapDoc {
+  return withChart(doc, id, (chart, node) => {
+    const table = readTable(doc, node)
+    const cols = table ? columnsOf(table) : []
+    let next = { ...chart }
+    if (axes.xAxis !== undefined) {
+      const col = cols.find((c) => c.id === chart.x)
+      const cleaned = cleanChartAxis(axes.xAxis, (col?.options?.length ?? 0) > 0)
+      if (cleaned === 'invalid') return chart
+      if (cleaned === undefined) next = without(next, 'xAxis')
+      else next = { ...next, xAxis: cleaned }
+    }
+    if (axes.yAxis !== undefined) {
+      const col = cols.find((c) => c.id === chart.y)
+      const cleaned = cleanChartAxis(axes.yAxis, (col?.options?.length ?? 0) > 0)
+      if (cleaned === 'invalid') return chart
+      if (cleaned === undefined) next = without(next, 'yAxis')
+      else next = { ...next, yAxis: cleaned }
+    }
+    return next
   })
 }
 

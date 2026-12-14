@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { MAP_CHART_CORNER_MAX, type MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartRead } from '../../utils/maps/map-chart'
+import { CHART_DOT_RADIUS, CHART_LABEL_GAP, CHART_LABEL_MAX, CHART_PLOT, axisColumns, placeDots, readChart, type ChartAxis, type ChartKey, type ChartMark, type ChartOmittedItem, type ChartRead } from '../../utils/maps/map-chart'
 import { gridValues } from '../../utils/maps/map-cells'
 import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
+import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { MoreIcon, WidgetKindIcon } from '../shared/icons'
 import { Chevron, Words } from './CanvasNodes'
 import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, useCanvas, type ChartPick } from './canvas-context'
@@ -111,6 +112,9 @@ function ChartEmpty({ node, chart, canPick }: { node: MapNode; chart: Exclude<Ch
   return (
     <div className={canvasStyles.objectEmpty} data-chart-empty={chart.state}>
       {chart.state === 'rows' && <span>No row has both values</span>}
+      {chart.state === 'rows' && chart.omitted.length > 0 && (
+        <ChartCoverage mapId={map.id} shown={0} total={chart.totalItems} omitted={chart.omitted} />
+      )}
       <Pick node={node} pick="x"><span>Across: {chart.x?.name ?? 'pick a column…'}</span></Pick>
       <Pick node={node} pick="y"><span>Up: {chart.y?.name ?? 'pick a column…'}</span></Pick>
     </div>
@@ -191,7 +195,9 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
   return (
     <div className={styles.body} data-chart-body="">
       <div className={styles.frame} style={{ gridTemplateColumns: `16px ${upTicksWidth(chart.y)}px ${w}px`, gridTemplateRows: `${h}px 18px 18px` }}>
-        <div className={styles.upName} data-chart-axis="y">{chart.y.column.name}</div>
+        <div className={styles.upName} data-chart-axis="y" data-reversed={chart.y.reversed ? '' : undefined}>
+          {chart.y.column.name}{chart.y.reversed ? ' ↓' : ''}
+        </div>
         <div className={styles.upTicks} aria-hidden="true">
           {chart.y.ticks.map((t) => <span key={t.at} className={styles.tick} style={{ bottom: t.at * h }}>{t.label}</span>)}
         </div>
@@ -297,15 +303,98 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
             <span key={t.at} className={styles.tick} style={{ left: t.at * w, maxWidth: chart.x.kind === 'options' ? w / Math.max(1, chart.x.ticks.length) - 4 : undefined }}>{t.label}</span>
           ))}
         </div>
-        <div className={styles.acrossName} data-chart-axis="x">{chart.x.column.name}</div>
+        <div className={styles.acrossName} data-chart-axis="x" data-reversed={chart.x.reversed ? '' : undefined}>
+          {chart.x.column.name}{chart.x.reversed ? ' ←' : ''}
+        </div>
       </div>
-      {(chart.colorKey || chart.shadeKey) && (
+      {(chart.colorKey || chart.shadeKey || chart.omitted.length > 0) && (
         <div className={styles.keys} data-chart-keys="">
-          {chart.colorKey ? <Key chartKey={chart.colorKey} of="color" /> : <span />}
+          {chart.colorKey ? <Key chartKey={chart.colorKey} of="color" /> : chart.shadeKey ? <span /> : null}
           {chart.shadeKey && <Key chartKey={chart.shadeKey} of="shade" />}
+          {chart.omitted.length > 0 && (
+            <ChartCoverage mapId={map.id} shown={chart.dots.length} total={chart.totalItems} omitted={chart.omitted} />
+          )}
         </div>
       )}
     </div>
+  )
+}
+
+/** Coverage badge when some table rows are omitted; interactive popover lists each omitted row, reason, and jump-to-row. */
+function ChartCoverage({ mapId, shown, total, omitted }: {
+  mapId: number
+  shown: number
+  total: number
+  omitted: readonly ChartOmittedItem[]
+}) {
+  const { api } = useCanvas()
+  const [open, setOpen] = useState(false)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPress = (e: PointerEvent) => {
+      const own = panelRef.current?.closest('[data-anchored-picker]')
+      if (own && e.target instanceof Node && own.contains(e.target)) return
+      if (btnRef.current && e.target instanceof Node && btnRef.current.contains(e.target)) return
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+  }, [open])
+
+  const label = `${shown} of ${total} ${total === 1 ? 'item' : 'items'} shown`
+  if (!api.interactive) {
+    return <span className={styles.coverageStatic} data-chart-coverage="">{label}</span>
+  }
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        className={styles.coverageButton}
+        data-chart-coverage=""
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onMouseDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((v) => !v)
+        }}
+      >
+        {label}
+      </button>
+      {open && (
+        <AnchoredPicker anchorRef={btnRef} anchorIsInside onClose={() => setOpen(false)} dialogLabel="Omitted items">
+          <div ref={panelRef} className={styles.omittedPopover} data-chart-omitted="">
+            <div className={styles.omittedHeader}>
+              Not plotted ({omitted.length})
+            </div>
+            <div className={styles.omittedList}>
+              {omitted.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={styles.omittedRow}
+                  data-chart-omitted-item={item.id}
+                  data-omit-kind={item.kind}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setOpen(false)
+                    useMapDialogsStore.getState().revealNode(mapId, item.id, true)
+                  }}
+                >
+                  <span className={styles.omittedTitle}>{item.label || 'Untitled'}</span>
+                  <span className={styles.omittedReason}>{item.reason}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </AnchoredPicker>
+      )}
+    </>
   )
 }
 
