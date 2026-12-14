@@ -68,7 +68,7 @@ describe('TopBar — app shell', () => {
     await resetDb()
     const at = new Date('2026-09-01T09:00:00.000Z')
     const id = await layoutRepository.insert({
-      sortOrder: 0, name: 'Daily', createdAt: at, modifiedAt: at,
+      name: 'Daily', createdAt: at, modifiedAt: at,
       ...grid([[cell('a', [createTab('notes', 'n1')], { activeTabId: 'n1' })]]),
     })
     await layoutRepository.setActiveId(id)
