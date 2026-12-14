@@ -4,7 +4,7 @@ import { seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
- * Phase 5 browser verification (#2 Preserve dates in Make a task):
+ * Make a task keeps an item's dates:
  * - Two-date item prefills start -> Planned and end -> Due across year boundaries
  *   and transfers notes; Enter creates; Ctrl+Z restores original map dates & notes
  *   and deletes task; Ctrl+Y redoes.
@@ -125,15 +125,15 @@ test('single-day DST item toggles Planned -> Due and Tab opens full task editor 
   const tray = page.locator('[data-map-make-task-dates]')
   await expect(tray).toBeVisible()
   const toggle = tray.locator('[data-make-task-single-role]')
-  await expect(toggle.getByRole('button', { name: 'Planned' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(toggle.getByRole('button', { name: 'Due' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle.getByRole('radio', { name: 'Planned' })).toHaveAttribute('aria-checked', 'true')
+  await expect(toggle.getByRole('radio', { name: 'Due' })).toHaveAttribute('aria-checked', 'false')
 
-  // Switch single day from Planned to Due.
-  await toggle.getByRole('button', { name: 'Due' }).click()
-  await expect(toggle.getByRole('button', { name: 'Due' })).toHaveAttribute('aria-pressed', 'true')
+  // Switch single day from Planned to Due: the focus is back in Quick Add's field.
+  await toggle.getByRole('radio', { name: 'Due' }).click()
+  await expect(toggle.getByRole('radio', { name: 'Due' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('dialog', { name: 'Quick add task' }).locator('textarea')).toBeFocused()
 
-  // Focus Quick Add input and press Tab to create and open full TaskEditPopup.
-  await page.locator('[role="dialog"][aria-label="Quick add task"] textarea').focus()
+  // Tab in Quick Add creates the task and opens the full TaskEditPopup.
   await page.keyboard.press('Tab')
 
   await expect(page.getByRole('dialog', { name: /Task details|Edit task/i }).or(page.locator('[data-task-edit-popup]'))).toBeVisible()
@@ -181,4 +181,70 @@ test('explicit Quick Add edits and removals win; cancellation and undated items 
   await expect(page.locator('[role="dialog"][aria-label="Quick add task"]')).toBeVisible()
   await expect(page.locator('[data-map-make-task-dates]')).toHaveCount(0)
   await page.keyboard.press('Escape')
+})
+
+test('the dates bar by keyboard: Shift+Tab reaches it, Tab walks it and leaves it, a date that does not read holds the task back', async ({ page }) => {
+  await openMap(page)
+  await page.locator('[data-map-node="single"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Make a task' }).click()
+  const tray = page.locator('[data-map-make-task-dates]')
+  const field = page.getByRole('dialog', { name: 'Quick add task' }).locator('textarea')
+  await expect(tray).toBeVisible()
+  await expect(field).toBeFocused()
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null)
+
+  // Shift+Tab goes to the bar's first control; nothing is made (Tab alone is Quick Add's Details).
+  await page.keyboard.press('Shift+Tab')
+  await expect(tray.getByRole('radio', { name: 'Planned' })).toBeFocused()
+  // Tab walks the bar's controls in order and, past the last, is back in the field.
+  const walked: (string | null)[] = []
+  for (let i = 0; i < 12 && (await tray.evaluate((el) => el.contains(document.activeElement))); i++) {
+    walked.push(await focused())
+    await page.keyboard.press('Tab')
+  }
+  expect(walked).toEqual(['Planned', 'Due', 'Planned date', 'Pick planned date', 'Clear planned date', 'Due date', 'Pick due date'])
+  await expect(field).toBeFocused()
+  // Shift+Tab before the first control leaves it too.
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(field).toBeFocused()
+  await expect(tray).toBeVisible()
+  expect(await taskByTitle(page, 'DST audit')).toBeNull()
+
+  // Space on Due switches the day; the focus is the field's again.
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Space')
+  await expect(tray.getByRole('radio', { name: 'Due' })).toHaveAttribute('aria-checked', 'true')
+  await expect(field).toBeFocused()
+
+  // A planned day typed that is no date: marked as typed, and Enter in Quick Add makes nothing and goes to it.
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  const planned = tray.getByRole('textbox', { name: 'Planned date' })
+  await expect(planned).toBeFocused()
+  await page.keyboard.type('no day')
+  await expect(planned).toHaveAttribute('aria-invalid', 'true')
+  await expect(tray.locator('[aria-live]')).toContainText('Try')
+  await page.keyboard.press('Enter')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(planned).toBeFocused()
+  await expect(tray).toBeVisible()
+  expect(await taskByTitle(page, 'DST audit')).toBeNull()
+
+  // Esc puts the field back (empty: the day is Due) and returns to Quick Add; a day that reads is kept by Enter.
+  await page.keyboard.press('Escape')
+  await expect(field).toBeFocused()
+  await expect(planned).toHaveValue('')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('3/2/2027')
+  await page.keyboard.press('Enter')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(tray).toHaveCount(0)
+  await stored(() => taskByTitle(page, 'DST audit')).toMatchObject({ doDate: '2027-03-02', dueDate: '2026-03-08' })
 })

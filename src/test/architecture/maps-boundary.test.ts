@@ -38,7 +38,7 @@ const OUTBOUND_ALLOWED: Readonly<Record<string, string>> = {
   'components/ambience/AmbienceSky': 'the Maps top row has the Tasks top bar’s sky',
   'data/database': 'the Maps repository reads and writes its own two tables (`db.maps`, `db.mapKinds`) only',
   'stores/undoable': 'a map edit is one undo step, as a layout edit is',
-  'stores/undo-store': 'an undo refused (another map open) or gone (its map removed), the notice of a failed write, and Ctrl+Z / Ctrl+Y on the Maps page; whether the undo bar shows (`snackbar`), so the tool palette lifts clear of it, and `dismissSnackbar` so a notice does not stay over the Settings modal',
+  'stores/undo-store': 'an undo refused (another map open) or gone (its map removed), the notice of a failed write, and Ctrl+Z / Ctrl+Y on the Maps page; whether the undo bar shows (`snackbar`), so the tool palette lifts clear of it, and `dismissSnackbar` so a notice does not stay over the Settings modal; the app’s notice (`notify`) for what Maps did or refused without a step: cells, a column’s settings, a map’s text or a picture copied, a picture saved or its copy refused (with Save as picture offered), a paste or a fill that does not fit, copied column settings refused, a chart, board or timeline that has nothing to read, a line that cannot end where it was pointed; Make a task is one undo group, taken back when the item is gone (`runGroup`, `abortGroup`); a push or a blank new node’s withdrawal finds the newest step’s entry (`mergeTarget`, `dropNewest`)',
   'stores/settings-store': 'Undo and Redo on the Maps page answer to their live keys, the user’s own bindings included (`shortcutOverrides`); Make a task gives the task Settings’ default status (`defaultStatusId`); a date mark, a grid’s Start / End and Dates… write dates in the user’s row-date words (`rowDates`); a timeline’s weeks start on `weekStartsOn`; a task item’s date mark is colored by its due date as a task row’s is, inside the “due soon” range (`urgentDueWithinDays`)',
   'stores/replace-hold': 'map writes put whole rows: held during a data replace and settled before it, as layout writes are',
   'stores/note-store': '`replaceHolds`: its hold spans a whole data replace, so a replace that failed before writing ends there and the task sync comes back on',
@@ -67,9 +67,9 @@ const OUTBOUND_ALLOWED: Readonly<Record<string, string>> = {
   'services/command-registry': 'the `Command` type only: the Maps palette’s commands and search results are the palette’s own shape, under its `maps` and `search-results` categories (the registry’s commands and search are not used)',
   'hooks/use-sortable-row': 'the kinds editor and a table column’s options reorder their rows as the status editor does (`useSortableRow`, `useSortableReorderHandler`)',
   'hooks/use-recent-emoji': 'a type’s icon is picked with the app’s one icon picker, as a status’s is: its Emoji tab’s Recent lists the emoji the app’s data already uses (after the types’ own)',
-  'components/task/TypedDateField': 'Dates… on an item or a part: Start and End are the task details’ own date field (typed `1/18`, `fri`, `2w`, or picked from the calendar), imported as it is',
-  'components/task/use-typed-date': 'as above: the date field’s entry (what typing means, written when the field is left, Esc putting it back)',
-  'hooks/use-followup-input': 'as above: the date field’s placeholder (`NEXT_FOLLOWUP_PLACEHOLDER`), the words the task details’ Due field shows',
+  'components/task/TypedDateField': 'Dates… on an item or a part, and Make a task’s dates bar (Planned and Due carried from the item): each date is the task details’ own date field (typed `1/18`, `fri`, `2w`, or picked from the calendar), imported as it is',
+  'components/task/use-typed-date': 'as above, in both: the date field’s entry (what typing means, written when the field is left, Esc putting it back); Make a task also reads whether a field holds text that is no date, and holds the task back',
+  'hooks/use-followup-input': 'as above, in both: the date field’s placeholder (`NEXT_FOLLOWUP_PLACEHOLDER`), the words the task details’ Due field shows',
   'components/task/plan-menu':'`planForDayEntries`: the menu’s own Plan for day ›, given back beside Show on map (a surface’s entries take its place in `TaskMenu`)',
 }
 
