@@ -22,6 +22,7 @@ import { registerModuleReset } from '../../utils/module-reset'
 import { DATE_TEXT_HINT, keyOf, rowDay } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
+import { formatShortcut } from '../../utils/platform'
 import { gridValues, isFormulaOverride, previewCellFormula } from '../../utils/maps/map-cells'
 import { cellColor } from '../../utils/maps/map-colors'
 import { formatColumnRef, formulaSuggestions, insertFormulaRef, isFormula, type FormulaSuggestion } from '../../utils/maps/map-formula'
@@ -1103,7 +1104,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           })),
         }]
         : [{ kind: 'item' as const, label: 'Fill cells…', onSelect: () => rangeApi.fill(multiRange) }]),
-      { kind: 'item', label: 'Copy', kbd: 'Ctrl+C', onSelect: () => copyRangeToClipboard(multiRange) },
+      { kind: 'item', label: 'Copy', kbd: formatShortcut('Mod-C'), onSelect: () => copyRangeToClipboard(multiRange) },
       ...(hasOverride
         ? [{ kind: 'item' as const, label: 'Restore column formula', onSelect: () => runBulkRestore(multiRange) }]
         : []),

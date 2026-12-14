@@ -56,7 +56,7 @@ function sampleDoc(): MapDoc {
   }
 }
 
-describe('duplicateSelection (#9)', () => {
+describe('duplicateSelection', () => {
   it('duplicates a table + chart + board + timeline together with fresh IDs, remapped references, internal links only, and stripped taskIds', () => {
     const doc = sampleDoc()
     const out = duplicateSelection(doc, ['T1', 'C1', 'B1', 'TL1'])

@@ -151,10 +151,12 @@ export function duplicateSelection(
 
   let nextTopOrder = doc.nodes.filter((n) => n.parentId === null).reduce((m, n) => Math.max(m, n.order + 1), 0)
 
-  const copiedNodes: MapNode[] = toCopy.map((n) => {
-    const id = nodeIdMap.get(n.id)!
+  const copiedNodes: MapNode[] = toCopy.flatMap((n) => {
+    // Every node copied was given an id above; one without is left out.
+    const id = nodeIdMap.get(n.id)
+    if (id === undefined) return []
     const isRoot = n.parentId === null
-    const parentId = isRoot ? null : (nodeIdMap.get(n.parentId!) ?? null)
+    const parentId = n.parentId === null ? null : (nodeIdMap.get(n.parentId) ?? null)
     const order = isRoot ? nextTopOrder++ : n.order
 
     // Strip taskId per Duplicate map's one-place rule (keep the item's words).
@@ -165,7 +167,7 @@ export function duplicateSelection(
       ? (opts.places?.get(n.id) ?? { x: Math.round(n.at.x + 40), y: Math.round(n.at.y + 40) })
       : undefined
 
-    const columns = n.columns ? n.columns.map((c) => cloneColumn(c, colIdMap.get(c.id)!)) : undefined
+    const columns = n.columns ? n.columns.map((c) => cloneColumn(c, colIdMap.get(c.id) ?? nextColId())) : undefined
     const columnWidths = n.columnWidths ? { ...n.columnWidths } : undefined
 
     let cells: Record<string, string> | undefined
@@ -231,20 +233,17 @@ export function duplicateSelection(
       ...(shows ? { shows } : {}),
     }
     if (!at) delete nextNode.at
-    return nextNode
+    return [nextNode]
   })
 
   // Copy internal links whose BOTH ends are in the copied group.
   const copiedLinks: MapLink[] = []
   for (const l of doc.links) {
-    if (!nodeIdMap.has(l.from) || !nodeIdMap.has(l.to)) continue
+    const from = nodeIdMap.get(l.from)
+    const to = nodeIdMap.get(l.to)
+    if (from === undefined || to === undefined) continue
     if (doc.links.length + copiedLinks.length >= MAP_LINK_LIMIT) break
-    copiedLinks.push({
-      ...l,
-      id: nextLinkId(),
-      from: nodeIdMap.get(l.from)!,
-      to: nodeIdMap.get(l.to)!,
-    })
+    copiedLinks.push({ ...l, id: nextLinkId(), from, to })
   }
 
   return {
@@ -253,7 +252,7 @@ export function duplicateSelection(
       nodes: [...doc.nodes, ...copiedNodes],
       links: copiedLinks.length > 0 ? [...doc.links, ...copiedLinks] : doc.links,
     },
-    ids: roots.map((r) => nodeIdMap.get(r.id)!),
+    ids: roots.flatMap((r) => nodeIdMap.get(r.id) ?? []),
   }
 }
 

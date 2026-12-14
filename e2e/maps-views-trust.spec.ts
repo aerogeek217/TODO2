@@ -4,7 +4,7 @@ import { drag, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
- * Phase 4 browser verification:
+ * What a board and a chart say of their data, in a real browser:
  * - Board optional Unassigned lane (retaining unmatched source text until dragged
  *   into a valid lane) and Sum / Average lane totals beside card counts (including
  *   zero vs no numeric values, evaluated overrides, and single-step undo).

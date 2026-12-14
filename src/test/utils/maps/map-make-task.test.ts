@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dayOf, initialCarriedDates, keyOf, mergeCarriedTaskDates } from '../../../utils/maps/map-dates'
 
-describe('Make a task carried dates (#2)', () => {
+describe('Make a task carried dates', () => {
   it('prefills start as planned and end as due; single day defaults to planned; undated yields nulls', () => {
     expect(initialCarriedDates(null)).toEqual({ doDate: null, dueDate: null })
     expect(initialCarriedDates({ start: '2026-12-31' })).toEqual({ doDate: '2026-12-31', dueDate: null })

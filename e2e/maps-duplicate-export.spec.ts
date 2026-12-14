@@ -5,13 +5,13 @@ import { seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
- * Phase 6 browser verification:
- * - #9 Duplicate and reuse: Ctrl+D on a table + chart + board group creates
+ * Duplicating and exporting what is selected, in a real browser:
+ * - Duplicate and reuse: Ctrl+D on a table + chart + board group creates
  *   independent copies in nearby free space; editing a copied row updates only
  *   the copied views and leaves originals untouched; Duplicate structure copies
  *   columns/formulas/options/colors/widths with no rows; Copy/Add column
  *   settings reuses column config across tables; one-place task rule preserved.
- * - #8 Export individual objects: Save as picture & Copy as picture on a
+ * - Export of individual objects: Save as picture & Copy as picture on a
  *   multi-selection of ONLY chart + board (without the source table) produces
  *   a tightly framed PNG rendering full source data; clipboard refusal shows a
  *   fallback offering Save as picture that downloads without mutating the doc.

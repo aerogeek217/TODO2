@@ -4,7 +4,7 @@ import { seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
- * Linked view creation from tables and boxes (#3) and searching for named
+ * Linked view creation from tables and boxes, and searching for named
  * charts, boards, and timelines via Find in map (Ctrl+F) and Command Palette
  * (Ctrl+K), including collapsed objects, Outline -> Canvas switching, and
  * cross-map disambiguation.

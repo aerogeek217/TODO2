@@ -218,6 +218,7 @@ function numberAxis(
   if (hasMin && hasMax && !(fixedMin < fixedMax)) return null
   if (numbers.length === 0 && !(hasMin && hasMax)) return null
 
+  // With no numbers both ends are fixed (checked above), and the data's ends are not read.
   const dataMin = numbers.length > 0 ? Math.min(...numbers) : null
   const dataMax = numbers.length > 0 ? Math.max(...numbers) : null
   let lo: number
@@ -232,8 +233,8 @@ function numberAxis(
     hi = fixedMax
     lo = dataMin !== null && dataMin < hi ? dataMin : hi - 1
   } else {
-    lo = dataMin!
-    hi = dataMax!
+    lo = dataMin ?? 0
+    hi = dataMax ?? 1
   }
 
   const inRange = numbers.filter((n) => (!hasMin || n >= fixedMin) && (!hasMax || n <= fixedMax))
