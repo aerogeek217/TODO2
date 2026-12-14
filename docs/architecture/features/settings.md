@@ -104,7 +104,7 @@ These drive [the purge notice](startup-and-data-replaces.md).
 
 - `completedRetentionDays`: `null` = keep forever.
 - `purgePromptIntervalDays`: a whole number 1–365 as text; absent = 7.
-- `purgePromptLastAt`: a `Date`, stored as a date-time text; `null` (absent) = never. It is when the user was last asked about old completed tasks: the purge dialog opened, or Not now in the storage pill's notice. Its write is an internal stamp: no undo step and no notice, and a failure is only logged.
+- `purgePromptLastAt`: a `Date`, stored as a date-time text; `null` (absent) = never. It is when the user was last asked about old completed tasks: the purge dialog opened, or Not now in the storage status's notice. Its write is an internal stamp: no undo step and no notice, and a failure is only logged.
 
 ### The check-in filter
 
@@ -176,10 +176,20 @@ On desktop Settings is a modal over either space, Tasks or Maps. Its state is in
 ### Opening and closing
 
 - `openSettings(target?)` and `setSettingsSection(target)` take a `SettingsTarget`: a section or a part, resolved by `resolveSettingsTarget` over `SETTINGS_PART_SECTION`.
-- It is opened by the sidebar's gear, `G S`, the palette's Open Settings (on Maps too), Map Types… (on `maps`), the storage pill in the sidebar (on `backup-folder`, `import-export` or `backups`) and the `#/settings` deep link. On Maps `G S` doesn't reach it: the Maps page keeps the app's shortcuts out.
+- It is opened by the top row's gear, `G S`, the palette's Open Settings (on Maps too), Map Types… (on `maps`), the storage status under the gear (on `backup-folder`, `import-export` or `backups`) and the `#/settings` deep link. On Maps `G S` doesn't reach it: the Maps page keeps the app's shortcuts out.
 - An editor with changes under it is asked first ([popovers and editors](popovers-and-editors.md)).
 - `closeSettings` is every close: Esc, ×, the backdrop, and `App.tsx` at phone width, where the modal isn't shown.
 - Settings holds no unsaved work, so no close asks.
+
+### The gear and the storage status
+
+The gear (`layout/SettingsButton`) is the third button of the group that starts every desktop top row ([maps](maps.md#the-two-spaces)). It is tinted while Settings is open.
+
+- **All well**, it is a plain gear: its tooltip is `Settings` with the shortcut and a click opens Settings. How the data is stored and backed up is read in Settings › Database.
+- **A warning or a notice** (`sync-status.useStorageStatus`) puts an 8px mark on its upper right: red for an error, amber for a backup warning or a backup due, gray for the purge notice. The tooltip is the status (`Backup due`; `Backup due · 2 warnings` with more than one), and the gear's name says it too (`Settings, Storage: Backup due`). A new warning is announced (`SyncWarningAnnouncer`).
+- **A click on a marked gear** opens the status under it, not Settings: a popover with one section per warning and its actions (`SyncWarningSections`), then a **Settings…** row, which opens Settings on Database (at Backup folder, or Import / Export in a browser without a folder picker). A second click, Esc or a press outside closes it. It closes by itself when the last warning clears or when Settings opens.
+- `G S` and the palette always open Settings.
+- The phone has its own status button and sheet (`layout/SyncStatusButton`).
 
 ## Beside it in the UI store
 
