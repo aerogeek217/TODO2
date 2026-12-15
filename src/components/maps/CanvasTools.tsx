@@ -93,10 +93,13 @@ const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part',
  * dragged out from it drops one where it is let go (`onDrag` follows the
  * pointer, `onDrop` places it). Line arms Connect to…'s pointing mode. While
  * the app's undo bar shows over it, it lifts clear of the bar (a short
- * eased move) and comes back when the bar goes.
+ * eased move) and comes back when the bar goes. `hint` is a quiet line over
+ * it (a status, so a screen reader says it).
  */
-export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
+export function CanvasTools({ tool, hint, onTool, onDrag, onDrop }: {
   tool: CanvasTool
+  /** What the canvas waits for (the Line tool armed, a line's other end to point at): said over the palette. */
+  hint?: string
   onTool: (tool: CanvasTool) => void
   /** A placing tool being dragged out: where the pointer is (client pixels), or null when it is let go. */
   onDrag: (tool: CanvasTool, at: { x: number; y: number } | null) => void
@@ -170,6 +173,7 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
       data-lifted={lift > 0 ? '' : undefined}
       {...{ [TOOLS_ATTR]: '' }}
     >
+      <div className={styles.toolHint} role="status" data-canvas-tool-hint="">{hint}</div>
       {GROUPS.map((group, i) => (
         <div key={group.join()} className={styles.toolGroup}>
           {i > 0 && <span className={styles.toolDivider} aria-hidden="true" />}

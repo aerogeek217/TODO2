@@ -46,7 +46,7 @@ backup the newer copy made.
     (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.
     A new map opens on the Canvas with a first box ready to type into.
   - **On the Canvas** a tool palette makes boxes, notes, tables, timelines, charts, boards and lines: click a tool, then
-    the canvas, or drag it out (keys V, H, B, N, G, T, C, K, L). A tool places its thing in free room beside the click rather
+    the canvas, or drag it out (keys V, H, B, N, G, T, C, K, L). The Line tool says over the palette what to click next. A tool places its thing in free room beside the click rather
     than moving what is there, and a box shows a + to add an item. Drag on the empty canvas to select, Space-drag or
     Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
     (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows

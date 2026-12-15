@@ -340,8 +340,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
   /** Dates…: under its thing; `back` says where the focus goes when it closes (a bar's button, the item's words), else the page. */
   const [datesFor, setDatesFor] = useState<{ id: string; others?: string[]; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
-  /** A line being made by pointing or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
-  const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean }) | null>(null)
+  /** A line being made by pointing (`pointing`: the palette says what it waits for) or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
+  const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean; pointing?: boolean }) | null>(null)
   /** A line being made by name (the menu opened by keyboard). */
   const [pickerFor, setPickerFor] = useState<{ from: string; arrow: boolean; anchor: HTMLElement } | null>(null)
   const [labelFor, setLabelFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
@@ -1090,7 +1090,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** Connect to… / Arrow to… from node `from`: by pointing, or (the menu opened by keyboard) by name. */
   const startLink = (from: string, arrow: boolean, byKey: boolean) => {
     if (!byKey) {
-      setLinking({ from, arrow })
+      setLinking({ from, arrow, pointing: true })
       return
     }
     const anchor = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(from)}"]`)
@@ -2213,7 +2213,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       }
       const role = nodeOf(from.node)?.role
       if (role !== undefined && isMapObjectRole(role)) useUndoStore.getState().notify(`A line can’t end on a ${role}.`)
-      else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })
+      else setLinking({ from: from.node, arrow: false, pointing: true, ...(from.side ? { fromSide: from.side } : {}) })
       return
     }
     // Ctrl-click in the words with the caret takes that item out of a selection of items (or adds it).
@@ -3587,6 +3587,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
         <CanvasTools
           tool={tool}
+          hint={tool === 'line' ? 'Click a box or note to start a line' : linking?.pointing ? (linking.arrow ? 'Click the box or note the arrow points to' : 'Click the box or note to connect to') : undefined}
           onTool={(t) => {
             setLinking(null)
             setTool(t)
