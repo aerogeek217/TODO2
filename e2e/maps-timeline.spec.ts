@@ -6,7 +6,7 @@ import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 /**
  * Dates on a map's items and parts, and the timeline object on the canvas,
  * in a real browser: Dates… (typed, cleared, one undo step each; none for a
- * task item, whose bar follows its task's dates), New timeline here and its
+ * task item, whose bar follows its task's dates), Add timeline… and its
  * name, its rows, bars and diamonds against the axis, Shows ›, a row lighting
  * and revealing its item, its drag and the push, its absence from the
  * Outline and from Copy as text, Remove and its undo; the switch reading
@@ -153,13 +153,13 @@ test.describe('Dates…', () => {
 })
 
 test.describe('the timeline object', () => {
-  test('New timeline here makes one at that spot, its name selected so typing renames it; left blank it keeps “Timeline”', async ({ page }) => {
+  test('Add timeline… makes one at that spot, its name selected so typing renames it; left blank it keeps “Timeline”', async ({ page }) => {
     await openMap(page, { nodes: (id) => sample(id).filter((n) => n.id !== 'T') })
     const canvas = page.locator('[data-map-canvas]')
     const box = await canvas.boundingBox()
     if (!box) throw new Error('no canvas')
     await page.mouse.click(box.x + 700, box.y + 700, { button: 'right' })
-    await page.getByRole('menuitem', { name: 'New timeline here' }).click()
+    await page.getByRole('menuitem', { name: 'Add timeline…' }).click()
     await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'timeline').map((n) => n.text)).toEqual(['Timeline'])
     await expect(page.getByRole('textbox', { name: 'Timeline' })).toBeFocused()
     await page.keyboard.type('Roadmap')
@@ -168,7 +168,7 @@ test.describe('the timeline object', () => {
 
     // A second, its name cleared and left: it keeps “Timeline”.
     await page.mouse.click(box.x + 1100, box.y + 120, { button: 'right' })
-    await page.getByRole('menuitem', { name: 'New timeline here' }).click()
+    await page.getByRole('menuitem', { name: 'Add timeline…' }).click()
     await expect(page.getByRole('textbox', { name: 'Timeline' })).toBeFocused()
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Escape')

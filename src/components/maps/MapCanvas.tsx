@@ -45,7 +45,7 @@ import { alignEntries, pickBarItems, pickMenuEntries } from './canvas-item-picks
 import { SNAP_DISTANCE, alignBoxes, distributeBoxes, snapMove, snapWidth, type AlignHow, type GapMark, type SnapBox, type SnapGuide } from '../../utils/maps/canvas-snap'
 import { CanvasGuides } from './CanvasGuides'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
-import { CheckCircleIcon, LinkIcon, MoreIcon, OpenIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, LinkIcon, MoreIcon, OpenIcon, TaskSquareIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapNotesPopover } from './MapNotesPopover'
@@ -70,7 +70,7 @@ import { columnsOf, gridOwnerOf } from '../../utils/maps/map-grid'
 import { gridValues, isFormulaOverride } from '../../utils/maps/map-cells'
 import { UnsortedStrip } from './UnsortedStrip'
 import { CanvasZoom } from './CanvasZoom'
-import { CanvasTools, TOOLS_ATTR } from './CanvasTools'
+import { CanvasTools, ToolIcon, TOOLS_ATTR } from './CanvasTools'
 import { useUnsortedFolded } from '../../hooks/maps/use-unsorted-folded'
 import { isMapsKeyTarget, keepsBrowserMenu } from '../../hooks/maps/map-key-target'
 import { caretAt } from './canvas-caret'
@@ -3671,13 +3671,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           label="Canvas"
           closeOnScroll
           entries={[
-            { kind: 'item', label: 'New box here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
-            { kind: 'item', label: 'New note here', onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
-            { kind: 'item', label: 'New timeline here', onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
-            { kind: 'item', label: 'New chart here', onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
-            { kind: 'item', label: 'New board here', onSelect: () => { const size = newBoardSize(); newBoardAt(clearSpot(menu.at, size.w, size.h)) } },
+            { kind: 'item', label: 'Add box…', icon: <ToolIcon tool="part" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
+            { kind: 'item', label: 'Add note…', icon: <ToolIcon tool="note" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
+            { kind: 'item', label: 'Add timeline…', icon: <ToolIcon tool="timeline" />, onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+            { kind: 'item', label: 'Add chart…', icon: <ToolIcon tool="chart" />, onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
+            { kind: 'item', label: 'Add board…', icon: <ToolIcon tool="board" />, onSelect: () => { const size = newBoardSize(); newBoardAt(clearSpot(menu.at, size.w, size.h)) } },
             { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ at: clearSpot(menu.at, 470, 155) }) },
-            { kind: 'item', label: 'Add tasks here…', onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
+            { kind: 'item', label: 'Add tasks…', icon: <TaskSquareIcon />, onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
           ]}
           onClose={() => setMenu(null)}
         />

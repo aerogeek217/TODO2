@@ -96,12 +96,12 @@ test.describe('placing a chart', () => {
     await expect(placed).toHaveCount(0)
   })
 
-  test('New chart here on the canvas’s menu; on a map with no table it says so', async ({ page }) => {
+  test('Add chart… on the canvas’s menu; on a map with no table it says so', async ({ page }) => {
     await openTableMap(page, [{ id: 'P', parentId: null, order: 0, role: 'part', text: 'A list', at: { x: 60, y: 40 } }, tableItem('one', 'P', 0)])
     const canvas = await page.locator('[data-map-canvas]').boundingBox()
     if (!canvas) throw new Error('no canvas')
     await page.mouse.click(canvas.x + 700, canvas.y + 400, { button: 'right' })
-    await page.getByRole('menuitem', { name: 'New chart here' }).click()
+    await page.getByRole('menuitem', { name: 'Add chart…' }).click()
     await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'chart').map((n) => [n.text, n.reads ?? null])).toEqual([['Chart', null]])
     await page.keyboard.press('Escape')
     const placed = page.locator('[data-map-chart]')

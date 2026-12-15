@@ -76,6 +76,11 @@ const NAMES: Readonly<Record<CanvasTool, string>> = {
   line: 'Line',
 }
 
+/** A tool’s icon, for a menu entry that does what the tool does. */
+export function ToolIcon({ tool }: { tool: CanvasTool }) {
+  return ICONS[tool]
+}
+
 const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'timeline', 'chart', 'board', 'line']]
 
 /**
