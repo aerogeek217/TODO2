@@ -2180,7 +2180,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       setMenu(null)
       setTool('select')
       const from = viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
-      if (from === null) return
+      if (from === null) {
+        // Pressed off any box or note: the tool lets go, and says what it was waiting for.
+        useUndoStore.getState().notify('Line: click a box or note, then the one to connect it to.')
+        return
+      }
       const role = nodeOf(from.node)?.role
       if (role !== undefined && isMapObjectRole(role)) useUndoStore.getState().notify(`A line can’t end on a ${role}.`)
       else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })

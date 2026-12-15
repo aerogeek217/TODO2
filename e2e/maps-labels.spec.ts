@@ -73,6 +73,12 @@ test.describe('the Maps words', () => {
     await page.mouse.click(vp.x + 900, vp.y + 300)
     await expect(page.getByRole('menu', { name: 'Type' })).toHaveCount(0)
 
+    // The Line tool pressed off any box or note lets go, saying what it waits for.
+    await page.locator('[data-canvas-tool="line"]').click()
+    await page.mouse.click(vp.x + 900, vp.y + 300)
+    await expect(page.getByText('Line: click a box or note, then the one to connect it to.')).toBeVisible()
+    await expect(page.locator('[data-canvas-tool="select"]')).toHaveAttribute('aria-pressed', 'true')
+
     // A box: its menu, with Show as › List / Table.
     await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
     const box = await entries(page, 'Item Stalls')
