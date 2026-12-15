@@ -33,14 +33,17 @@ const tableName = (table: MapNode) => table.text.trim() || 'Box'
 /** A disabled line saying why a pick has nothing to offer. */
 const nothing = (label: string): MenuEntry => ({ kind: 'item', label, disabled: true })
 
-/** The rows of one pick of board `node`, the current choice checked. */
-export function boardPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode, pick: BoardPick): MenuEntry[] {
+/** The rows of one pick of board `node`, the current choice checked. `newTable`: makes a table it reads. */
+export function boardPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode, pick: BoardPick, newTable: () => void): MenuEntry[] {
   const store = () => useMapsStore.getState()
   const table = readTable(map, node)
   if (pick === 'table') {
     const tables = mapTables(map, kids)
-    if (tables.length === 0) return [nothing('No tables yet')]
-    return tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setBoardTable(node.id, t.id) } }))
+    return [
+      ...(tables.length === 0 ? [nothing('No tables yet')] : tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setBoardTable(node.id, t.id) } }))),
+      { kind: 'separator' },
+      { kind: 'item', label: 'New table', onSelect: newTable },
+    ]
   }
   if (pick === 'rows') {
     const none = node.board?.rows === 'none'
@@ -100,12 +103,12 @@ function pickedName(map: Pick<MapDoc, 'nodes'>, node: MapNode, pick: BoardPick):
 }
 
 /** The picks of board `node` as menu rows, plus the Show Unassigned lane toggle. */
-export function boardMenuEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode): MenuEntry[] {
+export function boardMenuEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapKids, node: MapNode, newTable: () => void): MenuEntry[] {
   const hasTable = readTable(map, node) !== null
   return [
     ...BOARD_PICKS.map(({ pick, label }): MenuEntry => ((pick === 'lanes' || pick === 'total') && !hasTable
       ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
-      : { kind: 'item', label, note: pickedName(map, node, pick), children: boardPickEntries(map, kids, node, pick), childrenWidth: 230 })),
+      : { kind: 'item', label, note: pickedName(map, node, pick), children: boardPickEntries(map, kids, node, pick, newTable), childrenWidth: 230 })),
     {
       kind: 'item',
       label: 'Show Unassigned lane',

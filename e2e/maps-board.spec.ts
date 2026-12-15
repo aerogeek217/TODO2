@@ -131,7 +131,16 @@ test.describe('placing a board', () => {
     await page.keyboard.press('Escape')
     const made = page.locator('[data-map-board]')
     await expect(made).toHaveAttribute('data-board-state', 'table')
-    await expect(made.locator('[data-board-empty]')).toHaveText('No table on this map')
+    await expect(made.locator('[data-board-empty] > span')).toHaveText('No table on this map')
+
+    // New table makes one beside the board, read by it.
+    await made.locator('[data-object-new-table]').click()
+    await stored(async () => {
+      const nodes = (await storedMap(page)).nodes
+      const table = nodes.find((n) => n.role === 'part' && n.form === 'grid')
+      return [table?.text, table?.at !== undefined, nodes.find((n) => n.role === 'board')?.reads === table?.id]
+    }).toEqual(['Table', true, true])
+    await expect(made).toHaveAttribute('data-board-state', 'lanes')
   })
 })
 

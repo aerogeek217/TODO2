@@ -817,6 +817,23 @@ describe('a board', () => {
     expect(await nodeOf(id)).toMatchObject({ role: 'board', reads: 'p' })
   })
 
+  it('a table made for a chart or a board is one step: a table named Table, read by it; undo takes both back', async () => {
+    const id = store().addBoard({ x: 0, y: 300 }) ?? ''
+    expect(store().setBoardTable(id, null)).toBe(true)
+    const tableId = store().addTableFor(id, { x: 400.4, y: 299.6 }) ?? ''
+    expect(await nodeOf(tableId)).toMatchObject({ parentId: null, role: 'part', form: 'grid', text: 'Table', at: { x: 400, y: 300 } })
+    expect((await nodeOf(id))?.reads).toBe(tableId)
+    expect(names().at(-1)).toBe('Added table')
+    await undo()
+    expect(await nodeOf(tableId)).toBeUndefined()
+    expect((await nodeOf(id))?.reads).toBeUndefined()
+    // Only a chart or a board takes one.
+    expect(store().addTableFor('a', { x: 0, y: 0 })).toBeNull()
+    const chart = store().addChart({ x: 0, y: 600 }) ?? ''
+    const second = store().addTableFor(chart, { x: 400, y: 600 }) ?? ''
+    expect((await nodeOf(chart))?.reads).toBe(second)
+  })
+
   it('no line is made to a board', async () => {
     const id = store().addBoard({ x: 0, y: 300 }) ?? ''
     expect(store().linkItems({ from: 'a', to: id })).toEqual({ refused: 'board' })

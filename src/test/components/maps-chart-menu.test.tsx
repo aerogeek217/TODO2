@@ -55,7 +55,7 @@ const steps = () => useUndoStore.getState().undoStack.map((e) => e.description)
 
 type Item = Extract<MenuEntry, { kind: 'item' }>
 const items = (entries: readonly MenuEntry[]) => entries.filter((e): e is Item => e.kind === 'item')
-const rows = (pick: (typeof CHART_PICKS)[number]['pick'], other = () => {}) => items(chartPickEntries(mapNow(), kidsByParent(mapNow()), chartNow(), pick, other))
+const rows = (pick: (typeof CHART_PICKS)[number]['pick'], other = () => {}, newTable = () => {}) => items(chartPickEntries(mapNow(), kidsByParent(mapNow()), chartNow(), pick, other, newTable))
 const labels = (list: readonly Item[]) => list.map((e) => `${e.checked ? '✓ ' : ''}${e.label}${e.disabled ? ' (off)' : ''}`)
 const select = (list: readonly Item[], label: string) => list.find((e) => e.label === label)?.onSelect?.()
 
@@ -72,14 +72,14 @@ afterEach(() => {
 describe('a chart’s menu', () => {
   it('has its picks and Axes… in order, each naming its choice', async () => {
     await seed({ x: 'c2', y: 'c3', colorBy: 'c1', bands: { x: 5, y: 5 }, shadeBy: 'c4' })
-    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}))
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {}))
     expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Across', 'Rows'], ['Up', 'Yield'], ['Axes…', 'Auto'], ['Color by', 'Kind'], ['Bands', '5 by 5'], ['Shade by', 'Load']])
     expect(menu.every((e) => !e.disabled && (e.label === 'Axes…' ? e.onSelect !== undefined : e.children !== undefined))).toBe(true)
   })
 
   it('with nothing picked: None, Box, and the columns waiting for a table', async () => {
     await seed(undefined, null)
-    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}))
+    const menu = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {}))
     expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
       ['Table', 'None', false], ['Across', 'None', true], ['Up', 'None', true], ['Axes…', 'Auto', true], ['Color by', 'Box', true], ['Bands', 'None', false], ['Shade by', 'None', true],
     ])
@@ -87,14 +87,14 @@ describe('a chart’s menu', () => {
 
   it('Shade by waits for bands', async () => {
     await seed({ x: 'c2', y: 'c3' })
-    const shade = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).find((e) => e.label === 'Shade by')
+    const shade = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {})).find((e) => e.label === 'Shade by')
     expect([shade?.disabled, shade?.children]).toEqual([true, undefined])
   })
 
   it('at 2 by 2 has Corner names ›: a row per corner saying its name, which names that corner', async () => {
     await seed({ x: 'c2', y: 'c3', bands: { x: 2, y: 2 }, corners: ['', 'Deep beds', '', ''] })
     const named: number[] = []
-    const entry = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, (i) => named.push(i))).at(-1)
+    const entry = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, (i) => named.push(i), () => {})).at(-1)
     expect([entry?.label, entry?.disabled === true]).toEqual(['Corner names', false])
     const corners = items(entry?.children ?? [])
     expect(corners.map((e) => [e.label, e.note])).toEqual([['Top left', undefined], ['Top right', 'Deep beds'], ['Bottom left', undefined], ['Bottom right', undefined]])
@@ -104,28 +104,28 @@ describe('a chart’s menu', () => {
 
   it('Corner names › names the corners as they are drawn: with an axis reversed a name is listed where it now sits', async () => {
     await seed({ x: 'c2', y: 'c3', bands: { x: 2, y: 2 }, corners: ['', 'Deep beds', '', ''], xAxis: { reverse: true } })
-    const entry = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).at(-1)
+    const entry = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {})).at(-1)
     expect(items(entry?.children ?? []).map((e) => [e.label, e.note])).toEqual([['Top left', 'Deep beds'], ['Top right', undefined], ['Bottom left', undefined], ['Bottom right', undefined]])
   })
 
   it('Corner names is off while no plot is drawn, and not there at other bands', async () => {
     await seed({ bands: { x: 2, y: 2 } })
-    const waiting = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).at(-1)
+    const waiting = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {})).at(-1)
     expect([waiting?.label, waiting?.disabled, waiting?.children]).toEqual(['Corner names', true, undefined])
     useMapsStore.getState().setChartColumn('k', 'x', 'c2')
     useMapsStore.getState().setChartColumn('k', 'y', 'c3')
     useMapsStore.getState().setNodeFolded('k', true)
-    const folded = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).at(-1)
+    const folded = items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {})).at(-1)
     expect([folded?.label, folded?.disabled]).toEqual(['Corner names', true])
     useMapsStore.getState().setChartBands('k', { x: 3, y: 3 })
-    expect(items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {})).map((e) => e.label)).not.toContain('Corner names')
+    expect(items(chartMenuEntries(mapNow(), kidsByParent(mapNow()), chartNow(), () => {}, () => {}, () => {}, () => {})).map((e) => e.label)).not.toContain('Corner names')
   })
 })
 
 describe('Table ›', () => {
   it('lists the map’s boxes shown as tables, the one read checked; a pick is one step', async () => {
     await seed({ x: 'c2', y: 'c3' })
-    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box'])
+    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box', 'New table'])
     select(rows('table'), 'Box')
     // The other table's columns were not this one's: they go, and it has no numbers to draw yet.
     expect(chartNow()).toEqual({ id: 'k', parentId: null, order: 3, role: 'chart', text: 'Chart', at: { x: 0, y: 400 }, reads: 'q' })
@@ -135,7 +135,10 @@ describe('Table ›', () => {
   it('says so when the map has none', async () => {
     await db.maps.add({ id: 1, name: 'Bare', sortOrder: 0, view: 'canvas', nodes: [{ id: 'k', parentId: null, order: 0, role: 'chart', text: 'Chart', at: { x: 0, y: 0 } }], links: [], createdAt: T0, modifiedAt: T0 })
     await useMapsStore.getState().load()
-    expect(labels(rows('table'))).toEqual(['No tables yet (off)'])
+    expect(labels(rows('table'))).toEqual(['No tables yet (off)', 'New table'])
+    let asked = 0
+    select(rows('table', () => {}, () => { asked += 1 }), 'New table')
+    expect(asked).toBe(1)
   })
 })
 

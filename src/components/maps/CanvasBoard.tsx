@@ -98,11 +98,31 @@ function Pick({ node, pick, children }: { node: MapNode; pick: BoardPick; childr
 
 /** A board with no lanes to draw: why, in a quiet line, with the pick it waits for. */
 function BoardEmpty({ node, board }: { node: MapNode; board: Exclude<BoardRead, { state: 'drawn' }> }) {
-  const { map, kids } = useCanvas()
+  const { map, kids, api } = useCanvas()
   if (board.state === 'table') {
     return (
       <div className={canvasStyles.objectEmpty} data-board-empty="table">
-        {mapTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
+        {mapTables(map, kids).length > 0
+          ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick>
+          : (
+            <>
+              <span>No table on this map</span>
+              <button
+                type="button"
+                className={canvasStyles.objectPick}
+                tabIndex={-1}
+                data-map-control=""
+                data-object-new-table=""
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  api.newTableFor(node.id)
+                }}
+              >
+                <span>New table</span>
+              </button>
+            </>
+          )}
       </div>
     )
   }

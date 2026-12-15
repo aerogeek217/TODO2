@@ -34,6 +34,8 @@ export interface CanvasApi {
   openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
   /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
+  /** Makes a table beside chart or board `objectId`, which reads it, its name taking the caret. */
+  newTableFor: (objectId: string) => void
   /** Creates a linked board reading `partId` with lanes from options column `columnId`. */
   createBoardFromColumn: (partId: string, columnId: string) => void
   /** Current canvas zoom factor (1 = 100%). */

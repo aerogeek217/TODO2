@@ -46,16 +46,19 @@ const nothing = (label: string): MenuEntry => ({ kind: 'item', label, disabled: 
 
 /**
  * The rows of one pick of chart `node`, the current choice checked.
- * `otherBands`: opens Bands › Other….
+ * `otherBands`: opens Bands › Other…. `newTable`: makes a table it reads.
  */
-export function chartPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids, node: MapNode, pick: ChartPick, otherBands: () => void): MenuEntry[] {
+export function chartPickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: Kids, node: MapNode, pick: ChartPick, otherBands: () => void, newTable: () => void): MenuEntry[] {
   const store = () => useMapsStore.getState()
   const table = readTable(map, node)
   const chart = node.chart ?? {}
   if (pick === 'table') {
     const tables = mapTables(map, kids)
-    if (tables.length === 0) return [nothing('No tables yet')]
-    return tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setChartTable(node.id, t.id) } }))
+    return [
+      ...(tables.length === 0 ? [nothing('No tables yet')] : tables.map((t): MenuEntry => ({ kind: 'item', label: tableName(t), radio: true, checked: t.id === table?.id, onSelect: () => { store().setChartTable(node.id, t.id) } }))),
+      { kind: 'separator' },
+      { kind: 'item', label: 'New table', onSelect: newTable },
+    ]
   }
   if (pick === 'bands') {
     const bands = chart.bands
@@ -136,12 +139,13 @@ export function chartMenuEntries(
   otherBands: () => void,
   openAxes: () => void,
   nameCorner: (index: number) => void,
+  newTable: () => void,
 ): MenuEntry[] {
   const table = readTable(map, node)
   const hasAxis = table !== null && (node.chart?.x !== undefined || node.chart?.y !== undefined)
   const picks = CHART_PICKS.map(({ pick, label }): MenuEntry => (pickWaits(map, node, pick)
     ? { kind: 'item', label, note: pickedName(map, node, pick), disabled: true }
-    : { kind: 'item', label, note: pickedName(map, node, pick), children: chartPickEntries(map, kids, node, pick, otherBands), childrenWidth: 220 }))
+    : { kind: 'item', label, note: pickedName(map, node, pick), children: chartPickEntries(map, kids, node, pick, otherBands, newTable), childrenWidth: 220 }))
   picks.splice(3, 0, {
     kind: 'item',
     label: 'Axes…',

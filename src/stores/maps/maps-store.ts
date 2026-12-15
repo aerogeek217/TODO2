@@ -88,6 +88,9 @@ import { useNoteStore } from '../note-store'
 /** The `localStorage` key of the map last open. */
 const OPEN_MAP_KEY = 'todo2-maps-open-map'
 
+/** The name a table made for a chart or a board gets, selected so typing renames it. */
+const NEW_TABLE_NAME = 'Table'
+
 function rememberedOpenMap(): number | null {
   try {
     const n = Number(localStorage.getItem(OPEN_MAP_KEY))
@@ -265,6 +268,8 @@ interface MapsState {
   setChartCorner: (id: string, index: number, name: string) => boolean
   /** A new board at `at` on the canvas, named `Board` (or `opts.name`), reading `opts.reads` (and optional `opts.lanes`) or the map's sole table: one quiet step; its id. */
   addBoard: (at: MapPoint, opts?: { name?: string; reads?: string; lanes?: string }) => string | null
+  /** A new table at `at` on the canvas, named `Table`, read by chart or board `objectId`: one quiet step; its id. */
+  addTableFor: (objectId: string, at: MapPoint) => string | null
   /** Has board `id` read table `tableId` (null: none), its lanes that table's first column with options: one step. */
   setBoardTable: (id: string, tableId: string | null) => boolean
   /** Makes board `id`'s lanes from column `columnId` of its table (null: none): one step. */
@@ -829,6 +834,18 @@ export const useMapsStore = create<MapsState>((set, get) => {
         return out.doc
       }, { quiet: true })
       return id
+    },
+
+    addTableFor(objectId, at) {
+      // Quiet, as a new box is: its name takes the caret.
+      return editWithId('Added table', (doc) => {
+        const role = doc.nodes.find((n) => n.id === objectId)?.role
+        if (role !== 'chart' && role !== 'board') return { doc, id: null }
+        const out = addNode(doc, { parentId: null, role: 'part', text: NEW_TABLE_NAME, at: { x: Math.round(at.x), y: Math.round(at.y) } })
+        if (out.id === null) return out
+        const table = setPartForm(out.doc, out.id, 'grid')
+        return { doc: role === 'chart' ? setChartTable(table, objectId, out.id) : setBoardTable(table, objectId, out.id), id: out.id }
+      }, true)
     },
 
     setBoardTable(id, tableId) {

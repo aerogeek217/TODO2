@@ -278,6 +278,8 @@ const NEW_TIMELINE_SIZE = { w: 260, h: 64 }
 /** About the room a new chart takes: one that draws its plot at once (the map's one table read), and one with picks still to make. */
 const NEW_CHART_SIZE = { w: 490, h: 390 }
 const NEW_CHART_EMPTY_SIZE = { w: 260, h: 64 }
+/** About the room a table made for a chart or a board takes before it is drawn: its header, its columns' heads and Add row. */
+const NEW_TABLE_ROOM = { w: 340, h: 110 }
 
 /**
  * A map drawn on a free canvas (board 2). Parts are titled boxes that stack
@@ -1392,6 +1394,16 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
   }
 
+  /** Makes a table beside chart or board `objectId`, which reads it, its name selected for typing. */
+  const newTableFor = (objectId: string) => {
+    const id = store().addTableFor(objectId, placeBeside(objectId, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h))
+    if (!id) return
+    setSelectedLine(null)
+    setPicks(null)
+    edit(id, 'all')
+    requestAnimationFrame(() => intoView(id))
+  }
+
   /** Creates a linked board bound to `tableId` (and optional options `columnId`), placed beside it, selected and ready to rename. */
   const createBoardFromTable = (tableId: string, columnId?: string) => {
     const doc = docNow()
@@ -1446,18 +1458,21 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     chart: typeof createChartFromTable
     board: typeof createBoardFromTable
     timeline: typeof createTimelineFromBox
+    table: typeof newTableFor
   } | null>(null)
   useLayoutEffect(() => {
     viewCreateHandlers.current = {
       chart: createChartFromTable,
       board: createBoardFromTable,
       timeline: createTimelineFromBox,
+      table: newTableFor,
     }
   })
   const [viewCreateApi] = useState(() => ({
     chart: (tableId: string) => viewCreateHandlers.current?.chart(tableId),
     board: (tableId: string, columnId?: string) => viewCreateHandlers.current?.board(tableId, columnId),
     timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
+    table: (objectId: string) => viewCreateHandlers.current?.table(objectId),
   }))
 
   /** Duplicates the selected top-level canvas items into nearby free space and selects the copies (one undo step). */
@@ -1588,6 +1603,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const r = rectOf(anchor)
         setMenu({ kind: 'board', id, pick, x: r.left, y: r.bottom + 4 })
       },
+      newTableFor,
       createBoardFromColumn: (partId, columnId) => createBoardFromTable(partId, columnId),
       getZoom: () => latest.current.view.zoom,
       setColumnResizing: (active) => {
@@ -1617,6 +1633,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     resetWidth: (id) => handlers.current?.resetWidth(id),
     openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
+    newTableFor: (objectId) => handlers.current?.newTableFor(objectId),
     createBoardFromColumn: (partId, columnId) => handlers.current?.createBoardFromColumn(partId, columnId),
     getZoom: () => handlers.current?.getZoom() ?? 1,
     setColumnResizing: (active) => handlers.current?.setColumnResizing(active),
@@ -2891,6 +2908,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       () => setBandsFor({ id: node.id }),
       () => setAxesFor({ id: node.id }),
       (index) => setCornerFor({ id: node.id, index, token: ++cornerAsks }),
+      () => viewCreateApi.table(node.id),
     ),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
@@ -2908,7 +2926,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
    * as picture, and Remove.
    */
   const boardEntries = (node: MapNode, collapse = false): MenuEntry[] => [
-    ...boardMenuEntries(map, kids, node),
+    ...boardMenuEntries(map, kids, node, () => viewCreateApi.table(node.id)),
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
@@ -2923,13 +2941,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** The rows of one pick of board `id` (its bar's menus, and a pick named in its empty state). */
   const boardPickRows = (id: string, pick: BoardPick): MenuEntry[] => {
     const node = boardNode(id)
-    return node ? boardPickEntries(map, kids, node, pick) : []
+    return node ? boardPickEntries(map, kids, node, pick, () => viewCreateApi.table(id)) : []
   }
 
   /** The rows of one pick of chart `id` (its bar's menus, and a pick named in its empty state). */
   const chartPickRows = (id: string, pick: ChartPick): MenuEntry[] => {
     const node = chartNode(id)
-    return node ? chartPickEntries(map, kids, node, pick, () => setBandsFor({ id })) : []
+    return node ? chartPickEntries(map, kids, node, pick, () => setBandsFor({ id }), () => viewCreateApi.table(id)) : []
   }
 
   /** Timeline `id`'s Boxes shown › rows (its bar's Boxes shown menu). */

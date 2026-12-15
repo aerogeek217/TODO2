@@ -106,7 +106,25 @@ test.describe('placing a chart', () => {
     await page.keyboard.press('Escape')
     const placed = page.locator('[data-map-chart]')
     await expect(placed).toHaveAttribute('data-chart-state', 'table')
-    await expect(placed.locator('[data-chart-empty]')).toHaveText('No table on this map')
+    await expect(placed.locator('[data-chart-empty] > span')).toHaveText('No table on this map')
+
+    // New table makes one beside the chart, read by it, its name selected: one step.
+    await placed.locator('[data-object-new-table]').click()
+    await stored(async () => {
+      const nodes = (await storedMap(page)).nodes
+      const table = nodes.find((n) => n.role === 'part' && n.form === 'grid')
+      return [table?.text, table?.at !== undefined, nodes.find((n) => n.role === 'chart')?.reads === table?.id]
+    }).toEqual(['Table', true, true])
+    await expect(placed).not.toHaveAttribute('data-chart-state', 'table')
+    await expect(placed.locator('[data-object-new-table]')).toHaveCount(0)
+    await page.keyboard.type('Stalls')
+    await stored(async () => (await storedMap(page)).nodes.find((n) => n.form === 'grid')?.text).toBe('Stalls')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await storedMap(page)).nodes.find((n) => n.form === 'grid')?.text).toBe('Table')
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await storedMap(page)).nodes.filter((n) => n.form === 'grid').length).toBe(0)
+    await expect(placed.locator('[data-object-new-table]')).toBeVisible()
   })
 })
 

@@ -64,7 +64,7 @@ const steps = () => useUndoStore.getState().undoStack.map((e) => e.description)
 
 type Item = Extract<MenuEntry, { kind: 'item' }>
 const items = (entries: readonly MenuEntry[]) => entries.filter((e): e is Item => e.kind === 'item')
-const rows = (pick: (typeof BOARD_PICKS)[number]['pick']) => items(boardPickEntries(mapNow(), kidsByParent(mapNow()), boardNow(), pick))
+const rows = (pick: (typeof BOARD_PICKS)[number]['pick']) => items(boardPickEntries(mapNow(), kidsByParent(mapNow()), boardNow(), pick, () => {}))
 const labels = (list: readonly Item[]) => list.map((e) => `${e.checked ? '✓ ' : ''}${e.label}${e.disabled ? ' (off)' : ''}`)
 const select = (list: readonly Item[], label: string) => list.find((e) => e.label === label)?.onSelect?.()
 const moveRows = (id: string, boardId?: string) => {
@@ -85,14 +85,14 @@ afterEach(() => {
 describe('a board’s menu', () => {
   it('has its picks and Show Unassigned lane in order, each naming its choice', async () => {
     await seed({ lanes: 'c2', rows: 'none' })
-    const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow()))
+    const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {}))
     expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Lanes from', 'Stage'], ['Rows from', 'None'], ['Lane total', 'None'], ['Show Unassigned lane', undefined]])
     expect(menu.every((e) => !e.disabled)).toBe(true)
   })
 
   it('with nothing picked: None, None, Boxes, None, and lanes/total/unassigned waiting for a table', async () => {
     await seed(undefined, null)
-    const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow()))
+    const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {}))
     expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
       ['Table', 'None', false],
       ['Lanes from', 'None', true],
@@ -104,14 +104,14 @@ describe('a board’s menu', () => {
 
   it('a column that lost its options is no pick any more', async () => {
     await seed({ lanes: 'c1' })
-    expect(items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow())).map((e) => e.note)).toEqual(['Beds', 'None', 'Boxes', 'None', undefined])
+    expect(items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {})).map((e) => e.note)).toEqual(['Beds', 'None', 'Boxes', 'None', undefined])
   })
 })
 
 describe('Table ›', () => {
   it('lists the map’s boxes shown as tables, the one read checked; a pick is one step and takes the new table’s first column with options', async () => {
     await seed({ lanes: 'c3', rows: 'none' })
-    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box'])
+    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box', 'New table'])
     select(rows('table'), 'Box')
     expect(boardNow()).toEqual({ id: 'k', parentId: null, order: 4, role: 'board', text: 'Board', at: { x: 0, y: 400 }, reads: 'q', board: { rows: 'none' } })
     select(rows('table'), 'Beds')
@@ -122,7 +122,7 @@ describe('Table ›', () => {
   it('says so when the map has none', async () => {
     await db.maps.add({ id: 1, name: 'Bare', sortOrder: 0, view: 'canvas', nodes: [{ id: 'k', parentId: null, order: 0, role: 'board', text: 'Board', at: { x: 0, y: 0 } }], links: [], createdAt: T0, modifiedAt: T0 })
     await useMapsStore.getState().load()
-    expect(labels(rows('table'))).toEqual(['No tables yet (off)'])
+    expect(labels(rows('table'))).toEqual(['No tables yet (off)', 'New table'])
   })
 })
 
@@ -220,6 +220,7 @@ describe('the board as drawn', () => {
     interactive: true,
     openItemMenu: vi.fn(),
     openBoardPick: vi.fn(),
+    newTableFor: vi.fn(),
     toggleFold: vi.fn(),
   } as unknown as CanvasApi
 
@@ -341,11 +342,15 @@ describe('the board as drawn', () => {
     expect(api.openBoardPick).toHaveBeenCalledWith('k', 'table', pick)
   })
 
-  it('reading no table on a map without one: a quiet line', async () => {
+  it('reading no table on a map without one: a quiet line and New table', async () => {
     await db.maps.add({ id: 1, name: 'Bare', sortOrder: 0, view: 'canvas', nodes: [{ id: 'k', parentId: null, order: 0, role: 'board', text: '', at: { x: 0, y: 0 } }], links: [], createdAt: T0, modifiedAt: T0 })
     await useMapsStore.getState().load()
     const board = draw()
-    expect(board.querySelector('[data-board-empty="table"]')?.textContent).toBe('No table on this map')
+    expect(board.querySelector('[data-board-empty="table"] > span')?.textContent).toBe('No table on this map')
+    const make = board.querySelector<HTMLElement>('[data-object-new-table]')
+    expect(make?.textContent).toBe('New table')
+    fireEvent.click(make as HTMLElement)
+    expect(api.newTableFor).toHaveBeenCalledWith('k')
     expect(board.querySelector('[data-board-pick]')).toBeNull()
     expect(board.getAttribute('aria-label')).toBe('Board')
   })

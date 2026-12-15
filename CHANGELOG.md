@@ -113,7 +113,8 @@ backup the newer copy made.
   - **Charts, boards and timelines from your data.** Tables and boxes offer **Create chart**, **Create board** (and
     **Create board from this column** on options columns), and **Create timeline**, binding directly to the chosen
     source and placing beside it. Named charts, boards and timelines are searchable in **Find in map** and the command
-    palette.
+    palette. A chart or a board on a map with no table offers **New table**, which makes one beside it; the same
+    entry ends its Table menu.
   - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
     unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
     report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures

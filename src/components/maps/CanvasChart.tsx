@@ -100,11 +100,31 @@ function Pick({ node, pick, children }: { node: MapNode; pick: ChartPick; childr
 
 /** A chart with nothing to plot: why, in a quiet line, with the pick it waits for. */
 function ChartEmpty({ node, chart, canPick }: { node: MapNode; chart: Exclude<ChartRead, { state: 'drawn' }>; canPick: boolean }) {
-  const { map, kids } = useCanvas()
+  const { map, kids, api } = useCanvas()
   if (chart.state === 'table') {
     return (
       <div className={canvasStyles.objectEmpty} data-chart-empty="table">
-        {mapTables(map, kids).length > 0 ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick> : 'No table on this map'}
+        {mapTables(map, kids).length > 0
+          ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick>
+          : (
+            <>
+              <span>No table on this map</span>
+              <button
+                type="button"
+                className={canvasStyles.objectPick}
+                tabIndex={-1}
+                data-map-control=""
+                data-object-new-table=""
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  api.newTableFor(node.id)
+                }}
+              >
+                <span>New table</span>
+              </button>
+            </>
+          )}
       </div>
     )
   }
