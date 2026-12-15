@@ -10,7 +10,7 @@ import type { ActionBarItem } from './MapActionBar'
 import type { AlignHow } from '../../utils/maps/canvas-snap'
 
 /**
- * What a selection of items inside a box, a note or Unsorted offers: its bar
+ * What a selection across boxes, notes, tables and Unsorted offers: its bar
  * (in the tool palette's slot) and its menu (a right-click on a selected row,
  * Shift+F10, the bar's More…, the palette). Type sets the type of all of
  * them; Dates… the same dates on those that are not tasks (a task item's
@@ -77,7 +77,7 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
   ]
 }
 
-/** The menu of a selection of items: Type ›, Dates…, Remove. */
+/** The selection menu includes organizing actions, Dates… and Remove. */
 export function pickMenuEntries(a: PickActions): MenuEntry[] {
   return [
     { kind: 'item', label: 'Type', children: kindEntries(a.ids, sharedKind(a.ids, a.kindOf), a.kinds), childrenWidth: 200 },

@@ -32,7 +32,7 @@ function liftOver(tools: HTMLElement): number {
 }
 
 /** The tools that place a thing: a click arms them, a drag drops one where it is let go. */
-const PLACING: ReadonlySet<CanvasTool> = new Set(['part', 'note', 'timeline', 'chart', 'board'])
+const PLACING: ReadonlySet<CanvasTool> = new Set(['part', 'note', 'table', 'timeline', 'chart', 'board'])
 
 function Glyph({ children }: { children: ReactNode }) {
   return (
@@ -46,7 +46,7 @@ function Glyph({ children }: { children: ReactNode }) {
 /**
  * The glyphs the app's icon family has no word for, drawn in its line style
  * (16×16, stroke 1.6, round): the pointer, the hand and a part's titled box.
- * A note is the Notes widget's page, a timeline the calendar, a chart the
+ * A table is a grid under a heading row. A note is the Notes widget's page, a timeline the calendar, a chart the
  * scatter plot, a board the layout's three columns, a line the link.
  */
 const ICONS: Readonly<Record<CanvasTool, ReactNode>> = {
@@ -59,6 +59,7 @@ const ICONS: Readonly<Record<CanvasTool, ReactNode>> = {
   part: <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 6h12M4.75 8.75h5M4.75 11h3.5" /></Glyph>,
   // A sticky note, its corner turned: never mistaken for a part's titled box.
   note: <Glyph><path d="M3 2.5h10v7l-4 4H3z" /><path d="M13 9.5H9v4" /></Glyph>,
+  table: <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 6.25h12M2 9.9h12M6.5 6.25v7.25" /></Glyph>,
   timeline: <WidgetKindIcon kind="calendar" />,
   chart: <WidgetKindIcon kind="neglect" />,
   board: <LayoutIcon />,
@@ -70,6 +71,7 @@ const NAMES: Readonly<Record<CanvasTool, string>> = {
   hand: 'Hand',
   part: 'Box',
   note: 'Note',
+  table: 'Table',
   timeline: 'Timeline',
   chart: 'Chart',
   board: 'Board',
@@ -81,22 +83,25 @@ export function ToolIcon({ tool }: { tool: CanvasTool }) {
   return ICONS[tool]
 }
 
-const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'line']]
+const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'table', 'line']]
 const INSERT: readonly CanvasTool[] = ['timeline', 'chart', 'board']
 
 /**
  * The Canvas's tool palette, floating at its bottom center: Select and Hand,
- * then Box, Note, Timeline, Chart, Board and Line. Each is an icon button whose
+ * then Box, Note, Table and Line. Insert reveals Timeline, Chart and Board. Each tool's
  * tooltip names it and its key; the tool armed shows pressed. A click on
- * Box, Note, Timeline, Chart or Board arms it (the canvas places one at the next press), and a press
+ * Box, Note, Table, Timeline, Chart or Board arms it (the canvas places one at the next press), and a press
  * dragged out from it drops one where it is let go (`onDrag` follows the
  * pointer, `onDrop` places it). Line arms Connect to…'s pointing mode. While
  * the app's undo bar shows over it, it lifts clear of the bar (a short
- * eased move) and comes back when the bar goes.
+ * eased move) and comes back when the bar goes. `hint` is a quiet line over
+ * it (a status, so a screen reader says it).
  */
-export function CanvasTools({ tool, onTool, onDrag, onDrop, actions }: {
+export function CanvasTools({ tool, hint, onTool, onDrag, onDrop, actions }: {
   actions?: ReactNode
   tool: CanvasTool
+  /** What the canvas waits for (the Line tool armed, a line's other end to point at): said over the palette. */
+  hint?: string
   onTool: (tool: CanvasTool) => void
   /** A placing tool being dragged out: where the pointer is (client pixels), or null when it is let go. */
   onDrag: (tool: CanvasTool, at: { x: number; y: number } | null) => void
@@ -196,6 +201,7 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop, actions }: {
       data-lifted={lift > 0 ? '' : undefined}
       {...{ [TOOLS_ATTR]: '' }}
     >
+      <div className={styles.toolHint} role="status" data-canvas-tool-hint="">{hint}</div>
       {(showInsert ? [...GROUPS, INSERT] : GROUPS).map((group, i) => (
         <div key={group.join()} className={styles.toolGroup}>
           {i > 0 && <span className={styles.toolDivider} aria-hidden="true" />}

@@ -283,7 +283,7 @@ const NEW_TIMELINE_SIZE = { w: 260, h: 64 }
 /** About the room a new chart takes: one that draws its plot at once (the map's one table read), and one with picks still to make. */
 const NEW_CHART_SIZE = { w: 490, h: 390 }
 const NEW_CHART_EMPTY_SIZE = { w: 260, h: 64 }
-/** About the room a table made for a chart or a board takes before it is drawn: its header, its columns' heads and Add row. */
+/** About the room a new table takes before it is drawn: its header, its columns' heads and Add row. */
 const NEW_TABLE_ROOM = { w: 340, h: 110 }
 
 /**
@@ -361,8 +361,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
   /** Dates…: under its thing; `back` says where the focus goes when it closes (a bar's button, the item's words), else the page. */
   const [datesFor, setDatesFor] = useState<{ id: string; others?: string[]; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
-  /** A line being made by pointing or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
-  const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean }) | null>(null)
+  /** A line being made by pointing (`pointing`: the palette says what it waits for) or dragging: from node `from` to the node pressed or let go on next (or a selected line's end moved). */
+  const [linking, setLinking] = useState<(CanvasPicking & { arrow: boolean; pointing?: boolean }) | null>(null)
   /** A line being made by name (the menu opened by keyboard). */
   const [pickerFor, setPickerFor] = useState<{ from: string; arrow: boolean; anchor: HTMLElement } | null>(null)
   const [labelFor, setLabelFor] = useState<{ id: string; find: () => HTMLElement | null } | null>(null)
@@ -668,6 +668,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** A new board at `at`, named `Board` with its name selected, as a new chart is. */
   const newBoardAt = (at: MapPoint) => {
     const id = store().addBoard(at)
+    if (id) edit(id, 'all')
+  }
+
+  /** A new table at `at`, named `Table` with its name selected, as a new chart is. */
+  const newTableAt = (at: MapPoint) => {
+    const id = store().addTable(at)
     if (id) edit(id, 'all')
   }
 
@@ -1129,7 +1135,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** Connect to… / Arrow to… from node `from`: by pointing, or (the menu opened by keyboard) by name. */
   const startLink = (from: string, arrow: boolean, byKey: boolean) => {
     if (!byKey) {
-      setLinking({ from, arrow })
+      setLinking({ from, arrow, pointing: true })
       return
     }
     const anchor = worldRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(from)}"]`)
@@ -1441,7 +1447,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   /** Makes a table beside chart or board `objectId`, which reads it, its name selected for typing. */
   const newTableFor = (objectId: string) => {
-    const id = store().addTableFor(objectId, placeBeside(objectId, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h))
+    const id = store().addTable(placeBeside(objectId, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h), objectId)
     if (!id) return
     setSelectedLine(null)
     setPicks(null)
@@ -2191,11 +2197,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   /** Places what tool `t` makes with its top-left near canvas point `at` (moved to be wholly on screen), its words ready to type; then back to Select. */
   const placeTool = (t: CanvasTool, at: MapPoint) => {
     const near = { x: Math.round(at.x - PLACE_OFFSET.x), y: Math.round(at.y - PLACE_OFFSET.y) }
-    const size = t === 'timeline' ? NEW_TIMELINE_SIZE : t === 'chart' ? newChartSize() : t === 'board' ? newBoardSize() : { w: NOTE_WIDTH, h: NEW_NODE_HEIGHT }
+    const size = t === 'table' ? NEW_TABLE_ROOM : t === 'timeline' ? NEW_TIMELINE_SIZE : t === 'chart' ? newChartSize() : t === 'board' ? newBoardSize() : { w: NOTE_WIDTH, h: NEW_NODE_HEIGHT }
     const spot = inView(near, size.w, size.h)
     setTool('select')
     if (t === 'part') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part')
     else if (t === 'note') newAt(clearSpot(spot, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item')
+    else if (t === 'table') newTableAt(clearSpot(spot, size.w, size.h))
     else if (t === 'timeline') newTimelineAt(clearSpot(spot, size.w, size.h))
     else if (t === 'chart') newChartAt(clearSpot(spot, size.w, size.h))
     else if (t === 'board') newBoardAt(clearSpot(spot, size.w, size.h))
@@ -2286,7 +2293,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
     setSelectedLine(null)
     if (tool !== 'select') setPicks(null)
-    if (tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'chart' || tool === 'board') {
+    if (tool === 'part' || tool === 'note' || tool === 'table' || tool === 'timeline' || tool === 'chart' || tool === 'board') {
       // An armed tool places its thing at the press.
       e.preventDefault()
       setMenu(null)
@@ -2306,7 +2313,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       }
       const role = nodeOf(from.node)?.role
       if (role !== undefined && isMapObjectRole(role)) useUndoStore.getState().notify(`A line can’t end on a ${role}.`)
-      else setLinking({ from: from.node, arrow: false, ...(from.side ? { fromSide: from.side } : {}) })
+      else setLinking({ from: from.node, arrow: false, pointing: true, ...(from.side ? { fromSide: from.side } : {}) })
       return
     }
     // Ctrl-click in the words with the caret takes that item out of a selection of items (or adds it).
@@ -3354,8 +3361,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
    * The selection's bar: a visible place for what its menu holds (no action
    * of its own). One part: Type, Color, Dates, Link, More…; one note: Type,
    * Color, Dates, Link, Make a task, More… (a task note: no Dates, no Make a
-   * task — they are its task's — and Open); several: Type, Color, Group into a box,
-   * Remove, More…; a timeline: Shows, Remove. More… opens the menu a
+   * task — they are its task's — and Open). Several share the tools' slot
+   * with Group, Move to…, Type and More… where applicable. More… opens the menu a
    * right-click would, at the bar.
    */
   const selectionBarItems = (): { label: string; items: ActionBarItem[] } | null => {
@@ -3553,7 +3560,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       : null
   const dots = 24 * view.zoom
   const handHeld = tool === 'hand' || spaceHeld
-  const placing = tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'chart' || tool === 'board' || tool === 'line'
+  const placing = tool === 'part' || tool === 'note' || tool === 'table' || tool === 'timeline' || tool === 'chart' || tool === 'board' || tool === 'line'
   return (
     <CanvasContext.Provider value={state}>
       <div
@@ -3657,10 +3664,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             // A tool dragged out of the palette: where its thing would land.
             <div
               className={`${styles.ghost} ${toolDrag.tool === 'note' ? styles.note : styles.box} ${styles.toolGhost}`}
-              style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'timeline' || toolDrag.tool === 'chart' || toolDrag.tool === 'board' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
+              style={{ left: toolDrag.x - PLACE_OFFSET.x, top: toolDrag.y - PLACE_OFFSET.y, width: toolDrag.tool === 'table' || toolDrag.tool === 'timeline' || toolDrag.tool === 'chart' || toolDrag.tool === 'board' ? NEW_TIMELINE_SIZE.w : NOTE_WIDTH }}
               data-canvas-tool-ghost={toolDrag.tool}
             >
-              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Box' : toolDrag.tool === 'note' ? 'Note' : toolDrag.tool === 'chart' ? 'Chart' : toolDrag.tool === 'board' ? 'Board' : 'Timeline'}</span>
+              <span className={styles.placeholder}>{toolDrag.tool === 'part' ? 'Box' : toolDrag.tool === 'note' ? 'Note' : toolDrag.tool === 'table' ? 'Table' : toolDrag.tool === 'chart' ? 'Chart' : toolDrag.tool === 'board' ? 'Board' : 'Timeline'}</span>
             </div>
           )}
           {marquee && (
@@ -3700,6 +3707,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
         <CanvasTools
           tool={tool}
+          hint={tool === 'line' ? 'Click a box or note to start a line' : linking?.pointing ? (linking.arrow ? 'Click the box or note the arrow points to' : 'Click the box or note to connect to') : undefined}
           actions={multi && (
             <div {...{ [multi.attr]: '' }}>
               <MapActionBar label={multi.label} count={multi.count} items={[...multi.items, clearAction(barApi.clear)]}
@@ -3849,6 +3857,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           entries={[
             { kind: 'item', label: 'Add box…', icon: <ToolIcon tool="part" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
             { kind: 'item', label: 'Add note…', icon: <ToolIcon tool="note" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
+            { kind: 'item', label: 'Add table…', icon: <ToolIcon tool="table" />, onSelect: () => newTableAt(clearSpot(menu.at, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h)) },
             { kind: 'item', label: 'Add timeline…', icon: <ToolIcon tool="timeline" />, onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
             { kind: 'item', label: 'Add chart…', icon: <ToolIcon tool="chart" />, onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
             { kind: 'item', label: 'Add board…', icon: <ToolIcon tool="board" />, onSelect: () => { const size = newBoardSize(); newBoardAt(clearSpot(menu.at, size.w, size.h)) } },

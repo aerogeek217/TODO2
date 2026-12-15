@@ -62,9 +62,9 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Add box…', 'Add note…', 'Add timeline…', 'Add chart…', 'Add board…', 'Compare options…', 'Add tasks…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Add box…', 'Add note…', 'Add table…', 'Add timeline…', 'Add chart…', 'Add board…', 'Compare options…', 'Add tasks…'])
     // Each has an icon: its tool's from the palette, the comparison's and a task's square.
-    expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(7)
+    expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(8)
     await page.keyboard.press('Escape')
 
     // An item's dot opens the Type picker; a press on the empty canvas closes it.
@@ -73,9 +73,20 @@ test.describe('the Maps words', () => {
     await page.mouse.click(vp.x + 900, vp.y + 300)
     await expect(page.getByRole('menu', { name: 'Type' })).toHaveCount(0)
 
-    // The Line tool pressed off any box or note lets go, saying what it waits for.
+    // The Line tool says what it waits for over the palette; pressed off any box or note it lets go, saying it again.
+    const hint = page.locator('[data-canvas-tool-hint]')
+    await expect(hint).toBeHidden()
+    await page.locator('[data-canvas-tool="line"]').click()
+    await expect(hint).toHaveText('Click a box or note to start a line')
+    const head = await page.locator('[data-canvas-box="Stalls"] > header').boundingBox()
+    if (!head) throw new Error('no box')
+    await page.mouse.click(head.x + head.width * 0.9, head.y + head.height * 0.5)
+    await expect(hint).toHaveText('Click the box or note to connect to')
+    await page.keyboard.press('Escape')
+    await expect(hint).toBeHidden()
     await page.locator('[data-canvas-tool="line"]').click()
     await page.mouse.click(vp.x + 900, vp.y + 300)
+    await expect(hint).toBeHidden()
     await expect(page.getByText('Line: click a box or note, then the one to connect it to.')).toBeVisible()
     await expect(page.locator('[data-canvas-tool="select"]')).toHaveAttribute('aria-pressed', 'true')
 
@@ -122,7 +133,7 @@ test.describe('the Maps words', () => {
     await palette.getByRole('button', { name: 'Insert' }).click()
     const tools = palette.locator('[data-canvas-tool]')
     expect(await tools.evaluateAll((els) => els.map((e) => [e.getAttribute('data-tooltip'), e.getAttribute('data-tooltip-shortcut')]))).toEqual([
-      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Line', 'L'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'],
+      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Table', 'G'], ['Line', 'L'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'],
     ])
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 300 } })
     await page.keyboard.press('b')

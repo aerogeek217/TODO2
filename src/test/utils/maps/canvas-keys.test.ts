@@ -17,7 +17,7 @@ const press = (key: string, extra: Partial<CanvasKeyPress> = {}): CanvasKeyPress
 
 describe('canvasKey', () => {
   it('each tool has a letter of its own, the chart’s C and the board’s K', () => {
-    expect(TOOL_KEYS).toEqual({ select: 'V', hand: 'H', part: 'B', note: 'N', timeline: 'T', chart: 'C', board: 'K', line: 'L' })
+    expect(TOOL_KEYS).toEqual({ select: 'V', hand: 'H', part: 'B', note: 'N', table: 'G', timeline: 'T', chart: 'C', board: 'K', line: 'L' })
     expect(new Set(Object.values(TOOL_KEYS)).size).toBe(Object.keys(TOOL_KEYS).length)
     expect(canvasKey(press('c'), 0)).toEqual({ kind: 'tool', tool: 'chart' })
     expect(canvasKey(press('k'), 0)).toEqual({ kind: 'tool', tool: 'board' })

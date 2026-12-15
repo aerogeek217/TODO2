@@ -1608,6 +1608,26 @@ button.kind::after {
   color: var(--color-text-primary);
 }
 
+/* What the canvas waits for, over the palette: never a target. */
+.toolHint {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.toolHint:empty {
+  display: none;
+}
+
 .toolGroup {
   display: flex;
   align-items: center;
