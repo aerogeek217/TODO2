@@ -1375,6 +1375,50 @@ button.kind::after {
   cursor: default;
 }
 
+/* A timeline with a window of its own: what lies outside it is cut at the axis's sides (never above or below,
+ * where a mark's ring is), and its date header is dragged to move through time. */
+.timelineBody[data-timeline-window] .timelineTrack {
+  overflow-x: clip;
+}
+
+.timelineBody[data-timeline-window] [data-timeline-scale] {
+  cursor: grab;
+}
+
+.timelineBody[data-timeline-scrolling],
+.timelineBody[data-timeline-scrolling] * {
+  cursor: grabbing !important;
+}
+
+/* A row whose dates the window does not reach: an arrow at that edge, which brings them into view. */
+.timelineOff {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.timelineOffAfter {
+  left: auto;
+  right: 0;
+}
+
+.timelineOff:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text);
+}
+
 /* Making a line: the pointer picks an item. */
 .picking,
 .picking * {

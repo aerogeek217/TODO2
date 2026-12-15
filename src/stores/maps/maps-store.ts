@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -32,6 +32,7 @@ import {
   oneTaskPlace,
   setNodeDates,
   setTimelineShown,
+  setTimelineSpan,
   type TimelineShowKey,
   withKindRestored,
   withoutKind,
@@ -248,6 +249,8 @@ interface MapsState {
   addTimeline: (at: MapPoint, opts?: { name?: string; shows?: MapTimelineShows }) => string | null
   /** Shows or hides a part (or the loose notes) in timeline `id`: one step. */
   setTimelineShown: (id: string, key: TimelineShowKey, on: boolean) => boolean
+  /** Gives timeline `id` a window (its scale and first day; null: it fits its dates again): one step. */
+  setTimelineSpan: (id: string, span: MapTimelineSpan | null) => boolean
   /** A new chart at `at` on the canvas, named `Chart` (or `opts.name`), reading `opts.reads` or the map's sole table: one quiet step; its id. */
   addChart: (at: MapPoint, opts?: { name?: string; reads?: string }) => string | null
   /** Has chart `id` read table `tableId` (null: none), its first two columns of numbers across and up: one step. */
@@ -765,6 +768,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setTimelineShown(id, key, on) {
       return get().edit(`Changed what ${nodeName(id)} shows`, (doc) => setTimelineShown(doc, id, key, on))
+    },
+
+    setTimelineSpan(id, span) {
+      const { maps, openMapId } = get()
+      const was = maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.span
+      // The same scale with another first day: the window was moved along.
+      const moved = was !== undefined && span !== null && was.scale === span.scale
+      return get().edit(`${moved ? 'Moved the dates' : 'Changed the scale'} of ${nodeName(id)}`, (doc) => setTimelineSpan(doc, id, span))
     },
 
     addChart(at, opts) {

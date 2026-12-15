@@ -166,11 +166,11 @@ test.describe('the bar over the selection', () => {
     expect(await newestUndoStep(page)).toBe('Grouped 2 notes into a box')
   })
 
-  test('a timeline: Boxes shown and Remove', async ({ page }) => {
+  test('a timeline: Boxes shown, Scale and Remove', async ({ page }) => {
     await openMap(page, () => [part('P', 60, 60, 0, { start: dayIn(1) }), timeline('TL', 60, 300, 1)])
     const h = await box(page.locator('[data-map-timeline="TL"] > header'))
     await page.mouse.click(h.x + h.width - 8, h.y + 6)
-    await expect.poll(() => names(page, 'Timeline')).toEqual(['Boxes shown', 'Remove'])
+    await expect.poll(() => names(page, 'Timeline')).toEqual(['Boxes shown', 'Scale', 'Remove'])
     await bar(page, 'Timeline').getByRole('button', { name: 'Boxes shown' }).click()
     const shows = page.getByRole('menu', { name: 'Boxes shown' })
     await shows.getByRole('menuitemcheckbox', { name: 'P' }).click()

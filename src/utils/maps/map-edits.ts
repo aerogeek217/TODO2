@@ -19,6 +19,7 @@ import {
   type MapObjectRole,
   type MapPoint,
   type MapTimelineShows,
+  type MapTimelineSpan,
 } from '../../models/maps/map-doc'
 import { linkLook, sameLook, withLook, type LinkLook } from './link-look'
 
@@ -240,6 +241,17 @@ export function setTimelineShown(doc: MapDoc, id: string, key: TimelineShowKey, 
     const next: MapNode = all ? rest : { ...rest, shows: { parts: parts.filter((p) => shown.has(p)), loose } }
     const same = JSON.stringify(next.shows ?? null) === JSON.stringify(n.shows ?? null)
     return same ? n : next
+  })
+}
+
+/** Gives timeline `id` window `span` (null: none, it fits its dates again). The doc itself when nothing changes. */
+export function setTimelineSpan(doc: MapDoc, id: string, span: MapTimelineSpan | null): MapDoc {
+  return withNode(doc, id, (n) => {
+    if (n.role !== 'timeline') return n
+    if ((n.span?.scale ?? null) === (span?.scale ?? null) && (n.span?.start ?? null) === (span?.start ?? null)) return n
+    const { span: _old, ...rest } = n
+    void _old
+    return span ? { ...rest, span: { scale: span.scale, start: span.start } } : rest
   })
 }
 

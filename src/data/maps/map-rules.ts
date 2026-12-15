@@ -29,6 +29,7 @@ import {
   isMapLinkSide,
   isMapLinkStyle,
   isMapNodeRole,
+  isMapTimelineScale,
   isMapObjectRole,
   isMapView,
   type MapBoard,
@@ -47,6 +48,7 @@ import {
   type MapPartForm,
   type MapPoint,
   type MapTimelineShows,
+  type MapTimelineSpan,
 } from '../../models/maps/map-doc'
 import {
   DEFAULT_MAP_KIND_ICON,
@@ -238,6 +240,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       start: dates?.start,
       end: dates?.end,
       shows: pickShows(v.shows, fixes),
+      span: pickSpan(v.span, fixes),
       reads: pickReads(v.reads, v.role === 'board' ? 'board' : 'chart', fixes),
       chart: pickChart(v.chart, fixes),
       board: pickBoard(v.board, fixes),
@@ -334,6 +337,16 @@ function pickShows(v: unknown, fixes: Fixes): MapTimelineShows | undefined {
   const parts = [...new Set(v.parts.filter(isMapId))]
   if (parts.length !== v.parts.length) fixes.add('timeline’s box dropped', 'timeline’s boxes dropped')
   return { parts, loose: v.loose }
+}
+
+/** A timeline’s window as stored: a scale and a first day; anything else is dropped (the timeline fits its dates again). */
+function pickSpan(v: unknown, fixes: Fixes): MapTimelineSpan | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v) || !isMapTimelineScale(v.scale) || !isDayKey(v.start)) {
+    fixes.add('timeline’s scale reset')
+    return undefined
+  }
+  return { scale: v.scale, start: v.start }
 }
 
 /** The table an object (`object`: a chart, a board) reads as stored: a node's id; anything else is dropped (`repairReaders` checks that it names a part). */
@@ -463,6 +476,10 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
     if (n.role !== 'timeline' && n.shows !== undefined) {
       delete n.shows
       fixes.add('timeline’s boxes dropped')
+    }
+    if (n.role !== 'timeline' && n.span !== undefined) {
+      delete n.span
+      fixes.add('timeline’s scale dropped')
     }
     const reads = n.role === 'chart' || n.role === 'board'
     if ((!reads && n.reads !== undefined) || (n.role !== 'chart' && n.chart !== undefined)) {

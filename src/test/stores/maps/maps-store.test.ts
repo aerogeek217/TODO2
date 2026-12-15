@@ -465,6 +465,20 @@ describe('dates and timelines', () => {
     expect(await nodeOf('a')).toMatchObject({ start: '2027-01-04', end: '2027-01-08' })
   })
 
+  it('a timeline’s window: a scale, a move along and Fit again are one named step each; the same window is no step', async () => {
+    const id = store().addTimeline({ x: 0, y: 300 }) ?? ''
+    expect(store().setTimelineSpan(id, { scale: 'months', start: '2027-01-04' })).toBe(true)
+    expect((await nodeOf(id))?.span).toEqual({ scale: 'months', start: '2027-01-04' })
+    expect(store().setTimelineSpan(id, { scale: 'months', start: '2027-01-04' })).toBe(false)
+    expect(store().setTimelineSpan(id, { scale: 'months', start: '2027-02-01' })).toBe(true)
+    expect(store().setTimelineSpan(id, { scale: 'weeks', start: '2027-02-01' })).toBe(true)
+    expect(store().setTimelineSpan(id, null)).toBe(true)
+    expect((await nodeOf(id))?.span).toBeUndefined()
+    expect(names()).toEqual(['Added timeline', 'Changed the scale of “Timeline”', 'Moved the dates of “Timeline”', 'Changed the scale of “Timeline”', 'Changed the scale of “Timeline”'])
+    await undo()
+    expect((await nodeOf(id))?.span).toEqual({ scale: 'weeks', start: '2027-02-01' })
+  })
+
   it('a new timeline is one step; Shows › toggles are one step each; Remove takes it alone', async () => {
     const id = store().addTimeline({ x: 10.4, y: 300.6 })
     expect(await nodeOf(id ?? '')).toEqual({ id, parentId: null, order: 2, role: 'timeline', text: 'Timeline', at: { x: 10, y: 301 } })

@@ -219,6 +219,87 @@ test.describe('the timeline object', () => {
     await expect(row(page, 'Measure')).toHaveCount(1)
   })
 
+  test('Scale gives it a window: its header dragged moves through time, an arrow brings dates outside it into view, Fit all dates takes it off', async ({ page }) => {
+    await openMap(page)
+    const t = timeline(page)
+    const body = t.locator('[data-timeline-axis-start]')
+    const spanOf = async () => (await nodeOf(page, 'T'))?.span ?? null
+    const later = (key: string, days: number) => {
+      const d = new Date(`${key}T00:00:00`)
+      d.setDate(d.getDate() + days)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const scale = async (name: string) => {
+      await t.locator('> header').click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Scale' }).click()
+      await page.getByRole('menuitemradio', { name }).or(page.getByRole('menuitem', { name })).click()
+    }
+    // It fits its dates: no window, and its bar has Scale beside Boxes shown.
+    await expect(body).not.toHaveAttribute('data-timeline-window')
+    const fitted = (await t.boundingBox())?.width
+    await t.locator('> header').click()
+    await expect(page.getByRole('button', { name: 'Scale', exact: true })).toBeVisible()
+
+    // Weeks: 44 px a week, opened on today (its dates reach round it), one step.
+    await scale('Weeks')
+    await stored(async () => (await spanOf())?.scale).toBe('weeks')
+    expect(await newestUndoStep(page)).toBe('Changed the scale of “Fair timeline”')
+    await expect(body).toHaveAttribute('data-timeline-window', 'weeks')
+    expect(Number(await body.getAttribute('data-timeline-day-width'))).toBeCloseTo(44 / 7)
+    await expect(t.locator('[data-timeline-today]')).toBeVisible()
+    await expect(t.locator('[data-timeline-off]')).toHaveCount(0)
+    const start = (await spanOf())?.start ?? ''
+    await expect(body).toHaveAttribute('data-timeline-axis-start', start)
+
+    // Its date header dragged five weeks to the left: the window is drawn five weeks later, and written when let go.
+    const head = await t.locator('[data-timeline-scale]').boundingBox()
+    if (!head) throw new Error('no axis')
+    await page.mouse.move(head.x + 400, head.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(head.x + 400 - 44 * 5, head.y + 12, { steps: 8 })
+    await expect(body).toHaveAttribute('data-timeline-axis-start', later(start, 35))
+    expect((await spanOf())?.start).toBe(start)
+    await page.mouse.up()
+    await stored(async () => (await spanOf())?.start).toBe(later(start, 35))
+    expect(await newestUndoStep(page)).toBe('Moved the dates of “Fair timeline”')
+    // It stayed where it was on the canvas, and was not selected away.
+    expect((await nodeOf(page, 'T'))?.at).toEqual({ x: 60, y: 460 })
+
+    // What the window no longer reaches has an arrow at that edge; the one still in it has its mark.
+    await expect(row(page, 'Measure').locator('[data-timeline-off="before"]')).toBeVisible()
+    await expect(row(page, 'Loose').locator('[data-timeline-off="before"]')).toBeVisible()
+    await expect(row(page, 'Decide').locator('[data-timeline-off]')).toHaveCount(0)
+    // The arrow brings its dates into view.
+    await row(page, 'Measure').locator('[data-timeline-off]').click()
+    await expect(row(page, 'Measure').locator('[data-timeline-off]')).toHaveCount(0)
+    const track = await t.locator('[data-timeline-scale]').boundingBox()
+    const bar = await row(page, 'Measure').locator('[data-timeline-mark="bar"]').boundingBox()
+    if (!track || !bar) throw new Error('not drawn')
+    expect(bar.x).toBeGreaterThanOrEqual(track.x - 1)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(track.x + track.width + 1)
+
+    // Esc mid-drag puts the window back; nothing is written.
+    const before = (await spanOf())?.start ?? ''
+    await page.mouse.move(track.x + 400, track.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(track.x + 400 - 44 * 3, track.y + 12, { steps: 6 })
+    await expect(body).toHaveAttribute('data-timeline-axis-start', later(before, 21))
+    await page.keyboard.press('Escape')
+    await expect(body).toHaveAttribute('data-timeline-axis-start', before)
+    await page.mouse.up()
+    expect((await spanOf())?.start).toBe(before)
+
+    // Another scale keeps the first day; Today brings today back; Fit all dates takes the window off.
+    await scale('Months')
+    await stored(spanOf).toEqual({ scale: 'months', start: before })
+    await scale('Today')
+    await expect(t.locator('[data-timeline-today]')).toBeVisible()
+    await scale('Fit all dates')
+    await stored(spanOf).toBeNull()
+    await expect(body).not.toHaveAttribute('data-timeline-window')
+    expect((await t.boundingBox())?.width).toBe(fitted)
+  })
+
   test('pointing at a row lights its item where it sits; a click on its words reveals it; a right-click opens its menu', async ({ page }) => {
     await openMap(page)
     await row(page, 'Measure').hover()

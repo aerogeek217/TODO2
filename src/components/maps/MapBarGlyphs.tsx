@@ -51,6 +51,11 @@ export function RowsGlyph() {
   return <Glyph><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 6.25h12M2 9.75h12" /></Glyph>
 }
 
+/** A ruler: how much time a timeline shows. */
+export function ScaleGlyph() {
+  return <Glyph><rect x="1.5" y="5" width="13" height="6" rx="1.5" /><path d="M4.5 5v2.25M8 5v3M11.5 5v2.25" /></Glyph>
+}
+
 export function CompareGlyph() {
   return <Glyph><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M8 3v10M4 6h1.5m5 0H12M4 9h1.5m5 0H12" /></Glyph>
 }

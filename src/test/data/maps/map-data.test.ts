@@ -157,21 +157,22 @@ describe('importing a map', () => {
         { id: 'p', parentId: null, order: 0, role: 'part', text: 'Part', at: { x: 0, y: 0 } },
         { id: 'q', parentId: 'p', order: 0, role: 'part', text: 'Inner' },
         { id: 'a', parentId: 'p', order: 1, role: 'item', text: 'A' },
-        { id: 't', parentId: 'p', order: 2, role: 'timeline', text: 'Timeline', kindId: 1, shows: { parts: ['p', 'q', 'gone'], loose: false } },
+        { id: 't', parentId: 'p', order: 2, role: 'timeline', text: 'Timeline', kindId: 1, shows: { parts: ['p', 'q', 'gone'], loose: false }, span: { scale: 'months', start: '2027-01-04' } },
         { id: 'x', parentId: 't', order: 0, role: 'item', text: 'In it', at: { x: 1, y: 1 } },
-        { id: 'u', parentId: null, order: 1, role: 'item', text: 'U', shows: { parts: [], loose: true } },
-        { id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 }, shows: 'all' },
+        { id: 'u', parentId: null, order: 1, role: 'item', text: 'U', shows: { parts: [], loose: true }, span: { scale: 'weeks', start: '2027-01-04' } },
+        { id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 }, shows: 'all', span: { scale: 'days', start: '2027-02-30' } },
       ] as never,
       links: [{ id: 'l1', from: 'a', to: 't' }],
     })
     const { map, warnings } = importMaps([doc])
     const byId = new Map(map?.nodes.map((n) => [n.id, n]))
-    expect(byId.get('t')).toEqual({ id: 't', parentId: null, order: 2, role: 'timeline', text: 'Timeline', at: { x: 0, y: 0 }, shows: { parts: ['p'], loose: false } })
+    expect(byId.get('t')).toEqual({ id: 't', parentId: null, order: 2, role: 'timeline', text: 'Timeline', at: { x: 0, y: 0 }, shows: { parts: ['p'], loose: false }, span: { scale: 'months', start: '2027-01-04' } })
     expect(byId.get('x')).toEqual({ id: 'x', parentId: null, order: 0, role: 'item', text: 'In it' })
     expect(byId.get('u')?.shows).toBeUndefined()
+    expect(byId.get('u')?.span).toBeUndefined()
     expect(byId.get('v')).toEqual({ id: 'v', parentId: null, order: 2, role: 'timeline', text: 'Bad', at: { x: 5, y: 5 } })
     expect(map?.links).toEqual([])
-    for (const fix of ['timeline moved to the top', 'timeline placed', 'item in a timeline moved to Unsorted', 'timeline’s item fields dropped', 'timeline’s boxes reset']) {
+    for (const fix of ['timeline moved to the top', 'timeline placed', 'item in a timeline moved to Unsorted', 'timeline’s item fields dropped', 'timeline’s boxes reset', 'timeline’s scale reset', 'timeline’s scale dropped']) {
       expect(warnings[0]).toContain(fix)
     }
   })

@@ -11,7 +11,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
-import { MAP_OBJECT_NAMES, isMapObjectRole, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_OBJECT_NAMES, isMapObjectRole, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type MapTimelineScale, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { useSettingsStore } from '../../stores/settings-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
@@ -23,7 +24,7 @@ import { childrenOf, objectsOf, outlineRows, outlineTop } from '../../utils/maps
 import { boardDefaults, boardRoom, laneColumns, readBoard } from '../../utils/maps/map-board'
 import { axisColumns, chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
-import { timelineChoices, timelineGroups, LOOSE_NOTES } from '../../utils/maps/map-timeline'
+import { openingSpan, spanAt, timelineChoices, timelineGroups, LOOSE_NOTES, TIMELINE_SCALES } from '../../utils/maps/map-timeline'
 import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmongSiblings, outdentNode, pasteBranches, type OutlineEdit } from '../../utils/maps/outline-edits'
 import { oneLine, parseOutlinePaste } from '../../utils/maps/outline-paste'
 import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
@@ -59,7 +60,7 @@ import { MapChartBandsPopover } from './MapChartBandsPopover'
 import { BOARD_PICKS, boardBarItems, boardMenuEntries, boardPickEntries, cardMoveEntry } from './map-board-menu'
 import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from './map-chart-menu'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
-import { CompareGlyph, FocusGlyph, GroupGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
+import { CompareGlyph, FocusGlyph, GroupGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapPickMenu } from './MapPickMenu'
 import { addOption, compareOptions, groupRows, moveRows, type CompareTarget } from '../../utils/maps/organize'
@@ -242,6 +243,7 @@ type MenuState =
   | { kind: 'zoom'; x: number; y: number }
   | { kind: 'unsorted'; x: number; y: number }
   | { kind: 'shows'; id: string; x: number; y: number }
+  | { kind: 'scale'; id: string; x: number; y: number }
   | { kind: 'chart'; id: string; pick: ChartPick; x: number; y: number }
   | { kind: 'board'; id: string; pick: BoardPick; x: number; y: number }
 
@@ -2863,6 +2865,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const shows = showsOf(node)
     return [
       { kind: 'item', label: 'Boxes shown', children: shows, childrenWidth: 240 },
+      { kind: 'item', label: 'Scale', children: scaleOf(node) },
       ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
       { kind: 'separator' },
       { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
@@ -2933,6 +2936,33 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const showsEntries = (id: string): MenuEntry[] => {
     const node = map.nodes.find((n) => n.id === id)
     return node ? showsOf(node) : []
+  }
+
+  /**
+   * Timeline `node`'s Scale rows: Fit all dates or a scale (the one it has, checked), then Today. A scale picked
+   * while it fitted its dates opens on today when its dates reach round today, else on its first date; picked over
+   * another, it keeps its first day. Each one step.
+   */
+  const scaleOf = (node: MapNode): MenuEntry[] => {
+    const weekStartsOn = useSettingsStore.getState().weekStartsOn
+    const today = new Date()
+    const span = node.span
+    const pick = (scale: MapTimelineScale) => {
+      const groups = timelineGroups(map, node, (n) => datesByNode.get(n.id) ?? null)
+      store().setTimelineSpan(node.id, span ? { scale, start: span.start } : openingSpan(groups, scale, today, weekStartsOn) ?? spanAt(scale, today, weekStartsOn))
+    }
+    return [
+      { kind: 'item', label: 'Fit all dates', radio: true, checked: span === undefined, onSelect: () => { store().setTimelineSpan(node.id, null) } },
+      ...TIMELINE_SCALES.map(({ scale, label }): MenuEntry => ({ kind: 'item', label, radio: true, checked: span?.scale === scale, onSelect: () => pick(scale) })),
+      { kind: 'separator' },
+      {
+        kind: 'item',
+        label: 'Today',
+        disabled: span === undefined,
+        title: span === undefined ? 'Fit all dates shows every date' : undefined,
+        onSelect: () => { if (span) store().setTimelineSpan(node.id, spanAt(span.scale, today, weekStartsOn)) },
+      },
+    ]
   }
 
   /** A check row per top-level box, then Notes when the map has any; each toggle one step. */
@@ -3235,6 +3265,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         label: 'Timeline',
         items: [
           { id: 'shows', label: 'Boxes shown', popup: 'menu', expanded: menu?.kind === 'shows', icon: <ShowsGlyph />, onPress: (b) => setMenu({ kind: 'shows', id: only.id, x: below(b).left, y: below(b).bottom + 4 }) },
+          { id: 'scale', label: 'Scale', popup: 'menu', expanded: menu?.kind === 'scale', icon: <ScaleGlyph />, onPress: (b) => setMenu({ kind: 'scale', id: only.id, x: below(b).left, y: below(b).bottom + 4 }) },
           { ...removeItem, divided: true },
         ],
       }
@@ -3361,6 +3392,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const labelLine = labelFor ? map.links.find((l) => l.id === labelFor.id) : undefined
   const notesNode = notesFor ? map.nodes.find((n) => n.id === notesFor.id) : undefined
   const kindNodes = kindFor ? map.nodes.filter((n) => kindFor.ids.includes(n.id)) : []
+  const scaleNode = menu?.kind === 'scale' ? map.nodes.find((n) => n.id === menu.id && n.role === 'timeline') : undefined
 
   const lifting = lifted.size > 0
   // The item whose words have the caret (or whose bar has the focus), when it is one the item bar is for; with
@@ -3719,6 +3751,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           width={240}
           label="Boxes shown"
           entries={showsEntries(menu.id)}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'scale' && scaleNode && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={200}
+          label="Scale"
+          entries={scaleOf(scaleNode)}
+          focusChecked
           restoreFocus
           closeOnScroll
           onClose={() => setMenu(null)}

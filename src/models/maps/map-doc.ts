@@ -49,6 +49,19 @@ export interface MapTimelineShows {
   loose: boolean
 }
 
+/** How much time a timeline with a window of its own shows: a week wide, narrower, narrowest. */
+export type MapTimelineScale = 'weeks' | 'months' | 'quarters'
+
+export function isMapTimelineScale(v: unknown): v is MapTimelineScale {
+  return v === 'weeks' || v === 'months' || v === 'quarters'
+}
+
+/** A timeline’s window: its scale and the first day it shows (`YYYY-MM-DD`, drawn from that day’s week). */
+export interface MapTimelineSpan {
+  scale: MapTimelineScale
+  start: string
+}
+
 /** The name a new timeline gets, and one left unnamed keeps. */
 export const DEFAULT_TIMELINE_NAME = 'Timeline'
 
@@ -259,6 +272,8 @@ export interface MapNode {
   end?: string
   /** A timeline's parts (absent: every top-level part and the loose notes). */
   shows?: MapTimelineShows
+  /** A timeline’s window (absent: it fits every date it shows). */
+  span?: MapTimelineSpan
   /** A chart's or a board's table: the id of a part shown as a grid. Absent, or naming none: the object reads nothing. */
   reads?: string
   /** What a chart draws of its table. */

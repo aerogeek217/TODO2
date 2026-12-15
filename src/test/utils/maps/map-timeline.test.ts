@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import { normalDates, ownDates, taskDates, isDayKey, type MapDates } from '../../../utils/maps/map-dates'
-import { placeOnAxis, timelineAxis, timelineChoices, timelineGroups } from '../../../utils/maps/map-timeline'
-import { addNode, addTimeline, duplicateMap, moveNode, setNodeDates, setNodeRole, setNodeTask, setTimelineShown } from '../../../utils/maps/map-edits'
+import { offAxis, openingSpan, placeOnAxis, scrolledStart, spanAt, timelineAxis, timelineChoices, timelineGroups } from '../../../utils/maps/map-timeline'
+import { addNode, addTimeline, duplicateMap, moveNode, setNodeDates, setNodeRole, setNodeTask, setTimelineShown, setTimelineSpan } from '../../../utils/maps/map-edits'
 import { objectsOf, outlineRows, outlineTop } from '../../../utils/maps/outline'
 import { mapAsText } from '../../../utils/maps/map-text'
 import { searchMaps } from '../../../utils/maps/map-search'
@@ -117,6 +117,53 @@ describe('the timeline’s rows, groups and range', () => {
     expect(axis && axis.width / axis.weeks).toBe(8)
     expect(timelineAxis([], new Date(), 1)).toBeNull()
   })
+
+  it('a window starts at its first day’s week and runs about 720 px at its scale, whatever the dates', () => {
+    const groups = timelineGroups(SAMPLE, timelineNode(), own)
+    const today = new Date(2027, 0, 13)
+    const weeks = timelineAxis(groups, today, 1, { scale: 'weeks', start: '2027-01-13' })
+    expect(weeks).toMatchObject({ start: new Date(2027, 0, 11), weeks: 16, width: 704, dayLabels: true })
+    expect(weeks?.todayX).toBeCloseTo(2.5 * (44 / 7))
+    expect(timelineAxis(groups, today, 1, { scale: 'months', start: '2027-01-11' })).toMatchObject({ weeks: 45, width: 720, dayLabels: false })
+    const quarters = timelineAxis(groups, today, 1, { scale: 'quarters', start: '2027-01-11' })
+    expect(quarters).toMatchObject({ weeks: 90, width: 720 })
+    // A year's first month is written as the year.
+    expect(quarters?.months.map((m) => m.label)).toContain('2028')
+    expect(quarters?.months.map((m) => m.label)).not.toContain('2027')
+    // A week that starts on Sunday; a window that does not reach today has no line for it; nothing dated has no axis.
+    expect(timelineAxis(groups, today, 0, { scale: 'weeks', start: '2027-01-13' })?.start).toEqual(new Date(2027, 0, 10))
+    expect(timelineAxis(groups, today, 1, { scale: 'weeks', start: '2027-03-01' })?.todayX).toBeNull()
+    expect(timelineAxis([], today, 1, { scale: 'weeks', start: '2027-01-11' })).toBeNull()
+  })
+
+  it('dates wholly outside a window are off it on that side', () => {
+    // Sixteen weeks from Mon 11 Jan 2027: the last day drawn is Sun 2 May.
+    const axis = timelineAxis(timelineGroups(SAMPLE, timelineNode(), own), new Date(2027, 0, 13), 1, { scale: 'weeks', start: '2027-01-11' })
+    if (!axis) throw new Error('no axis')
+    expect(offAxis(axis, { start: '2027-01-05', end: '2027-01-10' })).toBe('before')
+    expect(offAxis(axis, { start: '2027-01-05', end: '2027-01-11' })).toBeNull()
+    expect(offAxis(axis, { start: '2027-05-02' })).toBeNull()
+    expect(offAxis(axis, { start: '2027-05-03', end: '2027-06-01' })).toBe('after')
+  })
+
+  it('a scale picked opens on today when the dates reach round it, else on the first date’s week', () => {
+    // The dates shown run from Mon 4 Jan to 1 Feb 2027.
+    const groups = timelineGroups(SAMPLE, timelineNode(), own)
+    expect(openingSpan(groups, 'months', new Date(2027, 0, 13), 1)).toEqual({ scale: 'months', start: '2027-01-04' })
+    expect(openingSpan(groups, 'weeks', new Date(2027, 0, 27), 1)).toEqual({ scale: 'weeks', start: '2027-01-18' })
+    expect(openingSpan(groups, 'weeks', new Date(2026, 5, 1), 1)).toEqual({ scale: 'weeks', start: '2027-01-04' })
+    expect(openingSpan(groups, 'weeks', new Date(2028, 5, 1), 0)).toEqual({ scale: 'weeks', start: '2027-01-03' })
+    expect(openingSpan([], 'weeks', new Date(2027, 0, 13), 1)).toBeNull()
+    // Today: the day in the window's second week.
+    expect(spanAt('quarters', new Date(2027, 0, 13), 0)).toEqual({ scale: 'quarters', start: '2027-01-03' })
+  })
+
+  it('a header dragged moves the window by whole weeks, the dates following the pointer', () => {
+    expect(scrolledStart('2027-01-11', -100, 44)).toBe('2027-01-25')
+    expect(scrolledStart('2027-01-11', 44, 44)).toBe('2027-01-04')
+    expect(scrolledStart('2027-01-11', 20, 44)).toBe('2027-01-11')
+    expect(scrolledStart('2027-01-11', 300, 0)).toBe('2027-01-11')
+  })
 })
 
 describe('the timeline’s edits', () => {
@@ -134,6 +181,16 @@ describe('the timeline’s edits', () => {
     d = setTimelineShown(setTimelineShown(d, 'T', { part: 'A' }, true), 'T', 'loose', true)
     expect(timelineNode(d).shows).toBeUndefined()
     expect(setTimelineShown(SAMPLE, 'T', { part: 'Bs' }, false)).toBe(SAMPLE)
+  })
+
+  it('a window is set, moved and taken off; the same one changes nothing; only a timeline has one', () => {
+    const d = setTimelineSpan(SAMPLE, 'T', { scale: 'months', start: '2027-01-04' })
+    expect(timelineNode(d).span).toEqual({ scale: 'months', start: '2027-01-04' })
+    expect(setTimelineSpan(d, 'T', { scale: 'months', start: '2027-01-04' })).toBe(d)
+    expect(timelineNode(setTimelineSpan(d, 'T', { scale: 'months', start: '2027-01-11' })).span?.start).toBe('2027-01-11')
+    expect(timelineNode(setTimelineSpan(d, 'T', null))).not.toHaveProperty('span')
+    expect(setTimelineSpan(SAMPLE, 'T', null)).toBe(SAMPLE)
+    expect(setTimelineSpan(SAMPLE, 'A', { scale: 'weeks', start: '2027-01-04' })).toBe(SAMPLE)
   })
 
   it('a timeline never goes into a part or Unsorted, nothing goes into it, and it stays a timeline', () => {

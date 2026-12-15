@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import type { MapNode } from '../../models/maps/map-doc'
+import type { MapNode, MapTimelineSpan } from '../../models/maps/map-doc'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { dayKey } from '../../utils/date'
 import { dayOf, fullDates, type MapDates } from '../../utils/maps/map-dates'
 import { shownEnd } from '../../utils/maps/map-links'
-import { daysDragged, draggedDates, placeOnAxis, timelineAxis, timelineGroups, type TimelineAxis, type TimelineGrip, type TimelineGroup, type TimelineRow } from '../../utils/maps/map-timeline'
+import { daysDragged, draggedDates, offAxis, placeOnAxis, scrolledStart, spanAt, timelineAxis, timelineGroups, type TimelineAxis, type TimelineGrip, type TimelineGroup, type TimelineRow } from '../../utils/maps/map-timeline'
 import { CalendarIcon } from '../shared/CommandIcons'
+import { ChevronLeftIcon, ChevronRightIcon } from '../shared/icons'
 import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
@@ -28,13 +29,26 @@ import styles from './MapCanvas.module.css'
  * its dates are its task's). Pointing at a row lights its item where it
  * sits, a click on its words reveals it, and a right-click opens its menu
  * (the canvas's). Collapsed, it is its header alone.
+ *
+ * With no window it fits every date it shows. With one (`node.span`: a
+ * scale and a first day, from its Scale menu) it shows about 720 px of time
+ * at that scale: the date header dragged sideways moves the window by whole
+ * weeks (one step when let go, Esc puts it back), and a row whose dates lie
+ * wholly outside it has an arrow at that edge that brings them into view.
  */
 export function CanvasTimeline({ node }: { node: MapNode }) {
   const { map, dates, selection, marked } = useCanvas()
   const weekStartsOn = useSettingsStore((s) => s.weekStartsOn)
   const today = dayKey(new Date())
   const groups = useMemo(() => timelineGroups(map, node, (n) => dates.get(n.id) ?? null), [map, node, dates])
-  const axis = useMemo(() => timelineAxis(groups, dayOf(today), weekStartsOn), [groups, today, weekStartsOn])
+  /** The window's first day while its header is dragged: drawn, not yet written. */
+  const [peek, setPeek] = useState<string | null>(null)
+  const scale = node.span?.scale
+  const start = peek ?? node.span?.start
+  const axis = useMemo(
+    () => timelineAxis(groups, dayOf(today), weekStartsOn, scale !== undefined && start !== undefined ? { scale, start } : undefined),
+    [groups, today, weekStartsOn, scale, start],
+  )
   const isMarked = marked === node.id
   const cls = [styles.box, styles.timeline, node.folded ? styles.folded : '', selection.has(node.id) ? styles.selected : '', isMarked ? styles.marked : ''].join(' ')
   return (
@@ -45,7 +59,7 @@ export function CanvasTimeline({ node }: { node: MapNode }) {
         <Words node={node} placeholder="Timeline" label="Timeline" />
       </header>
       {!node.folded && (axis
-        ? <TimelineBody groups={groups} axis={axis} />
+        ? <TimelineBody groups={groups} axis={axis} timelineId={node.id} span={node.span} weekStartsOn={weekStartsOn} onPeek={setPeek} />
         : <div className={styles.timelineEmpty} data-timeline-empty="">No dated items</div>)}
     </section>
   )
@@ -63,6 +77,15 @@ interface MarkDrag {
   dates: MapDates
 }
 
+/** A window being moved by its header: from which first day, how far a week is on screen, and where it is now. */
+interface WindowDrag {
+  pointerId: number
+  startX: number
+  from: string
+  pxPerWeek: number
+  now: string
+}
+
 /** What a mark is given to be dragged by: its dates as drawn now (a drag's while it is dragged) and the press that starts one. */
 interface MarkGrip {
   dates: MapDates
@@ -75,9 +98,18 @@ interface MarkGrip {
  * The axis and the rows under it. A drag on a mark (a bar, its ends, a
  * diamond, a part's bracket) is drawn here alone — the axis stays as it was
  * until it is let go — and written as one step (`Set the dates of …`) when
- * let go; Esc puts it back.
+ * let go; Esc puts it back. With a window (`span`), a drag on the date header
+ * moves it: drawn through `onPeek` while dragged, written as one step when
+ * let go.
  */
-function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis: TimelineAxis }) {
+function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: {
+  groups: readonly TimelineGroup[]
+  axis: TimelineAxis
+  timelineId: string
+  span: MapTimelineSpan | undefined
+  weekStartsOn: 0 | 1
+  onPeek: (start: string | null) => void
+}) {
   const [drag, setDrag] = useState<MarkDrag | null>(null)
   const dragRef = useRef<MarkDrag | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -121,6 +153,67 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
     }
   }, [active])
 
+  const [scrolling, setScrolling] = useState(false)
+  const scrollRef = useRef<WindowDrag | null>(null)
+  const scale = span?.scale
+
+  useEffect(() => {
+    if (!scrolling) return
+    const end = () => {
+      scrollRef.current = null
+      setScrolling(false)
+      onPeek(null)
+    }
+    const onMove = (e: PointerEvent) => {
+      const d = scrollRef.current
+      if (!d || d.pointerId !== e.pointerId) return
+      e.preventDefault()
+      const now = scrolledStart(d.from, e.clientX - d.startX, d.pxPerWeek)
+      if (now === d.now) return
+      d.now = now
+      onPeek(now)
+    }
+    const onUp = (e: PointerEvent) => {
+      const d = scrollRef.current
+      if (!d || d.pointerId !== e.pointerId) return
+      if (e.type === 'pointerup' && d.now !== d.from && scale !== undefined) useMapsStore.getState().setTimelineSpan(timelineId, { scale, start: d.now })
+      end()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !scrollRef.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      end()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [scrolling, scale, timelineId, onPeek])
+
+  /** A press on the date header of a timeline with a window: the window is dragged along. */
+  const onScalePress = (e: ReactPointerEvent<HTMLElement>) => {
+    // With the Hand tool or Space held, the press pans the canvas, as anywhere on it.
+    if (!span || e.button !== 0 || pressPans(e.currentTarget)) return
+    // The header's own: never the timeline's drag or a selection.
+    e.preventDefault()
+    e.stopPropagation()
+    const body = bodyRef.current
+    const zoom = body && body.offsetWidth > 0 ? body.getBoundingClientRect().width / body.offsetWidth : 1
+    const from = dayKey(axis.start)
+    scrollRef.current = { pointerId: e.pointerId, startX: e.clientX, from, pxPerWeek: axis.dayWidth * 7 * zoom, now: from }
+    setScrolling(true)
+  }
+
+  /** Brings dates lying outside the window into it: their first day in its second week. */
+  const jump = span ? (dates: MapDates) => { useMapsStore.getState().setTimelineSpan(timelineId, spanAt(span.scale, dayOf(dates.start), weekStartsOn)) } : undefined
+
   /** What mark `id` (dated `dates` as stored) is dragged by. */
   const gripOf = (id: string, dates: MapDates): MarkGrip => ({
     dates: drag?.id === id ? drag.dates : dates,
@@ -147,10 +240,12 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
       data-timeline-axis-start={dayKey(axis.start)}
       data-timeline-day-width={axis.dayWidth}
       data-timeline-dragging={drag ? drag.grip : undefined}
+      data-timeline-window={span?.scale}
+      data-timeline-scrolling={scrolling ? '' : undefined}
     >
       <div className={styles.timelineScale}>
         <span className={styles.timelineLabel} />
-        <div className={styles.timelineTrack} data-timeline-scale="">
+        <div className={styles.timelineTrack} data-timeline-scale="" data-tooltip={span ? 'Drag to move through time' : undefined} onPointerDown={onScalePress}>
           {axis.months.map((m) => <span key={`m${m.x}`} className={styles.timelineMonth} style={{ left: m.x }}>{m.label}</span>)}
           {axis.dayLabels && axis.weeksAt.map((w) => <span key={`d${w.x}`} className={styles.timelineDay} style={{ left: w.x }}>{w.day}</span>)}
         </div>
@@ -167,7 +262,7 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
               <span className={styles.timelineLabel}><span className={styles.timelineGroupName}>{g.title}</span></span>
               <span className={styles.timelineTrack}>{g.dates && g.partId !== null && <Bracket axis={axis} grip={gripOf(g.partId, g.dates)} />}</span>
             </div>
-            {g.rows.map((r) => <Row key={r.node.id} row={r} axis={axis} grip={gripOf(r.node.id, r.dates)} />)}
+            {g.rows.map((r) => <Row key={r.node.id} row={r} axis={axis} grip={gripOf(r.node.id, r.dates)} jump={jump} />)}
           </div>
         ))}
       </div>
@@ -176,13 +271,15 @@ function TimelineBody({ groups, axis }: { groups: readonly TimelineGroup[]; axis
 }
 
 /** One dated item: its number, its task square or its type (a task's type after its square), its words, and its bar or diamond (dragged by `grip`; a task's: look-only). */
-function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: MarkGrip }) {
+function Row({ row, axis, grip, jump }: { row: TimelineRow; axis: TimelineAxis; grip: MarkGrip; jump?: (dates: MapDates) => void }) {
   const { map, kinds, tasks } = useCanvas()
   const { node: item } = row
   const kind = kinds.find((k) => k.id === item.kindId)
   const color = item.color ?? kind?.color
   const task = tasks.get(item.id) ?? null
   const at = placeOnAxis(axis, task ? row.dates : grip.dates)
+  // Dates the window does not reach: an arrow at that edge brings them into view.
+  const off = jump && grip.dragging === null ? offAxis(axis, row.dates) : null
   const tint = color ? ({ '--bar': color } as CSSProperties) : undefined
   // Lights the item where it sits (or the box it is collapsed into), as a lit line's end.
   const light = (e: ReactPointerEvent<HTMLElement>, on: boolean) => lightNode(e.currentTarget, on ? shownEnd(map, item.id) : null)
@@ -222,6 +319,19 @@ function Row({ row, axis, grip }: { row: TimelineRow; axis: TimelineAxis; grip: 
         </button>
       </span>
       <span className={styles.timelineTrack}>
+        {off && jump && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className={`${styles.timelineOff} ${off === 'after' ? styles.timelineOffAfter : ''}`}
+            data-timeline-off={off}
+            aria-label={`${off === 'before' ? 'Earlier' : 'Later'}: ${fullDates(row.dates)}`}
+            data-tooltip={`${off === 'before' ? 'Earlier' : 'Later'} · ${fullDates(row.dates)}`}
+            onClick={() => jump(row.dates)}
+          >
+            {off === 'before' ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+          </button>
+        )}
         {task
           ? (
             // A task's dates are its task's: its mark is look-only.

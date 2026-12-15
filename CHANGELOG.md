@@ -57,7 +57,7 @@ backup the newer copy made.
     its width (it snaps too); double-click the handle for the automatic width.
   - **Bars.** A bar above whatever is selected puts the menu's common actions at hand: Type, Color, Dates…, Connect
     to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove for
-    several, Boxes shown and Remove for a timeline, its picks for a chart or a board. While you type in an item, a
+    several, Boxes shown, Scale and Remove for a timeline, its picks for a chart or a board. While you type in an item, a
     slim bar offers Type, Dates…, Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a
     bar, the arrows move inside it, Esc goes back.
   - **Several items** inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or
@@ -83,6 +83,9 @@ backup the newer copy made.
     timeline on the canvas draws the dated items of the boxes chosen under Boxes shown ›: a bar from start to end, a
     diamond for a single day, grouped by box, with a line for today. Pointing at a row lights its item, a click on its
     words takes you there, and dragging a bar, one of its ends, a diamond or a box's bracket changes the dates.
+    **Scale** on a timeline's bar or menu shows Weeks, Months or Quarters instead of fitting every date: drag the
+    date header to move through time, Today brings today back, and an arrow at the edge of a row brings dates
+    outside the window into view.
   - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
     at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
     arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
