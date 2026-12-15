@@ -2117,6 +2117,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (pickerFor) setPickerFor(null)
     if (colorFor) setColorFor(null)
     if (nodeColorFor) setNodeColorFor(null)
+    // The type picker too; a press on the glyph it hangs under is that button's own.
+    if (kindFor && !kindFor.anchor.contains(target)) setKindFor(null)
     if (linking) {
       // Making a line: a press on a node takes it (on its handle: kept to that side); anywhere else lets go.
       e.preventDefault()

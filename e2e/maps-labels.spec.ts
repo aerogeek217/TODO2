@@ -67,6 +67,12 @@ test.describe('the Maps words', () => {
     expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(7)
     await page.keyboard.press('Escape')
 
+    // An item's dot opens the Type picker; a press on the empty canvas closes it.
+    await page.locator('[data-map-node="Cakes"] [data-canvas-kind]').first().click()
+    await expect(page.getByRole('menu', { name: 'Type' })).toBeVisible()
+    await page.mouse.click(vp.x + 900, vp.y + 300)
+    await expect(page.getByRole('menu', { name: 'Type' })).toHaveCount(0)
+
     // A box: its menu, with Show as › List / Table.
     await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
     const box = await entries(page, 'Item Stalls')
