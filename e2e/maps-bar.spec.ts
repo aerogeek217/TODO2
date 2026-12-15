@@ -143,18 +143,17 @@ test.describe('the bar over the selection', () => {
     await expect.poll(() => names(page, 'Note')).toEqual(['Type', 'Color', 'Connect to…', 'Open', 'More…'])
   })
 
-  test('several: Type, Color, Group into a box, Remove, More…; Group into a box and Remove each one step', async ({ page }) => {
+  test('several: Group, Move to, Type, More and Clear; Group into a box and Remove each one step', async ({ page }) => {
     await openMap(page, () => [note('A', 300, 300, 0), note('B', 560, 300, 1)])
     await selectNote(page, 'A')
     const b = await box(nodeEl(page, 'B'))
     await page.keyboard.down('Shift')
     await page.mouse.click(b.x + b.width - 6, b.y + b.height - 5)
     await page.keyboard.up('Shift')
-    await expect.poll(() => names(page, 'Selection')).toEqual(['Type', 'Color', 'Group into a box', 'Remove', 'More…'])
+    await expect.poll(() => names(page, 'Selection')).toEqual(['Group into a box', 'Move to…', 'Type', 'More…', 'Clear selection'])
     await bar(page, 'Selection').getByRole('button', { name: 'More…' }).click()
     await expect(page.getByRole('menu', { name: 'Selection' })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await bar(page, 'Selection').getByRole('button', { name: 'Remove' }).click()
+    await page.getByRole('menuitem', { name: /^Remove/ }).click()
     await stored(async () => (await storedMap(page)).nodes.length).toBe(0)
     await expect(bar(page, 'Selection')).toHaveCount(0)
     await toPage(page).focus()

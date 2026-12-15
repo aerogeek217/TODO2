@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { LayoutIcon, LinkIcon, WidgetKindIcon } from '../shared/icons'
+import { ChevronDownIcon, LayoutIcon, LinkIcon, WidgetKindIcon } from '../shared/icons'
 import { useUndoStore } from '../../stores/undo-store'
 import { TOOL_KEYS, type CanvasTool } from '../../utils/maps/canvas-keys'
 import styles from './MapCanvas.module.css'
@@ -81,7 +81,8 @@ export function ToolIcon({ tool }: { tool: CanvasTool }) {
   return ICONS[tool]
 }
 
-const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'timeline', 'chart', 'board', 'line']]
+const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part', 'note', 'line']]
+const INSERT: readonly CanvasTool[] = ['timeline', 'chart', 'board']
 
 /**
  * The Canvas's tool palette, floating at its bottom center: Select and Hand,
@@ -93,7 +94,8 @@ const GROUPS: readonly (readonly CanvasTool[])[] = [['select', 'hand'], ['part',
  * the app's undo bar shows over it, it lifts clear of the bar (a short
  * eased move) and comes back when the bar goes.
  */
-export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
+export function CanvasTools({ tool, onTool, onDrag, onDrop, actions }: {
+  actions?: ReactNode
   tool: CanvasTool
   onTool: (tool: CanvasTool) => void
   /** A placing tool being dragged out: where the pointer is (client pixels), or null when it is let go. */
@@ -101,6 +103,9 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
   /** A placing tool let go at a client point, after a drag. */
   onDrop: (tool: CanvasTool, at: { x: number; y: number }) => void
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const insert = useRef<HTMLButtonElement>(null)
+  const showInsert = expanded || INSERT.includes(tool)
   const press = useRef<{ tool: CanvasTool; pointerId: number; x: number; y: number; dragging: boolean } | null>(null)
   /** A drag out just ended on this button: its click is not a click. */
   const dragged = useRef(false)
@@ -111,6 +116,7 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
   const rootRef = useRef<HTMLDivElement>(null)
   const snackbar = useUndoStore((s) => s.snackbar)
   const [lift, setLift] = useState(0)
+  const hasActions = !!actions
   useLayoutEffect(() => {
     const el = rootRef.current
     if (!el) return
@@ -118,7 +124,26 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [snackbar])
+  }, [snackbar, hasActions, showInsert])
+
+  useEffect(() => {
+    if (!expanded) return
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setExpanded(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || press.current?.dragging) return
+      event.preventDefault()
+      if (rootRef.current?.contains(document.activeElement)) insert.current?.focus()
+      setExpanded(false)
+    }
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', escape, true)
+    }
+  }, [expanded])
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -133,6 +158,7 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
       if (!p || p.pointerId !== e.pointerId) return
       press.current = null
       if (!p.dragging) return
+      setExpanded(false)
       dragged.current = true
       handlers.current.onDrag(p.tool, null)
       if (e.type === 'pointerup') handlers.current.onDrop(p.tool, { x: e.clientX, y: e.clientY })
@@ -158,17 +184,19 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
     }
   }, [])
 
+  const position = lift > 0 ? ({ '--tools-lift': `${lift}px` } as CSSProperties) : undefined
+  if (actions) return <div ref={rootRef} className={styles.tools} style={position}>{actions}</div>
   return (
     <div
       ref={rootRef}
       className={styles.tools}
       role="toolbar"
       aria-label="Tools"
-      style={lift > 0 ? ({ '--tools-lift': `${lift}px` } as CSSProperties) : undefined}
+      style={position}
       data-lifted={lift > 0 ? '' : undefined}
       {...{ [TOOLS_ATTR]: '' }}
     >
-      {GROUPS.map((group, i) => (
+      {(showInsert ? [...GROUPS, INSERT] : GROUPS).map((group, i) => (
         <div key={group.join()} className={styles.toolGroup}>
           {i > 0 && <span className={styles.toolDivider} aria-hidden="true" />}
           {group.map((t) => (
@@ -194,6 +222,7 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
                   return
                 }
                 // A placing tool or Line pressed again lets go of it.
+                setExpanded(false)
                 onTool(tool === t && t !== 'select' && t !== 'hand' ? 'select' : t)
               }}
             >
@@ -202,6 +231,17 @@ export function CanvasTools({ tool, onTool, onDrag, onDrop }: {
           ))}
         </div>
       ))}
+      <button ref={insert} type="button" className={styles.insert} aria-expanded={showInsert} data-tooltip="Insert a timeline, chart or board"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          if (INSERT.includes(tool)) onTool('select')
+          setExpanded(!showInsert)
+          if (!showInsert && e.detail === 0) requestAnimationFrame(() => {
+            rootRef.current?.querySelector<HTMLButtonElement>('[data-canvas-tool="timeline"]')?.focus()
+          })
+        }}>
+        Insert <ChevronDownIcon />
+      </button>
     </div>
   )
 }

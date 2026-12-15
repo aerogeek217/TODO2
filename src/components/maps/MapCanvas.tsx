@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -20,7 +21,7 @@ import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } f
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
 import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
-import { childrenOf, objectsOf, outlineRows, outlineTop } from '../../utils/maps/outline'
+import { childrenOf, objectsOf, outlineRows, outlineSiblings, outlineTop } from '../../utils/maps/outline'
 import { boardDefaults, boardRoom, laneColumns, readBoard } from '../../utils/maps/map-board'
 import { axisColumns, chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
@@ -29,6 +30,7 @@ import { addTopNode, backspaceAtStart, emptyLeaf, enterAt, indentNode, moveAmong
 import { oneLine, parseOutlinePaste } from '../../utils/maps/outline-paste'
 import { useQuickCapture } from '../../hooks/maps/use-quick-capture'
 import {
+  UNSORTED_ITEMS,
   containerRows,
   indentItems,
   itemContainer,
@@ -42,7 +44,7 @@ import {
   removeItems,
   type ItemPicks,
 } from '../../utils/maps/item-selection'
-import { alignEntries, pickBarItems, pickMenuEntries } from './canvas-item-picks'
+import { alignEntries, clearAction, organizeActions, pickBarItems, pickMenuEntries } from './canvas-item-picks'
 import { SNAP_DISTANCE, alignBoxes, distributeBoxes, snapMove, snapWidth, type AlignHow, type GapMark, type SnapBox, type SnapGuide } from '../../utils/maps/canvas-snap'
 import { CanvasGuides } from './CanvasGuides'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
@@ -60,10 +62,10 @@ import { MapChartBandsPopover } from './MapChartBandsPopover'
 import { BOARD_PICKS, boardBarItems, boardMenuEntries, boardPickEntries, cardMoveEntry } from './map-board-menu'
 import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from './map-chart-menu'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
-import { CompareGlyph, FocusGlyph, GroupGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
+import { CompareGlyph, FocusGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapPickMenu } from './MapPickMenu'
-import { addOption, compareOptions, groupRows, moveRows, type CompareTarget } from '../../utils/maps/organize'
+import { addOption, moveBranches, compareOptions, groupRows, rowDestination, type CompareTarget } from '../../utils/maps/organize'
 import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
@@ -83,7 +85,8 @@ import { endsEntries, linesEntry, linkMenuEntries, styleEntries, type LinkMenuAc
 import { MapLinkPicker } from './MapLinkPicker'
 import { MapLinkLabelPopover } from './MapLinkLabelPopover'
 import { MapLinkColorPopover } from './MapLinkColorPopover'
-import { ACTION_BAR_ATTR, type ActionBarItem } from './MapActionBar'
+import { MapMatches } from './map-matches'
+import { ACTION_BAR_ATTR, MapActionBar, type ActionBarItem } from './MapActionBar'
 import { LineColorGlyph, LineEndsGlyph, LineStyleGlyph, ReverseGlyph } from './MapLineGlyphs'
 import { PencilIcon } from '../shared/icons'
 import { linkLook } from '../../utils/maps/link-look'
@@ -203,8 +206,9 @@ interface Press {
   /** Pressed on the node's own words (not its frame): a click on a selected part, note or timeline types there. */
   onWords: boolean
   dragging: boolean
-  /** The top-level nodes moved together (`top`), else the one node. */
+  /** Roots and exclusions are fixed for the duration of the drag. */
   ids: string[]
+  branches?: ReturnType<typeof moveBranches>
   /** The pointer's offset from the node's top-left, in canvas units. */
   offset: MapPoint
   /** The node's size, in canvas units (the ghost's). */
@@ -252,6 +256,7 @@ interface DragUi {
   ghost: { node: MapNode; x: number; y: number; w: number; count: number } | null
   marker: Marker | null
   intoUnsorted: boolean
+  parentId?: string
   /** The alignment guides and spacing marks a top-level drag snapped to (canvas units). */
   guides: readonly SnapGuide[]
   gaps: readonly GapMark[]
@@ -319,7 +324,16 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     setFocus((prev) => prev && { ...prev, view: typeof next === 'function' ? next(prev.view) : next })
   }, [])
   const setView = focus ? changeFocusView : saveView
-  const [unsortedFolded, setUnsortedFolded] = useUnsortedFolded(map.id)
+  const reviewing = useMapDialogsStore((s) => s.review?.mapId === map.id)
+  const [stripFolded, rememberFolded] = useUnsortedFolded(map.id)
+  const unsortedFolded = reviewing || stripFolded
+  const setUnsortedFolded = useCallback((folded: boolean) => {
+    if (!folded && reviewing) useMapDialogsStore.getState().setReview(null)
+    rememberFolded(folded)
+  }, [rememberFolded, reviewing])
+  const matches = useContext(MapMatches)
+  const matchingLines = useMemo(() => matches && new Set(map.links.filter((l) =>
+    matches.has(l.from) || matches.has(l.to)).map((l) => l.id)), [matches, map.links])
   /** The tool a press on the canvas uses (Select, Hand, or one that places a thing or starts a line). */
   const [tool, setTool] = useState<CanvasTool>('select')
   /** Space held on the page: a drag pans, as with Hand. */
@@ -330,6 +344,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set())
   const [lifted, setLifted] = useState<ReadonlySet<string>>(() => new Set())
   const [dragUi, setDragUi] = useState<DragUi | null>(null)
+  const dropParent = dragUi?.parentId
+  useLayoutEffect(() => {
+    if (!dropParent) return
+    const parent = viewportRef.current?.querySelector<HTMLElement>(`[${NODE_ATTR}="${quote(dropParent)}"]`)
+    parent?.setAttribute('data-drop-parent', '')
+    return () => parent?.removeAttribute('data-drop-parent')
+  }, [dropParent])
   const [marquee, setMarquee] = useState<{ a: MapPoint; b: MapPoint } | null>(null)
   const [panning, setPanning] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -451,7 +472,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }, [selection, top, objects])
   // The line selected, while it is there and no part or note is selected (selecting one lets go of it).
   const lineSelected = selectedLine !== null && shownSelection.size === 0 && map.links.some((l) => l.id === selectedLine) ? selectedLine : null
-  // The items selected inside one box, note or Unsorted: never at once with a selection of things on the canvas.
+  // Row selections across containers are distinct from a canvas marquee.
   const [rawPicks, setPicks] = useState<ItemPicks | null>(null)
   const picks = useMemo(() => (shownSelection.size === 0 ? livePicks(map, rawPicks) : null), [map, rawPicks, shownSelection])
   const pickedSet = useMemo<ReadonlySet<string>>(() => new Set(picks?.ids ?? []), [picks])
@@ -766,6 +787,28 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     rootRef.current?.focus({ preventScroll: true })
   }
 
+
+  const pickHandlers = useRef<{
+    openType: (b: HTMLButtonElement) => void
+    openDates: (b?: HTMLButtonElement) => void
+    remove: () => void
+    group: () => void
+    focus: (id: string) => void
+    depth: (node: MapNode, out: boolean, caret: number) => void
+  } | null>(null)
+  // Stable for the bar and menus built in render: each call goes to this render's handler.
+  const [pickApi] = useState(() => ({
+    group: () => pickHandlers.current?.group(),
+    focus: (id: string) => pickHandlers.current?.focus(id),
+    depth: (node: MapNode, out: boolean) => pickHandlers.current?.depth(node, out, node.text.length),
+    openType: (b: HTMLButtonElement) => pickHandlers.current?.openType(b),
+    openDates: (b?: HTMLButtonElement) => pickHandlers.current?.openDates(b),
+    remove: () => pickHandlers.current?.remove(),
+    openMenu: (b: HTMLButtonElement) => {
+      const r = b.getBoundingClientRect()
+      setMenu({ kind: 'items', x: r.left, y: r.bottom + 4 })
+    },
+  }))
   // ── A selection of items ───────────────────────────────────────────────
 
   /** Selects items `next` (null: none), letting go of the things on the canvas and of a line; the caret into `head`. */
@@ -865,7 +908,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const allWords = field.value === '' || (field.selectionStart === 0 && field.selectionEnd === field.value.length)
       if (!pk && !allWords) return false
       return take(() => {
-        if (rows.length < 2 || (pk && pk.ids.length >= rows.length)) {
+        if (rows.length < 2 || (pk && rows.every((row) => pk.ids.includes(row)))) {
           // Every item already: every box, note and timeline on the canvas.
           setPicks(null)
           setEditing(null)
@@ -878,6 +921,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       })
     }
     if (!pk) return false
+    if (mod(e) && e.key.toLowerCase() === 'g') return take(() => pickApi.group())
     if (e.key === 'Escape' && plain(e)) return take(() => setPicks(null))
     if ((e.key === 'Delete' || e.key === 'Backspace') && plain(e)) return take(() => removePicks(pk))
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) {
@@ -906,6 +950,40 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     return false
   }
 
+  /** Tab and the item's menu share the same placement and undo step. */
+  const changeDepth = (node: MapNode, out: boolean, caret: number) => {
+    const { id } = node
+    const doc = docNow()
+    if (node.parentId === null && node.at !== undefined) {
+      if (!out && node.role === 'item' && noteUnderPrevious(doc, id) !== doc) {
+        run(`Moved ${quoted(node.text)} in`, (d) => ({ doc: noteUnderPrevious(d, id), focus: { id, caret } }))
+      }
+      return
+    }
+    if (!out && node.parentId === null && outlineTop(doc).unsorted[0]?.id === id) return
+    const parent = node.parentId === null ? undefined : nodeOf(node.parentId)
+    const parentTop = parent?.parentId === null && parent.at !== undefined ? parent : undefined
+    run(`Moved ${quoted(node.text)} ${out ? 'out' : 'in'}`, (d) => {
+      if (!out) return { doc: indentNode(d, id), focus: { id, caret } }
+      let next = outdentNode(d, id)
+      const moved = next.nodes.find((n) => n.id === id)
+      if (parentTop && moved && moved.parentId === null && moved.at) {
+        const box = rects.current?.get(parentTop.id)
+        const at = parentTop.at ?? { x: 0, y: 0 }
+        if (parentTop.role === 'item') {
+          // Out of a note: a note again, under it (what Tab in a note undoes).
+          next = setPlaces(next, new Map([[id, { x: at.x, y: Math.round(at.y + (box?.h ?? NEW_NODE_HEIGHT) + NOTE_STEP) }]]))
+          next = setNodeRole(next, id, 'item')
+        } else {
+          // Out of a part on the canvas: beside the part's box, a note when it holds nothing.
+          next = setPlaces(next, new Map([[id, { x: at.x + (box?.w ?? 360) + CANVAS_GAP, y: at.y }]]))
+          if (!next.nodes.some((n) => n.parentId === id)) next = setNodeRole(next, id, 'item')
+        }
+      }
+      return { doc: next, focus: { id, caret } }
+    })
+  }
+
   const handlers = useRef<CanvasApi | null>(null)
   const onFieldKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>, node: MapNode) => {
     if (e.nativeEvent.isComposing) return
@@ -917,7 +995,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const isTop = node.parentId === null
     const isNote = isTop && node.at !== undefined && node.role === 'item'
     const isTopPart = isTop && node.at !== undefined && node.role === 'part'
-    const inUnsorted = topOf(id)?.at === undefined
     const handle = (fn: () => void) => {
       e.preventDefault()
       e.stopPropagation()
@@ -997,39 +1074,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e)) && gridOwnerOf(doc, id) !== null) {
       return handle(() => { if (!e.shiftKey) focusGridCell(worldRef.current, id, node.role === 'part' ? null : 'start') })
     }
-    if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) {
-      const out = e.shiftKey
-      // Tab in a note just after another note makes it an item under that note, as the outline does.
-      if (isNote && !out) {
-        return handle(() => {
-          if (noteUnderPrevious(doc, id) === doc) return
-          run(`Moved ${quoted(node.text)} in`, (d) => ({ doc: noteUnderPrevious(d, id), focus: { id, caret } }))
-        })
-      }
-      if (isNote || isTopPart) return handle(() => {})
-      if (!out && inUnsorted && isTop && outlineTop(doc).unsorted[0]?.id === id) return handle(() => {})
-      const parent = node.parentId === null ? undefined : nodeOf(node.parentId)
-      const parentTop = parent?.parentId === null && parent.at !== undefined ? parent : undefined
-      return handle(() => run(`Moved ${quoted(node.text)} ${out ? 'out' : 'in'}`, (d) => {
-        if (!out) return { doc: indentNode(d, id), focus: { id, caret } }
-        let next = outdentNode(d, id)
-        const moved = next.nodes.find((n) => n.id === id)
-        if (parentTop && moved && moved.parentId === null && moved.at) {
-          const box = rects.current?.get(parentTop.id)
-          const at = parentTop.at ?? { x: 0, y: 0 }
-          if (parentTop.role === 'item') {
-            // Out of a note: a note again, under it (what Tab in a note undoes).
-            next = setPlaces(next, new Map([[id, { x: at.x, y: Math.round(at.y + (box?.h ?? NEW_NODE_HEIGHT) + NOTE_STEP) }]]))
-            next = setNodeRole(next, id, 'item')
-          } else {
-            // Out of a part on the canvas: beside the part's box, a note when it holds nothing.
-            next = setPlaces(next, new Map([[id, { x: at.x + (box?.w ?? 360) + CANVAS_GAP, y: at.y }]]))
-            if (!next.nodes.some((n) => n.parentId === id)) next = setNodeRole(next, id, 'item')
-          }
-        }
-        return { doc: next, focus: { id, caret } }
-      }))
-    }
+    if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) return handle(() => changeDepth(node, e.shiftKey, caret))
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
       const delta = e.key === 'ArrowUp' ? -1 : 1
       return handle(() => run(`Moved ${quoted(node.text)}`, (d) => ({ doc: moveAmongSiblings(d, id, delta), focus: { id, caret } })))
@@ -1768,15 +1813,29 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   // ── Dragging ───────────────────────────────────────────────────────────
 
-  /** The ids in `id`'s branch (itself and everything under it). */
-  const branchOf = (id: string): Set<string> => {
-    const out = new Set([id])
+  /** The insertion line follows the pointer vertically. Moving sideways
+   * changes its indent by the same 18 units as a nested row. */
+  const rowDrop = (p: Press, host: Element, owner: string | null, dragged: ReadonlySet<string>,
+    x: number, y: number, vp: DOMRect): DropTarget | null => {
     const doc = docNow()
-    for (let grew = true; grew;) {
-      grew = false
-      for (const n of doc.nodes) if (n.parentId !== null && out.has(n.parentId) && !out.has(n.id)) { out.add(n.id); grew = true }
-    }
-    return out
+    if (p.from === 'top' || itemContainer(doc, p.node.id) !== (owner ?? UNSORTED_ITEMS)) return null
+    const scale = owner === null ? 1 : latest.current.view.zoom
+    const steps = Math.round((x - p.start.x) / (18 * scale))
+    const list = [...host.querySelectorAll<HTMLElement>(`[${GRAB_ATTR}]`)].flatMap((el) => {
+      const id = el.getAttribute(GRAB_ATTR)
+      if (!id || id === owner || dragged.has(id)) return []
+      return [{ id, rect: rectOf(el) }]
+    })
+    const first = list[0]
+    if (!first) return null
+    const next = list.findIndex(({ rect }) => y < rect.top + rect.height / 2)
+    const prev = next < 0 ? list.at(-1) : next > 0 ? list[next - 1] : undefined
+    const after = next < 0 ? undefined : list[next]
+    const { parentId, index, depth } = rowDestination(doc, owner, prev?.id, after?.id, p.node.id, steps, dragged)
+    const left = first.rect.left + depth * 18 * scale
+    const marker = { x: left - vp.left, y: (after?.rect.top ?? prev?.rect.bottom ?? y) - vp.top - 1,
+      length: Math.max(12, first.rect.right - left), upright: false }
+    return parentId === null ? { kind: 'unsorted', index, marker } : { kind: 'stack', parentId, index, marker }
   }
 
   /** Where a drag of `p` let go at a client point would land. */
@@ -1784,13 +1843,20 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const vp = viewportRef.current?.getBoundingClientRect()
     if (!vp) return null
     const toVp = (x: number, y: number) => ({ x: x - vp.left, y: y - vp.top })
-    // A part (or a timeline) at the top level is only placed: never into a part or Unsorted.
+    // Objects stay on the canvas. Boxes nest only at an intentional interior drop.
     const isTopPart = p.from === 'top' && p.node.role !== 'item'
-    const dragged = new Set(p.ids.flatMap((id) => [...branchOf(id)]))
+    const placeOnly = p.from === 'top' && p.ids.some((id) => {
+      const n = nodeOf(id)
+      return !n || isMapObjectRole(n.role) || n.form === 'grid'
+    })
+    if (!p.branches) return null
+    const dragged = p.branches.moving
     const strip = unsortedRef.current
     if (strip && !isTopPart) {
       const s = rectOf(strip)
       if (clientX >= s.left && clientX <= s.right && clientY >= s.top && clientY <= s.bottom) {
+        const projected = rowDrop(p, strip, null, dragged, clientX, clientY, vp)
+        if (projected) return projected
         const rows = [...strip.querySelectorAll<HTMLElement>(`[${UNSORTED_ROW_ATTR}]`)].filter((r) => !dragged.has(r.getAttribute(UNSORTED_ROW_ATTR) ?? ''))
         let index = rows.findIndex((r) => { const b = rectOf(r); return clientY < b.top + b.height / 2 })
         if (index < 0) index = rows.length
@@ -1801,18 +1867,36 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         return { kind: 'unsorted', index, marker: { x: m.x, y: m.y, length: s.width - 16, upright: false } }
       }
     }
-    if (!isTopPart && p.ids.length >= 1) {
+    if (!placeOnly && p.ids.length >= 1) {
       for (const el of document.elementsFromPoint(clientX, clientY)) {
         if (!viewportRef.current?.contains(el)) continue
         if (el.closest(`[${UNSORTED_ATTR}]`)) break
         const box = el.closest(`[${BOX_ATTR}]`)
+        const note = el.closest('[data-canvas-note]')
+        if (!box && note) {
+          const owner = note.getAttribute(NODE_ATTR)
+          if (owner && !dragged.has(owner)) {
+            const projected = rowDrop(p, note, owner, dragged, clientX, clientY, vp)
+            if (projected) return projected
+          }
+        }
         if (!box) continue
         const boxId = box.getAttribute(BOX_ATTR) ?? ''
         if (dragged.has(boxId)) continue
         const parent = nodeOf(boxId)
         if (!parent) continue
+        if (isTopPart) {
+          const bounds = rectOf(box)
+          if (parent.form === 'grid' || parent.form === 'comparison' ||
+            clientX < bounds.left + bounds.width * 0.22 || clientX > bounds.right - bounds.width * 0.22 ||
+            clientY < bounds.top + bounds.height * 0.2 || clientY > bounds.bottom - bounds.height * 0.2) continue
+        }
         const stackEl = box.querySelector<HTMLElement>(`:scope > [${STACK_ATTR}]`)
         const row = stackEl?.hasAttribute('data-row') ?? false
+        if (!row && parent.form !== 'grid' && !parent.folded && parent.parentId === null) {
+          const projected = rowDrop(p, box, boxId, dragged, clientX, clientY, vp)
+          if (projected) return projected
+        }
         const children = stackEl
           ? [...stackEl.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.hasAttribute(CHILD_ATTR) && !dragged.has(c.getAttribute(CHILD_ATTR) ?? ''))
           : []
@@ -1851,9 +1935,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (latest.current.editing) setEditing(null)
     const { view: v, selection: sel, picks: pk } = latest.current
     const doc = docNow()
-    if (p.from !== 'top' && pk?.ids.includes(p.node.id)) {
+    if (pk?.ids.includes(p.node.id)) {
       // A selected item dragged carries the selection: its topmost, in order.
       p.ids = itemRoots(doc, pk.ids)
+      // Grabbing a selected child still carries its selected parent to the canvas or Unsorted.
+      const root = p.ids.length === 1 ? p.ids[0] : undefined
+      if (root && root !== p.node.id) p.node = nodeOf(root) ?? p.node
+      if (p.from === 'top') p.from = 'stack'
     } else if (pk) setPicks(null)
     if (p.from === 'top' && sel.has(p.node.id) && sel.size > 1) {
       p.ids = canvasTops(doc).filter((n) => sel.has(n.id)).map((n) => n.id)
@@ -1861,6 +1949,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       // A part, note or timeline dragged is selected, as a click would select it.
       setSelection(new Set([p.node.id]))
     }
+    p.branches = moveBranches(doc, p.ids)
     const r = rectOf(p.grabEl)
     if (p.from === 'top') {
       const at = p.node.at ?? { x: 0, y: 0 }
@@ -1889,7 +1978,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   const moveDrag = (p: Press, clientX: number, clientY: number, alt: boolean) => {
     const v = latest.current.view
-    const target = targetAt(p, clientX, clientY)
+    let target = targetAt(p, clientX, clientY)
+    if (target?.kind === 'stack' && p.branches) {
+      const doc = docNow()
+      const { excluded } = p.branches
+      if (excluded.has(target.parentId) || parentsOf(doc, target.parentId).some((n) => excluded.has(n.id))) target = null
+    }
     p.target = target
     p.last = { x: clientX, y: clientY }
     let guides = NO_GUIDES
@@ -1898,7 +1992,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       // Whole canvas units, then snapped to the things in view (Alt held: not snapped).
       let dx = Math.round((clientX - p.start.x) / v.zoom)
       let dy = Math.round((clientY - p.start.y) / v.zoom)
-      if (p.snap && !alt) {
+      if (target?.kind === 'canvas' && p.snap && !alt) {
         const { bounds, own, others } = p.snap
         const snapped = snapMove(shifted(bounds, dx, dy), own ? shifted(own, dx, dy) : null, others, SNAP_DISTANCE / v.zoom)
         dx += snapped.dx
@@ -1917,6 +2011,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     setDragUi({
       ghost,
       marker: target && target.kind !== 'canvas' ? target.marker : null,
+      parentId: target?.kind === 'stack' ? target.parentId : undefined,
       intoUnsorted: target?.kind === 'unsorted',
       guides,
       gaps,
@@ -2003,8 +2098,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     store().edit(
       sameParent ? `Moved ${name}` : `Moved ${p.ids.length > 1 ? plural(p.ids.length, 'item') : name} into ${quoted(parent?.text ?? '')}`,
       (d) => {
-        if (p.ids.length > 1) return moveItems(d, p.ids, { kind: 'stack', parentId: target.parentId, index: target.index })
-        return moveNode(d, p.node.id, { parentId: target.parentId, index: target.index })
+        const moved = moveItems(d, p.ids, { kind: 'stack', parentId: target.parentId, index: target.index })
+        return setNodeFolded(moved, target.parentId, false)
       },
       { quiet: sameParent },
     )
@@ -2031,10 +2126,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
    */
   const clickNode = (p: Press, clientX: number, clientY: number) => {
     const isTop = p.from === 'top'
+    const { selection, picks } = latest.current
+    // Loose notes can join a row selection. Keep canvas-only gestures (including Shift) intact.
+    const joinRows = isTop && !p.shift && p.node.role === 'item' && (picks || (p.caret && itemContainer(docNow(), p.caret)))
     if (isTop) setPicks(null)
-    if (p.toggle && !isTop) {
-      // Ctrl-click adds or takes out an item, Shift-click selects the run from the caret's (or the last clicked) to it.
-      const next = pickClick(docNow(), latest.current.picks, p.caret, p.node.id, p.shift ? 'run' : 'toggle')
+    if (p.toggle && (!isTop || joinRows)) {
+      const notes = !p.shift && !isTop && [...selection].every((id) => nodeOf(id)?.role === 'item') ? [...selection] : []
+      const first = notes[0]
+      const current = first && notes.length > 1 ? { ids: notes, anchor: first, head: first } : picks
+      const next = pickClick(docNow(), current, first ?? p.caret, p.node.id, p.shift ? 'run' : 'toggle')
       if (next) {
         pickItems(next, p.node.id, caretAt(clientX, clientY, p.node))
         return
@@ -2467,6 +2567,20 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     })
   }
 
+  /** The selected notes grouped into a new part where the first sat (one step), its title taking the caret. */
+  const groupSelection = () => {
+    const notes = top.placed.filter((n) => shownSelection.has(n.id) && n.role === 'item')
+    if (notes.length === 0) return
+    const made: { id: string | null } = { id: null }
+    store().edit(`Grouped ${plural(notes.length, 'note')} into a box`, (doc) => {
+      const out = groupIntoPart(doc, notes.map((n) => n.id))
+      made.id = out.id
+      return out.doc
+    })
+    setSelection(new Set())
+    if (made.id) edit(made.id)
+  }
+
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
   useLayoutEffect(() => {
     keyHandler.current = (e: KeyboardEvent) => {
@@ -2494,6 +2608,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
       // A selection of items with the focus on the page (its bar or a picker just left): Esc lets go, Delete removes it.
       const pk = latest.current.picks
+      if ((onPage || onTools) && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') {
+        if (pk) { take(); pickApi.group() }
+        else if (sel.size > 1 && [...sel].every((id) => nodeOf(id)?.role === 'item')) { take(); groupSelection() }
+        return
+      }
       if (onPage && pk && bare && (e.key === 'Escape' || e.key === 'Delete' || e.key === 'Backspace')) {
         take()
         if (e.key === 'Escape') setPicks(null)
@@ -2658,6 +2777,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
     // The tool palette is its own: no menu (nor the browser's).
     if (target.closest(`[${TOOLS_ATTR}]`)) return
+    if (target.closest(`[${ITEM_BAR_ATTR}]`) && picks) {
+      setMenu({ kind: 'items', x, y })
+      return
+    }
     // The selection's bar: the selection's menu, or the one thing's (as its More… opens it).
     if (target.closest(`[${SELECTION_BAR_ATTR}]`)) {
       openSelectionMenu(x, y, false)
@@ -2771,20 +2894,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   /** The selected parts and notes (a timeline takes no type and no color). */
   const typedSelection = (): string[] => top.placed.filter((n) => shownSelection.has(n.id)).map((n) => n.id)
-
-  /** The selected notes grouped into a new part where the first sat (one step), its title taking the caret. */
-  const groupSelection = () => {
-    const notes = top.placed.filter((n) => shownSelection.has(n.id) && n.role === 'item')
-    if (notes.length === 0) return
-    const made: { id: string | null } = { id: null }
-    store().edit(`Grouped ${plural(notes.length, 'note')} into a box`, (doc) => {
-      const out = groupIntoPart(doc, notes.map((n) => n.id))
-      made.id = out.id
-      return out.doc
-    })
-    setSelection(new Set())
-    if (made.id) edit(made.id)
-  }
+  const onlyNotesSelected = (typed: string[]) => typed.length === shownSelection.size &&
+    top.placed.every((n) => !shownSelection.has(n.id) || n.role === 'item')
 
   /** The selected things' boxes as last measured (canvas units). */
   const selectionBoxes = () => [...shownSelection].flatMap((id) => {
@@ -2815,9 +2926,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const selectionEntries = (): MenuEntry[] => {
     const ids = [...shownSelection]
     const typed = typedSelection()
-    const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
+    const notesOnly = onlyNotesSelected(typed)
     return [
-      ...(hasNotes ? [{ kind: 'item', label: 'Group into a box', onSelect: groupSelection } satisfies MenuEntry] : []),
+      ...(notesOnly ? [{ kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), onSelect: groupSelection } satisfies MenuEntry] : []),
+      ...(typed.length === ids.length ? [{ kind: 'item', label: 'Move to…', onSelect: () => setMoveIds(ids) } satisfies MenuEntry] : []),
       ...alignEntries(ids.length, alignApi.align, alignApi.distribute),
       ...(typed.length > 0
         ? [
@@ -3087,17 +3199,26 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     // A row of a table a board draws: its lanes, before Move to… (another box).
     const lanes = cardMoveEntry(map, kids, node, boardId)
     if (lanes) entries.splice(-2, 0, lanes)
-    if (!isCanvasTop(node.id)) entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveIds([node.id]) })
+    if (!isCanvasTop(node.id) && gridOwnerOf(map, node.id) === null) {
+      const siblings = node.parentId === null ? outlineTop(map).unsorted : outlineSiblings(map, node)
+      if (siblings[0]?.id !== node.id) entries.splice(-2, 0, {
+        kind: 'item', label: 'Indent', kbd: 'Tab', onSelect: () => pickApi.depth(node, false),
+      })
+      if (node.parentId !== null) entries.splice(-2, 0, {
+        kind: 'item', label: 'Outdent', kbd: formatShortcut('Shift-Tab'), onSelect: () => pickApi.depth(node, true),
+      })
+    }
+    entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveIds([node.id]) })
     if (!collapse || !kids.has(node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
   }
 
   /** What the selection of items offers (its bar, its menu, the palette): each over all of them, one step. */
-  const pickHandlers = useRef<{ openType: (b: HTMLButtonElement) => void; openDates: (b?: HTMLButtonElement) => void; remove: () => void; group: () => void; focus: (id: string) => void } | null>(null)
   useLayoutEffect(() => {
     pickHandlers.current = {
       focus: focusBox,
+      depth: changeDepth,
       group: () => {
         if (!picks) return
         const at = freePlaceInView(300, 160)
@@ -3117,18 +3238,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       remove: () => { if (picks) removePicks(picks) },
     }
   })
-  // Stable for the bar and menus built in render: each call goes to this render's handler.
-  const [pickApi] = useState(() => ({
-    group: () => pickHandlers.current?.group(),
-    focus: (id: string) => pickHandlers.current?.focus(id),
-    openType: (b: HTMLButtonElement) => pickHandlers.current?.openType(b),
-    openDates: (b?: HTMLButtonElement) => pickHandlers.current?.openDates(b),
-    remove: () => pickHandlers.current?.remove(),
-    openMenu: (b: HTMLButtonElement) => {
-      const r = b.getBoundingClientRect()
-      setMenu({ kind: 'items', x: r.left, y: r.bottom + 4 })
-    },
-  }))
   const pickActions = picks
     ? {
       ...pickApi,
@@ -3214,13 +3323,19 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ]
   }
 
-  const barHandlers = useRef<{ more: typeof openSelectionMenu; remove: () => void; group: () => void } | null>(null)
-  useLayoutEffect(() => { barHandlers.current = { more: openSelectionMenu, remove: removeSelection, group: groupSelection } })
+  const clearMulti = () => {
+    setPicks(null)
+    setSelection(new Set())
+    rootRef.current?.focus({ preventScroll: true })
+  }
+  const barHandlers = useRef<{ more: typeof openSelectionMenu; remove: () => void; group: () => void; clear: () => void } | null>(null)
+  useLayoutEffect(() => { barHandlers.current = { more: openSelectionMenu, remove: removeSelection, group: groupSelection, clear: clearMulti } })
   // Stable for the bar built in render: each call goes to this render's handler.
   const [barApi] = useState(() => ({
     more: (x: number, y: number, byKey: boolean) => barHandlers.current?.more(x, y, byKey),
     remove: () => barHandlers.current?.remove(),
     group: () => barHandlers.current?.group(),
+    clear: () => barHandlers.current?.clear(),
   }))
 
   /** A task item's bar's Open (the task menu's word for it): the task details, as a double-click opens them. */
@@ -3332,13 +3447,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         ],
       }
     }
-    const hasNotes = top.placed.some((n) => shownSelection.has(n.id) && n.role === 'item')
+    const notesOnly = onlyNotesSelected(typed)
     return {
       label: 'Selection',
       items: [
-        ...(typed.length > 0 ? [typeItem, colorItem] : []),
-        ...(hasNotes ? [{ id: 'group', label: 'Group into a box', icon: <GroupGlyph />, onPress: () => barApi.group() } satisfies ActionBarItem] : []),
-        removeItem,
+        ...(typed.length === ids.length ? organizeActions(notesOnly ? barApi.group : null, () => setMoveIds(ids)) : []),
+        ...(typed.length > 0 ? [typeItem] : []),
         moreItem,
       ],
     }
@@ -3424,14 +3538,19 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     return node.parentId !== null || t?.at === undefined ? node : undefined
   })()
   const itemBarTop = itemBarNode ? (topOf(itemBarNode.id)?.at !== undefined ? (topOf(itemBarNode.id)?.id ?? UNSORTED_KEY) : UNSORTED_KEY) : UNSORTED_KEY
-  // A selection of items has its own bar in the item bar's slot: Type · Dates… · Remove · More….
-  const itemBar = itemBarNode && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (pickActions !== null || typingRest || itemBarHold !== null || kindFor?.back !== undefined)
-    ? { node: itemBarNode, items: pickActions ? pickBarItems(pickActions) : itemBarItems(itemBarNode), label: pickActions ? 'Items' : itemBarNode.role === 'part' ? 'Box' : 'Item' }
+  // Multi-selection actions occupy the tool slot so they stay reachable across boxes.
+  const itemBar = itemBarNode && !pickActions && !lifting && marquee === null && !linking && toolDrag === null && tool === 'select' && (typingRest || itemBarHold !== null || kindFor?.back !== undefined)
+    ? { node: itemBarNode, items: itemBarItems(itemBarNode), label: itemBarNode.role === 'part' ? 'Box' : 'Item' }
     : null
   // The selection's bar: hidden while dragging, nudging, resizing, typing, drawing a box, making a line or placing a thing.
   const bar = !lifting && !nudging && resizing === null && !colResizing && editing === null && marquee === null && !linking && toolDrag === null && tool === 'select'
     ? selectionBarItems()
     : null
+  const multi = !lifting && !marquee && !linking && !toolDrag && tool === 'select' && picks && pickActions
+    ? { label: 'Items', attr: ITEM_BAR_ATTR, count: picks.ids.length, items: pickBarItems(pickActions) }
+    : bar && shownSelection.size > 1
+      ? { ...bar, attr: SELECTION_BAR_ATTR, count: shownSelection.size }
+      : null
   const dots = 24 * view.zoom
   const handHeld = tool === 'hand' || spaceHeld
   const placing = tool === 'part' || tool === 'note' || tool === 'timeline' || tool === 'chart' || tool === 'board' || tool === 'line'
@@ -3450,6 +3569,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         {...{ [CANVAS_ATTR]: map.id, [CANVAS_TOOL_ATTR]: tool, [CANVAS_SPACE_ATTR]: spaceHeld ? '' : undefined }}
         data-focused-box={focus?.id}
+        data-filtering={matches ? '' : undefined}
         onPaste={(e) => {
           const field = e.target
           if (e.defaultPrevented || !(field instanceof HTMLTextAreaElement)) return
@@ -3513,7 +3633,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           {objects.map((n) => <CanvasTop key={n.id} node={n} lifted={lifted.has(n.id)} />)}
           <CanvasLinks
             map={map}
-            focusLines={branch?.lines}
+            focusLines={matchingLines ?? branch?.lines}
             worldRef={worldRef}
             stripRef={unsortedRef}
             viewportRef={viewportRef}
@@ -3580,6 +3700,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
         <CanvasTools
           tool={tool}
+          actions={multi && (
+            <div {...{ [multi.attr]: '' }}>
+              <MapActionBar label={multi.label} count={multi.count} items={[...multi.items, clearAction(barApi.clear)]}
+                onEscape={() => picks ? edit(picks.head) : rootRef.current?.focus({ preventScroll: true })} />
+            </div>
+          )}
           onTool={(t) => {
             setLinking(null)
             setTool(t)
@@ -3623,7 +3749,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           />
         )}
 
-        {bar && (
+        {bar && !multi && (
           <CanvasSelectionBar
             viewportRef={viewportRef}
             worldRef={worldRef}
@@ -3637,15 +3763,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       </div>
 
       {moveIds && (
-        <MoveRowsDialog map={map} ids={moveIds} onClose={() => setMoveIds(null)} onMove={(to) => {
-          setMoveIds(null)
-          setPicks(null)
-          setSelection(new Set())
-          const first = moveIds[0]
-          if (store().edit('Moved items', (doc) => moveRows(doc, moveIds, to)) && first) {
-            useMapDialogsStore.getState().revealNode(mapId, first, true)
-          }
-        }} />
+        <MoveRowsDialog map={map} ids={moveIds} newPlace={() => freePlaceInView(300, 160)}
+          onClose={() => setMoveIds(null)}
+          onMoved={() => { setPicks(null); setSelection(new Set()) }} />
       )}
       {compare && (
         <CompareDialog map={map} id={'id' in compare ? compare.id : undefined} onClose={() => setCompare(null)}

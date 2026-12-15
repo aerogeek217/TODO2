@@ -45,6 +45,15 @@
   opacity: 0.16;
 }
 
+.viewport[data-filtering] .top:not(:has([data-map-match], [data-hidden-matches], .marked, [data-selected], .picked)):not(:hover, :focus-within),
+.viewport[data-filtering] .top:has([data-map-match], [data-hidden-matches]) .child:not(:has([data-map-match], [data-hidden-matches], .marked, .picked)):not(.child .child):not(:hover, :focus-within) {
+  opacity: 0.35;
+}
+
+.viewport [data-hidden-matches] {
+  color: var(--color-accent-text);
+}
+
 .box[data-in-focus] {
   outline: 1px solid var(--color-accent);
   outline-offset: 2px;
@@ -1427,6 +1436,15 @@ button.kind::after {
 
 /* ── Drag feedback, selection, zoom ───────────────────────────────────── */
 
+.viewport [data-drop-parent] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.dragging .lifted {
+  opacity: 0.55;
+}
+
 .marker {
   position: absolute;
   z-index: 20;
@@ -1564,6 +1582,30 @@ button.kind::after {
   background: var(--color-surface);
   box-shadow: 0 0 0 1px var(--color-border);
   color: var(--color-text-muted);
+}
+
+.tools:has([data-map-action-bar]) {
+  padding: 0;
+  box-shadow: none;
+}
+
+.insert {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  height: 28px;
+  font-size: var(--font-size-meta);
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.insert:hover, .insert[aria-expanded="true"] {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
 }
 
 .toolGroup {

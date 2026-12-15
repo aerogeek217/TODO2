@@ -427,6 +427,11 @@ test.describe('the tool palette', () => {
 
   test('each tool’s tooltip names it and its key', async ({ page }) => {
     await openCanvas(page, [])
+    await tool(page, 'Insert').press('Enter')
+    await expect(tool(page, 'Timeline')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(tool(page, 'Insert')).toBeFocused()
+    await tool(page, 'Insert').click()
     for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L']]) {
       await expect(tool(page, name)).toHaveAttribute('data-tooltip', name)
       await expect(tool(page, name)).toHaveAttribute('data-tooltip-shortcut', key)

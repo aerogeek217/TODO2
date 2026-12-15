@@ -136,7 +136,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/followup.ts': ['lastFollowupLine'],
   'utils/list-copy.ts': ['copiedListParts'],
   'utils/list-order.ts': ['placeInOrder', 'rankBetween'],
-  'utils/maps/item-selection.ts': ['itemRun', 'UNSORTED_ITEMS'],
+  'utils/maps/item-selection.ts': ['itemRun'],
   'utils/maps/map-colors.ts': ['mixColors', 'storedColors'],
   'utils/maps/map-grid-bulk.ts': ['parseTsvClipboard', 'serializeTsv'],
   'utils/neglect-labels.ts': [

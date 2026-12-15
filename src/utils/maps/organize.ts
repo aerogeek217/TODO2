@@ -20,7 +20,7 @@ export function groupRows(doc: MapDoc, ids: readonly string[], at: MapPoint): Ou
 }
 
 /** Exclude descendants and destinations that would turn a line into an ancestor link. */
-export function moveChoices(doc: MapDoc, ids: readonly string[]) {
+export function moveBranches(doc: MapDoc, ids: readonly string[]) {
   const moving = new Set(ids)
   for (const id of moving) for (const n of doc.nodes) if (n.parentId === id) moving.add(n.id)
   const excluded = new Set(moving)
@@ -28,6 +28,28 @@ export function moveChoices(doc: MapDoc, ids: readonly string[]) {
     if (moving.has(line.from)) excluded.add(line.to)
     if (moving.has(line.to)) excluded.add(line.from)
   }
+  return { moving, excluded }
+}
+
+/** Project the gap between two visible rows onto a legal indent. A gap
+ * inside a branch cannot pull its remaining children out of that branch. */
+export function rowDestination(doc: MapDoc, owner: string | null, before: string | undefined, after: string | undefined,
+  source: string, steps: number, dragged: ReadonlySet<string>) {
+  const path = (id?: string) => {
+    if (!id) return []
+    const parents = parentsOf(doc, id).map((n) => n.id)
+    return (owner === null ? parents : parents.slice(0, parents.indexOf(owner))).reverse()
+  }
+  const trail = before ? [...path(before), before] : []
+  const depth = Math.max(path(after).length, Math.min(trail.length, path(source).length + steps))
+  const parentId = depth ? trail[depth - 1] ?? owner : owner
+  const siblings = childrenOf(doc, parentId).filter((n) => !dragged.has(n.id) && (parentId !== null || !n.at))
+  const next = siblings.findIndex((n) => n.id === after)
+  return { parentId, index: next < 0 ? siblings.length : next, depth }
+}
+
+export function moveChoices(doc: MapDoc, ids: readonly string[]) {
+  const { excluded } = moveBranches(doc, ids)
   return doc.nodes.flatMap((n) => {
     if (n.role !== 'part' || excluded.has(n.id)) return []
     const path = parentsOf(doc, n.id).reverse()
@@ -35,6 +57,15 @@ export function moveChoices(doc: MapDoc, ids: readonly string[]) {
     const name = [...path, n].map((p) => p.text || 'Untitled').join(' › ')
     return [{ id: n.id, name }]
   })
+}
+
+/** A new destination lives on the canvas even when the rows share a parent. */
+export function createAndMove(doc: MapDoc, ids: readonly string[], name: string, at: MapPoint) {
+  const text = name.trim()
+  if (!text || text.length > MAP_TEXT_MAX || !ids.length) return { doc, id: null }
+  const made = addNode(doc, { role: 'part', text, at })
+  if (!made.id) return { doc, id: null }
+  return { doc: moveItems(made.doc, ids, { kind: 'stack', parentId: made.id, index: 0 }), id: made.id }
 }
 
 export function moveRows(doc: MapDoc, ids: readonly string[], to: string | null): MapDoc {

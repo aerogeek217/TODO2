@@ -37,6 +37,7 @@ import { linkRefs, parentsOf, type LinkRef } from '../../utils/maps/map-links'
 import { ArrowGlyph, MapKindMark } from './MapKindGlyph'
 import { linkMenuEntries } from './map-link-menu'
 import { MapLinkPicker } from './MapLinkPicker'
+import { MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapLinkLabelPopover } from './MapLinkLabelPopover'
 import { MapLinkColorPopover } from './MapLinkColorPopover'
 import { MapNotesPopover } from './MapNotesPopover'
@@ -140,6 +141,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
   const handled = useRef<FocusRequest | null>(null)
   /** The line last focused, and where it was: where the focus goes back to when it disappears. */
   const lastFocus = useRef<{ id: string; index: number } | null>(null)
+  const [moveId, setMoveId] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
   const [kindFor, setKindFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
@@ -464,6 +466,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
         if (anchor) setPickerFor({ from: node.id, arrow, anchor })
       },
     }, taskMenuOf(node), openDates, false, (ids) => { if (ids[0] !== undefined) setNodeColorFor(ids[0]) })
+    entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveId(node.id) })
     if (!collapse || !map.nodes.some((n) => n.parentId === node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => toggleFold(node) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
@@ -576,6 +579,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
       </div>
       {lines.slice(placedLines).map((l, i) => renderLine(l, i + placedLines))}
 
+      {moveId && <MoveRowsDialog map={map} ids={[moveId]} onClose={() => setMoveId(null)}
+        newPlace={() => placeAfter(map, outlineTop(map).placed.at(-1)?.id ?? null)} />}
       {menu && menuNode && (
         <MenuPopover
           point={{ x: menu.x, y: menu.y }}

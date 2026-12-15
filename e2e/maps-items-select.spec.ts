@@ -109,10 +109,68 @@ test.describe('selecting items', () => {
     expect(await row(page, 'Cakes').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('inset')
     expect(await row(page, 'Books').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
 
-    // A Ctrl-click in another box starts there: one item is the caret alone.
+    // Ctrl-click extends the selection into another box.
     await words(page, 'Ring toss').click({ modifiers: ['Control'] })
-    await expect(picked(page)).toHaveCount(0)
+    await expect.poll(() => pickedIds(page)).toEqual(['Lemonade', 'Plants', 'Crafts', 'Ring toss'])
     await expect(page.locator('[data-canvas-field="Ring toss"]')).toBeFocused()
+  })
+
+  test('gather branches across boxes, notes and Unsorted with Ctrl+G, undo and create a destination @smoke', async ({ page }) => {
+    await openFair(page)
+    const gather = async () => {
+      await words(page, 'Cakes').click()
+      for (const id of ['Ring toss', 'Entrance', 'Music']) await words(page, id).click({ modifiers: ['Control'] })
+      await expect(bar(page, 'Items')).toContainText('4 selected')
+      await expect(bar(page, 'Tools')).toHaveCount(0)
+    }
+    await gather()
+    await page.keyboard.press('Control+g')
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).not.toBe('Stalls')
+    const id = (await nodeOf(page, 'Cakes'))?.parentId
+    if (!id) throw new Error('Expected a new box')
+    await stored(() => kids(page, id)).toEqual(['Cakes', 'Ring toss', 'Entrance', 'Music'])
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Stalls')
+    await gather()
+    await bar(page, 'Items').getByRole('button', { name: 'Move to…' }).click()
+    const field = page.getByRole('combobox', { name: 'Find a box' })
+    await field.press('ArrowDown')
+    await expect(page.getByRole('option', { selected: true })).toHaveText('Games')
+    await field.fill('Publicity')
+    await field.press('Enter')
+    await stored(async () => (await storedMap(page)).nodes.find((n) => n.text === 'Publicity')?.role).toBe('part')
+    await expect(bar(page, 'Tools')).toBeVisible()
+    await page.getByRole('button', { name: 'Outline', exact: true }).click()
+    await page.locator('[data-outline-field="Crafts"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Move to…' }).click()
+    await expect(page.getByRole('option').first()).toHaveText('Publicity')
+    await field.press('Enter')
+    await stored(async () => (await nodeOf(page, 'Crafts'))?.parentId).toBe((await nodeOf(page, 'Cakes'))?.parentId)
+  })
+
+  test('the item menu uses the same indentation as Tab and Shift+Tab', async ({ page }) => {
+    await openFair(page)
+    await words(page, 'Cakes').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Indent', exact: true }).click()
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Lemonade')
+    await page.keyboard.press('Shift+F10')
+    await page.getByRole('menuitem', { name: 'Outdent', exact: true }).click()
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Stalls')
+  })
+
+  test('a loose note and a row group together in either selection order', async ({ page }) => {
+    await openFair(page)
+    for (const [first, second] of [['Signs', 'Cakes'], ['Cakes', 'Signs']] as const) {
+      await words(page, first).click()
+      await words(page, second).click({ modifiers: ['Control'] })
+      await expect(bar(page, 'Items')).toContainText('2 selected')
+      await page.keyboard.press('Control+g')
+      await stored(async () => (await nodeOf(page, 'Signs'))?.parentId).toBeTruthy()
+      expect((await nodeOf(page, 'Cakes'))?.parentId).toBe((await nodeOf(page, 'Signs'))?.parentId)
+      expect((await nodeOf(page, 'Entrance'))?.parentId).toBe('Signs')
+      await page.keyboard.press('Control+z')
+      await stored(async () => (await nodeOf(page, 'Signs'))?.parentId).toBeNull()
+    }
   })
 
   test('Shift+↓ extends the selection a line at a time; Shift+↑ takes it back', async ({ page }) => {
@@ -173,6 +231,19 @@ test.describe('selecting items', () => {
 })
 
 test.describe('what a selection of items does', () => {
+  test('dragging a selected child into Unsorted carries its selected parent once', async ({ page }) => {
+    await openFair(page)
+    await words(page, 'Signs').click()
+    await words(page, 'Entrance').click({ modifiers: ['Control'] })
+    await expect(bar(page, 'Items')).toContainText('2 selected')
+    await drag(page, await middle(row(page, 'Entrance')), await middle(row(page, 'Music')))
+    await stored(async () => (await nodeOf(page, 'Signs'))?.at).toBeUndefined()
+    expect((await nodeOf(page, 'Entrance'))?.parentId).toBe('Signs')
+    expect((await nodeOf(page, 'Parking'))?.parentId).toBe('Signs')
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await nodeOf(page, 'Signs'))?.at).toEqual({ x: 80, y: 480 })
+  })
+
   test('dragged to another box, to Unsorted and onto the canvas, keeping its order; each one undo step', async ({ page }) => {
     await openFair(page)
     // Into Games, after Ring toss.
@@ -265,14 +336,15 @@ test.describe('what a selection of items does', () => {
     await selectRun(page, 'Cakes', 'Books')
     const items = bar(page, 'Items')
     await expect(items).toBeVisible()
-    await expect.poll(() => items.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Type', 'Dates…', 'Remove', 'More…'])
+    await expect.poll(() => items.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Group into a box', 'Move to…', 'Type', 'More…', 'Clear selection'])
     await items.getByRole('button', { name: 'Type' }).click()
     await page.getByRole('menuitemradio', { name: 'Idea' }).click()
     await stored(async () => Promise.all(['Cakes', 'Plants', 'Books', 'Lemonade'].map(async (id) => (await nodeOf(page, id))?.kindId))).toEqual([1, 1, 1, undefined])
     // Still selected after the picker closes.
     await expect(picked(page)).toHaveCount(3)
 
-    await items.getByRole('button', { name: 'Dates…' }).click()
+    await items.getByRole('button', { name: 'More…' }).click()
+    await page.getByRole('menuitem', { name: 'Dates…' }).click()
     const dates = page.getByRole('dialog', { name: 'Dates' })
     await dates.getByRole('textbox', { name: 'Start date' }).fill('4/18')
     await page.keyboard.press('Enter')
@@ -284,7 +356,7 @@ test.describe('what a selection of items does', () => {
 
     await words(page, 'Plants').click({ button: 'right' })
     const menu = page.getByRole('menu', { name: 'Items' })
-    await expect(menu.getByRole('menuitem')).toHaveText(['Type', 'Dates…', 'Group into a box', 'Move to…', /^Remove/])
+    await expect(menu.getByRole('menuitem')).toHaveText(['Type', 'Dates…', /^Group into a box/, 'Move to…', /^Remove/])
     await page.keyboard.press('Escape')
   })
 

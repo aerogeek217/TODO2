@@ -93,8 +93,13 @@ describe('runs and clicks', () => {
     expect(pickClick(d, three, 'b1', 'c', 'toggle')?.ids).toEqual(['a', 'b1'])
     expect(pickClick(d, two, 'c', 'c', 'toggle')).toBeNull()
     expect(pickClick(d, null, null, 'a', 'toggle')).toBeNull()
-    // In another container: a new start there.
-    expect(pickClick(d, two, 'c', 's1', 'toggle')).toBeNull()
+    const across = pickClick(d, two, 'c', 's1', 'toggle')
+    expect(across?.ids).toEqual(['a', 'c', 's1'])
+    expect(pickClick(d, across, 's1', 'u1', 'toggle')?.ids).toEqual(['a', 'c', 's1', 'u1'])
+    expect(pickClick(d, null, 'a', 'u1', 'toggle')?.ids).toEqual(['a', 'u1'])
+    expect(pickClick(d, null, 'Signs', 'a', 'toggle')?.ids).toEqual(['Signs', 'a'])
+    expect(pickClick(d, null, 'a', 'Signs', 'toggle')?.ids).toEqual(['a', 'Signs'])
+    expect(pickClick(d, null, 'a', 'Games', 'toggle')).toBeNull()
   })
 
   it('Shift+↓ / ↑ extends from the anchor a row at a time and stops at the ends', () => {
@@ -110,10 +115,11 @@ describe('runs and clicks', () => {
     expect(pickExtend(d, null, 'Stalls', 1)).toBeUndefined()
   })
 
-  it('keeps only the rows still in the head’s container, and lets go below two', () => {
+  it('keeps live rows across containers, and lets go below two', () => {
     const d = fair()
     expect(livePicks(d, { ids: ['a', 'gone', 'c'], anchor: 'a', head: 'c' })?.ids).toEqual(['a', 'c'])
-    expect(livePicks(d, { ids: ['a', 's1'], anchor: 'a', head: 'a' })).toBeNull()
+    expect(livePicks(d, { ids: ['a', 's1'], anchor: 'a', head: 'a' })?.ids).toEqual(['a', 's1'])
+    expect(livePicks(d, { ids: ['a', 'gone'], anchor: 'a', head: 'gone' })).toBeNull()
   })
 })
 

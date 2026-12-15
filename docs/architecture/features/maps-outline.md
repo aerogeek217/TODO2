@@ -47,7 +47,7 @@ Connect to… and Arrow to… here open a search picker naming the other end (`M
 
 ## Unresolved and Find in map
 
-`components/maps/MapReview` is a panel beside either drawing, opened from the top row (the search button, **Unresolved**) or by Ctrl+F on the Maps page, and named by what it lists: Find in map, Unresolved or Resolved.
+The search button, Ctrl+F or **Unresolved** opens `components/maps/MapReview` on the right of either drawing. Unresolved shows the open count when nonzero. While reviewing on Canvas, Unsorted folds temporarily. Opening it closes the review. Search, filters and unresolved or resolved results light matches in place, dim unrelated branches and lines, and show hidden match counts on folded branches. Clearing filters or closing the panel restores the drawing.
 
 - **Find in map** searches the open map (`utils/maps/review.reviewIndex`, `reviewResults`): its items, boxes, notes, and named canvas objects (charts, boards, timelines), collapsed ones too, by their words (a task item's: its task's title), details (the task's notes), line labels, and a table's columns and cells, narrowed by type and by color. Object hits show their kind and source context; clicking one switches from Outline to Canvas if needed, clears incompatible Focus, reveals it, and highlights it. The palette searches every map.
 - **Unresolved** lists what is still open: an item or box whose type means a question or a risk, and a box whose options are compared (`form: 'comparison'`). The type's `meaning` decides, never its icon or name; being in Unsorted makes nothing unresolved.

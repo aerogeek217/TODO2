@@ -34,6 +34,25 @@
   cursor: pointer;
 }
 
+.count {
+  margin: 0 6px;
+  color: var(--color-accent-text);
+  font-size: var(--font-size-meta);
+}
+
+.button:has(.caption) {
+  width: auto;
+  gap: 5px;
+  padding: 0 7px;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-meta);
+}
+
+@media (max-width: 600px) {
+  .caption { display: none; }
+  .button:has(.caption) { width: 28px; padding: 0; }
+}
+
 .button:hover {
   background: var(--color-tint-8);
   color: var(--color-text-primary);

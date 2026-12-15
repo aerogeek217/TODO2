@@ -5,12 +5,8 @@ import { indentNode, moveAmongSiblings, outdentNode } from './outline-edits'
 import { putInUnsorted } from './canvas-edits'
 
 /**
- * A selection of several items on the canvas, and what it does, each pure
- * over the map document and built on the outline's edits. A selection of
- * items lives in one container: one box on the canvas (items at any depth,
- * its nested boxes too), one note's own items, or Unsorted. Several items
- * are moved, indented and removed once each, as their topmost: a parent
- * and its children selected together move as the parent.
+ * A selection can span boxes, notes and Unsorted. Range selection stays
+ * local to the anchor. A parent and its selected children move once.
  */
 
 /** The container key of Unsorted (never a node's id: ids hold no control characters). */
@@ -86,44 +82,47 @@ export interface ItemPicks {
   head: string
 }
 
-/**
- * `picks` as the map has it now: the rows still in it and in its head's
- * container; null when fewer than two are left (one row is just the caret).
- */
+/** Loose notes can be collected with rows. Boxes and linked views stay in canvas selection. */
+function canCollect(doc: Pick<MapDoc, 'nodes'>, id: string) {
+  const n = find(doc, id)
+  return (n?.parentId === null && n.role === 'item') || itemContainer(doc, id) !== null
+}
+
 export function livePicks(doc: Pick<MapDoc, 'nodes'>, picks: ItemPicks | null): ItemPicks | null {
   if (!picks) return null
-  const container = itemContainer(doc, picks.head) ?? itemContainer(doc, picks.ids[0] ?? '')
-  if (container === null) return null
-  const ids = picks.ids.filter((id) => itemContainer(doc, id) === container)
-  if (ids.length < 2) return null
-  return ids.length === picks.ids.length ? picks : { ...picks, ids }
+  const ids = picks.ids.filter((id) => canCollect(doc, id))
+  const last = ids.at(-1)
+  if (ids.length < 2 || !last) return null
+  const head = canCollect(doc, picks.head) ? picks.head : last
+  const anchor = canCollect(doc, picks.anchor) ? picks.anchor : head
+  return ids.length === picks.ids.length && head === picks.head && anchor === picks.anchor ? picks : { ids, anchor, head }
 }
 
 /**
  * A Ctrl-click (`toggle`) or Shift-click (`run`) on item `id`, the caret in
  * item `caret` (or none), with `picks` the selection now: the selection it
  * makes, or null when the click is a plain one (the caret into `id`, no
- * selection) — an item in another container, a run from nowhere, a first
- * Ctrl-click with no caret in that container.
+ * selection). Ctrl toggles across containers, Shift draws a local range.
  */
 export function pickClick(doc: Pick<MapDoc, 'nodes'>, picks: ItemPicks | null, caret: string | null, id: string, how: 'toggle' | 'run'): ItemPicks | null {
   const container = itemContainer(doc, id)
-  if (container === null) return null
+  if (container === null && !canCollect(doc, id)) return null
   const cur = livePicks(doc, picks)
   const here = cur !== null && itemContainer(doc, cur.head) === container ? cur : null
   const caretHere = caret !== null && itemContainer(doc, caret) === container ? caret : null
   if (how === 'run') {
+    if (container === null) return null
     const anchor = here?.anchor ?? caretHere
     if (anchor === null || anchor === id) return null
     const ids = itemRun(containerRows(doc, container), anchor, id)
     return ids.length < 2 ? null : { ids, anchor, head: id }
   }
-  if (here) {
-    const ids = here.ids.includes(id) ? here.ids.filter((x) => x !== id) : [...here.ids, id]
+  if (cur) {
+    const ids = cur.ids.includes(id) ? cur.ids.filter((x) => x !== id) : [...cur.ids, id]
     return ids.length < 2 ? null : { ids, anchor: id, head: id }
   }
-  if (caretHere === null || caretHere === id) return null
-  return { ids: [caretHere, id], anchor: id, head: id }
+  if (caret === null || caret === id || !canCollect(doc, caret)) return null
+  return { ids: [caret, id], anchor: id, head: id }
 }
 
 /**

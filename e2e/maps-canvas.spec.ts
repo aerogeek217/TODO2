@@ -86,7 +86,11 @@ test('Unresolved and Find in map: resolve from the panel and the menu, find fold
   ], { links: [{ id: 'l1', from: 'Parking', to: 'Weather', label: 'access' }] })
   const panel = page.locator('[data-map-review]')
   const results = panel.locator('[data-map-result]')
-  await page.getByRole('button', { name: 'Unresolved', exact: true }).click()
+  const unresolved = page.getByRole('button', { name: 'Unresolved', exact: true })
+  await expect(unresolved).toHaveText('Unresolved1')
+  await unresolved.click()
+  await expect(page.locator('[data-hidden-matches]')).toHaveText('1 match')
+  await expect(page.locator('[data-map-canvas] [aria-label="Unsorted"]')).toHaveAttribute('data-folded', '')
   // The question; an Unsorted item is not one.
   await expect(panel).toHaveAccessibleName('Unresolved')
   await expect(results).toHaveCount(1)
@@ -180,7 +184,7 @@ test('Alt+I and a pasted outline keep nesting; Group into a box and Move to… k
   await words('n2').click({ modifiers: ['Shift'] })
   await page.keyboard.press('Shift+F10')
   await page.getByRole('menuitem', { name: 'Move to…' }).click()
-  await page.getByRole('textbox', { name: 'Find a box' }).fill('Top')
+  await page.getByRole('combobox', { name: 'Find a box' }).fill('Top')
   await page.keyboard.press('Enter')
   await stored(async () => (await nodeOf(page, 'n1'))?.parentId).toBe('Topics')
   await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('Topics')
@@ -385,13 +389,29 @@ test('a part that grows pushes its neighbor just far enough, and the neighbor’
   await stored(() => placeOf(page, 'C')).toEqual({ x: 40, y: 40 + grown.h + GAP + b.h + GAP })
 })
 
-test('a part dropped onto another settles beside it', async ({ page }) => {
+test('drag sideways to nest and outdent, then move a whole box inside another @smoke', async ({ page }) => {
+  await openCanvas(page, [part('A', 40, 40, 0), item('a1', 'A', 0), item('a2', 'A', 1), part('B', 600, 40, 1), item('b1', 'B', 0)])
+  const from = await pointIn(line(page, 'a2'), 0.3)
+  await drag(page, from, { x: from.x + 30, y: from.y }, {
+    during: async () => { await expect(line(page, 'a1')).toHaveAttribute('data-drop-parent', '') },
+  })
+  await stored(async () => (await nodeOf(page, 'a2'))?.parentId).toBe('a1')
+  await dragBy(page, line(page, 'a2'), -26, 0)
+  await stored(async () => (await nodeOf(page, 'a2'))?.parentId).toBe('A')
+  await drag(page, await pointIn(head(page, 'B')), await pointIn(page.locator('[data-canvas-box="A"]')))
+  await stored(async () => (await nodeOf(page, 'B'))?.parentId).toBe('A')
+  expect((await nodeOf(page, 'b1'))?.parentId).toBe('B')
+  await page.keyboard.press('Control+z')
+  await stored(async () => (await nodeOf(page, 'B'))?.parentId).toBeNull()
+})
+
+test('a part dropped near another’s edge settles beside it', async ({ page }) => {
   await openCanvas(page, [part('A', 40, 40, 0), item('a1', 'A', 0), part('B', 600, 40, 1), item('b1', 'B', 0)])
   const aBox = await head(page, 'A').boundingBox()
   const bBox = await head(page, 'B').boundingBox()
   if (!aBox || !bBox) throw new Error('not drawn')
-  // B's title onto the middle of A.
-  await dragBy(page, head(page, 'B'), aBox.x + 40 - (bBox.x + bBox.width / 2), 10, 0.5)
+  // B's title near the left edge of A, clear of its nesting target.
+  await dragBy(page, head(page, 'B'), aBox.x + 6 - (bBox.x + bBox.width / 2), 10, 0.5)
   await stored(async () => (await placeOf(page, 'B'))?.x).not.toBe(600)
   const a = await sizeOf(page, 'A')
   const b = await sizeOf(page, 'B')

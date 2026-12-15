@@ -13,6 +13,8 @@ export interface ActionBarItem {
   /** Its key, in its tooltip beside its name (where it has one). */
   shortcut?: string
   icon: ReactNode
+  /** Short visible text for the main actions in a multi-selection. */
+  caption?: string
   /**
    * Pressed: the button it was pressed on (what a menu or a picker it opens
    * is anchored to), and whether it was pressed from the keys (Enter or
@@ -37,7 +39,7 @@ export interface ActionBarItem {
  * last moved to), ← → (and Home, End) move between them, and Esc gives the
  * focus back to the canvas (`onEscape`).
  */
-export function MapActionBar({ label, items, onEscape }: { label: string; items: readonly ActionBarItem[]; onEscape?: () => void }) {
+export function MapActionBar({ label, items, count, onEscape }: { label: string; count?: number; items: readonly ActionBarItem[]; onEscape?: () => void }) {
   const [active, setActive] = useState(0)
   const at = Math.min(active, items.length - 1)
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -64,6 +66,7 @@ export function MapActionBar({ label, items, onEscape }: { label: string; items:
   }
   return (
     <div className={styles.bar} role="toolbar" aria-label={label} aria-orientation="horizontal" onKeyDown={onKeyDown} {...{ [ACTION_BAR_ATTR]: '' }}>
+      {count !== undefined && <span className={styles.count}>{count} selected</span>}
       {items.map((item, i) => (
         <Fragment key={item.id}>
           {item.divided && <span className={styles.divider} aria-hidden="true" />}
@@ -83,6 +86,7 @@ export function MapActionBar({ label, items, onEscape }: { label: string; items:
             onClick={(e) => item.onPress(e.currentTarget, e.detail === 0)}
           >
             {item.icon}
+            {item.caption && <span className={styles.caption}>{item.caption}</span>}
           </button>
         </Fragment>
       ))}

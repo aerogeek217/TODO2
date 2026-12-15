@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { memo, useContext, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { MAP_TEXT_MAX, type MapNode } from '../../models/maps/map-doc'
 import { mapKindMeaning, type PersistedMapKind } from '../../models/maps/map-kind'
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon, NotesIcon, PlusIcon } from '../shared/icons'
@@ -29,7 +29,7 @@ import { CanvasChart } from './CanvasChart'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
 import { countUnder, kindOf, sideBySide } from './canvas-shape'
-import { useMapMatch } from './map-matches'
+import { MapMatches, useMapMatch } from './map-matches'
 import styles from './MapCanvas.module.css'
 
 /**
@@ -266,6 +266,23 @@ function Children({ node, options = false }: { node: MapNode; options?: boolean 
   ))
 }
 
+/** A folded branch reports its hidden hits while a search is active. */
+function FoldCount({ id }: { id: string }) {
+  const { kids } = useCanvas()
+  const matches = useContext(MapMatches)
+  let hits = 0
+  if (matches) {
+    const queue = [...(kids.get(id) ?? [])]
+    for (const child of queue) {
+      if (matches.has(child.id)) hits++
+      queue.push(...(kids.get(child.id) ?? []))
+    }
+  }
+  return <span className={styles.count} data-canvas-count="" data-hidden-matches={hits || undefined}>
+    {hits ? `${hits} ${hits === 1 ? 'match' : 'matches'}` : countUnder(kids, id)}
+  </span>
+}
+
 /** A part's box: its title (fold, kind, words, folded count, notes) and its stack. */
 function CanvasBox({ node, nested = false, step, option = false }: { node: MapNode; nested?: boolean; step?: number; option?: boolean }) {
   const { api, kids, kinds, selection, lifted, marked, picked, focusId } = useCanvas()
@@ -308,7 +325,7 @@ function CanvasBox({ node, nested = false, step, option = false }: { node: MapNo
         {step !== undefined && <span className={styles.step}>{step}</span>}
         <KindButton node={node} dot={false} />
         <Run node={node} placeholder="Box" label="Box" />
-        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        {node.folded && has && <FoldCount id={node.id} />}
         <NotesButton node={node} />
         {option && api.interactive && (
           <button type="button" className={styles.removeOption} aria-label={`Remove option ${node.text || 'Untitled'}`}
@@ -376,7 +393,7 @@ function CanvasItem({ node, step }: { node: MapNode; step?: number }) {
         {step !== undefined && <span className={styles.step} data-canvas-step="">{step}</span>}
         <Lead node={node} dot={!has} />
         <Run node={node} placeholder="Item" label="Item" />
-        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        {node.folded && has && <FoldCount id={node.id} />}
         <NotesButton node={node} />
       </div>
       {has && !node.folded && (
@@ -390,7 +407,7 @@ function CanvasItem({ node, step }: { node: MapNode; step?: number }) {
 
 /** A loose note: a sticky in its color's tint (its own, else its type's), its words and any items under it. */
 function CanvasNote({ node }: { node: MapNode }) {
-  const { kids, kinds, selection, editing, tasks, marked } = useCanvas()
+  const { kids, kinds, selection, picked, editing, tasks, marked } = useCanvas()
   const color = colorOf(kinds, node)
   const children = kids.get(node.id) ?? []
   const has = children.length > 0
@@ -398,20 +415,22 @@ function CanvasNote({ node }: { node: MapNode }) {
     ...(color ? { background: `color-mix(in srgb, ${color} 24%, var(--color-surface-high))` } : {}),
     ...(node.width !== undefined ? { width: node.width } : {}),
   }
-  const cls = [styles.note, selection.has(node.id) ? styles.selected : '', editing?.id === node.id ? styles.editing : '', marked === node.id ? styles.marked : ''].join(' ')
+  const selected = selection.has(node.id) || picked.has(node.id)
+  const cls = [styles.note, selected ? styles.selected : '', editing?.id === node.id ? styles.editing : '', marked === node.id ? styles.marked : ''].join(' ')
   return (
     <div
       className={cls}
       style={style}
       {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [TASK_ATTR]: tasks.get(node.id)?.id }}
       data-canvas-note={node.id}
-      data-selected={selection.has(node.id) ? '' : undefined}
+      data-selected={selected ? '' : undefined}
+      {...{ [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
     >
       <div className={styles.noteLine} {...taskLineProps(tasks.get(node.id))}>
         {has && <Chevron node={node} has />}
         <Lead node={node} dot={false} />
         <Run node={node} placeholder="Note" label="Note" />
-        {node.folded && has && <span className={styles.count} data-canvas-count="">{countUnder(kids, node.id)}</span>}
+        {node.folded && has && <FoldCount id={node.id} />}
         <NotesButton node={node} />
       </div>
       {has && !node.folded && (
@@ -479,7 +498,7 @@ export function UnsortedLine({ node, depth = 0 }: { node: MapNode; depth?: numbe
         {has && <Chevron node={node} has />}
         <Lead node={node} dot={!has} />
         <Run node={node} placeholder="Item" label="Item in Unsorted" />
-        {node.folded && has && <span className={styles.count}>{countUnder(kids, node.id)}</span>}
+        {node.folded && has && <FoldCount id={node.id} />}
         <NotesButton node={node} />
       </div>
       {has && !node.folded && children.map((c) => <UnsortedLine key={c.id} node={c} depth={depth + 1} />)}

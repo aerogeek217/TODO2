@@ -32,11 +32,14 @@ backup the newer copy made.
   bar, each with a name, an icon and a color of its own as a layout has (Name, icon and color… in its tab's menu,
   and in New map… and Duplicate map…); the open map's tab glows in its color.
   - Type on the Canvas with nothing selected, or press Alt+I, to capture an item in Unsorted. Paste a list to keep its
-    indentation. Group selected items into a box, or move them to a box you search for (both in the items' menu).
+    indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
+    new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
+    of another list box to nest the whole branch.
   - **Compare options…** (a box's menu, the palette) lays a box's options side by side. Add option adds one and its ×
     removes one; point at an option for buttons that add a For, Against, Risk or Question item under it.
   - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
-  - **Unresolved** collects open questions, risks and the boxes being compared. Mark one resolved in the panel or
+  - **Unresolved** counts open questions, risks and comparisons. Find and Unresolved dim unrelated items and
+    lines and show hidden matches on collapsed boxes. Mark one resolved in the panel or
     with Resolved in the item's menu; a resolved item shows a check after its words. **Find in map** (Ctrl+F)
     searches words, details, connections and table cells, with type and color filters.
   - Switching between Canvas and Outline continues at the same item. **Outline’s own order** (the map tab's
@@ -55,9 +58,9 @@ backup the newer copy made.
     it, with thin guide lines; hold Alt to place it freely. Two or more selected things can be lined up or spaced
     evenly from their menu (Align, Distribute). Drag the handle on the right edge of a selected box or note to set
     its width (it snaps too); double-click the handle for the automatic width.
-  - **Bars.** A bar above whatever is selected puts the menu's common actions at hand: Type, Color, Dates…, Connect
-    to… and More… for a box or a note (Make a task too for a note), Type, Color, Group into a box and Remove for
-    several, Boxes shown, Scale and Remove for a timeline, its picks for a chart or a board. While you type in an item, a
+  - **Bars.** Select several items to replace the bottom tools with Group, Move to…, Type and More… where
+    applicable. Insert reveals Timeline, Chart and Board. The bar over a single box or note offers Type, Color,
+    Dates…, Connect to… and More… (Make a task too for a note). While you type in an item, a
     slim bar offers Type, Dates…, Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a
     bar, the arrows move inside it, Esc goes back.
   - **Several items** inside a box, a note or Unsorted, or rows of a table: Ctrl-click adds one, Shift-click or

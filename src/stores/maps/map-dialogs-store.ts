@@ -93,6 +93,9 @@ interface MapDialogsState {
   reveal: MapReveal | null
   review: { mapId: number; mode: ReviewMode } | null
   setReview: (review: MapDialogsState['review']) => void
+  /** Last boxes used in Move to, per map for this session. */
+  destinations: Record<number, string[]>
+  rememberDestination: (mapId: number, id: string) => void
   /** The item Show on map came to: marked until the next press or key (`unmark`). */
   marked: { mapId: number; nodeId: string } | null
   /** A zoom asked of the canvas, which holds its pan and zoom itself. */
@@ -156,6 +159,10 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   reveal: null,
   review: null,
   setReview: (review) => set({ review }),
+  destinations: {},
+  rememberDestination: (mapId, id) => set(({ destinations }) => ({
+    destinations: { ...destinations, [mapId]: [id, ...(destinations[mapId] ?? []).filter((x) => x !== id)].slice(0, 4) },
+  })),
   marked: null,
   canvasZoom: null,
   exportRequest: null,

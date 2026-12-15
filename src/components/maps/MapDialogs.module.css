@@ -53,6 +53,10 @@
   overflow-wrap: anywhere;
 }
 
+.destinations button[aria-selected="true"] {
+  background: var(--color-accent-bg-medium);
+}
+
 .destinations button:hover,
 .destinations button:focus-visible {
   background: var(--color-tint-8);

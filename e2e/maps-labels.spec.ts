@@ -99,7 +99,7 @@ test.describe('the Maps words', () => {
     // An item in a box.
     await rightClick(page, page.locator('[data-map-node="Plants"] [data-map-words]').first(), 0.3)
     const plants = await entries(page, 'Item Plants')
-    expect(plants).toEqual(['Make a task', 'Type', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Move to…', 'Remove'])
+    expect(plants).toEqual(['Make a task', 'Type', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Indent', 'Outdent', 'Move to…', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A line: its own menu, named Line.
@@ -117,9 +117,12 @@ test.describe('the Maps words', () => {
 
   test('the tool palette names each tool and its key: B for Box', async ({ page }) => {
     await openMap(page, NODES)
-    const tools = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')
+    const palette = page.getByRole('toolbar', { name: 'Tools' })
+    await expect(palette.locator('[data-canvas-tool="chart"]')).toHaveCount(0)
+    await palette.getByRole('button', { name: 'Insert' }).click()
+    const tools = palette.locator('[data-canvas-tool]')
     expect(await tools.evaluateAll((els) => els.map((e) => [e.getAttribute('data-tooltip'), e.getAttribute('data-tooltip-shortcut')]))).toEqual([
-      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L'],
+      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Line', 'L'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'],
     ])
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 300 } })
     await page.keyboard.press('b')

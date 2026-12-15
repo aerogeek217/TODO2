@@ -94,6 +94,7 @@ async function inLane(page: Page, option: string, down = 80): Promise<{ x: numbe
 test.describe('placing a board', () => {
   test('the Board tool (K) places one that reads the map’s table and its first column with options, its name ready to type over; undo takes it back', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
     const tool = page.locator('[data-canvas-tool="board"]')
     await expect(tool).toHaveAttribute('data-tooltip', 'Board')
     await expect(tool).toHaveAttribute('data-tooltip-shortcut', 'K')

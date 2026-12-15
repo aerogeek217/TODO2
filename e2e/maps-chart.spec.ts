@@ -70,6 +70,7 @@ async function menuPick(page: Page, pick: string, entry: string): Promise<void> 
 test.describe('placing a chart', () => {
   test('the Chart tool (C) places one that reads the map’s table, its name ready to type over; undo takes it back', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, ROWS))
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
     const tool = page.locator('[data-canvas-tool="chart"]')
     await expect(tool).toHaveAttribute('data-tooltip', 'Chart')
     await expect(tool).toHaveAttribute('data-tooltip-shortcut', 'C')

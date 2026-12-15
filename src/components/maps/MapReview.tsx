@@ -4,7 +4,7 @@ import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { isMapObjectRole, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { OBJECT_KIND_LABEL, reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
+import { OBJECT_KIND_LABEL, isOpenMatter, reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
 import { CheckIcon, CloseIcon, SearchIcon } from '../shared/icons'
 import { MapMatches } from './map-matches'
 import { MapPickMenu } from './MapPickMenu'
@@ -19,13 +19,17 @@ const dialogs = useMapDialogsStore.getState
 export function MapReviewTools() {
   const mapId = useMapsStore((s) => s.openMapId)
   const mode = useMapDialogsStore((s) => s.review?.mapId === mapId ? s.review?.mode : undefined)
+  const count = useMapsStore((s) => s.maps.find((m) => m.id === mapId)?.nodes.reduce((n, item) =>
+    n + (!item.resolved && isOpenMatter(item, s.kinds) ? 1 : 0), 0) ?? 0)
   if (mapId == null) return null
   const toggle = (next: ReviewMode) => dialogs().setReview(mode === next ? null : { mapId, mode: next })
   return (
     <div className={styles.tools}>
       <button type="button" aria-label="Find in map" data-tooltip="Find in map · Ctrl+F"
         aria-pressed={mode === 'all'} onClick={() => toggle('all')}><SearchIcon size={15} /></button>
-      <button type="button" aria-pressed={mode === 'open'} onClick={() => toggle('open')}>Unresolved</button>
+      <button type="button" aria-label="Unresolved" aria-description={`${count} unresolved`} aria-pressed={mode === 'open'} onClick={() => toggle('open')}>
+        Unresolved{count > 0 && <span className={styles.badge}>{count}</span>}
+      </button>
     </div>
   )
 }

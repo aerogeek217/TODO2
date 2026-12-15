@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
 import { MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapNode } from '../../../models/maps/map-doc'
 import { backspaceAtStart, emptyLeaf, moveAmongSiblings, pasteBranches } from '../../../utils/maps/outline-edits'
-import { addOption, compareOptions, groupRows, moveChoices, moveRows } from '../../../utils/maps/organize'
+import { addOption, compareOptions, createAndMove, groupRows, moveChoices, moveRows, rowDestination } from '../../../utils/maps/organize'
 import { childrenOf, outlineTop, toggleOutlineOrder } from '../../../utils/maps/outline'
 import { reviewIndex, reviewResults, setResolved } from '../../../utils/maps/review'
 import { searchMaps } from '../../../utils/maps/map-search'
@@ -21,6 +21,23 @@ function sample(): MapDoc {
   return { name: 'Fair', sortOrder: 0, view: 'canvas', createdAt: new Date(), modifiedAt: new Date(),
     nodes, links: [{ id: 'l', from: 'b', to: 't', arrow: true, label: 'rent' }] }
 }
+
+it('moves whole branches from several places to a named box without changing their links', () => {
+  const d = sample()
+  const result = createAndMove(d, ['u', 'b', 'a', 'c'], ' Options ', at)
+  expect(result.id).toBeTruthy()
+  expect(childrenOf(result.doc, result.id).map((n) => n.id)).toEqual(['a', 'b', 'u'])
+  expect(childrenOf(result.doc, 'a')[0]?.taskId).toBe(91)
+  expect(result.doc.links).toEqual(d.links)
+  expect(result.doc.nodes.find((n) => n.id === result.id)?.text).toBe('Options')
+  expect(createAndMove(d, ['a'], ' ', at).doc).toBe(d)
+})
+
+it('projects horizontal movement onto the available branch depth', () => {
+  const d = sample()
+  expect(rowDestination(d, 'q', 'c', undefined, 'b', 1, new Set(['b']))).toEqual({ parentId: 'a', index: 1, depth: 1 })
+  expect(rowDestination(d, 'q', 'a', 'b', 'c', -1, new Set(['c']))).toEqual({ parentId: 'q', index: 1, depth: 0 })
+})
 
 describe('Unresolved and Find in map', () => {
   const find = (doc: MapDoc, filter: Partial<Parameters<typeof reviewResults>[1]> = {}) => reviewResults(reviewIndex(doc, kinds), {

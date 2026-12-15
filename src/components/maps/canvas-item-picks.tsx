@@ -1,6 +1,6 @@
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import type { MenuEntry } from '../shared/MenuPopover'
-import { MoreIcon, TrashIcon } from '../shared/icons'
+import { CloseIcon, MoreIcon, MoveIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapKindMark } from './MapKindGlyph'
@@ -11,7 +11,7 @@ import type { AlignHow } from '../../utils/maps/canvas-snap'
 
 /**
  * What a selection of items inside a box, a note or Unsorted offers: its bar
- * (in the item bar's slot) and its menu (a right-click on a selected row,
+ * (in the tool palette's slot) and its menu (a right-click on a selected row,
  * Shift+F10, the bar's More…, the palette). Type sets the type of all of
  * them; Dates… the same dates on those that are not tasks (a task item's
  * dates are its task's); Remove takes them all, one step.
@@ -39,11 +39,23 @@ interface PickActions {
   menuOpen: boolean
 }
 
-/** The bar of a selection of items: Type · Dates… · Remove · More…, leaving out Dates… when all are tasks. */
+export function organizeActions(group: (() => void) | null, move: () => void): ActionBarItem[] {
+  return [
+    ...(group ? [{ id: 'group', label: 'Group into a box', caption: 'Group', shortcut: formatShortcut('Mod-G'), icon: <GroupGlyph />, onPress: group }] : []),
+    { id: 'move', label: 'Move to…', caption: 'Move to…', popup: 'dialog', icon: <MoveIcon />, onPress: move },
+  ]
+}
+
+export function clearAction(clear: () => void): ActionBarItem {
+  return { id: 'clear', label: 'Clear selection', divided: true, shortcut: 'Esc', icon: <CloseIcon />, onPress: clear }
+}
+
+/** Dates and Remove stay in the menu. */
 export function pickBarItems(a: PickActions): ActionBarItem[] {
   const kindId = sharedKind(a.ids, a.kindOf)
   const kind = a.kinds.find((k) => k.id === kindId)
   return [
+    ...organizeActions(a.group, a.move),
     {
       id: 'type',
       label: 'Type',
@@ -52,8 +64,6 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
       icon: kind ? <span style={{ color: kind.color, display: 'inline-flex' }}><MapKindMark kind={kind} /></span> : <TypeGlyph />,
       onPress: (b) => a.openType(b),
     },
-    ...(a.dated.length > 0 ? [{ id: 'dates', label: 'Dates…', popup: 'dialog', icon: <CalendarIcon />, onPress: (b) => a.openDates(b) } satisfies ActionBarItem] : []),
-    { id: 'remove', label: 'Remove', shortcut: 'Del', icon: <TrashIcon />, danger: true, onPress: () => a.remove() },
     {
       id: 'more',
       label: 'More…',
@@ -72,7 +82,7 @@ export function pickMenuEntries(a: PickActions): MenuEntry[] {
   return [
     { kind: 'item', label: 'Type', children: kindEntries(a.ids, sharedKind(a.ids, a.kindOf), a.kinds), childrenWidth: 200 },
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),
-    { kind: 'item', label: 'Group into a box', icon: <GroupGlyph />, onSelect: a.group },
+    { kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), icon: <GroupGlyph />, onSelect: a.group },
     { kind: 'item', label: 'Move to…', onSelect: a.move },
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: 'Del', onSelect: a.remove },
