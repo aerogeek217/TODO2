@@ -62,9 +62,9 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Add box…', 'Add note…', 'Add timeline…', 'Add chart…', 'Add board…', 'Compare options…', 'Add tasks…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Add box…', 'Add note…', 'Add table…', 'Add timeline…', 'Add chart…', 'Add board…', 'Compare options…', 'Add tasks…'])
     // Each has an icon: its tool's from the palette, the comparison's and a task's square.
-    expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(7)
+    expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(8)
     await page.keyboard.press('Escape')
 
     // An item's dot opens the Type picker; a press on the empty canvas closes it.
@@ -119,7 +119,7 @@ test.describe('the Maps words', () => {
     await openMap(page, NODES)
     const tools = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')
     expect(await tools.evaluateAll((els) => els.map((e) => [e.getAttribute('data-tooltip'), e.getAttribute('data-tooltip-shortcut')]))).toEqual([
-      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L'],
+      ['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Table', 'G'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L'],
     ])
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 300 } })
     await page.keyboard.press('b')

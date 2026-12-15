@@ -820,7 +820,7 @@ describe('a board', () => {
   it('a table made for a chart or a board is one step: a table named Table, read by it; undo takes both back', async () => {
     const id = store().addBoard({ x: 0, y: 300 }) ?? ''
     expect(store().setBoardTable(id, null)).toBe(true)
-    const tableId = store().addTableFor(id, { x: 400.4, y: 299.6 }) ?? ''
+    const tableId = store().addTable({ x: 400.4, y: 299.6 }, id) ?? ''
     expect(await nodeOf(tableId)).toMatchObject({ parentId: null, role: 'part', form: 'grid', text: 'Table', at: { x: 400, y: 300 } })
     expect((await nodeOf(id))?.reads).toBe(tableId)
     expect(names().at(-1)).toBe('Added table')
@@ -828,9 +828,13 @@ describe('a board', () => {
     expect(await nodeOf(tableId)).toBeUndefined()
     expect((await nodeOf(id))?.reads).toBeUndefined()
     // Only a chart or a board takes one.
-    expect(store().addTableFor('a', { x: 0, y: 0 })).toBeNull()
+    expect(store().addTable({ x: 0, y: 0 }, 'a')).toBeNull()
     const chart = store().addChart({ x: 0, y: 600 }) ?? ''
-    const second = store().addTableFor(chart, { x: 400, y: 600 }) ?? ''
+    const second = store().addTable({ x: 400, y: 600 }, chart) ?? ''
+    expect((await nodeOf(chart))?.reads).toBe(second)
+    // On its own (the Table tool): a table nothing is made to read.
+    const third = store().addTable({ x: 800, y: 600 }) ?? ''
+    expect(await nodeOf(third)).toMatchObject({ role: 'part', form: 'grid', text: 'Table', at: { x: 800, y: 600 } })
     expect((await nodeOf(chart))?.reads).toBe(second)
   })
 

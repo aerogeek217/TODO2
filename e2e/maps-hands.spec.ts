@@ -425,9 +425,27 @@ test.describe('the tool palette', () => {
     await page.keyboard.press('Escape')
   })
 
+  test('the Table tool places a table named Table, its name selected; G arms it', async ({ page }) => {
+    await openCanvas(page, [])
+    const canvas = await page.locator('[data-map-canvas]').boundingBox()
+    if (!canvas) throw new Error('no canvas')
+    await tool(page, 'Table').click()
+    await expect(tool(page, 'Table')).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.click(canvas.x + 300, canvas.y + 200)
+    await stored(async () => (await storedMap(page)).nodes.map((n) => [n.role, n.form, n.text, n.at !== undefined])).toEqual([['part', 'grid', 'Table', true]])
+    await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.type('Stalls')
+    await stored(async () => (await storedMap(page)).nodes.map((n) => n.text)).toEqual(['Stalls'])
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('g')
+    await expect(tool(page, 'Table')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+  })
+
   test('each tool’s tooltip names it and its key', async ({ page }) => {
     await openCanvas(page, [])
-    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L']]) {
+    for (const [name, key] of [['Select', 'V'], ['Hand', 'H'], ['Box', 'B'], ['Note', 'N'], ['Table', 'G'], ['Timeline', 'T'], ['Chart', 'C'], ['Board', 'K'], ['Line', 'L']]) {
       await expect(tool(page, name)).toHaveAttribute('data-tooltip', name)
       await expect(tool(page, name)).toHaveAttribute('data-tooltip-shortcut', key)
     }
