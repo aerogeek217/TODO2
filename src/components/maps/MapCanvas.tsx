@@ -326,9 +326,27 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const setView = focus ? changeFocusView : saveView
   const reviewing = useMapDialogsStore((s) => s.review?.mapId === map.id)
   const [stripFolded, rememberFolded] = useUnsortedFolded(map.id)
-  const unsortedFolded = reviewing || stripFolded
+  /**
+   * Unsorted opened beside the review panel to show a result in it, until
+   * the panel closes or the strip is collapsed: the panel stays open, and so
+   * does the choice saved for the strip. `peeked` is the reveal last looked at.
+   */
+  const [peek, setPeek] = useState(false)
+  const [peeked, setPeeked] = useState(0)
+  if (!reviewing && peek) setPeek(false)
+  if (reviewing && reveal && reveal.token !== peeked) {
+    setPeeked(reveal.token)
+    const top = parentsOf(map, reveal.nodeId).at(-1) ?? map.nodes.find((n) => n.id === reveal.nodeId)
+    if (top && top.parentId === null && top.at === undefined) setPeek(true)
+  }
+  const unsortedFolded = reviewing ? !peek : stripFolded
   const setUnsortedFolded = useCallback((folded: boolean) => {
-    if (!folded && reviewing) useMapDialogsStore.getState().setReview(null)
+    if (reviewing && folded) {
+      // Collapsing what a result opened: the saved choice is not this one.
+      setPeek(false)
+      return
+    }
+    if (reviewing) useMapDialogsStore.getState().setReview(null)
     rememberFolded(folded)
   }, [rememberFolded, reviewing])
   const matches = useContext(MapMatches)
@@ -1782,8 +1800,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       return
     }
     // An item in Unsorted while the strip is a pill: the strip opens first.
-    if (unsortedFolded && topOf(id)?.at === undefined) {
-      setUnsortedFolded(false)
+    if (unsortedFolded && !reviewing && topOf(id)?.at === undefined) {
+      rememberFolded(false)
       return
     }
     const sel = `[${NODE_ATTR}="${quote(id)}"], [${OBJECT_ATTR}="${quote(id)}"]`
@@ -1807,7 +1825,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         setView((cur) => ({ ...cur, x: Math.round(cur.x + dx), y: Math.round(cur.y + dy) }))
       }
     }
-  }, [reveal, map, store, setView, rootRef, unsortedFolded, setUnsortedFolded, topOf])
+  }, [reveal, map, store, setView, rootRef, unsortedFolded, reviewing, rememberFolded, topOf])
 
   // A map just made opens with a first part in the middle, its title ready to type (left blank, it is taken back).
   const focusFirst = useMapDialogsStore((s) => s.focusFirstLineOf === map.id)

@@ -78,6 +78,26 @@ test('a comparison adds and removes options down to zero, with undo', async ({ p
   await stored(async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Where')).toMatchObject([{ text: 'Picnic', role: 'part', kindId: 2 }])
 })
 
+test('a Find result in Unsorted opens the strip beside the panel, and the strip’s saved choice comes back after', async ({ page }) => {
+  await openCanvas(page, [part('Plans', 50, 140, 0), item('Weather', 'Plans', 0), item('Parking', null, 1)])
+  const panel = page.locator('[data-map-review]')
+  const strip = page.locator('[data-map-canvas] [aria-label="Unsorted"]')
+  await page.keyboard.press('Control+f')
+  await expect(strip).toHaveAttribute('data-folded', '')
+  await panel.getByRole('textbox', { name: 'Search map' }).fill('Parking')
+  await panel.locator('[data-map-result]').click()
+  await expect(strip).not.toHaveAttribute('data-folded', '')
+  await expect(strip.locator('[data-map-words="Parking"]')).toBeVisible()
+  await expect(panel).toBeVisible()
+  // A result on the canvas leaves the strip as it is; closing the panel gives the strip back as it was.
+  await panel.getByRole('textbox', { name: 'Search map' }).fill('Weather')
+  await panel.locator('[data-map-result]').click()
+  await expect(panel).toBeVisible()
+  await page.getByRole('button', { name: 'Find in map' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(strip).not.toHaveAttribute('data-folded', '')
+})
+
 test('Unresolved and Find in map: resolve from the panel and the menu, find folded details, connections and colors in both drawings', async ({ page }) => {
   await openCanvas(page, [
     { ...part('Plans', 50, 140, 0), folded: true },
