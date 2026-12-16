@@ -148,6 +148,17 @@ test.describe('selecting items', () => {
     await stored(async () => (await nodeOf(page, 'Crafts'))?.parentId).toBe((await nodeOf(page, 'Cakes'))?.parentId)
   })
 
+  test('Tab on rows and a loose note together leaves the note out of the box before it', async ({ page }) => {
+    await openFair(page)
+    await words(page, 'Signs').click()
+    await words(page, 'Cakes').click({ modifiers: ['Control'] })
+    await expect(bar(page, 'Items')).toContainText('2 selected')
+    await page.keyboard.press('Tab')
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Lemonade')
+    const signs = await nodeOf(page, 'Signs')
+    expect([signs?.parentId, signs?.at]).toEqual([null, { x: 80, y: 480 }])
+  })
+
   test('the item menu uses the same indentation as Tab and Shift+Tab', async ({ page }) => {
     await openFair(page)
     await words(page, 'Cakes').click({ button: 'right' })

@@ -2,7 +2,7 @@ import { isMapObjectRole, type MapDoc, type MapNode, type MapPoint } from '../..
 import { moveNode, removeNode, setNodeDates } from './map-edits'
 import { childrenOf, outlineSiblings, outlineTop } from './outline'
 import { indentNode, moveAmongSiblings, outdentNode } from './outline-edits'
-import { putInUnsorted } from './canvas-edits'
+import { noteUnderPrevious, putInUnsorted } from './canvas-edits'
 
 /**
  * A selection can span boxes, notes and Unsorted. Range selection stays
@@ -239,7 +239,9 @@ export function removeItems(doc: MapDoc, ids: Iterable<string>): MapDoc {
  * Tab on several items: each topmost one in under the line above it, in
  * order, so a run goes in together under the line above its first. One
  * that cannot go in (the first of its list, the first Unsorted line) stays,
- * and so does one whose line above is a selected one that stayed.
+ * and so does one whose line above is a selected one that stayed. A loose
+ * note among them goes in as it does alone: under the note just before it
+ * in reading order, never into a box.
  */
 export function indentItems(doc: MapDoc, ids: Iterable<string>): MapDoc {
   const stuck = new Set<string>()
@@ -247,6 +249,14 @@ export function indentItems(doc: MapDoc, ids: Iterable<string>): MapDoc {
   for (const id of itemRoots(doc, ids)) {
     const node = find(next, id)
     if (!node) continue
+    if (node.parentId === null && node.at !== undefined) {
+      const placed = outlineTop(next).placed
+      const before = placed[placed.findIndex((n) => n.id === id) - 1]
+      const under = !before || stuck.has(before.id) ? next : noteUnderPrevious(next, id)
+      if (under === next) stuck.add(id)
+      next = under
+      continue
+    }
     const siblings = outlineSiblings(next, node)
     const above = siblings[siblings.findIndex((n) => n.id === id) - 1]
     const firstUnsorted = node.parentId === null && node.at === undefined && outlineTop(next).unsorted[0]?.id === id
@@ -277,7 +287,8 @@ export function outdentItems(doc: MapDoc, ids: Iterable<string>): { doc: MapDoc;
  * Alt+Shift+↑ / ↓ on several items: each topmost one changes places with
  * the line before (`-1`) or after (`1`) it among its siblings, the one
  * nearest that way first, so a run moves together; one that cannot move
- * holds those behind it.
+ * holds those behind it. A loose note among them changes places with the
+ * box or note before or after it on the canvas, as it does alone.
  */
 export function moveItemsAmong(doc: MapDoc, ids: Iterable<string>, delta: -1 | 1): MapDoc {
   const roots = itemRoots(doc, ids)
@@ -286,7 +297,8 @@ export function moveItemsAmong(doc: MapDoc, ids: Iterable<string>, delta: -1 | 1
   for (const id of delta < 0 ? roots : [...roots].reverse()) {
     const node = find(next, id)
     if (!node) continue
-    const siblings = node.parentId === null ? outlineTop(next).unsorted : childrenOf(next, node.parentId)
+    const top = outlineTop(next)
+    const siblings = node.parentId !== null ? childrenOf(next, node.parentId) : node.at !== undefined ? top.placed : top.unsorted
     const other = siblings[siblings.findIndex((n) => n.id === id) + delta]
     const after = !other || stuck.has(other.id) ? next : moveAmongSiblings(next, id, delta)
     if (after === next) stuck.add(id)

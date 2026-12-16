@@ -197,6 +197,38 @@ describe('the keys on a selection', () => {
     expect(moveItemsAmong(d, ['a', 'b'], -1)).toBe(d)
   })
 
+  it('a loose note among the rows never goes into a box: Tab puts it under the note before it, or leaves it', () => {
+    const d = fair()
+    expect(outlineTop(d).placed.map((n) => n.id)).toEqual(['Stalls', 'Signs', 'Games'])
+    // Signs follows a box: it stays where it is, and the row goes in.
+    const after = indentItems(d, ['Signs', 'b'])
+    expect(nodeOf(after, 'Signs')).toEqual(nodeOf(d, 'Signs'))
+    expect(nodeOf(after, 'b')?.parentId).toBe('a')
+    expect(indentItems(d, ['Signs', 'a'])).toBe(d)
+    // A note right after another note goes under it, as it does alone.
+    const two = doc([...d.nodes, note('Flags', 5, 700, 0), item('fl1', 'Flags', 0)])
+    expect(outlineTop(two).placed.map((n) => n.id)).toEqual(['Stalls', 'Signs', 'Flags', 'Games'])
+    const under = indentItems(two, ['Flags', 'b'])
+    expect(kids(under, 'Signs')).toEqual(['s1', 's2', 'Flags'])
+    expect(kids(under, 'Flags')).toEqual(['fl1'])
+    // Both selected: the first stays, so the one after it does too.
+    expect(indentItems(two, ['Signs', 'Flags'])).toBe(two)
+  })
+
+  it('a loose note among the rows changes places with its neighbor on the canvas, never by Unsorted’s order', () => {
+    const d = fair()
+    const down = moveItemsAmong(d, ['Signs', 'a'], 1)
+    expect(nodeOf(down, 'Signs')?.at).toEqual({ x: 0, y: 400 })
+    expect(nodeOf(down, 'Games')?.at).toEqual({ x: 600, y: 0 })
+    expect(kids(down, 'Stalls')).toEqual(['b', 'a', 'Food', 'c'])
+    const up = moveItemsAmong(d, ['Signs', 'b'], -1)
+    expect(nodeOf(up, 'Signs')?.at).toEqual({ x: 0, y: 0 })
+    expect(nodeOf(up, 'Stalls')?.at).toEqual({ x: 600, y: 0 })
+    // The last on the canvas has nothing after it, whatever Unsorted holds.
+    const last = doc(d.nodes.filter((n) => n.id !== 'Games' && n.id !== 'g1'))
+    expect(moveItemsAmong(last, ['Signs', 's1'], 1)).toBe(last)
+  })
+
   it('sets the same date on each, keeping each one’s other date', () => {
     const d = { ...fair(), nodes: fair().nodes.map((n) => (n.id === 'a' ? { ...n, start: '2027-04-10', end: '2027-04-12' } : n)) }
     const next = setDatesOf(d, ['a', 'c'], 'start', '2027-04-11')
