@@ -31,7 +31,7 @@ Ctrl-click (⌘-click on Mac) collects rows across boxes, notes, tables and Unso
 The items' menu also holds (`utils/maps/organize`, each one undo step):
 
 - **Group into a box** (Ctrl+G) puts whole branches in reading order under a new box. Siblings stay together at the first row’s position. Rows from different parents or Unsorted go to a free place on the canvas.
-- **Move to…** in either drawing accepts a destination path or Unsorted. Recent boxes appear first for this map in this session. ↑ / ↓ and Enter pick a result. With no match Enter creates the named box and moves the selection in one step. The picker excludes descendants and destinations that would put either end of a line inside the other.
+- **Move to…** in either drawing accepts a destination path or Unsorted. Recent boxes appear first for this map in this session. ↑ / ↓ and Enter pick a result. Below the matches a Create row makes a box of the typed name and moves the selection in, one step: it is the first row when nothing matches, and is left out when a destination already has that name. The picker excludes descendants and destinations that would put either end of a line inside the other.
 
 ## The selection bar
 

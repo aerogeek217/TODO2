@@ -148,6 +148,29 @@ test.describe('selecting items', () => {
     await stored(async () => (await nodeOf(page, 'Crafts'))?.parentId).toBe((await nodeOf(page, 'Cakes'))?.parentId)
   })
 
+  test('Move to… offers Create below the boxes that match, but not for a name a box already has', async ({ page }) => {
+    await openFair(page)
+    await words(page, 'Cakes').click()
+    await words(page, 'Ring toss').click({ modifiers: ['Control'] })
+    await bar(page, 'Items').getByRole('button', { name: 'Move to…' }).click()
+    const field = page.getByRole('combobox', { name: 'Find a box' })
+    const options = page.getByRole('listbox', { name: 'Destinations' }).getByRole('option')
+    await field.fill('games')
+    await expect(options).toHaveText(['Games'])
+    await field.fill('Game')
+    await expect(options).toHaveText(['Games', 'Create “Game” and move here'])
+    await expect(page.getByRole('option', { selected: true })).toHaveText('Games')
+    await field.press('ArrowDown')
+    await expect(page.getByRole('option', { selected: true })).toHaveText('Create “Game” and move here')
+    await field.press('Enter')
+    await stored(async () => (await storedMap(page)).nodes.find((n) => n.text === 'Game')?.role).toBe('part')
+    const made = (await storedMap(page)).nodes.find((n) => n.text === 'Game')?.id ?? ''
+    expect(await kids(page, made)).toEqual(['Cakes', 'Ring toss'])
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await storedMap(page)).nodes.some((n) => n.text === 'Game')).toBe(false)
+    expect((await nodeOf(page, 'Cakes'))?.parentId).toBe('Stalls')
+  })
+
   test('Tab on rows and a loose note together leaves the note out of the box before it', async ({ page }) => {
     await openFair(page)
     await words(page, 'Signs').click()

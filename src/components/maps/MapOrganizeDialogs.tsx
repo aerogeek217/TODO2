@@ -25,16 +25,21 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
     return moveChoices(map, ids).sort((a, b) => rank(a.id) - rank(b.id))
   }, [map, ids, recent])
   const name = query.trim()
+  const typed = name.toLowerCase()
   const choices = [...boxes, { id: null, name: 'Unsorted' }]
-    .filter((b) => b.name.toLowerCase().includes(name.toLowerCase()))
-  const create = !choices.length && name && map.nodes.length < MAP_NODE_LIMIT
-  const active = Math.max(0, Math.min(index, choices.length - 1))
+    .filter((b) => b.name.toLowerCase().includes(typed))
+  // A Create row below the matches, as Quick Add has; none when a destination is already named just this.
+  const taken = choices.some((b) => b.name.toLowerCase() === typed || b.name.toLowerCase().endsWith(` › ${typed}`))
+  const create = name !== '' && !taken && map.nodes.length < MAP_NODE_LIMIT
+  const rows = choices.length + (create ? 1 : 0)
+  const active = Math.max(0, Math.min(index, rows - 1))
   const pick = (i: number) => {
     const target = choices[i]
-    if (!target && !create) return
-    const at = create ? newPlace() : null
+    const creating = !target && create && i === choices.length
+    if (!target && !creating) return
+    const at = creating ? newPlace() : null
     let dest = target?.id
-    const moved = useMapsStore.getState().edit(create ? 'Created box and moved items' : 'Moved items', (doc) => {
+    const moved = useMapsStore.getState().edit(creating ? 'Created box and moved items' : 'Moved items', (doc) => {
       if (target) return moveRows(doc, ids, target.id)
       if (!at) return doc
       const made = createAndMove(doc, ids, name, at)
@@ -55,7 +60,7 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
     <Dialog open title="Move to" onClose={onClose} initialFocusRef={input}>
       <input ref={input} className={styles.input} value={query} aria-label="Find a box" placeholder="Find or create a box"
         role="combobox" aria-controls={listId} aria-expanded aria-autocomplete="list" maxLength={MAP_TEXT_MAX}
-        aria-activedescendant={choices.length || create ? `${listId}-${active}` : undefined}
+        aria-activedescendant={rows ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
@@ -64,7 +69,7 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
             pick(active)
           } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
-            setIndex(Math.max(0, Math.min(choices.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))))
+            setIndex(Math.max(0, Math.min(rows - 1, active + (e.key === 'ArrowDown' ? 1 : -1))))
           }
         }} />
       <div ref={list} id={listId} className={styles.destinations} role="listbox" aria-label="Destinations">
@@ -72,10 +77,10 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
           <button key={b.id ?? ''} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
             aria-selected={active === i} onClick={() => pick(i)}>{b.name}</button>
         ))}
-        {create && <button type="button" role="option" tabIndex={-1} id={`${listId}-0`} aria-selected
-          onClick={() => pick(0)}>Create “{name}” and move here</button>}
+        {create && <button type="button" role="option" tabIndex={-1} id={`${listId}-${choices.length}`}
+          aria-selected={active === choices.length} onClick={() => pick(choices.length)}>Create “{name}” and move here</button>}
       </div>
-      {!choices.length && !create && <span role="status">No room for another box on this map.</span>}
+      {!rows && <span role="status">No room for another box on this map.</span>}
       <DialogActions><button type="button" className={styles.ghost} onClick={onClose}>Cancel</button></DialogActions>
     </Dialog>
   )
