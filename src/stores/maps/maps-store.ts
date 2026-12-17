@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDoc, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDateColumnKey, type MapDoc, type MapFixedColumnKey, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNode, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -48,7 +48,7 @@ import {
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
-import { addColumn, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
+import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setDateColumnHidden, setFixedColumnName, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
 import { addColumnFromTemplate, applyColumnTemplate, duplicateColumn, duplicateSelection, type CopiedColumnTemplate, type DuplicateSelectionOptions } from '../../utils/maps/map-duplicate'
 import { setColumnColors } from '../../utils/maps/map-colors'
@@ -90,6 +90,8 @@ const OPEN_MAP_KEY = 'todo2-maps-open-map'
 
 /** The name a new table gets, selected so typing renames it. */
 const NEW_TABLE_NAME = 'Table'
+/** The blank rows a new table starts with. */
+const NEW_TABLE_ROWS = 3
 
 function rememberedOpenMap(): number | null {
   try {
@@ -268,7 +270,10 @@ interface MapsState {
   setChartCorner: (id: string, index: number, name: string) => boolean
   /** A new board at `at` on the canvas, named `Board` (or `opts.name`), reading `opts.reads` (and optional `opts.lanes`) or the map's sole table: one quiet step; its id. */
   addBoard: (at: MapPoint, opts?: { name?: string; reads?: string; lanes?: string }) => string | null
-  /** A new table at `at` on the canvas, named `Table`, read by chart or board `readBy` when one is named: one quiet step; its id. */
+  /**
+   * A new table at `at` on the canvas, named `Table`, with Item, one column of its own and three blank rows,
+   * read by chart or board `readBy` when one is named: one quiet step; its id.
+   */
   addTable: (at: MapPoint, readBy?: string) => string | null
   /** Has board `id` read table `tableId` (null: none), its lanes that table's first column with options: one step. */
   setBoardTable: (id: string, tableId: string | null) => boolean
@@ -288,6 +293,10 @@ interface MapsState {
   addColumn: (id: string) => string | null
   /** Renames a column of part `id` (blank: `Column`): one quiet step. */
   renameColumn: (id: string, columnId: string, name: string) => boolean
+  /** Names built-in column `key` of part `id`'s table (blank: Item, Start or End again): one quiet step. */
+  renameFixedColumn: (id: string, key: MapFixedColumnKey, name: string) => boolean
+  /** Leaves date column `key` out of part `id`'s table, or draws it again (the items' dates stay): one step. */
+  setDateColumnHidden: (id: string, key: MapDateColumnKey, hidden: boolean) => boolean
   /** Sets a column's formula from what was typed, or takes it off (null or blank): one step, `Set the formula of column “…”`. */
   setColumnFormula: (id: string, columnId: string, formula: string | null) => boolean
   /**
@@ -535,10 +544,15 @@ export const useMapsStore = create<MapsState>((set, get) => {
     return quoted(maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.text ?? '')
   }
 
+  /** Node `id` of the open map. */
+  function openNode(id: string): MapNode | undefined {
+    const { maps, openMapId } = get()
+    return maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)
+  }
+
   /** Column `columnId` of part `id` of the open map. */
   function openColumn(id: string, columnId: string): MapGridColumn | undefined {
-    const { maps, openMapId } = get()
-    return maps.find((m) => m.id === openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)
+    return openNode(id)?.columns?.find((c) => c.id === columnId)
   }
 
   /** Line `id` of the open map. */
@@ -843,7 +857,9 @@ export const useMapsStore = create<MapsState>((set, get) => {
         if (readBy !== undefined && role !== 'chart' && role !== 'board') return { doc, id: null }
         const out = addNode(doc, { parentId: null, role: 'part', text: NEW_TABLE_NAME, at: { x: Math.round(at.x), y: Math.round(at.y) } })
         if (out.id === null) return out
-        const table = setPartForm(out.doc, out.id, 'grid')
+        // Ready to type in: a column of its own beside Item and a few blank rows (no date in it: no Start or End).
+        let table = addColumn(setPartForm(out.doc, out.id, 'grid'), out.id).doc
+        for (let i = 0; i < NEW_TABLE_ROWS; i++) table = addNode(table, { parentId: out.id, role: 'item' }).doc
         if (readBy === undefined) return { doc: table, id: out.id }
         return { doc: role === 'chart' ? setChartTable(table, readBy, out.id) : setBoardTable(table, readBy, out.id), id: out.id }
       }, true)
@@ -886,6 +902,15 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Renamed a column of ${nodeName(id)}`, (doc) => renameColumn(doc, id, columnId, name), { quiet: true })
     },
 
+    renameFixedColumn(id, key, name) {
+      return get().edit(`Renamed a column of ${nodeName(id)}`, (doc) => setFixedColumnName(doc, id, key, name), { quiet: true })
+    },
+
+    setDateColumnHidden(id, key, hidden) {
+      const column = quoted(fixedColumnName(openNode(id), key))
+      return get().edit(`${hidden ? 'Hid' : 'Showed'} column ${column} of ${nodeName(id)}`, (doc) => setDateColumnHidden(doc, id, key, hidden))
+    },
+
     setColumnFormula(id, columnId, formula) {
       const column = get().maps.find((m) => m.id === get().openMapId)?.nodes.find((n) => n.id === id)?.columns?.find((c) => c.id === columnId)
       const verb = formula === null || formula.trim().replace(/^=/, '').trim() === '' ? 'Removed' : 'Set'
@@ -920,7 +945,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     sortGrid(id, by, direction, dates) {
-      const column = typeof by === 'object' ? (openColumn(id, by.columnId)?.name ?? '') : by === 'item' ? 'Item' : by === 'start' ? 'Start' : 'End'
+      const column = typeof by === 'object' ? (openColumn(id, by.columnId)?.name ?? '') : fixedColumnName(openNode(id), by)
       return get().edit(`Sorted ${nodeName(id)} by ${column}`, (doc) => sortGrid(doc, id, by, direction, dates))
     },
 
@@ -930,7 +955,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setColumnWidth(id, key, width, mergeKey) {
       const label = typeof key === 'string'
-        ? (key === 'item' ? 'Item' : key === 'start' ? 'Start' : 'End')
+        ? fixedColumnName(openNode(id), key)
         : (openColumn(id, key.columnId)?.name ?? 'Column')
       const description = width === null ? `Reset width of column ${quoted(label)}` : `Resized column ${quoted(label)}`
       return get().edit(description, (doc) => setColumnWidth(doc, id, key, width), mergeKey ? { mergeKey } : undefined)

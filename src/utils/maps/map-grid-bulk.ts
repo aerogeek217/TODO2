@@ -1,4 +1,4 @@
-import { MAP_CELL_MAX, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import { MAP_CELL_MAX, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import type { RowDates } from '../row-dates'
 import { parseFollowupInput } from '../followup'
 import { registerModuleReset } from '../module-reset'
@@ -6,7 +6,7 @@ import { formulaColumns, isFormula, isFormulaFault, parseFormula } from './map-f
 import { isFormulaOverride, type GridValues } from './map-cells'
 import { DATE_TEXT_HINT, isDayKey, keyOf, rowDay, type MapDates } from './map-dates'
 import { setNodeDates } from './map-edits'
-import { columnsOf, optionIndex, setCell } from './map-grid'
+import { columnsOf, fixedColumnName, optionIndex, setCell } from './map-grid'
 
 /**
  * Bulk table editing, pure: rectangular cell ranges over visible rows,
@@ -276,7 +276,7 @@ function rowName(row: VisibleGridRow): string {
 }
 
 function validateCellWrite(
-  partCols: readonly MapGridColumn[],
+  part: Pick<MapNode, 'columns' | 'columnNames'>,
   row: VisibleGridRow,
   col: string,
   rawText: string,
@@ -296,13 +296,14 @@ function validateCellWrite(
     }
     const parsed = parseFollowupInput(rawText, now, 'future')
     if (parsed.kind === 'invalid') {
-      const label = col === 'start' ? 'Start' : 'End'
+      const label = fixedColumnName(part, col)
       return { ok: false, error: `Invalid date “${rawText.trim()}” in ${label}. ${DATE_TEXT_HINT}.` }
     }
     return { ok: true, edit: { kind: 'date', nodeId: row.id, field: col, key: parsed.kind === 'empty' ? null : keyOf(parsed.date) } }
   }
 
   const columnId = col.slice(2)
+  const partCols = columnsOf(part)
   const column = partCols.find((c) => c.id === columnId)
   if (!column) return { ok: false, error: 'Target column is no longer available.' }
 
@@ -358,7 +359,6 @@ export function validateBulkFill(
   now: Date = new Date(),
 ): BulkPlanResult {
   const { r0, r1, c0, c1 } = normalizeRange(range)
-  const partCols = columnsOf(part)
   const edits: BulkCellEdit[] = []
   const touchedRows = new Set<string>()
   for (let r = r0; r <= r1; r++) {
@@ -367,7 +367,7 @@ export function validateBulkFill(
     for (let c = c0; c <= c1; c++) {
       const col = dataCols[c]
       if (!col) return { ok: false, error: 'Selection is out of bounds.' }
-      const checked = validateCellWrite(partCols, row, col, rawValue, now)
+      const checked = validateCellWrite(part, row, col, rawValue, now)
       if (!checked.ok) return checked
       if (checked.edit) {
         edits.push(checked.edit)
@@ -441,7 +441,6 @@ export function validateBulkPaste(
   const norm = normalizeRange(range)
   const selRows = norm.r1 - norm.r0 + 1
   const selCols = norm.c1 - norm.c0 + 1
-  const partCols = columnsOf(part)
 
   const singleValue = srcRows === 1 && srcCols === 1
   if (!singleValue && (selRows > 1 || selCols > 1) && (selRows !== srcRows || selCols !== srcCols)) {
@@ -480,7 +479,7 @@ export function validateBulkPaste(
       const sc = singleValue ? 0 : dc
       const rawVal = grid[sr]?.[sc] ?? ''
       const rich = richPayload?.cells[sr]?.[sc]
-      const checked = validateCellWrite(partCols, row, col, rawVal, now, rich)
+      const checked = validateCellWrite(part, row, col, rawVal, now, rich)
       if (!checked.ok) return checked
       if (checked.edit) {
         edits.push(checked.edit)

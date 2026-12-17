@@ -770,6 +770,45 @@ describe('the audit and a stored map', () => {
     expect(repaired.warnings[0]).toContain('table of an item dropped')
   })
 
+  it('round-trips a table’s own column names and the date columns it leaves out, and repairs what does not read', () => {
+    const good = sampleMap({
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid', columnNames: { item: 'Stall', end: 'Closes' }, hiddenColumns: ['start'] },
+        { id: 'q', parentId: null, order: 1, role: 'part', text: 'Open', at: { x: 400, y: 0 }, form: 'grid', hiddenColumns: [] },
+      ],
+      links: [],
+    })
+    const ok = prepareImport(fileWith({ maps: [good] }))
+    if (!ok.ok) throw new Error(ok.error)
+    expect(ok.warnings).toEqual([])
+    expect(ok.data.maps[0]?.nodes[0]).toMatchObject({ columnNames: { item: 'Stall', end: 'Closes' }, hiddenColumns: ['start'] })
+    expect(ok.data.maps[0]?.nodes[1]?.hiddenColumns).toEqual([])
+
+    const bad = sampleMap({
+      nodes: [
+        {
+          id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid',
+          columnNames: { item: '  Stall  ', start: '   ', end: 7, extra: 'Else' },
+          hiddenColumns: ['end', 'item', 'end', 3],
+        } as never,
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'A', columnNames: { item: 'Name' }, hiddenColumns: ['start'] } as never,
+        { id: 'q', parentId: null, order: 1, role: 'part', text: 'Open', at: { x: 400, y: 0 }, columnNames: 'Name', hiddenColumns: 'start' } as never,
+      ],
+      links: [],
+    })
+    const repaired = prepareImport(fileWith({ maps: [bad] }))
+    if (!repaired.ok) throw new Error(repaired.error)
+    expect(repaired.data.maps[0]?.nodes[0]?.columnNames).toEqual({ item: 'Stall' })
+    expect(repaired.data.maps[0]?.nodes[0]?.hiddenColumns).toEqual(['end'])
+    expect(repaired.data.maps[0]?.nodes[1]?.columnNames).toBeUndefined()
+    expect(repaired.data.maps[0]?.nodes[1]?.hiddenColumns).toBeUndefined()
+    expect(repaired.data.maps[0]?.nodes[2]?.columnNames).toBeUndefined()
+    expect(repaired.data.maps[0]?.nodes[2]?.hiddenColumns).toBeUndefined()
+    expect(repaired.warnings[0]).toContain('column names dropped')
+    expect(repaired.warnings[0]).toContain('hidden columns dropped')
+    expect(repaired.warnings[0]).toContain('table of an item dropped')
+  })
+
   it('round-trips valid board unassigned/total and chart axis bounds/reversal, and repairs malformed imports', () => {
     const good = sampleMap({
       nodes: [

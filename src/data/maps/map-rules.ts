@@ -40,6 +40,8 @@ import {
   type MapDoc,
   type MapFixedColumnKey,
   type MapGridColumn,
+  type MapDateColumnKey,
+  type MapGridColumnNames,
   type MapGridColumnWidths,
   type MapLink,
   type MapLinkEnds,
@@ -247,6 +249,8 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       form: pickForm(v.form, fixes),
       columns: pickColumns(v.columns, fixes),
       columnWidths: pickColumnWidths(v.columnWidths, fixes),
+      columnNames: pickColumnNames(v.columnNames, fixes),
+      hiddenColumns: pickHiddenColumns(v.hiddenColumns, fixes),
       cells: pickCells(v.cells, fixes),
       width: pickWidth(v.width, fixes),
     } satisfies AllFields<MapNode>
@@ -508,7 +512,7 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
       n.at = { x: 0, y: 0 }
       fixes.add(`${n.role} placed`)
     }
-    const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width', 'columnWidths'] as const).filter((k) => n[k] !== undefined)
+    const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width', 'columnWidths', 'columnNames', 'hiddenColumns'] as const).filter((k) => n[k] !== undefined)
     if (extra.length > 0) {
       for (const k of extra) delete n[k]
       fixes.add(`${n.role}’s item fields dropped`)
@@ -651,6 +655,41 @@ function pickColumnWidths(v: unknown, fixes: Fixes): MapGridColumnWidths | undef
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+/** A table's own names for its built-in columns: text, trimmed and not blank, a long one cut; anything else dropped. */
+function pickColumnNames(v: unknown, fixes: Fixes): MapGridColumnNames | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v)) {
+    fixes.add('column names dropped')
+    return undefined
+  }
+  const out: MapGridColumnNames = {}
+  for (const [key, raw] of Object.entries(v)) {
+    if (raw === undefined || raw === null) continue
+    const name = typeof raw === 'string' ? raw.trim() : ''
+    if (!(FIXED_COLUMN_KEYS as readonly string[]).includes(key) || name === '') {
+      fixes.add('column name dropped', 'column names dropped')
+      continue
+    }
+    out[key as MapFixedColumnKey] = name.slice(0, MAP_COLUMN_NAME_MAX)
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/** The date columns a table leaves out: `start` and `end`, each once (an empty list is kept: both drawn, by choice). */
+function pickHiddenColumns(v: unknown, fixes: Fixes): MapDateColumnKey[] | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!Array.isArray(v)) {
+    fixes.add('hidden columns dropped')
+    return undefined
+  }
+  const out: MapDateColumnKey[] = []
+  for (const raw of v as unknown[]) {
+    if ((raw === 'start' || raw === 'end') && !out.includes(raw)) out.push(raw)
+    else fixes.add('hidden column dropped', 'hidden columns dropped')
+  }
+  return out
+}
+
 /**
  * A column's options as stored: the first `MAP_OPTION_LIMIT` that read
  * (text, trimmed, not blank; a long one cut to `MAP_OPTION_MAX`), each once
@@ -758,10 +797,12 @@ function repairGrids(nodes: MapNode[], fixes: Fixes): void {
   const columnIds = new Set<string>()
   for (const n of nodes) {
     if (n.role !== 'part') {
-      if (n.form !== undefined || n.columns !== undefined || n.columnWidths !== undefined) {
+      if (n.form !== undefined || n.columns !== undefined || n.columnWidths !== undefined || n.columnNames !== undefined || n.hiddenColumns !== undefined) {
         delete n.form
         delete n.columns
         delete n.columnWidths
+        delete n.columnNames
+        delete n.hiddenColumns
         fixes.add('table of an item dropped', 'tables of items dropped')
       }
       continue

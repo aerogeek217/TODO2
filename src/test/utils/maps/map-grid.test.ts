@@ -5,6 +5,8 @@ import {
   clampColumnWidth,
   columnFormulaReferences,
   columnWidthOf,
+  dateColumnsOf,
+  fixedColumnName,
   foundOptions,
   gridGroups,
   gridOwnerOf,
@@ -17,6 +19,8 @@ import {
   setColumnFormula,
   setColumnOptions,
   setColumnWidth,
+  setDateColumnHidden,
+  setFixedColumnName,
   setPartForm,
 } from '../../../utils/maps/map-grid'
 import { MAP_FORMULA_MAX, MAP_GRID_COL_WIDTH_MAX, MAP_GRID_COL_WIDTH_MIN, MAP_OPTION_LIMIT, MAP_OPTION_MAX } from '../../../models/maps/map-doc'
@@ -91,6 +95,58 @@ describe('the grid’s edits', () => {
     expect(nodeOf(setPartForm(list, 'p', 'grid'), 'p')?.form).toBe('grid')
     expect(setPartForm(d, 'p', 'grid')).toBe(d)
     expect(setPartForm(d, 'a', 'grid')).toBe(d)
+  })
+
+  it('a box first shown as a table leaves Start and End out unless something in it has a date or is a task', () => {
+    const d = plan()
+    // Nothing in Other has a date: no date columns, and the choice is stored.
+    const bare = setPartForm(d, 'r', 'grid')
+    expect(nodeOf(bare, 'r')).toMatchObject({ form: 'grid', hiddenColumns: ['start', 'end'] })
+    expect(dateColumnsOf(nodeOf(bare, 'r') ?? {})).toEqual([])
+    // A date anywhere under it, or a task, keeps both.
+    const dated = doc([...d.nodes, { id: 'r1', parentId: 'r', order: 0, role: 'item', text: 'One' }, { id: 'r2', parentId: 'r1', order: 0, role: 'item', text: 'Two', start: '2027-01-18' }])
+    expect(nodeOf(setPartForm(dated, 'r', 'grid'), 'r')?.hiddenColumns).toBeUndefined()
+    const task = doc([...d.nodes, { id: 'r1', parentId: 'r', order: 0, role: 'item', text: 'One', taskId: 7 }])
+    expect(nodeOf(setPartForm(task, 'r', 'grid'), 'r')?.hiddenColumns).toBeUndefined()
+    // A choice already made is kept through List and Table, both drawn too.
+    const shown = setDateColumnHidden(setDateColumnHidden(bare, 'r', 'start', false), 'r', 'end', false)
+    expect(nodeOf(shown, 'r')?.hiddenColumns).toEqual([])
+    const again = setPartForm(setPartForm(shown, 'r', 'list'), 'r', 'grid')
+    expect(nodeOf(again, 'r')?.hiddenColumns).toEqual([])
+  })
+
+  it('hides and shows a date column: the items’ dates stay, and only a box takes it', () => {
+    const d = doc([...plan().nodes, { id: 'x', parentId: 'p', order: 9, role: 'item', text: 'X', start: '2027-01-18', end: '2027-01-20' }])
+    expect(dateColumnsOf(nodeOf(d, 'p') ?? {})).toEqual(['start', 'end'])
+    const noEnd = setDateColumnHidden(d, 'p', 'end', true)
+    expect(nodeOf(noEnd, 'p')?.hiddenColumns).toEqual(['end'])
+    expect(dateColumnsOf(nodeOf(noEnd, 'p') ?? {})).toEqual(['start'])
+    expect(nodeOf(noEnd, 'x')).toEqual(nodeOf(d, 'x'))
+    const none = setDateColumnHidden(noEnd, 'p', 'start', true)
+    expect(nodeOf(none, 'p')?.hiddenColumns).toEqual(['start', 'end'])
+    expect(setDateColumnHidden(none, 'p', 'start', true)).toBe(none)
+    expect(setDateColumnHidden(d, 'p', 'start', false)).toBe(d)
+    expect(setDateColumnHidden(d, 'a', 'start', true)).toBe(d)
+    // Made a note, the box loses the choice with its table.
+    const bare = doc([{ ...(nodeOf(none, 'r') ?? plan().nodes[6]), hiddenColumns: ['start'], columnNames: { item: 'Name' } } as MapNode])
+    const note = setNodeRole(bare, 'r', 'item')
+    expect(nodeOf(note, 'r')?.hiddenColumns).toBeUndefined()
+    expect(nodeOf(note, 'r')?.columnNames).toBeUndefined()
+  })
+
+  it('names Item, Start and End for one table: trimmed and cut; blank or the usual name takes it off', () => {
+    const d = plan()
+    expect(fixedColumnName(nodeOf(d, 'p'), 'item')).toBe('Item')
+    expect(fixedColumnName(undefined, 'end')).toBe('End')
+    const named = setFixedColumnName(setFixedColumnName(d, 'p', 'item', '  Stall '), 'p', 'end', 'Closes')
+    expect(nodeOf(named, 'p')?.columnNames).toEqual({ item: 'Stall', end: 'Closes' })
+    expect(fixedColumnName(nodeOf(named, 'p'), 'item')).toBe('Stall')
+    expect(fixedColumnName(nodeOf(named, 'p'), 'start')).toBe('Start')
+    expect(setFixedColumnName(named, 'p', 'item', 'Stall')).toBe(named)
+    expect(nodeOf(setFixedColumnName(named, 'p', 'item', 'x'.repeat(300)), 'p')?.columnNames?.item).toHaveLength(100)
+    const back = setFixedColumnName(setFixedColumnName(named, 'p', 'item', '   '), 'p', 'end', 'End')
+    expect(nodeOf(back, 'p')?.columnNames).toBeUndefined()
+    expect(setFixedColumnName(d, 'a', 'item', 'Name')).toBe(d)
   })
 
   it('adds a column named Column with an id no column of the map has', () => {

@@ -19,7 +19,7 @@ import { useUndoStore } from '../../stores/undo-store'
 import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map-duplicate'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
-import { DATE_TEXT_HINT, keyOf, rowDay } from '../../utils/maps/map-dates'
+import { DATE_TEXT_HINT, dayOf, keyOf, rowDay } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { formatShortcut } from '../../utils/platform'
@@ -32,6 +32,8 @@ import {
   columnWidthMin,
   columnWidthOf,
   columnsOf,
+  dateColumnsOf,
+  fixedColumnName,
   gridGroups,
   optionIndex,
   type ColumnFormulaReference,
@@ -62,6 +64,8 @@ import { Dialog, DialogActions } from '../shared/Dialog'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { pointBelow } from '../shared/filters/popover-point'
 import { ChevronDownIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
+import { StatusIcon } from '../shared/StatusIcon'
+import { FollowupDateButton } from '../shared/followup/FollowupDateButton'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { MapColorRulesPopover } from './MapColorRulesPopover'
 import { MapColumnWidthPopover } from './MapColumnWidthPopover'
@@ -114,6 +118,18 @@ const NO_COLUMNS: readonly MapGridColumn[] = []
 const ASSIST_GAP = 4
 const ASSIST_EDGE = 8
 
+/** Opens the browser's date picker of a date cell being typed in (its calendar button's own hidden input). */
+function openDatePicker(cell: Element | null): void {
+  const picker = cell?.querySelector<HTMLInputElement>('input[type="date"]')
+  if (!picker) return
+  try {
+    if (typeof picker.showPicker === 'function') picker.showPicker()
+    else picker.focus()
+  } catch {
+    picker.focus()
+  }
+}
+
 /** Where an arrow moves: rows down, columns right. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [0, -1],
@@ -136,6 +152,8 @@ interface CellEdit {
   navigated: boolean
   suggestionsHidden: boolean
   error?: string
+  /** A date cell opened by its calendar button (or Alt+↓): the browser's date picker opens with it. */
+  pick?: boolean
 }
 
 /**
@@ -153,9 +171,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const columns = columnsOf(part)
   /** The added columns' cells, then an item's: Item, Start, End and those. A heading row has Item and the added ones. */
   const added = useMemo(() => columns.map((c) => columnKey(c.id)), [columns])
-  const cols = useMemo(() => [ITEM, START, END, ...added], [added])
+  /** The date columns this table draws: Start and End, but for those it leaves out. */
+  const hidden = part.hiddenColumns
+  const dateCols = useMemo(() => dateColumnsOf({ hiddenColumns: hidden }), [hidden])
+  const cols = useMemo(() => [ITEM, ...dateCols, ...added], [dateCols, added])
   /** Data columns that participate in rectangular range selection (Start, End, added). */
-  const dataCols = useMemo(() => [START, END, ...added], [added])
+  const dataCols = useMemo(() => [...dateCols, ...added], [dateCols, added])
+  /** What Item, Start and End are called here. */
+  const fixedName = (key: string) => fixedColumnName(part, key === START ? 'start' : key === END ? 'end' : 'item')
   const colsOf = (heading: boolean) => (heading ? [ITEM, ...added] : cols)
   /** Visible rows in reading order (excluding folded descendants). */
   const rows = useMemo<VisibleGridRow[]>(
@@ -182,7 +205,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const [rangeMenu, setRangeMenu] = useState<{ x: number; y: number } | null>(null)
   const [bulkFill, setBulkFill] = useState<{ anchor: HTMLElement; draft: string; error?: string } | null>(null)
   const [bulkOptionMenu, setBulkOptionMenu] = useState<{ column: MapGridColumn; point: ReturnType<typeof pointBelow>; typed: string | null } | null>(null)
-  /** A column being named in its header (`token` changes with each request, so its name is selected again). */
+  /** A column being named in its header: an added column's id, or Item, Start or End's key (`token` changes with each request, so its name is selected again). */
   const [naming, setNaming] = useState<{ id: string; draft: string; token: number } | null>(null)
   /** A column's menu, open under its header (`head`): `key` is Item, Start, End or an added column's cell key. */
   const [colMenu, setColMenu] = useState<{ key: string; head: HTMLElement; x: number; y: number } | null>(null)
@@ -237,7 +260,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const startW = effectiveWidth(START)
   const endW = effectiveWidth(END)
   const headingMaxWidth = itemW !== undefined || startW !== undefined || endW !== undefined
-    ? (itemW ?? 340) + (startW ?? 64) + (endW ?? 64)
+    ? (itemW ?? 340) + (dateCols.includes(START) ? startW ?? 64 : 0) + (dateCols.includes(END) ? endW ?? 64 : 0)
     : undefined
 
   /** Whether a formula is currently being composed (column formula popover or cell formula starting with `=`). */
@@ -345,6 +368,13 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     input.focus({ preventScroll: true })
     input.setSelectionRange(input.value.length, input.value.length)
   }, [editKey])
+
+  // A date cell opened by its calendar button: the browser's date picker opens with it (the click is still the
+  // user's own, which the browser asks for).
+  const pickKey = edit?.pick ? editKey : null
+  useLayoutEffect(() => {
+    if (pickKey) openDatePicker(inputRef.current?.closest('td') ?? null)
+  }, [pickKey])
 
   // After inserting a formula suggestion or clicked header reference into the cell input, restore caret.
   useLayoutEffect(() => {
@@ -487,7 +517,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** The added column a cell key names. */
   const columnOf = (col: string) => columns.find((c) => columnKey(c.id) === col)
 
-  const startEdit = (row: string, col: string, typed: string | null) => {
+  const startEdit = (row: string, col: string, typed: string | null, pick = false) => {
     if (readOnly(row, col)) return
     const node = nodeNow(row)
     if (!node) return
@@ -513,7 +543,19 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       activeIdx: 0,
       navigated: false,
       suggestionsHidden: false,
+      ...(pick ? { pick: true } : {}),
     })
+  }
+
+  /** A day picked from the calendar for date cell `col` of `row`: written as a typed one is, the cell selected again. */
+  const pickCellDate = (row: string, col: string, date: Date | null) => {
+    const node = nodeNow(row)
+    setEdit(null)
+    if (node) {
+      const key = date ? keyOf(date) : null
+      store().setNodeDates(row, col === START ? key : (node.start ?? null), col === END ? key : (node.end ?? null))
+    }
+    focusGridCell(tableRef.current, row, col)
   }
 
   // ── Formula assist for active cell editor ─────────────────────────────
@@ -717,6 +759,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (k === 'ArrowUp' && plain(e)) return go(() => move(row, col, -1, 0))
     if (k === 'ArrowDown' && plain(e)) return go(() => move(row, col, 1, 0))
     if (k === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) return go(() => move(row, col, 0, e.shiftKey ? -1 : 1))
+    // Alt+↓ on a date cell: its calendar, as a list opens.
+    if (k === 'ArrowDown' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (col === START || col === END) && !multiRange) {
+      return go(() => startEdit(row, col, null, true))
+    }
     if ((k === 'Enter' || k === 'F2') && plain(e)) {
       if (multiRange) {
         const optCol = singleOptionsCol(multiRange)
@@ -768,6 +814,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       fn()
     }
     const suggestions = cellCompletion?.items ?? []
+    if (e.key === 'ArrowDown' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (col === START || col === END)) {
+      return go(() => openDatePicker(e.currentTarget.closest('td')))
+    }
     if (suggestions.length > 0 && cur && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       return go(() => {
         const nextIdx = e.key === 'ArrowDown' ? (cur.activeIdx + 1) % suggestions.length : (cur.activeIdx - 1 + suggestions.length) % suggestions.length
@@ -830,7 +879,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (!naming || field.dataset.done) return
     field.dataset.done = ''
     setNaming(null)
-    if (keep) store().renameColumn(part.id, naming.id, naming.draft)
+    if (!keep) return
+    if (naming.id === ITEM || naming.id === START || naming.id === END) store().renameFixedColumn(part.id, naming.id, naming.draft)
+    else store().renameColumn(part.id, naming.id, naming.draft)
   }
 
   /** Sort ascending and Sort descending by column `by`: the rows' dates are the canvas's (a task item's are its task's). */
@@ -867,11 +918,24 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
     if (key === ITEM || key === START || key === END) {
-      const label = key === ITEM ? 'Item' : key === START ? 'Start' : 'End'
+      const label = fixedName(key)
       return [
+        { kind: 'item', label: 'Rename', onSelect: () => setNaming({ id: key, draft: label, token: ++namingSerial }) },
+        { kind: 'separator' },
         ...sortEntries(key),
         { kind: 'separator' },
         ...widthEntries(key, label, head),
+        { kind: 'separator' },
+        // The date columns are the table's to leave out: each hides from its own menu, and Item's brings either back.
+        ...(key === ITEM
+          ? ([START, END] as const).map((k) => ({
+            kind: 'item' as const,
+            label: `${fixedName(k)} column`,
+            checkbox: true,
+            checked: dateCols.includes(k),
+            onSelect: () => { store().setDateColumnHidden(part.id, k, dateCols.includes(k)) },
+          }))
+          : [{ kind: 'item' as const, label: 'Hide column', onSelect: () => { store().setDateColumnHidden(part.id, key, true) } }]),
         ...(key === ITEM && copiedColumn !== null
           ? [
             { kind: 'separator' as const },
@@ -1041,8 +1105,35 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     </button>
   )
 
-  /** The header of Item, Start or End: its name, menu (sorts + width), and resize handle. */
-  const fixedHead = (key: string, name: string) => {
+  /** The field a column is named in, in its header: Enter, Tab or a click elsewhere keeps the name, Esc drops it. */
+  const nameField = (draft: string) => (
+    <input
+      ref={nameRef}
+      className={styles.nameInput}
+      value={draft}
+      aria-label="Column name"
+      maxLength={MAP_COLUMN_NAME_MAX}
+      onChange={(e) => { if (naming) setNaming({ ...naming, draft: e.target.value }) }}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault()
+          finishNaming(e.currentTarget, true)
+          api.toPage()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          finishNaming(e.currentTarget, false)
+          api.toPage()
+        }
+      }}
+      onBlur={(e) => finishNaming(e.currentTarget, true)}
+    />
+  )
+
+  /** The header of Item, Start or End: its name (a double-click renames it), menu, and resize handle. */
+  const fixedHead = (key: string) => {
+    const name = fixedName(key)
+    const renaming = naming?.id === key ? naming : null
     const w = effectiveWidth(key)
     return (
       <th
@@ -1056,14 +1147,21 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           e.stopPropagation()
           openColumnMenu(key, e.currentTarget)
         }}
-        onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.preventDefault() }}
+        onMouseDown={(e) => { if (!renaming && !pressPans(e.currentTarget)) e.preventDefault() }}
         onClick={(e) => {
-          if (pressPans(e.currentTarget) || suppressHeadClick.current) return
+          if (renaming || pressPans(e.currentTarget) || suppressHeadClick.current) return
+          if (e.detail > 1) return
           openColumnMenu(key, e.currentTarget)
+        }}
+        onDoubleClick={(e) => {
+          if (pressPans(e.currentTarget) || !api.interactive) return
+          e.stopPropagation()
+          setColMenu(null)
+          setNaming({ id: key, draft: name, token: ++namingSerial })
         }}
       >
         <span className={styles.headInner}>
-          <span className={styles.headName}>{name}</span>
+          {renaming ? nameField(renaming.draft) : <span className={styles.headName}>{name}</span>}
           {menuButton(key, name)}
         </span>
         {resizeHandle(key, name)}
@@ -1126,6 +1224,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const tint = column ? cellColor(column, values, node.id) : null
     const override = !date && !heading ? isFormulaOverride(part, node, col.slice(2)) : null
     const w = effectiveWidth(col)
+    const cellName = date ? fixedName(col) : (column?.name ?? 'Cell')
+    const dateKey = col === START ? node.start : col === END ? node.end : undefined
     const coord = coordOf(node.id, col)
     const inRange = multiRange !== null && coord !== null && rangeContains(multiRange, coord.rowIndex, coord.colIndex)
     const isAnchor = multiRange !== null && coord !== null && multiRange.anchor.rowIndex === coord.rowIndex && multiRange.anchor.colIndex === coord.colIndex
@@ -1213,7 +1313,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             columns={date ? NO_COLUMNS : columns}
             value={typing.draft}
             maxLength={date ? undefined : MAP_CELL_MAX}
-            aria-label={`${col === START ? 'Start' : col === END ? 'End' : (column?.name ?? 'Cell')} of ${node.text || (heading ? 'box' : 'item')}`}
+            aria-label={`${cellName} of ${node.text || (heading ? 'box' : 'item')}`}
             aria-invalid={typing.error ? true : undefined}
             placeholder={date ? '2w, fri or 1/18' : undefined}
             onChange={(e) => setEdit({
@@ -1233,14 +1333,49 @@ export function CanvasGrid({ part }: { part: MapNode }) {
             onBlur={() => {
               const cur = editRef.current
               if (!cur || cur.row !== node.id || cur.col !== col) return
-              // A date that doesn't read is put back as the cell is left.
-              if (!commit()) setEdit(null)
+              // A date that doesn't read is put back as the cell is left, and a notice says so.
+              if (commit()) return
+              useUndoStore.getState().notify(`Couldn’t read “${cur.draft.trim()}” as a date. ${DATE_TEXT_HINT}.`)
+              setEdit(null)
             }}
           />
         ) : fault !== undefined ? (
           <span className={styles.fault} role="img" aria-label={`Formula error: ${fault}`}><WarningIcon size={12} /></span>
         ) : (
           <span className={styles.text}>{text}</span>
+        )}
+        {date && typing && (
+          <span className={styles.datePicker} data-grid-date-picker="">
+            <FollowupDateButton
+              label={`Pick ${cellName} of ${node.text || 'item'}`}
+              value={dateKey ? dayOf(dateKey) : undefined}
+              onPick={(day) => pickCellDate(node.id, col, day)}
+            />
+          </span>
+        )}
+        {date && !typing && !locked && api.interactive && (
+          <button
+            type="button"
+            className={styles.datePick}
+            tabIndex={-1}
+            aria-label={`Pick ${cellName} of ${node.text || 'item'}`}
+            data-tooltip="Pick a date"
+            data-grid-date-pick=""
+            data-map-control=""
+            onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
+            onMouseDown={(e) => e.preventDefault()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              if (pressPans(e.currentTarget)) return
+              e.stopPropagation()
+              if (!commit()) return
+              const c = coordOf(node.id, col)
+              if (c) setRange({ anchor: c, focus: c })
+              startEdit(node.id, col, null, true)
+            }}
+          >
+            <StatusIcon icon="calendar" />
+          </button>
         )}
       </td>
     )
@@ -1250,7 +1385,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const activeCellEl = edit?.anchor ?? null
   const showCellAssist = edit !== null && edit.col.startsWith('c:') && activeCellEl !== null
     && (cellPreview !== null || (cellCompletion !== null && cellCompletion.items.length > 0) || cellEditOverride !== null)
-  const assistCell = showCellAssist ? activeCellEl : null
+  // A date that does not read says why under its cell, where the formula's reason is said.
+  const dateHint = edit !== null && !edit.col.startsWith('c:') && activeCellEl !== null ? edit.error : undefined
+  const assistCell = showCellAssist || dateHint !== undefined ? activeCellEl : null
   const assistRef = useRef<HTMLDivElement>(null)
   // It is drawn over the page, so it is placed from the cell's own box: after every render (what is typed changes
   // its size) and on each canvas frame (`CANVAS_FRAME_EVENT`: a pan, a zoom, a push drawn), as the selection's bar
@@ -1296,9 +1433,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       >
         <thead>
           <tr className={styles.headRow}>
-            {fixedHead(ITEM, 'Item')}
-            {fixedHead(START, 'Start')}
-            {fixedHead(END, 'End')}
+            {fixedHead(ITEM)}
+            {dateCols.map((key) => fixedHead(key))}
             {columns.map((c) => {
               const key = columnKey(c.id)
               const w = effectiveWidth(key)
@@ -1338,29 +1474,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
                   }}
                 >
                   <span className={styles.headInner}>
-                    {naming?.id === c.id ? (
-                      <input
-                        ref={nameRef}
-                        className={styles.nameInput}
-                        value={naming.draft}
-                        aria-label="Column name"
-                        maxLength={MAP_COLUMN_NAME_MAX}
-                        onChange={(e) => setNaming({ ...naming, draft: e.target.value })}
-                        onKeyDown={(e) => {
-                          e.stopPropagation()
-                          if (e.key === 'Enter' || e.key === 'Tab') {
-                            e.preventDefault()
-                            finishNaming(e.currentTarget, true)
-                            api.toPage()
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault()
-                            finishNaming(e.currentTarget, false)
-                            api.toPage()
-                          }
-                        }}
-                        onBlur={(e) => finishNaming(e.currentTarget, true)}
-                      />
-                    ) : (
+                    {naming?.id === c.id ? nameField(naming.draft) : (
                       <>
                         <span className={styles.headName}>{c.name}</span>
                         {c.formula !== undefined && <span className={styles.fx} data-grid-fx="" data-tooltip={c.formula}>fx</span>}
@@ -1390,7 +1504,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         {groups.map((g) => (
           <tbody key={g.child.id} className={styles.group} {...{ [CHILD_ATTR]: g.child.id }}>
             {g.rows.map((r) => (r.heading
-              ? <HeadingRow key={r.node.id} row={r} maxWidth={headingMaxWidth}>{added.map((col) => cellOf(r.node, col, true))}</HeadingRow>
+              ? <HeadingRow key={r.node.id} row={r} span={1 + dateCols.length} maxWidth={headingMaxWidth}>{added.map((col) => cellOf(r.node, col, true))}</HeadingRow>
               : <ItemRow key={r.node.id} row={r} itemWidth={itemW}>{cols.slice(1).map((col) => cellOf(r.node, col, false))}</ItemRow>))}
           </tbody>
         ))}
@@ -1458,8 +1572,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         </button>
       )}
       {assistCell && edit && createPortal(
-        <div ref={assistRef} className={styles.cellAssist} data-grid-cell-assist="">
-          <MapFormulaAssist
+        <div ref={assistRef} className={`${styles.cellAssist} ${dateHint !== undefined ? styles.cellHint : ''}`} data-grid-cell-assist="">
+          {dateHint !== undefined ? <span role="alert">Not a date. {dateHint}.</span> : <MapFormulaAssist
             preview={cellPreview}
             completion={cellCompletion}
             activeIndex={cellCompletion ? Math.min(edit.activeIdx, Math.max(0, cellCompletion.items.length - 1)) : 0}
@@ -1472,7 +1586,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
               store().setCell(targetRow, targetCol.slice(2), '')
               focusGridCell(tableRef.current, targetRow, targetCol)
             } : undefined}
-          />
+          />}
         </div>,
         document.body,
       )}
@@ -1792,10 +1906,10 @@ function ItemRow({ row, itemWidth, children }: { row: GridRow; itemWidth: number
 }
 
 /**
- * A part inside the grid: its title as a heading row under Item, Start and End (dropping onto it puts a node
+ * A part inside the grid: its title as a heading row under Item and the date columns drawn (`span`; dropping onto it puts a node
  * at its end), then its cells under the added columns.
  */
-function HeadingRow({ row, maxWidth, children }: { row: GridRow; maxWidth: number | undefined; children: ReactNode }) {
+function HeadingRow({ row, span, maxWidth, children }: { row: GridRow; span: number; maxWidth: number | undefined; children: ReactNode }) {
   const { kids, editing, lifted, marked, picked } = useCanvas()
   const { node, depth, step, hasChildren } = row
   const cls = [styles.heading, editing?.id === node.id ? canvasStyles.editing : '', marked === node.id ? styles.headingMarked : ''].join(' ')
@@ -1805,7 +1919,7 @@ function HeadingRow({ row, maxWidth, children }: { row: GridRow; maxWidth: numbe
       data-grid-heading={node.id}
       {...{ [GRID_ROW_ATTR]: node.id, [PICKED_ATTR]: picked.has(node.id) ? '' : undefined }}
     >
-      <td colSpan={3} className={styles.headingCell}>
+      <td colSpan={span} className={styles.headingCell}>
         <div className={cls} style={{ paddingLeft: 4 + depth * 18, ...(maxWidth !== undefined ? { maxWidth } : {}) }} {...{ [GRAB_ATTR]: node.id, [NODE_ATTR]: node.id, [BOX_ATTR]: node.id }}>
           <Chevron node={node} has={hasChildren} />
           {step !== undefined && <span className={canvasStyles.step}>{step}</span>}

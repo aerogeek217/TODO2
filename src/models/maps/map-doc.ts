@@ -141,8 +141,14 @@ export type MapPartForm = 'grid' | 'comparison'
 /** The built-in columns of a table (before the added columns). */
 export type MapFixedColumnKey = 'item' | 'start' | 'end'
 
+/** The built-in columns that hold an item's dates: a table can leave either out. */
+export type MapDateColumnKey = Exclude<MapFixedColumnKey, 'item'>
+
 /** Stored widths (canvas units) for a table's built-in columns; absent = auto width. */
 export type MapGridColumnWidths = Partial<Record<MapFixedColumnKey, number>>
+
+/** The names a table gives its built-in columns (trimmed, at most `MAP_COLUMN_NAME_MAX`); absent = Item, Start, End. */
+export type MapGridColumnNames = Partial<Record<MapFixedColumnKey, string>>
 
 /** Narrowest usable widths (canvas units) for table columns by kind, and widest width for any column. */
 export const MAP_GRID_COL_WIDTH_MIN: Readonly<Record<MapFixedColumnKey | 'added', number>> = {
@@ -286,6 +292,13 @@ export interface MapNode {
   columns?: MapGridColumn[]
   /** A table's stored widths for Item, Start and End (canvas units); kept while it is shown as a list. */
   columnWidths?: MapGridColumnWidths
+  /** A table's own names for Item, Start and End; kept while it is shown as a list. */
+  columnNames?: MapGridColumnNames
+  /**
+   * The date columns a table leaves out, each once. Absent: both are drawn, and nothing was chosen yet (a box
+   * first shown as a table leaves both out when nothing in it has a date); empty: both, chosen.
+   */
+  hiddenColumns?: MapDateColumnKey[]
   /**
    * The text of its cells in added columns, by column id (an item, as a row
    * of a grid). A cell travels with its item; where no column has its id it

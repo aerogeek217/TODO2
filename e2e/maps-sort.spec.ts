@@ -87,11 +87,12 @@ test.describe('sorting a table', () => {
     await stored(() => storedUnder(page, 'Cold')).toEqual(['Plums', 'Pears', 'Apples'])
   })
 
-  test('Item, Start and End have a menu too, holding the two sorts', async ({ page }) => {
+  test('Item, Start and End have a menu too, holding Rename and the two sorts', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     for (const column of ['Item', 'Start', 'End']) {
       await columnMenu(page, column)
-      expect(await menuEntries(page)).toEqual(['Sort ascending', 'Sort descending', 'Column width…', 'Reset width'])
+      // A date column's ends with Hide column; Item's two entries for them are checkboxes.
+      expect(await menuEntries(page)).toEqual(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', ...(column === 'Item' ? [] : ['Hide column'])])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
     }

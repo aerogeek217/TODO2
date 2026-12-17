@@ -9,9 +9,11 @@ import {
   MAP_OPTION_LIMIT,
   MAP_OPTION_MAX,
   isMapObjectRole,
+  type MapDateColumnKey,
   type MapDoc,
   type MapFixedColumnKey,
   type MapGridColumn,
+  type MapGridColumnNames,
   type MapGridColumnWidths,
   type MapNode,
 } from '../../models/maps/map-doc'
@@ -140,6 +142,64 @@ export function setColumnWidth(doc: MapDoc, id: string, key: GridColumnWidthKey,
   })
 }
 
+/** What the built-in columns are called until a table names its own. */
+const FIXED_COLUMN_NAMES: Readonly<Record<MapFixedColumnKey, string>> = { item: 'Item', start: 'Start', end: 'End' }
+
+/** What built-in column `key` is called in `part`'s table: the table's own name for it, else Item, Start or End. */
+export function fixedColumnName(part: Pick<MapNode, 'columnNames'> | undefined, key: MapFixedColumnKey): string {
+  return part?.columnNames?.[key] ?? FIXED_COLUMN_NAMES[key]
+}
+
+/**
+ * Names built-in column `key` of part `id`'s table: trimmed, cut to `MAP_COLUMN_NAME_MAX`. Blank, or the name it
+ * has anyway (Item, Start, End), takes the table's own name off.
+ */
+export function setFixedColumnName(doc: MapDoc, id: string, key: MapFixedColumnKey, name: string): MapDoc {
+  const text = name.trim().slice(0, MAP_COLUMN_NAME_MAX)
+  const next = text === '' || text === FIXED_COLUMN_NAMES[key] ? null : text
+  return withNode(doc, id, (n) => {
+    if (n.role !== 'part' || (n.columnNames?.[key] ?? null) === next) return n
+    const names: MapGridColumnNames = { ...(n.columnNames ?? {}) }
+    if (next === null) delete names[key]
+    else names[key] = next
+    const { columnNames: _old, ...rest } = n
+    void _old
+    return Object.keys(names).length === 0 ? rest : { ...rest, columnNames: names }
+  })
+}
+
+/** The date columns `part`'s table draws, in order: Start and End but for those it leaves out. */
+export function dateColumnsOf(part: Pick<MapNode, 'hiddenColumns'>): MapDateColumnKey[] {
+  return (['start', 'end'] as const).filter((k) => !part.hiddenColumns?.includes(k))
+}
+
+/**
+ * Leaves date column `key` out of part `id`'s table, or draws it again. The dates themselves are the items':
+ * nothing of theirs changes. Both drawn is stored too (an empty list), as a choice made.
+ */
+export function setDateColumnHidden(doc: MapDoc, id: string, key: MapDateColumnKey, hidden: boolean): MapDoc {
+  return withNode(doc, id, (n) => {
+    if (n.role !== 'part' || (n.hiddenColumns?.includes(key) ?? false) === hidden) return n
+    const others = (n.hiddenColumns ?? []).filter((k) => k !== key)
+    return { ...n, hiddenColumns: (['start', 'end'] as const).filter((k) => (k === key ? hidden : others.includes(k))) }
+  })
+}
+
+/** Something in part `id` has a date, or is a task (whose dates are its task's). */
+function holdsDates(doc: Pick<MapDoc, 'nodes'>, id: string): boolean {
+  const seen = new Set<string>([id])
+  const queue = [id]
+  for (const parent of queue) {
+    for (const n of doc.nodes) {
+      if (n.parentId !== parent || seen.has(n.id)) continue
+      if (n.start !== undefined || n.taskId !== undefined) return true
+      seen.add(n.id)
+      queue.push(n.id)
+    }
+  }
+  return false
+}
+
 /** Part `node`'s added columns (none: empty). */
 export function columnsOf(node: Pick<MapNode, 'columns'>): readonly MapGridColumn[] {
   return node.columns ?? []
@@ -236,13 +296,20 @@ function withoutCells(doc: MapDoc, ids: ReadonlySet<string>): MapDoc {
   }
 }
 
-/** Shows part `id` as a grid or as its list (its columns and cells stay either way). */
+/**
+ * Shows part `id` as a grid or as its list (its columns and cells stay either way). A part shown as a grid with
+ * nothing chosen for its date columns yet, and no date in it, leaves Start and End out: a table is no schedule
+ * until something in it has a date.
+ */
 export function setPartForm(doc: MapDoc, id: string, form: 'list' | 'grid'): MapDoc {
   return withNode(doc, id, (n) => {
     if (n.role !== 'part' || (n.form ?? 'list') === form) return n
     const { form: _old, ...rest } = n
     void _old
-    return form === 'grid' ? { ...rest, form: 'grid' } : rest
+    if (form !== 'grid') return rest
+    return n.hiddenColumns === undefined && !holdsDates(doc, id)
+      ? { ...rest, form: 'grid', hiddenColumns: ['start', 'end'] }
+      : { ...rest, form: 'grid' }
   })
 }
 
@@ -252,12 +319,14 @@ export function setPartForm(doc: MapDoc, id: string, form: 'list' | 'grid'): Map
  */
 export function withoutGrid(doc: MapDoc, id: string): MapDoc {
   const node = nodeOf(doc, id)
-  if (!node || (node.form === undefined && node.columns === undefined && node.columnWidths === undefined)) return doc
+  if (!node || (node.form === undefined && node.columns === undefined && node.columnWidths === undefined && node.columnNames === undefined && node.hiddenColumns === undefined)) return doc
   const gone = new Set(columnsOf(node).map((c) => c.id))
-  const { form: _f, columns: _c, columnWidths: _w, ...rest } = node
+  const { form: _f, columns: _c, columnWidths: _w, columnNames: _n, hiddenColumns: _h, ...rest } = node
   void _f
   void _c
   void _w
+  void _n
+  void _h
   return withoutCells({ ...doc, nodes: doc.nodes.map((n) => (n.id === id ? rest : n)) }, gone)
 }
 

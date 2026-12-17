@@ -1069,6 +1069,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (e.key === 'Enter' && plain(e)) {
       if (node.role === 'part') {
         if (node.form === 'comparison') return handle(() => handlers.current?.addOption(id))
+        // A table's name with a blank first row under it (a new table's): the caret goes to that row.
+        const first = node.form === 'grid' && !node.folded ? childrenOf(doc, id)[0] : undefined
+        if (first && first.role === 'item' && emptyLeaf(doc, first)) return handle(() => edit(first.id, 'end'))
         // A part's title: its first item.
         return handle(() => run('Added item', (d) => {
           const out = addNode(d, { parentId: id, index: 0, role: 'item' })
@@ -1093,10 +1096,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       return handle(() => run('Added item', (d) => enterAt(d, id, caret, end)))
     }
     if (e.key === 'Enter' && shiftOnly(e)) return handle(() => openNotesRef.current(id))
-    // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays): an item's Start, a
+    // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays): the row's next cell, a
     // heading row's first cell under an added column, if the grid has one.
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e)) && gridOwnerOf(doc, id) !== null) {
-      return handle(() => { if (!e.shiftKey) focusGridCell(worldRef.current, id, node.role === 'part' ? null : 'start') })
+      return handle(() => { if (!e.shiftKey) focusGridCell(worldRef.current, id, null) })
     }
     if (e.key === 'Tab' && (plain(e) || shiftOnly(e))) return handle(() => changeDepth(node, e.shiftKey, caret))
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {

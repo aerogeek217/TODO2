@@ -348,7 +348,53 @@
 
 .dateCell {
   min-width: 64px;
+  /* Room for its calendar at the right, so the day's words are never under it. */
+  padding-right: 26px;
   font-variant-numeric: tabular-nums;
+}
+
+/* A date cell's calendar: on the cell pointed at or selected, and beside the field while a date is typed. */
+.datePick,
+.datePicker {
+  position: absolute;
+  top: 0;
+  right: 1px;
+}
+
+.datePick {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.dateCell:hover > .datePick,
+.dateCell:focus > .datePick {
+  display: inline-flex;
+}
+
+.datePick:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.typing > .datePicker {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.datePicker button {
+  width: 22px;
+  height: 22px;
 }
 
 .textCell {
@@ -534,6 +580,16 @@
   border-radius: var(--radius-card);
   background: var(--color-popover-bg);
   box-shadow: var(--shadow-dropdown);
+}
+
+/* Why a typed date does not read: one quiet line, the formula assist's box. */
+.cellHint {
+  width: auto;
+  /* Words only: a press goes to what is under it. */
+  pointer-events: none;
+  padding: 5px 9px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 /* Compact toolbar shown when multiple cells are selected in a rectangular range. */

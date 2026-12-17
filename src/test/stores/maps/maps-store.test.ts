@@ -838,6 +838,34 @@ describe('a board', () => {
     expect((await nodeOf(chart))?.reads).toBe(second)
   })
 
+  it('a new table is ready to type in: Item and one column of its own, three blank rows, no date columns', async () => {
+    const id = store().addTable({ x: 0, y: 900 }) ?? ''
+    const table = await nodeOf(id)
+    expect(table?.hiddenColumns).toEqual(['start', 'end'])
+    expect(table?.columns?.map((c) => c.name)).toEqual(['Column'])
+    const rows = (await stored(1))?.nodes.filter((n) => n.parentId === id) ?? []
+    expect(rows.map((n) => [n.role, n.text])).toEqual([['item', ''], ['item', ''], ['item', '']])
+    // One step: undo takes the table, its column and its rows back.
+    await undo()
+    expect((await stored(1))?.nodes.some((n) => n.id === id || n.parentId === id)).toBe(false)
+  })
+
+  it('renames and hides a table’s built-in columns, each a step named for the column as the table calls it', async () => {
+    const id = store().addTable({ x: 0, y: 900 }) ?? ''
+    expect(store().setDateColumnHidden(id, 'start', false)).toBe(true)
+    expect(names().at(-1)).toBe('Showed column “Start” of “Table”')
+    expect((await nodeOf(id))?.hiddenColumns).toEqual(['end'])
+    expect(store().renameFixedColumn(id, 'start', 'Opens')).toBe(true)
+    expect((await nodeOf(id))?.columnNames).toEqual({ start: 'Opens' })
+    expect(store().setDateColumnHidden(id, 'start', true)).toBe(true)
+    expect(names().at(-1)).toBe('Hid column “Opens” of “Table”')
+    expect(store().setDateColumnHidden(id, 'start', true)).toBe(false)
+    expect(store().renameFixedColumn(id, 'item', 'Stall')).toBe(true)
+    store().sortGrid(id, 'item', 'desc', new Map())
+    expect(store().renameFixedColumn(id, 'item', '')).toBe(true)
+    expect((await nodeOf(id))?.columnNames).toEqual({ start: 'Opens' })
+  })
+
   it('no line is made to a board', async () => {
     const id = store().addBoard({ x: 0, y: 300 }) ?? ''
     expect(store().linkItems({ from: 'a', to: id })).toEqual({ refused: 'board' })

@@ -93,6 +93,11 @@ backup the newer copy made.
     at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
     arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
     double-click reset, or Column width…). Back to a list, the columns and widths are kept.
+  - **Tables that start plain.** A new table (the Table tool, G) opens ready to type in: Item, a column of your own
+    and three blank rows. Start and End are optional: Hide column in their menu, and Start column or End column in
+    Item's menu brings one back; a box with no dates shown as a table starts without them. Item, Start and End can
+    be renamed like any column (double-click the header). A date cell has a calendar button (or Alt+↓) for the
+    date picker, and a date that can't be read says why under the cell.
   - **Tables that compute.** Type `=` in a cell for a formula over the row's other columns, by name (`=Hours * Rate`),
     or give a whole column one with Formula… in its menu; the column then shows an fx, and a value typed over a
     result holds for that row. A box inside a table is a heading row, where `=sum(Hours)` adds up the rows under
