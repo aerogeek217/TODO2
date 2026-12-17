@@ -10,7 +10,7 @@ Maps is kept apart from the task side so it can be changed or removed without ed
 - [maps-lines](maps-lines.md): lines and handles.
 - [maps-objects](maps-objects.md): dates, the timeline, and finding an object by its name.
 - [maps-chart-board](maps-chart-board.md): the chart and the board, which read a table.
-- [maps-tables](maps-tables.md): a box shown as a table, its columns, cells and formulas.
+- [maps-tables](maps-tables.md): a box shown as a table, its columns, cells and formulas; [maps-table-columns](maps-table-columns.md): a column's options and colors.
 - [maps-tasks](maps-tasks.md): items that are tasks, and Show on map.
 
 ## The two spaces

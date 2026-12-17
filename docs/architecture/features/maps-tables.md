@@ -1,6 +1,6 @@
 # Maps: a box shown as a table
 
-A box on the Canvas can be **shown as a table**: its items as rows, with columns for their dates and columns the user adds, whose cells hold text, numbers and formulas. A column can have a list of options its cells pick from and colors for its cells, and the table can be sorted by any column. The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); dates and the timeline in [maps-objects](maps-objects.md); the canvas itself in [maps-canvas](maps-canvas.md).
+A box on the Canvas can be **shown as a table**: its items as rows, with columns for their dates and columns the user adds, whose cells hold text, numbers and formulas. A column can have a list of options its cells pick from and colors for its cells ([maps-table-columns](maps-table-columns.md)), and the table can be sorted by any column. The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); dates and the timeline in [maps-objects](maps-objects.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## The table
 
@@ -23,7 +23,7 @@ Inside the box's frame, under its title (the box as wide as the table needs; col
 - **A row per item** in reading order (`gridGroups`), the Item cell showing what the list shows: the step number, the type's icon (a task's square before it, in the dot's place), the words, the details glyph, a collapsed count. Items inside items are rows indented under theirs and collapse as in the list. Words stay on one line, cut with an ellipsis.
 - **A heading row** for a box inside the table, its items under it, its own form ignored: its title under Item, Start and End, then a cell under each added column, drawn quieter than an item's and without lines between them. It has no dates here.
 - **Start / End** show each of the item's dates in the user's row-date words (`map-dates.rowDay`; unlike the date mark, a range is not written numeric). A task item's are its task's, drawn quieter and read-only (the not-allowed cursor, tooltip `The task’s dates`). A click on a task's Item cell puts the caret in its words, as a plain item's; a double-click opens the task.
-- **Added columns** hold text. A cell that shows a number, typed or worked out, is set to the right in figures of one width (`12`, `-3.5`, `1,200`: `map-cells.cellNumber`). A cell its column colors is tinted ([colors](#colors)).
+- **Added columns** hold text. A cell that shows a number, typed or worked out, is set to the right in figures of one width (`12`, `-3.5`, `1,200`: `map-cells.cellNumber`). A cell its column colors is tinted ([colors](maps-table-columns.md#colors)).
 
 ## Formulas
 
@@ -69,30 +69,6 @@ A drag, Shift+Click or Shift+Arrows over added-column or date cells selects a ra
 - **Fill, option, clear, restore**: a floating bar and the menu offer **Fill…** (closed or filled, the focus is back on the range's cell), an option picker (one options column), **Clear** (a column's formula shows again; no row is deleted, no folded row touched) and **Restore column formula**. Delete / Backspace clears.
 - **Clipboard**: Copy writes TSV (`text/plain`) plus `application/x-todo2-map-cells`, so a paste from Maps keeps a cell's own formula. Paste takes spreadsheet TSV (one value across the selection, or a block from the active cell). The Maps payload is used only when all of it reads and its cells are the pasted text's (`matchCopiedCells`); otherwise the plain text is pasted. Dates and a task's read-only dates are checked first: nothing is written in part, and a paste is one undo step.
 
-## Options
-
-A column can hold **options**: the list of what its cells say, in an order (`MapGridColumn.options`; at most 50, of 100 characters each; none twice in any case). A cell's text is an option when it is one without regard to case or the spaces round it (`map-grid.optionIndex`); any other text is shown as it is.
-
-**Options…** opens a popover under the column's header (`MapOptionsPopover`, the app's `AnchoredPicker`): a row per option — a handle (`DragHandle`, `useSortableRow`: dragged, or moved with the keyboard from it), its name in a field, and the app's `RemoveButton` — and **Add an option** at the foot, which types a new one at the end (Enter keeps it and goes on to the next; a blank Enter, or Esc, ends).
-
-- **On a column with text and no options** the list starts from the texts found in its cells, each once, in the order the rows are read, formulas left out (`map-grid.foundOptions`). That list is stored with the first change, in that change's step, or as the popover closes by a press elsewhere (`Set the options of column “…”`); Esc closes without storing it.
-- **A name is renamed in place**: Enter (the focus going on to the next name) or leaving the field keeps it, Esc puts it back. Renaming rewrites, in the same step, every cell that holds the option and every color rule of the column whose value it is (`map-grid.renameColumnOption`: `Renamed option “…” to “…”`). Another option's name is refused: the field is marked on Enter, and put back when it is left.
-- **Removing** an option leaves the cells that hold it as they are. The last one removed leaves a column without options.
-- Each change is one step, named for what it did (`useMapsStore.setColumnOptions`: `Added option “…” to column “…”`, `Removed option “…” from column “…”`, `Reordered the options of column “…”`, `Removed the options of column “…”`).
-
-**A cell of a column with options** opens its list in the field's place: the app's menu under the cell (`CanvasGrid`'s `CellOptions`, a `MenuPopover`), an entry per option, the cell's own checked and focused. Enter, F2, a double-click or a typed character opens it; a typed character focuses the first option that starts with it, and the menu's own type-ahead goes on from there. Enter or a click picks: the cell is written as a cell is (`Edited a cell of “…”`), the focus back on it. Esc or a press elsewhere closes it and writes nothing. Delete or Backspace clears the cell, its list open or not. A heading row's cell opens the same list. The other [keys](#keys) are a cell's as ever.
-
-## Colors
-
-A column can color its cells by **rules** or by a **scale** (`MapGridColumn.colors`, `utils/maps/map-colors`). `cellColor(column, values, rowId)` gives the color of a row's cell, a hex or none, from what the cell shows (`gridValues`): its text, or the number it works out to; a blank cell, or a formula with no result, has none. A heading row's cell is colored like an item's when it holds a value.
-
-**A tinted cell** carries its color in `--cell-tint` and is filled with it mixed thinly (22%) into what is under it — nothing, a lit row's fill, a selected row's, a typed-in cell's (`MapGrid.module.css` `.tinted`) — so the words keep the theme's own color in both themes, and the focus ring and the typing edge are drawn as on any cell.
-
-**Color rules…** opens a popover under the column's header (`MapColorRulesPopover`): the app's `SegmentedControl` between **Rules** and **Scale**. Every change is written at once (`useMapsStore.setColumnColors`: `Changed the colors of column “…”`, `Removed the colors of column “…”`); a run of typing in one field, or of dragging in the color input, is one step. Switching sides writes the other kind and keeps what the side left held for as long as the popover is open. A swatch opens the app's `ColorPicker` under its row. Esc or a press elsewhere closes it.
-
-- **Rules** (at most 20): a row each of a test (`is`, `at least`, `over`, `at most`, `under`, picked from a small menu), a value (a field; on a column with options, a pick from them), a color and a remove, then **Add a rule**. A new rule is `is` on a column with options (the first no rule is on) or of text, `at least` on one that shows a number, in the first preset color no rule has. **The first rule that fits colors the cell.** `is` compares two numbers as numbers and anything else as text, without regard to case; the other tests compare numbers, and on a column with options two options by their place in the list. A rule with a blank value fits nothing. No rule left is no colors.
-- **Scale**: a **Low** and a **High** color, a **Middle** one when added (it starts as the color halfway, and is removed again), and for numbers **From** and **To**: blank, the column's lowest and highest number among the table's item rows (heading rows are colored on that scale, not counted in it); a number past an end takes that end's color; all one number, the low color. A column with options has no From or To: its scale runs along the list, and text that is no option has no color. The colors are mixed in OKLab (`mixColors`), each half on its own when there is a middle. A strip above the ends shows the scale.
-
 ## Sorting
 
 **Sort ascending** and **Sort descending** are in every column's menu. A sort writes the rows' order once — nothing is held, and nothing marks the header — as one step, `Sorted “<table>” by <column>` (`utils/maps/map-sort.sortGrid`, `useMapsStore.sortGrid`); rows already in order make no step.
@@ -103,7 +79,7 @@ A column can color its cells by **rules** or by a **scale** (`MapGridColumn.colo
 
 ## Keys
 
-- A click selects a cell (the app's focus ring, inside its edge); typing replaces its value; Enter, F2 or a double-click edits it in place (in a column with options each of those opens the cell's list: [options](#options)); arrows move between cells when not editing (typing that replaced a cell commits and moves on an arrow); Tab / Shift+Tab move right / left; Enter commits and moves down; Esc puts the value back (on a selected cell, the focus goes back to the page); Delete or Backspace clears a selected cell; Shift+F10 opens the row's menu; Ctrl+Z undoes from a selected cell.
+- A click selects a cell (the app's focus ring, inside its edge); typing replaces its value; Enter, F2 or a double-click edits it in place (in a column with options each of those opens the cell's list: [options](maps-table-columns.md#options)); arrows move between cells when not editing (typing that replaced a cell commits and moves on an arrow); Tab / Shift+Tab move right / left; Enter commits and moves down; Esc puts the value back (on a selected cell, the focus goes back to the page); Delete or Backspace clears a selected cell; Shift+F10 opens the row's menu; Ctrl+Z undoes from a selected cell.
 - A heading row's cells take the same keys. ← and → keep to the row's own cells; ↑, ↓ and Enter go to the next row that has the column, so from Start or End they pass over heading rows.
 - A date cell takes what Dates… takes (`2w`, `fri`, `1/18`, `Jan 18`: `utils/followup.parseFollowupInput`, a day typed without a year read as its next one) under the same rules (`map-dates.normalDates`), as one `Set the dates of “…”` step. One that does not read stays open and marked (tooltip `Try 2w, fri, 1/18 or Jan 18`) until it reads or Esc; left by a click elsewhere, its value is put back.
 - A committed text cell is one quiet step (`Edited a cell of “…”`), merged with the next commit to the same cell. Unchanged text writes nothing.

@@ -115,7 +115,8 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | Maps lines | [maps-lines](architecture/features/maps-lines.md) | lines and their sides, look and labels, handles, selecting a line and its bar, making a line |
 | Maps: dates and the timeline | [maps-objects](architecture/features/maps-objects.md) | an item's and a box's dates and Dates…, the timeline object on the canvas: its data, Boxes shown ›, what it draws, its window (Scale), what leaves it out, finding an object by its name |
 | Maps: the chart and the board | [maps-chart-board](architecture/features/maps-chart-board.md) | the two objects that read a table. The chart: its data and picks, axes and their bounds, dots, coverage, bands, shades and corner names, lighting. The board: its data and picks, lanes and their totals, Unassigned, rows and cards, dragging a card to a lane |
-| Maps: tables | [maps-tables](architecture/features/maps-tables.md) | a box shown as a table: what is stored, its columns, rows and heading rows, formulas in a cell and for a column, what a cell shows, a column's options and colors, sorting, its keys |
+| Maps: tables | [maps-tables](architecture/features/maps-tables.md) | a box shown as a table: what is stored, its columns, rows and heading rows, formulas in a cell and for a column, what a cell shows, sorting, its keys |
+| Maps: a column's options and colors | [maps-table-columns](architecture/features/maps-table-columns.md) | a table column's options and the cell's list, color rules and scales |
 | Maps: items that are tasks | [maps-tasks](architecture/features/maps-tasks.md) | a task item and what it reads, the sync, one place, Make a task, Add tasks, Show on map |
 
 ## Testing
