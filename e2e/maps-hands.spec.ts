@@ -502,6 +502,57 @@ test.describe('making inside', () => {
     await page.keyboard.press('Escape')
     await stored(async () => (await storedMap(page)).nodes.length).toBe(1)
   })
+
+  test('a blank item made by Enter and left untouched is taken back, its bar’s menu open or not; one typed in, or made above the caret, stays', async ({ page }) => {
+    await openCanvas(page, [part('Risks', 300, 200, 0), item('Alpha', 'Risks', 0)])
+    const count = async () => (await storedMap(page)).nodes.length
+    // Enter at an item's end, then Esc: taken back, its box selected.
+    await words(page, 'Alpha').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await stored(count).toBe(3)
+    await page.keyboard.press('Escape')
+    await stored(count).toBe(2)
+    await expect(page.locator('[data-canvas-box="Risks"]')).toHaveAttribute('data-selected', '')
+    // Enter on the box's title (its first item), then a click on the empty canvas: taken back too.
+    await words(page, 'Risks').click()
+    await expect(field(page, 'Risks')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await stored(count).toBe(3)
+    const v = await vp(page)
+    await page.mouse.click(v.x + 900, v.y + 500)
+    await stored(count).toBe(2)
+    // Typed in: it stays.
+    await words(page, 'Alpha').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Beta')
+    await page.keyboard.press('Escape')
+    await stored(async () => (await storedMap(page)).nodes.map((n) => n.text).sort()).toEqual(['Alpha', 'Beta', 'Risks'])
+    // Its bar's Type pressed while it is blank: it stays while the menu is open; the menu closed and the item left
+    // untouched, it is taken back.
+    const beta = (await storedMap(page)).nodes.find((n) => n.text === 'Beta')?.id ?? ''
+    await words(page, beta).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await stored(count).toBe(4)
+    await page.mouse.move(v.x + 10, v.y + 10)
+    await page.locator('[data-map-item-bar]').getByRole('button', { name: 'Type' }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expect.poll(count).toBe(4)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await stored(count).toBe(3)
+    // Enter at the start of an item's words: a blank line above, the caret staying put; Esc keeps it.
+    await words(page, 'Alpha').click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await stored(count).toBe(4)
+    await expect(field(page, 'Alpha')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect.poll(count).toBe(4)
+  })
 })
 
 test.describe('Unsorted and the view', () => {

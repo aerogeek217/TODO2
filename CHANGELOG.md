@@ -171,6 +171,8 @@ backup the newer copy made.
 
 - Joining items with Backspace keeps details, dates, types and connections. When a join would lose information, both
   items stay in place.
+- On a map's Canvas, a new item made by Enter and left without typing (Esc, or a click elsewhere) is removed, as a
+  blank box or note is, instead of staying as an empty "Item".
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
   that color instead of cutting it short after three.
 - American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in

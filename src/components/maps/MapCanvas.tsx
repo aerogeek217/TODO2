@@ -1024,6 +1024,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       e.stopPropagation()
       fn()
     }
+    // Enter's new item: made blank with the caret in it, it is fresh, so left untouched it is taken back as a blank
+    // box or note is. (A blank line made above, the caret staying here, is kept.)
+    const addItem = (fn: (d: MapDoc) => OutlineEdit) => {
+      const made = run('Added item', fn)
+      if (made !== null && made !== id && nodeOf(made)?.text === '') fresh.current = made
+    }
     if (picksKey(e, id, caret)) return
     if (e.key === 'Escape' && plain(e)) {
       // Esc leaves the words, its thing selected (an item in a part: that part); a second Esc lets go. It
@@ -1063,7 +1069,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       // (A task note that holds items too: the line goes under it, as under any note with items.)
       if (e.key === 'Enter' && plain(e) && (!isNote || childrenOf(doc, id).length > 0)) {
         const len = node.text.length
-        return handle(() => run('Added item', (d) => enterAt(d, id, len, len)))
+        return handle(() => addItem((d) => enterAt(d, id, len, len)))
       }
     }
     if (e.key === 'Enter' && plain(e)) {
@@ -1073,7 +1079,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const first = node.form === 'grid' && !node.folded ? childrenOf(doc, id)[0] : undefined
         if (first && first.role === 'item' && emptyLeaf(doc, first)) return handle(() => edit(first.id, 'end'))
         // A part's title: its first item.
-        return handle(() => run('Added item', (d) => {
+        return handle(() => addItem((d) => {
           const out = addNode(d, { parentId: id, index: 0, role: 'item' })
           return out.id ? { doc: setNodeFolded(out.doc, id, false), focus: { id: out.id, caret: 0 } } : { doc: d }
         }))
@@ -1093,7 +1099,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           if (made !== null && nodeOf(made)?.text === '') fresh.current = made
         })
       }
-      return handle(() => run('Added item', (d) => enterAt(d, id, caret, end)))
+      return handle(() => addItem((d) => enterAt(d, id, caret, end)))
     }
     if (e.key === 'Enter' && shiftOnly(e)) return handle(() => openNotesRef.current(id))
     // In a grid Tab moves across the row's cells (the Item cell is the first: Shift+Tab stays): the row's next cell, a
@@ -1326,7 +1332,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (!id) return
     if (target instanceof Element) {
       if (target.closest(`tr[${GRID_ROW_ATTR}="${quote(id)}"]`) || target.closest(`[${FIELD_ATTR}="${quote(id)}"]`)) return
-      if (target.closest('[role="menu"], [role="dialog"], [data-anchored-picker]')) return
+      // Its own bar (Type, Dates…, Connect to…) acts on it: the node stays fresh until that changes it.
+      if (target.closest(`[role="menu"], [role="dialog"], [data-anchored-picker], [${ITEM_BAR_ATTR}]`)) return
     }
     fresh.current = null
     const n = nodeOf(id)
