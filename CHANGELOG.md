@@ -25,6 +25,11 @@ History before 2026-11-19 is in the git log.
 - Lists: a list with no tasks to show has an Add task button in the middle, beside Edit filters, filled in with the
   people, tags, status and priority its filter names. A list whose filter names none of these opens a plain new task.
 
+### Fixed
+
+- Menus: moving the pointer diagonally from an item such as Add tab › to its submenu no longer closes the submenu on
+  the way, when the pointer crosses the menu's other rows.
+
 ## 2026-12-12
 
 ### Changed
