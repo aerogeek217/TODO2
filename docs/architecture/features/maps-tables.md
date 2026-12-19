@@ -12,7 +12,7 @@ A table is a form a box takes on the Canvas (stored as `form: 'grid'`), not a dr
 
 **Show as ›** List / Table is in a box's menu on the Canvas after Color, the current form checked, and in the palette for the box that has the caret; one step each (`Showed “…” as a table`, `Showed “…” as a list`). It is offered on a box drawn as a stacked list or shown as a table: not on a question drawn side by side, nor on a box inside a table. The Outline has no Show as. A box shown as a table with nothing chosen for its date columns, and nothing in it that has a date or is a task, leaves Start and End out (`map-grid.setPartForm`): a table is no schedule until something in it has a date.
 
-**A new table** (the Table tool, New table, New table of a chart or a board: `maps-store.addTable`, one step) is a box named `Table` shown as a table, ready to type in: Item, one added column named `Column`, three blank rows and no date columns. Enter in a table's name goes to its first row when that row is blank, in place of making another, and Enter at the end of a row goes down into the row below when it is blank (`MapCanvas`: a row with rows drawn under it still makes its first), so a new table's rows fill in turn.
+**A new table** (the Table tool, New table, New table of a chart, a board or a comparison: `maps-store.addTable`, one step) is a box named `Table` shown as a table, ready to type in: Item, one added column named `Column`, three blank rows and no date columns. Enter in a table's name goes to its first row when that row is blank, in place of making another, and Enter at the end of a row goes down into the row below when it is blank (`MapCanvas`: a row with rows drawn under it still makes its first), so a new table's rows fill in turn.
 
 ## What it draws
 

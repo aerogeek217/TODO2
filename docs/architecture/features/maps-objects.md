@@ -1,6 +1,6 @@
 # Maps: dates and the timeline
 
-An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. The other two objects, the chart and the board, read a table and are in [maps-chart-board](maps-chart-board.md). A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. The other three objects, the chart, the board and the comparison, read a table and are in [maps-chart-board](maps-chart-board.md). A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
