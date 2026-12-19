@@ -46,6 +46,7 @@ import {
   type NewMapNode,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
+import { addComparison, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
@@ -272,7 +273,7 @@ interface MapsState {
   addBoard: (at: MapPoint, opts?: { name?: string; reads?: string; lanes?: string }) => string | null
   /**
    * A new table at `at` on the canvas, named `Table`, with Item, one column of its own and three blank rows,
-   * read by chart or board `readBy` when one is named: one quiet step; its id.
+   * read by chart, board or comparison `readBy` when one is named: one quiet step; its id.
    */
   addTable: (at: MapPoint, readBy?: string) => string | null
   /** Has board `id` read table `tableId` (null: none), its lanes that table's first column with options: one step. */
@@ -287,6 +288,14 @@ interface MapsState {
   setBoardTotal: (id: string, total: MapBoardTotal | null) => boolean
   /** Moves item row `itemId`'s card on board `id` to the lane of `option` (the row's cell says it): one step, `Moved “…” to …`. */
   moveBoardCard: (id: string, itemId: string, option: string) => boolean
+  /** A new comparison at `at` on the canvas, named `Comparison` (or `opts.name`), comparing `opts.rows` (else every row) of `opts.reads` or the map's sole table: one quiet step; its id. */
+  addComparison: (at: MapPoint, opts?: { name?: string; reads?: string; rows?: readonly string[] }) => string | null
+  /** Has comparison `id` read table `tableId` (null: none), comparing every row of it: one step. */
+  setCompareTable: (id: string, tableId: string | null) => boolean
+  /** Has comparison `id` compare rows `rows` of its table (null: every row): one step. */
+  setCompareRows: (id: string, rows: readonly string[] | null) => boolean
+  /** Has comparison `id` draw its table's added column `columnId` or leave it out: one step. */
+  setCompareColumn: (id: string, columnId: string, shown: boolean) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   setPartForm: (id: string, form: 'list' | 'grid') => boolean
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
@@ -855,15 +864,39 @@ export const useMapsStore = create<MapsState>((set, get) => {
       // Quiet, as a new box is: its name takes the caret.
       return editWithId('Added table', (doc) => {
         const role = readBy === undefined ? undefined : doc.nodes.find((n) => n.id === readBy)?.role
-        if (readBy !== undefined && role !== 'chart' && role !== 'board') return { doc, id: null }
+        if (readBy !== undefined && role !== 'chart' && role !== 'board' && role !== 'comparison') return { doc, id: null }
         const out = addNode(doc, { parentId: null, role: 'part', text: NEW_TABLE_NAME, at: { x: Math.round(at.x), y: Math.round(at.y) } })
         if (out.id === null) return out
         // Ready to type in: a column of its own beside Item and a few blank rows (no date in it: no Start or End).
         let table = addColumn(setPartForm(out.doc, out.id, 'grid'), out.id).doc
         for (let i = 0; i < NEW_TABLE_ROWS; i++) table = addNode(table, { parentId: out.id, role: 'item' }).doc
         if (readBy === undefined) return { doc: table, id: out.id }
-        return { doc: role === 'chart' ? setChartTable(table, readBy, out.id) : setBoardTable(table, readBy, out.id), id: out.id }
+        const read = role === 'chart' ? setChartTable : role === 'board' ? setBoardTable : setCompareTable
+        return { doc: read(table, readBy, out.id), id: out.id }
       }, true)
+    },
+
+    addComparison(at, opts) {
+      // Quiet, as a new board is: its name takes the caret.
+      let id: string | null = null
+      get().edit('Added comparison', (doc) => {
+        const out = addComparison(doc, { x: Math.round(at.x), y: Math.round(at.y) }, opts?.name, opts?.reads !== undefined ? { reads: opts.reads, rows: opts.rows } : undefined)
+        id = out.id
+        return out.doc
+      }, { quiet: true })
+      return id
+    },
+
+    setCompareTable(id, tableId) {
+      return get().edit(`Changed the table of ${nodeName(id)}`, (doc) => setCompareTable(doc, id, tableId))
+    },
+
+    setCompareRows(id, rows) {
+      return get().edit(`Changed the rows of ${nodeName(id)}`, (doc) => setCompareRows(doc, id, rows))
+    },
+
+    setCompareColumn(id, columnId, shown) {
+      return get().edit(`Changed the columns of ${nodeName(id)}`, (doc) => setCompareColumn(doc, id, columnId, shown))
     },
 
     setBoardTable(id, tableId) {

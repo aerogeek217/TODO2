@@ -878,6 +878,64 @@ describe('a board', () => {
   })
 })
 
+describe('a comparison of a table’s rows', () => {
+  beforeEach(async () => {
+    await db.maps.add(mapRow(1, {
+      view: 'canvas',
+      nodes: [
+        { id: 'p', parentId: null, order: 0, role: 'part', text: 'Stalls', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Cost' }, { id: 'c2', name: 'Stage' }] },
+        { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Cakes', cells: { c1: '12' } },
+        { id: 'b', parentId: 'p', order: 1, role: 'item', text: 'Pies' },
+        { id: 'c', parentId: 'p', order: 2, role: 'item', text: 'Jam' },
+      ],
+    }))
+    await store().load()
+  })
+
+  const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
+  const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
+
+  it('a new comparison is one quiet step reading the rows given; each pick is one named step; undo puts each back', async () => {
+    const id = store().addComparison({ x: 10.4, y: 300.6 }, { reads: 'p', rows: ['c', 'a'] }) ?? ''
+    expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'comparison', text: 'Comparison', at: { x: 10, y: 301 }, reads: 'p', compare: { rows: ['a', 'c'] } })
+    expect(useUndoStore.getState().snackbar).toBeNull()
+    expect(store().setCompareRows(id, null)).toBe(true)
+    expect(store().setCompareColumn(id, 'c2', false)).toBe(true)
+    expect((await nodeOf(id))?.compare).toEqual({ omit: ['c2'] })
+    expect(store().setCompareTable(id, null)).toBe(true)
+    expect((await nodeOf(id))?.reads).toBeUndefined()
+    expect(names()).toEqual(['Added comparison', 'Changed the rows of “Comparison”', 'Changed the columns of “Comparison”', 'Changed the table of “Comparison”'])
+    await undo()
+    expect(await nodeOf(id)).toMatchObject({ reads: 'p', compare: { omit: ['c2'] } })
+    await undo()
+    await undo()
+    expect((await nodeOf(id))?.compare).toEqual({ rows: ['a', 'c'] })
+    await redo()
+    expect((await nodeOf(id))?.compare).toBeUndefined()
+  })
+
+  it('a pick of what is picked already is no step', () => {
+    const id = store().addComparison({ x: 0, y: 300 }) ?? ''
+    expect(store().setCompareRows(id, null)).toBe(false)
+    expect(store().setCompareColumn(id, 'c1', true)).toBe(false)
+    expect(store().setCompareTable(id, 'p')).toBe(false)
+    expect(names()).toEqual(['Added comparison'])
+  })
+
+  it('New table beside a comparison is read by it', async () => {
+    const id = store().addComparison({ x: 0, y: 300 }) ?? ''
+    store().setCompareTable(id, null)
+    const table = store().addTable({ x: 400, y: 300 }, id) ?? ''
+    expect((await nodeOf(id))?.reads).toBe(table)
+  })
+
+  it('no line is made to a comparison', async () => {
+    const id = store().addComparison({ x: 0, y: 300 }) ?? ''
+    expect(store().linkItems({ from: 'a', to: id })).toEqual({ refused: 'comparison' })
+    expect((await stored(1))?.links).toEqual([])
+  })
+})
+
 describe('kinds', () => {
   beforeEach(async () => {
     // First use writes the starters; then a map.
