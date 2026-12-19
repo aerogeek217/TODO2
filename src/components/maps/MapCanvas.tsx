@@ -3641,6 +3641,19 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           if (label) editLabel(label.getAttribute(LINK_LABEL_ATTR) ?? '')
         }}
       >
+        {/* The canvas is drawn for the pointer: its boxes and notes take no Tab stop. Its first Tab stop, shown only
+            while it has the focus (a skip link), opens the Outline, the same map line by line, its caret in the first line. */}
+        <button
+          type="button"
+          className={styles.toOutline}
+          data-canvas-to-outline=""
+          onClick={() => {
+            useMapsStore.getState().setView('outline')
+            useMapDialogsStore.getState().focusFirstLine(map.id)
+          }}
+        >
+          Keyboard or screen reader? Open the Outline
+        </button>
         {focused && branch && (
           <div className={styles.focusBar} data-focus-bar="" onDoubleClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={exitFocus} data-tooltip="Exit focus · Esc">← Exit focus</button>

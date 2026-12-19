@@ -351,6 +351,26 @@ test('an item dragged out of a part becomes a note where it is dropped; a note d
   expect((await nodeOf(page, 'N'))?.at).toBeUndefined()
 })
 
+test('the first Tab into the canvas shows a skip link to the Outline, which opens with the caret in its first line', async ({ page }) => {
+  await openCanvas(page, [part('Plan', 200, 200, 0), item('p1', 'Plan', 0)])
+  const skip = page.locator('[data-canvas-to-outline]')
+  // Out of sight until the keyboard reaches it: past the top row's last control, the gear.
+  expect((await skip.boundingBox())?.width).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: /^Settings/ }).focus()
+  await page.keyboard.press('Tab')
+  await expect(skip).toBeFocused()
+  await expect(skip).toHaveAccessibleName('Keyboard or screen reader? Open the Outline')
+  expect((await skip.boundingBox())?.width).toBeGreaterThan(100)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-map-outline]')).toBeVisible()
+  await expect(page.locator('[data-outline-field="Plan"]')).toBeFocused()
+  await stored(async () => (await storedMap(page)).view).toBe('outline')
+  // Back on the canvas nothing new is made: the request was the Outline's.
+  await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Canvas', exact: true }).click()
+  await expect(topEl(page, 'Plan')).toBeVisible()
+  expect((await storedMap(page)).nodes).toHaveLength(2)
+})
+
 test('a box under the Unsorted strip keeps its bar clear of the strip', async ({ page }) => {
   await openCanvas(page, [part('Wide', 1120, 140, 0, { width: 300 }), item('w1', 'Wide', 0), item('u1', null, 1)])
   const strip = await page.locator('[data-canvas-unsorted]').boundingBox()

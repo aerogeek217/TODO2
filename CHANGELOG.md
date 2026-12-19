@@ -47,6 +47,7 @@ backup the newer copy made.
   - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
     box that grows moves its neighbors out of the way. The Outline is an indented list you type like a document
     (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.
+    The Outline is the drawing for the keyboard and screen readers: the first Tab into the Canvas offers it.
     A new map opens on the Canvas with a first box ready to type into.
   - **On the Canvas** a tool palette makes boxes, notes, tables, timelines, charts, boards and lines: click a tool, then
     the canvas, or drag it out (keys V, H, B, N, G, T, C, K, L). The Line tool says over the palette what to click next. A tool places its thing in free room beside the click rather

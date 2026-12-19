@@ -55,6 +55,7 @@ While a box, note or timeline is dragged (alone or with the selection), it snaps
 - **On the page** (or with the focus fallen to the body): all of them, by the selection — Ctrl+D duplicates the selected top-level things, Delete, Backspace and the arrows act with something selected, Enter and F2 with one thing.
 - **On a top-row control, the tool palette or the focus bar**: Shift+1, Shift+0, Esc and the tools' letters only.
 - A tool's letter arms its tool whether or not anything is selected. With nothing selected and the Select tool armed, any other character starts an Unsorted item ([Capturing items](#capturing-items)).
+- **The keyboard's drawing is the Outline.** Boxes, notes and objects take no Tab stop. The canvas's first Tab stop is a skip link, drawn only while it has the focus (`data-canvas-to-outline`): **Keyboard or screen reader? Open the Outline** switches the drawing and puts the caret in the Outline's first line (`map-dialogs-store.focusFirstLine`). Keys on it are its own.
 - **Esc** lets go of an open popover first, then an armed tool (Hand too), then a selected line, then the selection. Selected items: [maps-selection](maps-selection.md#several-items).
 
 ## Capturing items

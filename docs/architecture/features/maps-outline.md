@@ -1,6 +1,6 @@
 # Maps: the outline
 
-A map's Outline drawing: the map as an indented list edited like a document. The data, an item's menu, undo and the boundary are in [maps](maps.md); the Canvas in [maps-canvas](maps-canvas.md).
+A map's Outline drawing: the map as an indented list edited like a document, and the drawing for the keyboard and screen readers (the Canvas's first Tab stop offers it). The data, an item's menu, undo and the boundary are in [maps](maps.md); the Canvas in [maps-canvas](maps-canvas.md).
 
 ## What is drawn
 

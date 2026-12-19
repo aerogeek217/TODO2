@@ -179,7 +179,7 @@ test('search finds named charts, boards, and timelines (including collapsed) via
   await stored(async () => (await storedMap(page)).nodes.find((n) => n.id === chartId)?.folded).toBe(true)
 
   // Switch to Outline view — verify chart is absent from Outline rows.
-  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()
   await page.locator('[data-map-outline]').waitFor()
   await expect(page.locator('[data-map-outline]')).not.toContainText('Score Matrix')
 
