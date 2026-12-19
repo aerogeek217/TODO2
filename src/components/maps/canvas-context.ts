@@ -34,7 +34,9 @@ export interface CanvasApi {
   openChartPick: (id: string, pick: ChartPick, anchor: HTMLElement) => void
   /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
-  /** Makes a table beside chart or board `objectId`, which reads it, its name taking the caret. */
+  /** Opens one of comparison `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
+  openComparePick: (id: string, pick: ComparePick, anchor: HTMLElement) => void
+  /** Makes a table beside chart, board or comparison `objectId`, which reads it, its name taking the caret. */
   newTableFor: (objectId: string) => void
   /** Creates a linked board reading `partId` with lanes from options column `columnId`. */
   createBoardFromColumn: (partId: string, columnId: string) => void
@@ -51,6 +53,9 @@ export type ChartPick = 'table' | 'x' | 'y' | 'colorBy' | 'bands' | 'shadeBy'
 
 /** What a board's menu picks: its table, the column its lanes come from, its rows, its lane total. */
 export type BoardPick = 'table' | 'lanes' | 'rows' | 'total'
+
+/** What a comparison's menu picks: its table, the rows it compares, the columns it draws. */
+export type ComparePick = 'table' | 'rows' | 'columns'
 
 /** Marks a task item's node (its task's id). */
 export const TASK_ATTR = 'data-map-task'
@@ -142,6 +147,10 @@ export const CHART_DOT_ATTR = 'data-chart-dot'
 /** Marks a board (its node's id) and each card it draws (its item's id). */
 export const BOARD_ATTR = 'data-map-board'
 export const BOARD_CARD_ATTR = 'data-board-card'
+/** Marks a comparison (its node's id), each option's head and value it draws (the row's id), and each point under an option (the point's id). */
+export const COMPARE_ATTR = 'data-map-comparison'
+export const COMPARE_OPTION_ATTR = 'data-compare-option'
+export const COMPARE_POINT_ATTR = 'data-compare-point'
 
 /**
  * Lights node `id` where it is drawn on the canvas `from` is on, as a lit

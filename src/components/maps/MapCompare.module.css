@@ -1,0 +1,127 @@
+/* A comparison on the canvas: a box whose body is a frame of options side by side — a head per option (its line),
+ * a line per column (its name at the left, each option's value), then each option's points and reason buttons.
+ * Every option is as wide as the next, as a board's lanes are; a thin line runs between one option and the next. */
+
+.body {
+  padding: 4px 4px 0;
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+  cursor: grab;
+}
+
+.frame {
+  display: grid;
+  grid-auto-rows: auto;
+}
+
+/* An option's head: its line, as its row's words are drawn. */
+.head {
+  min-width: 0;
+  padding: 6px 8px;
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.head[data-first],
+.value[data-first],
+.points[data-first] {
+  border-left-width: 0;
+}
+
+/* A column's name, at the left of its line, as a board names a row. */
+.name {
+  min-width: 0;
+  padding: 5px 8px 5px 4px;
+  overflow: hidden;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+}
+
+.name > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* An option's value in one column: the cell's words on one line, cut with an ellipsis, tinted as its cell is. */
+.value {
+  min-width: 0;
+  padding: 5px 8px;
+  overflow: hidden;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, transparent);
+}
+
+.blank {
+  color: var(--color-text-muted);
+}
+
+/* An option's points: the rows under it, then its reason buttons. */
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 4px 4px;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+}
+
+.point {
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: var(--radius-chip);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.head:hover,
+.point:hover {
+  background: var(--color-tint-5);
+}
+
+/* Its row in the table is pointed at: a lit line's end. */
+.head[data-compare-lit],
+.value[data-compare-lit],
+.point[data-compare-lit] {
+  background: var(--color-accent-bg);
+}
+
+.face {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The bullet's column: its dot or type glyph centered on the first line. */
+.lead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Each option's reason buttons: seen while the comparison is pointed at or holds the focus. */
+.body:hover .reasons,
+.body:focus-within .reasons {
+  opacity: 1;
+}

@@ -45,7 +45,7 @@ export function isMapObjectRole(role: MapNodeRole): role is MapObjectRole {
 }
 
 /** The roles of the objects that read a table: a chart, a board, a comparison. */
-export type MapReaderRole = 'chart' | 'board' | 'comparison'
+type MapReaderRole = 'chart' | 'board' | 'comparison'
 
 /** Whether a node of role `role` reads a table (`MapNode.reads`). */
 export function isMapReaderRole(role: MapNodeRole): role is MapReaderRole {

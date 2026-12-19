@@ -44,6 +44,7 @@ const NO_API: CanvasApi = {
   resetWidth: () => {},
   openChartPick: () => {},
   openBoardPick: () => {},
+  openComparePick: () => {},
   newTableFor: () => {},
   createBoardFromColumn: () => {},
   getZoom: () => 1,

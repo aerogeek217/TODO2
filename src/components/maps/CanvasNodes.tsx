@@ -25,6 +25,7 @@ import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
 import { MapResolvedMark } from './MapResolvedMark'
 import { CanvasBoard } from './CanvasBoard'
+import { CanvasCompare } from './CanvasCompare'
 import { CanvasChart } from './CanvasChart'
 import { CanvasTimeline } from './CanvasTimeline'
 import { CanvasGrid } from './CanvasGrid'
@@ -232,12 +233,15 @@ function Run({ node, placeholder, label }: { node: MapNode; placeholder: string;
 /** What an option is weighed by: an item of the type that means each, added under it. */
 const OPTION_REASONS = ['for', 'against', 'risk', 'question'] as const
 
-/** An option's quiet row, shown while it is pointed at or holds the focus: a button per reason type. */
-function OptionActions({ id }: { id: string }) {
+/**
+ * An option's quiet row, shown while it is pointed at or holds the focus: a button per reason type. `className`: one
+ * more class (a comparison of a table's rows shows every option's while it is pointed at).
+ */
+export function OptionActions({ id, className }: { id: string; className?: string }) {
   const { kinds, api } = useCanvas()
   if (!api.interactive) return null
   return (
-    <div className={styles.reasons} data-map-control="" onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.reasons} ${className ?? ''}`} data-map-control="" onPointerDown={(e) => e.stopPropagation()}>
       {OPTION_REASONS.map((meaning) => {
         // The type that means it (whatever it is named or drawn with); without one, no button.
         const kind = kinds.find((k) => mapKindMeaning(k) === meaning)
@@ -467,7 +471,7 @@ function WidthHandle({ node }: { node: MapNode }) {
   )
 }
 
-/** A top-level part, note or object (a timeline, a chart), where it sits on the canvas. */
+/** A top-level part, note or object (a timeline, a chart, a board, a comparison), where it sits on the canvas. */
 export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNode; lifted: boolean }) {
   const at = node.at ?? { x: 0, y: 0 }
   return (
@@ -476,7 +480,7 @@ export const CanvasTop = memo(function CanvasTop({ node, lifted }: { node: MapNo
       style={{ left: at.x, top: at.y }}
       {...{ [TOP_ATTR]: node.id }}
     >
-      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : node.role === 'chart' ? <CanvasChart node={node} /> : node.role === 'board' ? <CanvasBoard node={node} /> : <CanvasNote node={node} />}
+      {node.role === 'part' ? <CanvasBox node={node} /> : node.role === 'timeline' ? <CanvasTimeline node={node} /> : node.role === 'chart' ? <CanvasChart node={node} /> : node.role === 'board' ? <CanvasBoard node={node} /> : node.role === 'comparison' ? <CanvasCompare node={node} /> : <CanvasNote node={node} />}
     </div>
   )
 })

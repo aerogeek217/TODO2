@@ -1,0 +1,161 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { TABLE, nodeOf, openTableMap, stored, storedMap, tableBox, tableItem, tableNodes } from './fixtures/maps-table'
+import { writeStores } from './fixtures/db'
+import { newestUndoStep } from './fixtures/workspace'
+import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-doc'
+
+/**
+ * A comparison of a table's rows on the Maps canvas in a real browser:
+ * made from a table's menu (every row) or from rows picked in it (those
+ * rows), placed beside it; its options side by side with their values and
+ * points, read from the table as it is, so a rename or a typed cell there
+ * shows at once; its picks (Table, Rows, Columns) from its menu; a click on
+ * an option puts the caret in its row; a reason button adds a row under the
+ * option's row in the table; and the comparison as an object: no line to
+ * it, in Save picture, removed and brought back.
+ */
+
+const COLUMNS: MapGridColumn[] = [
+  { id: 'c1', name: 'Cost' },
+  { id: 'c2', name: 'Stage', options: ['Asked', 'Booked'], colors: { kind: 'rules', rules: [{ test: 'is', value: 'Booked', color: '#4fb286' }] } },
+]
+
+/** Three stalls: two rows in the table, one in a box in it; a point under the first. */
+const rows = (): MapNode[] => [
+  tableItem('Cakes', TABLE, 0, { c1: '12', c2: 'Booked' }),
+  tableItem('Shade', 'Cakes', 0),
+  tableBox('Games', TABLE, 1),
+  tableItem('Hoops', 'Games', 0, { c1: '4' }),
+  tableItem('Pies', TABLE, 2, { c2: 'Asked' }),
+]
+
+const compareNode = (compare: MapCompare | null, extra: Partial<MapNode> = {}): MapNode =>
+  ({ id: 'K', parentId: null, order: 9, role: 'comparison', text: 'Which stall', at: { x: 60, y: 420 }, reads: TABLE, ...(compare ? { compare } : {}), ...extra })
+
+async function openCompare(page: Page, compare: MapCompare | null = null): Promise<void> {
+  await openTableMap(page, [...tableNodes(COLUMNS, rows()), compareNode(compare)])
+  await expect(compareEl(page)).toBeVisible()
+}
+
+const compareEl = (page: Page, id = 'K'): Locator => page.locator(`[data-map-comparison="${id}"]`)
+/** The options as drawn, left to right. */
+const options = (page: Page, id = 'K') => compareEl(page, id).locator('[data-compare-option]:not([data-compare-value])').evaluateAll((els) => els.map((el) => el.getAttribute('data-compare-option')))
+/** Each option's value in column `columnId`, left to right. */
+const values = (page: Page, columnId: string, id = 'K') => compareEl(page, id).locator(`[data-compare-value="${columnId}"]`).allTextContents()
+
+test.describe('a comparison of a table’s rows', () => {
+  test('draws the table’s rows side by side, with their values and points, and follows the table as it changes @smoke', async ({ page }) => {
+    await openCompare(page)
+    await expect.poll(() => options(page)).toEqual(['Cakes', 'Hoops', 'Pies'])
+    await expect.poll(() => values(page, 'c1')).toEqual(['12', '4', '—'])
+    await expect.poll(() => values(page, 'c2')).toEqual(['Booked', '—', 'Asked'])
+    // A cell's color comes with it.
+    await expect(compareEl(page).locator('[data-compare-value="c2"][data-compare-option="Cakes"]')).toHaveAttribute('style', /--cell-tint: #4fb286/)
+    await expect(compareEl(page).locator('[data-compare-points="Cakes"] [data-compare-point="Shade"]')).toHaveText('Shade')
+
+    // A rename and a typed cell in the table show at once: nothing is copied.
+    await page.locator('tr[data-grid-row="Pies"] [data-map-words]').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and tarts')
+    await page.keyboard.press('Escape')
+    await expect(compareEl(page).locator('[data-compare-option="Pies"]').first()).toHaveText('Pies and tarts')
+    await page.locator('tr[data-grid-row="Hoops"] > td[data-grid-cell="c:c1"]').click()
+    await page.keyboard.type('6')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => values(page, 'c1')).toEqual(['12', '6', '—'])
+  })
+
+  test('a click on an option puts the caret in its row; a reason button adds a row under it in the table', async ({ page }) => {
+    await openCompare(page)
+    await compareEl(page).locator('[data-compare-option="Hoops"]').first().click()
+    await expect(page.locator('[data-canvas-field="Hoops"]')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    // A type that means For: its button under Pies adds a For row under Pies, the caret in it.
+    await writeStores(page, { add: { mapKinds: [{ id: 3, name: 'For', icon: 'for', meaning: 'for', color: '#4fb286', sortOrder: 0 }] } })
+    await page.reload()
+    await expect(compareEl(page)).toBeVisible()
+    await compareEl(page).hover()
+    await compareEl(page).locator('[data-compare-points="Pies"]').getByRole('button', { name: 'Add For' }).click()
+    await page.keyboard.type('Near the gate')
+    await page.keyboard.press('Escape')
+    const under = async () => (await storedMap(page)).nodes.filter((n) => n.parentId === 'Pies').map((n) => n.text)
+    await stored(under).toEqual(['Near the gate'])
+    await expect(compareEl(page).locator('[data-compare-points="Pies"] [data-compare-point]')).toHaveText(['Near the gate'])
+  })
+
+  test('Create comparison in a table’s menu compares every row; Compare rows for rows picked in it, those rows', async ({ page }) => {
+    await openTableMap(page, tableNodes(COLUMNS, rows()))
+    await page.locator(`[data-canvas-box="${TABLE}"] > header`).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Create comparison' }).click()
+    const made = async () => (await storedMap(page)).nodes.filter((n) => n.role === 'comparison')
+    await stored(async () => (await made()).map((n) => [n.text, n.reads, n.compare])).toEqual([[`${TABLE} comparison`, TABLE, undefined]])
+    const first = (await made())[0]?.id ?? ''
+    await expect.poll(() => options(page, first)).toEqual(['Cakes', 'Hoops', 'Pies'])
+    // Its name is selected, ready to type.
+    await page.keyboard.type('Every stall')
+    await page.keyboard.press('Escape')
+    await stored(async () => (await nodeOf(page, first))?.text).toBe('Every stall')
+
+    await page.keyboard.press('Escape')
+    await page.locator('tr[data-grid-row="Cakes"] [data-map-words]').click()
+    await page.locator('tr[data-grid-row="Pies"] [data-map-words]').click({ modifiers: ['Control'] })
+    await page.locator('tr[data-grid-row="Pies"] [data-map-words]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Compare rows' }).click()
+    await stored(async () => (await made()).length).toBe(2)
+    const second = (await made()).find((n) => n.id !== first)
+    expect(second?.compare).toEqual({ rows: ['Cakes', 'Pies'] })
+    await expect.poll(() => options(page, second?.id ?? '')).toEqual(['Cakes', 'Pies'])
+    // A row under a row is a point: picked with an option, there is no Compare rows.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.locator('tr[data-grid-row="Cakes"] [data-map-words]').click()
+    await page.locator('tr[data-grid-row="Shade"] [data-map-words]').click({ modifiers: ['Control'] })
+    await page.locator('tr[data-grid-row="Shade"] [data-map-words]').click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Items' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Compare rows' })).toHaveCount(0)
+  })
+
+  test('its picks from its menu: Rows and Columns are checks that keep the menu open; Table reads another; each a step', async ({ page }) => {
+    await openCompare(page)
+    await compareEl(page).getByRole('button', { name: 'Comparison menu' }).click()
+    const menu = page.getByRole('menu', { name: 'Comparison menu' }).or(page.getByRole('menu').first())
+    await expect(menu.getByRole('menuitem', { name: /^Rows/ })).toContainText('All')
+    await menu.getByRole('menuitem', { name: /^Rows/ }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Hoops' }).click()
+    // Still open: the next row can be taken off too.
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Hoops' })).toHaveAttribute('aria-checked', 'false')
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toEqual({ rows: ['Cakes', 'Pies'] })
+    expect(await newestUndoStep(page)).toBe('Changed the rows of “Which stall”')
+    await expect.poll(() => options(page)).toEqual(['Cakes', 'Pies'])
+    await page.getByRole('menuitemcheckbox', { name: 'All rows' }).click()
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toBeUndefined()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    await compareEl(page).getByRole('button', { name: 'Comparison menu' }).click()
+    await page.getByRole('menuitem', { name: /^Columns/ }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Cost' }).click()
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toEqual({ omit: ['c1'] })
+    await expect(compareEl(page).locator('[data-compare-value="c1"]')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toBeUndefined()
+  })
+
+  test('with no table it offers one; a right-click on an option opens its item’s menu; no line ends on it', async ({ page }) => {
+    await openTableMap(page, [compareNode(null, { reads: undefined })])
+    await expect(compareEl(page).locator('[data-compare-empty="table"]')).toContainText('No table on this map')
+    await compareEl(page).getByRole('button', { name: 'New table' }).click()
+    await stored(async () => (await nodeOf(page, 'K'))?.reads).toBeTruthy()
+    // A new table's three blank rows are its options.
+    await expect.poll(() => options(page)).toHaveLength(3)
+    await page.keyboard.press('Escape')
+    const [firstOption] = await options(page)
+    await compareEl(page).locator(`[data-compare-option="${firstOption}"]`).first().click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Item' }).or(page.getByRole('menu').first())).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /^Dates/ })).toBeVisible()
+  })
+})

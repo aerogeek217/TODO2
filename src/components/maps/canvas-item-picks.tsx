@@ -4,7 +4,7 @@ import { CloseIcon, MoreIcon, MoveIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapKindMark } from './MapKindGlyph'
-import { GroupGlyph, TypeGlyph } from './MapBarGlyphs'
+import { CompareGlyph, GroupGlyph, TypeGlyph } from './MapBarGlyphs'
 import { kindEntries } from './map-item-menu'
 import type { ActionBarItem } from './MapActionBar'
 import type { AlignHow } from '../../utils/maps/canvas-snap'
@@ -34,6 +34,8 @@ interface PickActions {
   remove: () => void
   group: () => void
   move: () => void
+  /** Several rows of one table under no other row, side by side in a comparison beside it; null when the items are not. */
+  compare: (() => void) | null
   openMenu: (button: HTMLButtonElement, byKey: boolean) => void
   typeOpen: boolean
   menuOpen: boolean
@@ -84,6 +86,7 @@ export function pickMenuEntries(a: PickActions): MenuEntry[] {
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),
     { kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), icon: <GroupGlyph />, onSelect: a.group },
     { kind: 'item', label: 'Move to…', onSelect: a.move },
+    ...(a.compare ? [{ kind: 'item', label: 'Compare rows', icon: <CompareGlyph />, onSelect: a.compare } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: 'Del', onSelect: a.remove },
   ]

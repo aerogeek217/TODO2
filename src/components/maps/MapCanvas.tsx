@@ -23,6 +23,7 @@ import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead }
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, objectsOf, outlineRows, outlineSiblings, outlineTop } from '../../utils/maps/outline'
 import { boardDefaults, boardRoom, laneColumns, readBoard } from '../../utils/maps/map-board'
+import { compareRoom, optionRows, readCompare } from '../../utils/maps/map-compare'
 import { axisColumns, chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { openingSpan, spanAt, timelineChoices, timelineGroups, LOOSE_NOTES, TIMELINE_SCALES } from '../../utils/maps/map-timeline'
@@ -60,6 +61,7 @@ import { MapNodeColorPopover } from './MapNodeColorPopover'
 import { MapChartAxesPopover } from './MapChartAxesPopover'
 import { MapChartBandsPopover } from './MapChartBandsPopover'
 import { BOARD_PICKS, boardBarItems, boardMenuEntries, boardPickEntries, cardMoveEntry } from './map-board-menu'
+import { COMPARE_PICKS, compareBarItems, compareMenuEntries, comparePickEntries } from './map-compare-menu'
 import { CHART_PICKS, chartBarItems, chartMenuEntries, chartPickEntries } from './map-chart-menu'
 import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR, LINE_BAR_ATTR, SELECTION_BAR_ATTR } from './CanvasSelectionBar'
 import { CompareGlyph, FocusGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
@@ -115,6 +117,8 @@ import {
   BOARD_ATTR,
   BOARD_CARD_ATTR,
   CHART_DOT_ATTR,
+  COMPARE_OPTION_ATTR,
+  COMPARE_POINT_ATTR,
   focusGridCell,
   nodeIdOf,
   TIMELINE_ROW_ATTR,
@@ -127,6 +131,7 @@ import {
   CANVAS_TOOL_ATTR,
   type CanvasApi,
   type BoardPick,
+  type ComparePick,
   type ChartCornerAsk,
   type CanvasEditing,
   type ChartPick,
@@ -250,6 +255,7 @@ type MenuState =
   | { kind: 'scale'; id: string; x: number; y: number }
   | { kind: 'chart'; id: string; pick: ChartPick; x: number; y: number }
   | { kind: 'board'; id: string; pick: BoardPick; x: number; y: number }
+  | { kind: 'compare'; id: string; pick: ComparePick; x: number; y: number }
 
 /** What the overlay draws while dragging: the ghost (canvas units) and the drop marker. */
 interface DragUi {
@@ -1481,7 +1487,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
   }
 
-  /** Makes a table beside chart or board `objectId`, which reads it, its name selected for typing. */
+  /** Makes a table beside chart, board or comparison `objectId`, which reads it, its name selected for typing. */
   const newTableFor = (objectId: string) => {
     const id = store().addTable(placeBeside(objectId, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h), objectId)
     if (!id) return
@@ -1518,6 +1524,30 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
   }
 
+  /**
+   * Creates a comparison reading table `tableId`, comparing rows `rows` of it (absent: every row), placed beside it,
+   * selected and ready to rename; named `<table> comparison`, or `name`.
+   */
+  const createCompareFromTable = (tableId: string, rows?: readonly string[], name?: string) => {
+    const doc = docNow()
+    const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
+    if (!table) return
+    const tableName = table.text.trim()
+    const probe: MapNode = { id: '', parentId: null, role: 'comparison', order: 0, text: '', reads: tableId, ...(rows ? { compare: { rows: [...rows] } } : {}) }
+    const size = compareRoom(readCompare(doc, kids, probe), kids)
+    const id = store().addComparison(placeBeside(tableId, size.w, size.h), {
+      name: name ?? (tableName ? `${tableName} comparison` : undefined),
+      reads: tableId,
+      ...(rows ? { rows } : {}),
+    })
+    if (!id) return
+    setSelection(new Set([id]))
+    setSelectedLine(null)
+    setPicks(null)
+    edit(id, 'all')
+    requestAnimationFrame(() => intoView(id))
+  }
+
   /** Creates a timeline scoped to top-level box `boxId`, placed beside it, selected and ready to rename. */
   const createTimelineFromBox = (boxId: string) => {
     const doc = docNow()
@@ -1544,6 +1574,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const viewCreateHandlers = useRef<{
     chart: typeof createChartFromTable
     board: typeof createBoardFromTable
+    compare: typeof createCompareFromTable
     timeline: typeof createTimelineFromBox
     table: typeof newTableFor
   } | null>(null)
@@ -1551,6 +1582,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     viewCreateHandlers.current = {
       chart: createChartFromTable,
       board: createBoardFromTable,
+      compare: createCompareFromTable,
       timeline: createTimelineFromBox,
       table: newTableFor,
     }
@@ -1558,6 +1590,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [viewCreateApi] = useState(() => ({
     chart: (tableId: string) => viewCreateHandlers.current?.chart(tableId),
     board: (tableId: string, columnId?: string) => viewCreateHandlers.current?.board(tableId, columnId),
+    compare: (tableId: string, rows?: readonly string[], name?: string) => viewCreateHandlers.current?.compare(tableId, rows, name),
     timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
     table: (objectId: string) => viewCreateHandlers.current?.table(objectId),
   }))
@@ -1690,6 +1723,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const r = rectOf(anchor)
         setMenu({ kind: 'board', id, pick, x: r.left, y: r.bottom + 4 })
       },
+      openComparePick: (id, pick, anchor) => {
+        const r = rectOf(anchor)
+        setMenu({ kind: 'compare', id, pick, x: r.left, y: r.bottom + 4 })
+      },
       newTableFor,
       createBoardFromColumn: (partId, columnId) => createBoardFromTable(partId, columnId),
       getZoom: () => latest.current.view.zoom,
@@ -1720,6 +1757,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     resetWidth: (id) => handlers.current?.resetWidth(id),
     openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
+    openComparePick: (id, pick, anchor) => handlers.current?.openComparePick(id, pick, anchor),
     newTableFor: (objectId) => handlers.current?.newTableFor(objectId),
     createBoardFromColumn: (partId, columnId) => handlers.current?.createBoardFromColumn(partId, columnId),
     getZoom: () => handlers.current?.getZoom() ?? 1,
@@ -2844,10 +2882,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       menuFor(handle.dataset.node, x, y)
       return
     }
-    // A timeline's row, a chart's dot, a board's card, or a grid's row: its item's own menu (Dates… at hand).
-    const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${CHART_DOT_ATTR}], [${BOARD_CARD_ATTR}], [${GRID_ROW_ATTR}]`)
+    // A timeline's row, a chart's dot, a board's card, a comparison's option or point, or a grid's row: its item's own menu (Dates… at hand).
+    const row = target.closest(`[${TIMELINE_ROW_ATTR}], [${CHART_DOT_ATTR}], [${BOARD_CARD_ATTR}], [${COMPARE_OPTION_ATTR}], [${COMPARE_POINT_ATTR}], [${GRID_ROW_ATTR}]`)
     if (row) {
-      const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(CHART_DOT_ATTR) ?? row.getAttribute(BOARD_CARD_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
+      const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(CHART_DOT_ATTR) ?? row.getAttribute(BOARD_CARD_ATTR) ?? row.getAttribute(COMPARE_OPTION_ATTR) ?? row.getAttribute(COMPARE_POINT_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
       // A card's menu moves it between the lanes of the board it was opened on.
       const board = row.hasAttribute(BOARD_CARD_ATTR) ? row.closest(`[${BOARD_ATTR}]`)?.getAttribute(BOARD_ATTR) ?? undefined : undefined
       // If right-clicked on a grid cell that overrides its column formula, offer Restore column formula at top of the menu.
@@ -3093,6 +3131,26 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   const boardNode = (id: string): MapNode | undefined => map.nodes.find((n) => n.id === id && n.role === 'board')
 
+  /** A comparison's menu: its picks (`map-compare-menu`), plus Duplicate, Copy/Save as picture, and Remove, as a board's. */
+  const compareEntries = (node: MapNode, collapse = false): MenuEntry[] => [
+    ...compareMenuEntries(map, kids, node, () => viewCreateApi.table(node.id)),
+    ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
+    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
+    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+    { kind: 'separator' },
+    { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
+  ]
+
+  const compareNode = (id: string): MapNode | undefined => map.nodes.find((n) => n.id === id && n.role === 'comparison')
+
+  /** The rows of one pick of comparison `id` (its bar's menus, and a pick named in its empty state). */
+  const comparePickRows = (id: string, pick: ComparePick): MenuEntry[] => {
+    const node = compareNode(id)
+    return node ? comparePickEntries(map, kids, node, pick, () => viewCreateApi.table(id)) : []
+  }
+
   /** The rows of one pick of board `id` (its bar's menus, and a pick named in its empty state). */
   const boardPickRows = (id: string, pick: BoardPick): MenuEntry[] => {
     const node = boardNode(id)
@@ -3183,6 +3241,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (node.role === 'timeline') return timelineEntries(node, collapse)
     if (node.role === 'chart') return chartEntries(node, collapse)
     if (node.role === 'board') return boardEntries(node, collapse)
+    if (node.role === 'comparison') return compareEntries(node, collapse)
     const entries = itemMenuEntries(node, map, kinds, api.openNotes, {
       start: (arrow) => lineApi.start(node.id, arrow, byKey),
       lines: linesEntry(map, node.id, lineActions),
@@ -3219,6 +3278,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           ? [
             { kind: 'item' as const, label: 'Create chart', onSelect: () => viewCreateApi.chart(node.id) },
             { kind: 'item' as const, label: 'Create board', onSelect: () => viewCreateApi.board(node.id) },
+            { kind: 'item' as const, label: 'Create comparison', onSelect: () => viewCreateApi.compare(node.id) },
           ]
           : []),
         ...(isTopBox
@@ -3281,10 +3341,24 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       remove: () => { if (picks) removePicks(picks) },
     }
   })
+  /**
+   * Compare rows for picked items `ids`: two or more rows of one table, each under no other row of it, compared side
+   * by side beside it. Null for anything else.
+   */
+  const compareRowsOf = (ids: readonly string[]): (() => void) | null => {
+    if (ids.length < 2) return null
+    const owner = gridOwnerOf(map, ids[0] ?? '')
+    const table = owner === null ? undefined : map.nodes.find((n) => n.id === owner)
+    if (!table) return null
+    const options = new Set(optionRows(kids, table).map((n) => n.id))
+    if (!ids.every((id) => options.has(id))) return null
+    return () => viewCreateApi.compare(table.id, ids)
+  }
   const pickActions = picks
     ? {
       ...pickApi,
       move: () => setMoveIds(picks.ids),
+      compare: compareRowsOf(picks.ids),
       ids: picks.ids,
       kinds,
       kindOf: (id: string) => map.nodes.find((n) => n.id === id)?.kindId,
@@ -3470,6 +3544,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         label: 'Board',
         items: [
           ...boardBarItems(menu?.kind === 'board' && menu.id === only.id ? menu.pick : null, (pick, b) => setMenu({ kind: 'board', id: only.id, pick, x: below(b).left, y: below(b).bottom + 4 })),
+          { ...removeItem, divided: true },
+        ],
+      }
+    }
+    if (only?.role === 'comparison') {
+      return {
+        label: 'Comparison',
+        items: [
+          ...compareBarItems(menu?.kind === 'compare' && menu.id === only.id ? menu.pick : null, (pick, b) => setMenu({ kind: 'compare', id: only.id, pick, x: below(b).left, y: below(b).bottom + 4 })),
           { ...removeItem, divided: true },
         ],
       }
@@ -3985,6 +4068,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           width={220}
           label={BOARD_PICKS.find((p) => p.pick === menu.pick)?.label ?? 'Board'}
           entries={boardPickRows(menu.id, menu.pick)}
+          focusChecked
+          restoreFocus
+          closeOnScroll
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.kind === 'compare' && compareNode(menu.id) && (
+        <MenuPopover
+          point={{ x: menu.x, y: menu.y }}
+          width={230}
+          label={COMPARE_PICKS.find((p) => p.pick === menu.pick)?.label ?? 'Comparison'}
+          entries={comparePickRows(menu.id, menu.pick)}
           focusChecked
           restoreFocus
           closeOnScroll
