@@ -6,13 +6,13 @@ import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-
 
 /**
  * A comparison of a table's rows on the Maps canvas in a real browser:
- * made from a table's menu (every row) or from rows picked in it (those
- * rows), placed beside it; its options side by side with their values and
- * points, read from the table as it is, so a rename or a typed cell there
- * shows at once; its picks (Table, Rows, Columns) from its menu; a click on
- * an option puts the caret in its row; a reason button adds a row under the
- * option's row in the table; and the comparison as an object: no line to
- * it, in Save picture, removed and brought back.
+ * made from a table's menu (every row), from rows picked in it (those rows)
+ * or from Compare options' Rows of a table (the rows left ticked); its
+ * options side by side with their values and points, read from the table as
+ * it is, so a rename or a typed cell there shows at once; its picks (Table,
+ * Rows, Columns) from its menu; a click on an option puts the caret in its
+ * row; a reason button adds a row under the option's row in the table; with
+ * no table, New table; a right-click on an option opens its item's menu.
  */
 
 const COLUMNS: MapGridColumn[] = [
@@ -145,7 +145,39 @@ test.describe('a comparison of a table’s rows', () => {
     await stored(async () => (await nodeOf(page, 'K'))?.compare).toBeUndefined()
   })
 
-  test('with no table it offers one; a right-click on an option opens its item’s menu; no line ends on it', async ({ page }) => {
+  test('Compare options… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {
+    await openTableMap(page, tableNodes(COLUMNS, rows()))
+    await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 900, y: 500 } })
+    await page.getByRole('menuitem', { name: 'New comparison…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Compare options' })
+    await dialog.getByRole('textbox', { name: 'Question' }).fill('Which stall first')
+    await dialog.getByRole('tab', { name: 'Rows of a table' }).click()
+    // One table: its rows, every one ticked; a row under a row is a point, not listed.
+    const ticks = dialog.locator('[data-compare-rows]').getByRole('checkbox')
+    await expect(dialog.locator('[data-compare-rows] label')).toHaveText(['Cakes', 'Hoops', 'Pies'])
+    await expect(dialog.locator('[data-compare-tables]')).toHaveCount(0)
+    await ticks.nth(1).uncheck()
+    await dialog.getByRole('button', { name: 'Compare' }).click()
+    await expect(dialog).toBeHidden()
+    const made = async () => (await storedMap(page)).nodes.filter((n) => n.role === 'comparison')
+    await stored(async () => (await made()).map((n) => [n.text, n.reads, n.compare])).toEqual([['Which stall first', TABLE, { rows: ['Cakes', 'Pies'] }]])
+    await expect.poll(async () => options(page, (await made())[0]?.id ?? '')).toEqual(['Cakes', 'Pies'])
+    // Where it was asked for, not beside the table.
+    const at = (await made())[0]?.at
+    expect(at?.x).toBeGreaterThan(700)
+
+    // Every row ticked compares every row, those added later too.
+    await page.keyboard.press('Escape')
+    await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 900, y: 150 } })
+    await page.getByRole('menuitem', { name: 'New comparison…' }).click()
+    await dialog.getByRole('textbox', { name: 'Question' }).fill('Every stall')
+    await dialog.getByRole('tab', { name: 'Rows of a table' }).click()
+    await dialog.getByRole('button', { name: 'Compare' }).click()
+    await stored(async () => (await made()).find((n) => n.text === 'Every stall')?.compare).toBeUndefined()
+    await stored(async () => (await made()).length).toBe(2)
+  })
+
+  test('with no table it offers one; a right-click on an option opens its item’s menu', async ({ page }) => {
     await openTableMap(page, [compareNode(null, { reads: undefined })])
     await expect(compareEl(page).locator('[data-compare-empty="table"]')).toContainText('No table on this map')
     await compareEl(page).getByRole('button', { name: 'New table' }).click()

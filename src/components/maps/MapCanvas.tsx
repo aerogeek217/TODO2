@@ -1525,17 +1525,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   /**
-   * Creates a comparison reading table `tableId`, comparing rows `rows` of it (absent: every row), placed beside it,
-   * selected and ready to rename; named `<table> comparison`, or `name`.
+   * Creates a comparison reading table `tableId`, comparing rows `rows` of it (absent: every row), placed beside it
+   * or at the clear spot nearest `at`, and selected. Named `name` (Compare options' question), or `<table> comparison`
+   * with its name ready to rename.
    */
-  const createCompareFromTable = (tableId: string, rows?: readonly string[], name?: string) => {
+  const createCompareFromTable = (tableId: string, rows?: readonly string[], name?: string, at?: MapPoint) => {
     const doc = docNow()
     const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
     if (!table) return
     const tableName = table.text.trim()
     const probe: MapNode = { id: '', parentId: null, role: 'comparison', order: 0, text: '', reads: tableId, ...(rows ? { compare: { rows: [...rows] } } : {}) }
     const size = compareRoom(readCompare(doc, kids, probe), kids)
-    const id = store().addComparison(placeBeside(tableId, size.w, size.h), {
+    const id = store().addComparison(at ? clearSpot(at, size.w, size.h) : placeBeside(tableId, size.w, size.h), {
       name: name ?? (tableName ? `${tableName} comparison` : undefined),
       reads: tableId,
       ...(rows ? { rows } : {}),
@@ -1544,7 +1545,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     setSelection(new Set([id]))
     setSelectedLine(null)
     setPicks(null)
-    edit(id, 'all')
+    if (name === undefined) edit(id, 'all')
+    else setEditing(null)
     requestAnimationFrame(() => intoView(id))
   }
 
@@ -1590,7 +1592,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [viewCreateApi] = useState(() => ({
     chart: (tableId: string) => viewCreateHandlers.current?.chart(tableId),
     board: (tableId: string, columnId?: string) => viewCreateHandlers.current?.board(tableId, columnId),
-    compare: (tableId: string, rows?: readonly string[], name?: string) => viewCreateHandlers.current?.compare(tableId, rows, name),
+    compare: (tableId: string, rows?: readonly string[], name?: string, at?: MapPoint) => viewCreateHandlers.current?.compare(tableId, rows, name, at),
     timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
     table: (objectId: string) => viewCreateHandlers.current?.table(objectId),
   }))
@@ -3920,7 +3922,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             setEditing(null)
             setSelection(new Set([id]))
             requestAnimationFrame(() => intoView(id))
-          }} />
+          }}
+          onCompareRows={'at' in compare ? (question, tableId, rows) => {
+            setCompare(null)
+            createCompareFromTable(tableId, rows ?? undefined, question.trim(), compare.at)
+          } : undefined} />
       )}
       {menu?.kind === 'item' && menuNode && (
         <MenuPopover

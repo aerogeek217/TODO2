@@ -68,6 +68,45 @@
   resize: vertical;
 }
 
+/* Compare options: New options or Rows of a table, under the question. */
+.source {
+  align-self: flex-start;
+  margin-top: 14px;
+}
+
+/* A table's rows (or its map's tables) to tick, each on its own line. */
+.checks {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 168px;
+  overflow-y: auto;
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.checks legend {
+  padding: 0 0 4px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--font-size-body);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 .label {
   display: flex;
   flex-direction: column;
