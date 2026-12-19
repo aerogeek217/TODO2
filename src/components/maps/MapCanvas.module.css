@@ -453,8 +453,12 @@
   height: 18px;
 }
 
+/* Its width as well as its basis, as `.lead` and `.step`: Safari sizes a box that fits its content (a table's Item
+ * column, a box as wide as its lines) from its items' widths, not their bases, so the column would count as the 4px
+ * dot inside it and the words would lose their last letters. */
 .kind {
   flex: 0 0 14px;
+  width: 14px;
   height: 18px;
 }
 
@@ -463,6 +467,7 @@
  * of its part, note or strip, so the square fits it and every line's words start at one x. */
 .lead {
   flex-basis: var(--map-lead, 14px);
+  width: var(--map-lead, 14px);
 }
 
 .top:has([data-map-task-square]),
@@ -491,6 +496,7 @@ button.kind::after {
 
 .step {
   flex: 0 0 14px;
+  width: 14px;
   text-align: right;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;

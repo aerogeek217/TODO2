@@ -178,6 +178,8 @@ backup the newer copy made.
   blank box or note is, instead of staying as an empty "Item".
 - In Safari, a timeline on a map's Canvas is now as wide as its dates, instead of drawing them past its box and over
   its neighbors.
+- In Safari, a table's Item column on a map's Canvas is now as wide as its items' names, instead of cutting them short
+  ("Row…" for "Row A"), on the canvas and in a saved picture; a box's longest line no longer wraps its last word.
 - On a map's Canvas, the bar over a selected box (a board, a table, a note) no longer covers the Unsorted strip when
   the box sits under it: the bar moves left of the strip, so what was just added to Unsorted stays in sight.
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
