@@ -1235,6 +1235,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const w = effectiveWidth(key)
     return (
       <th
+        key={key}
         className={`${styles.head} ${styles.menuHead} ${key === ITEM ? '' : styles.dateHead}`}
         style={colWidthStyle(w)}
         scope="col"
