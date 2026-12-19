@@ -62,7 +62,12 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box', 'New note', 'New table', 'New timeline', 'New chart', 'New board', 'Compare options…', 'Add tasks…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Box', 'Note', 'Table', 'Timeline', 'Chart', 'Board', 'Comparison…', 'Add tasks…'])
+    // Under a New heading, each read in full: New box … New comparison….
+    const canvasMenu = page.getByRole('menu', { name: 'Canvas', exact: true })
+    await expect(canvasMenu.getByText('New', { exact: true })).toBeVisible()
+    await expect(canvasMenu.getByRole('menuitem', { name: 'New box', exact: true })).toBeVisible()
+    await expect(canvasMenu.getByRole('menuitem', { name: 'New comparison…', exact: true })).toBeVisible()
     // Each has an icon: its tool's from the palette, the comparison's and a task's square.
     expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(8)
     await page.keyboard.press('Escape')

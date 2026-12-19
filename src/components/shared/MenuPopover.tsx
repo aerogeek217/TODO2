@@ -67,6 +67,12 @@ export interface MenuItemEntry {
   /** Tooltip — e.g. why a disabled item can't be picked. */
   title?: string
   /**
+   * The item's name for a screen reader when its label leans on a heading
+   * above it (a `label` entry, drawn as text only): `New` › `Box` is read
+   * `New box`. The label otherwise.
+   */
+  ariaLabel?: string
+  /**
    * The pointer on the item (`true`: it moved there with no button held —
    * not an item appearing under a resting pointer) and off it (`false`):
    * e.g. the layout edit mode's Merge ▾ draws a merge while one is hovered.
@@ -569,6 +575,7 @@ function MenuItemButton({ entry, index: i, expanded, gutter, onSelect, onHoverIt
         style={sortable?.style}
         type="button"
         role={role}
+        aria-label={entry.ariaLabel}
         aria-checked={ariaChecked}
         aria-haspopup={hasSub ? 'menu' : undefined}
         aria-expanded={expanded}
