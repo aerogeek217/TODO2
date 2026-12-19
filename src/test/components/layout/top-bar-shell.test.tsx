@@ -47,7 +47,7 @@ describe('TopBar — app shell', () => {
     expect(useUIStore.getState().quickAddOpen).toBe(true)
   })
 
-  it('starts with the spaces and the gear, outside the fold’s parts (its base counts them)', () => {
+  it('starts with the spaces, outside the fold’s parts (its base counts them); New task and History follow the tray; the gear ends it', () => {
     renderBar()
     const bar = screen.getByRole('banner')
     const group = within(bar).getByRole('navigation', { name: 'Spaces' })
@@ -57,14 +57,20 @@ describe('TopBar — app shell', () => {
     for (const part of bar.querySelectorAll('[data-fold-part]')) {
       expect(group.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
-    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps'])
     expect(within(group).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
-    // The gear opens Settings from here.
-    fireEvent.click(within(group).getByRole('button', { name: 'Settings' }))
+    // Right after the tray: New task, then History.
+    const tray = within(bar).getByRole('group', { name: 'Screen filters — apply to every widget' })
+    const actions = tray.nextElementSibling
+    expect(actions && within(actions as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['New task', 'History'])
+    // The gear is the bar's last button, and opens Settings from there.
+    const gear = within(bar).getAllByRole('button').at(-1)
+    expect(gear).toBe(within(bar).getByRole('button', { name: 'Settings' }))
+    if (gear) fireEvent.click(gear)
     expect(useUIStore.getState().settingsOpen).toBe(true)
   })
 
-  it('the layout edit bar starts with the same group', async () => {
+  it('the layout edit bar starts with the same group and ends with the gear', async () => {
     await resetDb()
     const at = new Date('2026-09-01T09:00:00.000Z')
     const id = await layoutRepository.insert({
@@ -78,7 +84,8 @@ describe('TopBar — app shell', () => {
     const bar = screen.getByRole('banner', { name: 'Edit layout' })
     const group = within(bar).getByRole('navigation', { name: 'Spaces' })
     expect(bar.firstElementChild).toBe(group)
-    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps'])
+    expect(within(bar).getAllByRole('button').at(-1)).toBe(within(bar).getByRole('button', { name: 'Settings' }))
     expect(within(group).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
     expect(group.compareDocumentPosition(screen.getByTestId('layout-edit-label')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -95,7 +102,7 @@ describe('TopBar — app shell', () => {
     expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
   })
 
-  it('Maps’ row starts with the same group, Maps lit; a right-click on it opens nothing', () => {
+  it('Maps’ row starts with the same group, Maps lit, and ends with the gear; a right-click on them opens nothing', () => {
     render(
       <MemoryRouter initialEntries={['/maps']}>
         <TopBar />
@@ -103,15 +110,19 @@ describe('TopBar — app shell', () => {
     )
     const bar = screen.getByRole('banner', { name: 'Maps' })
     const group = within(bar).getByRole('navigation', { name: 'Spaces' })
-    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps', 'Settings'])
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Maps'])
     expect(within(group).getByRole('button', { name: 'Maps' })).toHaveAttribute('aria-current', 'page')
     expect(within(group).getByRole('button', { name: 'Tasks' })).not.toHaveAttribute('aria-current')
     // Before the row's own controls: its buttons are the row's first.
-    expect(within(bar).getAllByRole('button').slice(0, 3)).toEqual(within(group).getAllByRole('button'))
-    // The row's own right-click (the open map's tab menu) is not the group's, nor is the browser's menu.
-    for (const name of ['Tasks', 'Maps', 'Settings']) {
+    expect(within(bar).getAllByRole('button').slice(0, 2)).toEqual(within(group).getAllByRole('button'))
+    // After the row's own controls: the gear is its last button.
+    const gear = within(bar).getByRole('button', { name: 'Settings' })
+    expect(within(bar).getAllByRole('button').at(-1)).toBe(gear)
+    // The row's own right-click (the open map's tab menu) is not the group's or the gear's, nor is the browser's menu.
+    for (const name of ['Tasks', 'Maps']) {
       expect(fireEvent.contextMenu(within(group).getByRole('button', { name }))).toBe(false)
     }
+    expect(fireEvent.contextMenu(gear)).toBe(false)
     expect(fireEvent.contextMenu(group)).toBe(false)
     expect(useMapDialogsStore.getState().tabMenu).toBeNull()
     // Past the group it is the row's again.

@@ -15,13 +15,13 @@ Maps is kept apart from the task side so it can be changed or removed without ed
 
 ## The two spaces
 
-Every desktop top row starts with one group, `components/layout/SpaceNav` (`nav` named Spaces): **Tasks**, **Maps**, the **Settings gear**, then a hairline rule. It is in the same place in the Tasks bar, the layout edit bar and Maps' row. The phone keeps its bottom tab bar.
+Every desktop top row starts with one group, `components/layout/SpaceNav` (`nav` named Spaces): **Tasks**, **Maps**, then a hairline rule. It ends with the **Settings gear** (`SpaceGear`, in the same file). Both are in the same place in the Tasks bar, the layout edit bar and Maps' row. The phone keeps its bottom tab bar.
 
-- **Tasks** and **Maps** pick the space: a route change (`/` and `/maps`, `routes.ROUTE_MAPS`), so an editor holding changes asks first (`WorkspacePage`'s blocker). The current one is lit and has `aria-current="page"`. The Tasks icon is a task's square with its check.
+- **Tasks** and **Maps** pick the space: a route change (`/` and `/maps`, `routes.ROUTE_MAPS`), so an editor holding changes asks first (`WorkspacePage`'s blocker). The current one's icon is in the accent, with no fill, and has `aria-current="page"`. The Tasks icon is a task's square with its check; the Maps icon is branches, one point leading to two.
 - **The gear** opens Settings, a modal over either space, and carries the storage status ([settings](settings.md#the-gear-and-the-storage-status)).
-- `TopBar` hands the group to Maps' row (`MapsTopBar`'s `start`), so Maps imports nothing of it. There its buttons are the row's controls: Enter and Space press them, and a right-click on the group opens nothing.
+- `TopBar` hands the group and the gear to Maps' row (`MapsTopBar`'s `start` and `end`), so Maps imports nothing of them. There their buttons are the row's controls: Enter and Space press them, and a right-click on them opens nothing.
 - `App.tsx` renders `/maps` through `MapsRoute`: a lazy `views/MapsPage` inside an `ErrorBoundary` scoped "Maps". A phone there is sent to `/`.
-- `TopBar` renders Maps' own top row on `/maps` (`components/maps/MapsTopBar`): the Tasks bar's glass and sky (`AmbienceSky`), the map tabs, the drawing switch (**Canvas · Outline**, `MapDrawingSwitch`, drawn as the Calendar's Month · Week) and **Collapse all**. No screen filter, no History, no New task: a task is made with the Quick Add shortcut.
+- `TopBar` renders Maps' own top row on `/maps` (`components/maps/MapsTopBar`): the Tasks bar's glass and sky (`AmbienceSky`), the map tabs, then at the right the drawing switch (**Canvas · Outline**, `MapDrawingSwitch`, drawn as the Calendar's Month · Week), **Collapse all** and the gear. No screen filter, no History, no New task: a task is made with the Quick Add shortcut.
 - **The screen filter is kept between the two spaces.** `App.tsx` clears it on a route change except between `/` and `/maps` (`SPACE_ROUTES`). Entering `/maps` closes the filtered-tasks panel and History, which hang from the Tasks bar.
 
 ## A map
@@ -81,7 +81,7 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 `components/maps/MapTabs` draws the maps as tabs in the top row, then `+` (New map), handled as layout tabs are: a click or Enter / Space opens a map, ← → (round at the ends) Home End move the focus, a drag sideways reorders.
 
 - Right-click, Shift+F10 or the menu key opens the tab's menu (a right-click on the row past the tabs, the open map's; with no map open, **New map…** alone): Add tasks… (into its Unsorted); Copy as text, Save picture (both off for an empty map), Print / Save as PDF…; Name, icon and color…, Duplicate map…, Move left / right (off at the ends); Remove map….
-- A tab draws its map's icon (the map glyph until one is picked; none for No icon); the open tab glows in its color, its icon in it, as a layout's tab (`--map-hue`).
+- A tab draws its map's icon (the map glyph until one is picked; none for No icon); the open tab's name is bright, its icon and a line on the row's bottom edge in its color, as a layout's tab (`--map-hue`).
 - `MapDialogs` mirrors the layout's Name, icon and hue…: **New map** (Create map), **Name, icon and color** (Apply) and **Duplicate map** (Duplicate, the name prefilled `<name> copy`) each have the name (New map's blank, the others' prefilled and selected; the button off while it is blank), the app's `IconPicker` (Maps draws its button with `IconPickerButton`'s styles, so it can show the map glyph; its summary reads `The map icon` until one is picked) and Color (None, then `ColorPicker`; a preset stored by its name, any other color as a hex). Duplicate starts from the map's values. A change is one step (`maps-store.renameMap`).
 - **Remove map…** asks `Remove map “name”?` (the map and its items go, the tasks stay), the focus on Cancel.
 - New map opens the new map on the canvas with a first box in the middle, its title taking the caret (left blank, it is taken back; `map-dialogs-store.focusFirstLine`); a click on a tab leaves the focus on the tab.
@@ -120,7 +120,7 @@ On `/maps` the command palette holds Maps' commands and finds the items of every
   - task components: `QuickAddBar`, `row-cells` (`RowCheckbox`), `TaskNotePopover`, `TaskEditPopupHost`, `task-menu-extras`, `plan-menu`, `TypedDateField` and `use-typed-date` (Dates…);
   - `components/ambience/AmbienceSky`, `constants`, and the two font files (`?inline`).
 - An entry with no import behind it fails, as does a `maps` folder or `views/Maps…` page the test does not list.
-- `components/layout/SpaceNav` is the shell, not Maps: it names the Maps route and draws its own map icon, and imports nothing of Maps. `TopBar` passes it to `MapsTopBar` as a node.
+- `components/layout/SpaceNav` is the shell, not Maps: it names the Maps route and draws its own Maps icon, and imports nothing of Maps. `TopBar` passes it and the gear to `MapsTopBar` as nodes.
 - Other existing files that know Maps without importing it: `routes.ts` (`ROUTE_MAPS`), `stores/ui-store` (`'maps'` among the Settings sections), `services/command-registry` (`'maps'` in `CommandCategory`), `components/overlays/CommandPalette` (the `maps` category first in its order, labeled Maps), `scripts/dev-seed.ts` (one sample map), `e2e/fixtures/workspace.ts` (a seeded database declares the two stores), `src/test/architecture/test-seams.ts` (an entry for `utils/maps/item-selection`), the tests that pin the schema, and tests of the shell that name Maps (`space-nav`, `top-bar-shell`, `settings-modal`, and `command-palette` and `palette-order`, which use the `maps` category).
 
 ## Removing Maps

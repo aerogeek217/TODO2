@@ -3,7 +3,7 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  /* The full bar height: the tabs sit on its bottom edge. */
+  /* The full bar height: the tabs fill it, the open one marked on its bottom edge. */
   align-self: stretch;
 }
 
@@ -74,11 +74,11 @@
   text-underline-offset: 2px;
 }
 
-/* ═══ The layouts as tabs (the look of a cell's tab strip, in the bar) ═══ */
+/* ═══ The layouts as tabs: quiet names, the open one bright with a line in its hue ═══ */
 
 .tabStrip {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
   align-self: stretch;
   flex-shrink: 0;
@@ -86,7 +86,7 @@
 
 .tabs {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
   align-self: stretch;
 }
@@ -96,10 +96,9 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  height: 30px;
+  /* The row's full height: the name on the row's center line, as its icons are. */
   max-width: 180px;
   padding: 0 10px;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
   font-size: var(--font-size-meta);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
@@ -111,16 +110,14 @@
 }
 
 .tab:hover {
-  background: var(--color-tint-8);
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
 }
 
-/* The open layout's tab glows softly in its hue (`--layout-hue`, set
-   per tab: the layout's hue or the accent). */
+/* The open layout's tab: its name bright, its icon and a line on the bar's
+   bottom edge in its hue (`--layout-hue`, set per tab: the layout's hue or the accent). */
 .tabActive,
 .tabActive:hover {
-  background: var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-border-muted), 0 0 18px color-mix(in srgb, var(--layout-hue) 35%, transparent);
+  background: transparent;
   color: var(--color-text-primary);
   cursor: default;
 }
@@ -130,20 +127,15 @@
   box-shadow: var(--focus-ring-inset);
 }
 
-.tabActive:focus-visible {
-  box-shadow: 0 0 0 1px var(--color-border-muted), 0 0 18px color-mix(in srgb, var(--layout-hue) 35%, transparent), var(--focus-ring-inset);
-}
-
 .tabActive::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 10px;
-  right: 10px;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
   height: 2px;
-  border-radius: 0 0 2px 2px;
+  border-radius: 2px 2px 0 0;
   background: var(--layout-hue);
-  box-shadow: 0 0 10px var(--layout-hue);
 }
 
 .tabIcon {

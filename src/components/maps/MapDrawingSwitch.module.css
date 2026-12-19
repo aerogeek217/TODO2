@@ -1,5 +1,4 @@
-/* The drawing switch's place: at the end of the Maps top row. */
+/* The drawing switch's place: after the map tabs, at the right of the Maps top row. */
 .place {
-  margin-left: auto;
   flex-shrink: 0;
 }

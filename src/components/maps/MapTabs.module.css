@@ -1,17 +1,19 @@
-/* The maps as tabs in the Maps top row: the layout tabs' look (a cell's tab
- * strip, in the bar), the open one glowing in the accent. */
+/* The maps as tabs in the Maps top row: the layout tabs' look (quiet names,
+ * the open one bright with a line in its hue on the bar's bottom edge). */
 
 .tabStrip {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
   align-self: stretch;
   min-width: 0;
+  /* What follows the tabs (the map's tools, the gear) sits at the row's right. */
+  margin-right: auto;
 }
 
 .tabs {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
   align-self: stretch;
   min-width: 0;
@@ -23,10 +25,9 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  height: 30px;
+  /* The row's full height: the name on the row's center line, as its icons are. */
   max-width: 180px;
   padding: 0 10px;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
   font-size: var(--font-size-meta);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
@@ -38,14 +39,12 @@
 }
 
 .tab:hover {
-  background: var(--color-tint-8);
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
 }
 
 .tabActive,
 .tabActive:hover {
-  background: var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-border-muted), 0 0 18px color-mix(in srgb, var(--map-hue) 35%, transparent);
+  background: transparent;
   color: var(--color-text-primary);
   cursor: default;
 }
@@ -55,20 +54,15 @@
   box-shadow: var(--focus-ring-inset);
 }
 
-.tabActive:focus-visible {
-  box-shadow: 0 0 0 1px var(--color-border-muted), 0 0 18px color-mix(in srgb, var(--map-hue) 35%, transparent), var(--focus-ring-inset);
-}
-
 .tabActive::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 10px;
-  right: 10px;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
   height: 2px;
-  border-radius: 0 0 2px 2px;
+  border-radius: 2px 2px 0 0;
   background: var(--map-hue);
-  box-shadow: 0 0 10px var(--map-hue);
 }
 
 .tabIcon {

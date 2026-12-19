@@ -153,8 +153,10 @@ backup the newer copy made.
 
 ### Changed
 
-- The Settings gear moved from the end of the top bar to its start, beside the Tasks and Maps buttons, and it is
-  in the same place while you edit a layout and on Maps.
+- A calmer top bar. The layout tabs no longer glow: the open one is bright with a line under it in its color, and
+  the tabs, the buttons and the filter all sit on one line. The filter field is narrower, and New task (now a soft
+  blue +) and History sit right after it in the middle.
+- The Settings gear ends every top row, in the same place while you edit a layout and on Maps.
 - The storage status moved onto the gear. While all is well the gear is plain and a click opens Settings; how your
   data is stored and backed up is in Settings › Database. A backup error (red), a backup warning or a backup due
   (amber) or old completed tasks to review (gray) puts a small mark on the gear and its words in the tooltip. A

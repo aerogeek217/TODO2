@@ -36,10 +36,12 @@ const TASKS = [
   ...Array.from({ length: 7 }, (_, i) => done(`Done ${i + 1}`)),
 ]
 
-/** The Tasks top bar's parts: its fold, the tray and its center, the right zone's first control, the tally, the bar's own box. */
+/** The Tasks top bar's parts: its fold, the tray, New task and History after it, the right zone's first control (the gear), the tally, the bar's own box. */
 const geometry = (page: Page) => page.locator('header').evaluate((bar) => {
   const box = bar.getBoundingClientRect()
-  const tray = bar.querySelector('[data-filter-row]')!.getBoundingClientRect()
+  const trayEl = bar.querySelector('[data-filter-row]')!
+  const tray = trayEl.getBoundingClientRect()
+  const actions = trayEl.nextElementSibling!.getBoundingClientRect()
   const tabs = bar.querySelector('[data-fold-part="layout"]')!.getBoundingClientRect()
   const nav = bar.querySelector('nav[aria-label="Spaces"]')!.getBoundingClientRect()
   const right = [...bar.querySelectorAll('[data-fold-part="spring"] > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0)
@@ -56,6 +58,7 @@ const geometry = (page: Page) => page.locator('header').evaluate((bar) => {
     tabsRight: tabs.right,
     trayLeft: tray.left,
     trayRight: tray.right,
+    actionsRight: actions.right,
     rightLeft: Math.min(...right.map((r) => r.left)),
     tally: tally ? { left: tally.left, right: tally.right } : null,
     oneLine: box.height === 40 && bar.scrollWidth === bar.clientWidth
@@ -99,18 +102,19 @@ for (const width of [1440, 1280, 1024]) {
     expect(g.barLeft).toBe(0)
     expect(g.barWidth).toBe(width)
     expect((await page.locator('[data-ws-area]').boundingBox())?.x).toBe(0)
-    // The group: 8px in, three 32px buttons and the rule, then 8px to the layout tabs.
+    // The group: 8px in, two 32px buttons and the rule, then 8px to the layout tabs.
     expect(g.groupLeft).toBe(8)
-    expect(g.groupRight - g.groupLeft).toBe(115)
+    expect(g.groupRight - g.groupLeft).toBe(75)
     expect(g.tabsLeft - g.groupRight).toBe(8)
     expect(g.oneLine, 'one line').toBe(true)
     expect(g.fold).toBe('none')
     expect(g.trayLeft - g.tabsRight, 'gap to the tabs').toBeGreaterThanOrEqual(19)
-    expect(g.rightLeft - g.trayRight, 'gap to the right zone').toBeGreaterThanOrEqual(19)
-    if (width >= 1280) expect(Math.abs((g.trayLeft + g.trayRight) / 2 - g.barCenter), 'centered').toBeLessThanOrEqual(3)
+    expect(g.rightLeft - g.actionsRight, 'gap to the right zone').toBeGreaterThanOrEqual(19)
+    // The tray with New task and History after it, centered.
+    if (width >= 1280) expect(Math.abs((g.trayLeft + g.actionsRight) / 2 - g.barCenter), 'centered').toBeLessThanOrEqual(3)
     expect(g.tally, 'the tally shows').not.toBeNull()
     if (g.tally) {
-      expect(g.tally.left - g.trayRight).toBeGreaterThanOrEqual(9)
+      expect(g.tally.left - g.actionsRight).toBeGreaterThanOrEqual(9)
       expect(g.rightLeft - g.tally.right).toBeGreaterThanOrEqual(9)
       expect(g.rightLeft - g.tally.right).toBeLessThanOrEqual(12)
     }
@@ -178,31 +182,36 @@ const groupBoxes = (page: Page) => group(page).evaluate((nav) => [nav, ...nav.qu
   return [r.left, r.top, r.width, r.height]
 }))
 
-test('the group sits in the same place in the Tasks bar, the layout edit bar and Maps’ row; the edit bar fits at 1280px @smoke', async ({ page }) => {
+test('the group and the gear sit in the same places in the Tasks bar, the layout edit bar and Maps’ row; the edit bar fits at 1280px @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await seedWorkspace(page, { layouts: [notesCalendar('Main'), notesCalendar('Second')] })
   const names = () => group(page).getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
-  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  expect(await names()).toEqual(['Tasks', 'Maps'])
   const atRest = await groupBoxes(page)
-  // 8px in, centered in the bar (40px with its hairline): three 32px buttons (the gear 6px further), then the 1px by 16px rule.
+  // 8px in, centered in the bar (40px with its hairline): two 32px buttons, then the 1px by 16px rule.
   expect(atRest).toEqual([
-    [8, 3.5, 115, 32],
+    [8, 3.5, 75, 32],
     [8, 3.5, 32, 32],
     [42, 3.5, 32, 32],
-    [82, 3.5, 32, 32],
-    [122, 11.5, 1, 16],
+    [82, 11.5, 1, 16],
   ])
-  await expect(group(page).locator('svg')).toHaveCount(3)
+  // The gear ends the row: 8px from the window's right edge, centered as the group is.
+  const gearAtRest = await settingsGear(page).boundingBox()
+  expect(gearAtRest).toEqual({ x: 1280 - 8 - 32, y: 3.5, width: 32, height: 32 })
+  await expect(group(page).locator('svg')).toHaveCount(2)
   for (const icon of await group(page).locator('svg').all()) await expect(icon).toHaveAttribute('width', '18')
   // The Tasks icon is a task's square, not a circle.
   await expect(group(page).getByRole('button', { name: 'Tasks' }).locator('svg rect')).toHaveAttribute('rx', '3.1')
   await expect(group(page).getByRole('button', { name: 'Tasks' }).locator('svg circle')).toHaveCount(0)
+  // The Maps icon is branches: one point leading to two.
+  await expect(group(page).getByRole('button', { name: 'Maps' }).locator('svg circle')).toHaveCount(3)
 
   // The layout edit bar: the same group, Tasks still lit, and the bar whole on one line.
   await enterLayoutEdit(page)
   await expect(layoutEditBar(page).getByRole('navigation', { name: 'Spaces' })).toBeVisible()
-  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  expect(await names()).toEqual(['Tasks', 'Maps'])
   expect(await groupBoxes(page)).toEqual(atRest)
+  expect(await settingsGear(page).boundingBox()).toEqual(gearAtRest)
   await expect(group(page).getByRole('button', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
   const edit = await layoutEditBar(page).evaluate((bar) => {
     const box = bar.getBoundingClientRect()
@@ -221,13 +230,14 @@ test('the group sits in the same place in the Tasks bar, the layout edit bar and
   // Maps' row: the same group again, Maps lit.
   await group(page).getByRole('button', { name: 'Maps' }).click()
   await expect(page.getByRole('banner', { name: 'Maps' }).getByRole('navigation', { name: 'Spaces' })).toBeVisible()
-  expect(await names()).toEqual(['Tasks', 'Maps', 'Settings'])
+  expect(await names()).toEqual(['Tasks', 'Maps'])
   expect(await groupBoxes(page)).toEqual(atRest)
+  expect(await settingsGear(page).boundingBox()).toEqual(gearAtRest)
   await expect(group(page).getByRole('button', { name: 'Maps' })).toHaveAttribute('aria-current', 'page')
   await expect(group(page).getByRole('button', { name: 'Tasks' })).not.toHaveAttribute('aria-current')
 })
 
-test('on Maps’ row the group’s buttons take Enter and Space as their press and nothing else; a right-click on the group opens nothing', async ({ page }) => {
+test('on Maps’ row the group’s buttons and the gear take Enter and Space as their press and nothing else; a right-click on them opens nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await seedTaskList(page, { tasks: [{ title: 'Open one' }] })
   await group(page).getByRole('button', { name: 'Maps' }).click()
@@ -249,9 +259,9 @@ test('on Maps’ row the group’s buttons take Enter and Space as their press a
   await expect(page).toHaveURL(/#\/maps$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  // A right-click anywhere on the group: no menu of the row's, of a tab's or of the page's.
-  for (const name of ['Tasks', 'Maps', 'Settings']) {
-    await group(page).getByRole('button', { name }).click({ button: 'right' })
+  // A right-click anywhere on the group or the gear: no menu of the row's, of a tab's or of the page's.
+  for (const button of [group(page).getByRole('button', { name: 'Tasks' }), group(page).getByRole('button', { name: 'Maps' }), gear]) {
+    await button.click({ button: 'right' })
     await expect(page.getByRole('menu')).toHaveCount(0)
   }
   // Past the group the row's own right-click still opens its menu.
@@ -299,7 +309,7 @@ test('a marked gear opens the storage status under it, on Tasks and on Maps, not
     const p = await popover.boundingBox()
     const g = await gear.boundingBox()
     if (!p || !g) throw new Error('no box')
-    expect(Math.round(p.x), `starts at the gear on ${where}`).toBe(Math.round(g.x))
+    expect(Math.round(p.x + p.width), `ends at the gear's right edge on ${where}`).toBe(Math.round(g.x + g.width))
     expect(p.y, `under the gear on ${where}`).toBeGreaterThanOrEqual(g.y + g.height)
     expect(p.y + p.height, `inside the window on ${where}`).toBeLessThanOrEqual(800)
     // A second click closes it; then its Settings… row.

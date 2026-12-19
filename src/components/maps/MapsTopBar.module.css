@@ -36,7 +36,15 @@
   pointer-events: none;
 }
 
-/* The shell's group (the spaces, the gear): laid out as the bar's own child. */
+/* The shell's group (the spaces): laid out as the bar's own child. */
 .start {
   display: contents;
+}
+
+/* The shell's gear, last in the row. */
+.end {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: 6px;
 }

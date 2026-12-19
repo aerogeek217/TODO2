@@ -6,8 +6,8 @@ import {
 } from './fixtures/filters'
 
 /**
- * The app shell in a real browser: one top bar (the spaces and the Settings
- * gear, the layout tabs, the screen-filter tray, History, New task), the
+ * The app shell in a real browser: one top bar (the spaces, the layout tabs,
+ * the screen-filter tray, New task, History, the Settings gear), the
  * Settings modal, and the Filter button with its menu and chips. The
  * unsaved-layout case (Settings never prompts) lives in
  * `workspace-layout.spec.ts`, the layout tabs and the measured fold in
@@ -134,8 +134,8 @@ test('the Filter menu’s Clear all filters and the funnel each clear every scre
   await page.keyboard.press('Escape')
   await filterMenu(page).getByRole('button', { name: 'Show completed' }).click()
   await page.keyboard.press('Escape')
-  // A word typed after the filter's text: the text search too.
-  await search.click()
+  // A word typed after the filter's text: the text search too. (Focused, not clicked: the field's middle is a pill's ×.)
+  await search.focus()
   await page.keyboard.press('End')
   await page.keyboard.type(' a')
   await page.keyboard.press('Enter')

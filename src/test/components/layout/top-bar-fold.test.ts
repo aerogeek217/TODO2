@@ -36,8 +36,10 @@ describe('topBarFold', () => {
   })
 
   it('tabs that show other layouts since they were measured are tried again', () => {
-    expect(topBarFold(m({ bar: 800 }), 'k')).toBe('tabs')
-    expect(topBarFold(m({ bar: 800 }), 'renamed')).toBe('none')
+    // Room for the narrowed tray and 100 more: not the 250 of tabs.
+    const bar = 200 + 700 - shrink + 100
+    expect(topBarFold(m({ bar }), 'k')).toBe('tabs')
+    expect(topBarFold(m({ bar }), 'renamed')).toBe('none')
   })
 })
 
@@ -53,7 +55,7 @@ describe('searchWidth', () => {
   })
 
   it('once the tabs fold, the room beside the picker, down to the folded least', () => {
-    expect(searchWidth(m({ bar: 800 }), 'tabs')).toBe(SEARCH_WIDTH - (200 + 700 + 90 - 800))
+    expect(searchWidth(m({ bar: 950 }), 'tabs')).toBe(SEARCH_WIDTH - (200 + 700 + 90 - 950))
     expect(searchWidth(m({ bar: 400 }), 'tabs')).toBe(SEARCH_FOLDED_MIN_WIDTH)
   })
 })

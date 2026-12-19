@@ -63,7 +63,7 @@ async function palette(page: Page, query: string, expected: RegExp): Promise<voi
 
 test('Settings › Maps from the top row’s gear and from the palette; kinds added, renamed, recolored, reglyphed and reordered', async ({ page }) => {
   await seed(page, [mapRow(1, 'Event', [item('a', null, 0, 'Late caterer', { kindId: 5 })])])
-  await page.getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Settings' }).click()
+  await page.getByTestId('settings-button').click()
   await settings(page).getByRole('button', { name: 'Maps', exact: true }).click()
   await expect(kindsList(page).getByRole('listitem')).toHaveCount(8)
   await page.keyboard.press('Escape')

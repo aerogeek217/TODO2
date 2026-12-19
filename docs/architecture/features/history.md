@@ -4,11 +4,11 @@ History lists the changes made to tasks, newest first, read from the stored log 
 
 ## The button
 
-`components/layout/HistoryButton` sits first in the top bar's right zone, before New task, in the gear's shape (`HistoryIcon`: the Reset arrow with clock hands). Its tooltip is `History`. It is the Tasks side's: the Maps top row has none, and entering Maps closes History.
+`components/layout/HistoryButton` sits right after New task, which follows the filter tray in the middle of the top bar, in the gear's shape (`HistoryIcon`: the Reset arrow with clock hands). Its tooltip is `History`. It is the Tasks side's: the Maps top row has none, and entering Maps closes History.
 
 - It is pressed, as the top row's gear is while Settings is open, while History is open (`ui-store.historyOpen`) or the undo bar shows.
 - A click opens or closes History. There is no shortcut and no palette command.
-- The bar's fold (`use-top-bar-fold`) and the tally's room (`TallyMarks`, which ends before it) measure it like the rest of the right zone.
+- The bar's fold (`use-top-bar-fold`) counts it and New task in its base, the centering centers them with the tray, and the tally's room (`TallyMarks`) starts after it.
 
 ## The popover
 

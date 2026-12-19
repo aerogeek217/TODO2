@@ -1152,7 +1152,7 @@ const SETTINGS_PART_SECTION: Readonly<Record<string, string>> = {
   'Data integrity': 'Database',
 }
 
-/** The Settings gear at the start of the desktop top row. It carries the storage status: its `data-state`, and a mark while there is a warning. */
+/** The Settings gear at the end of every desktop top row. It carries the storage status: its `data-state`, and a mark while there is a warning. */
 export function settingsGear(page: Page): Locator {
   return page.getByTestId('settings-button')
 }

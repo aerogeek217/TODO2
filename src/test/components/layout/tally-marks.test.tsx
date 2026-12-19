@@ -10,8 +10,8 @@ import { db } from '../../../data/database'
 import { makeTodo, resetDb } from '../../helpers'
 
 /**
- * The top bar's tally (flair P3): drawn in the measured gap between the
- * tray and the right zone, one mark per task completed today; the newest
+ * The top bar's tally (flair P3): drawn in the measured gap between what
+ * follows the tray (New task, History) and the right zone, one mark per task completed today; the newest
  * scratches in only when the count rises while shown; off by its setting.
  */
 
@@ -26,17 +26,19 @@ function stubBoxes() {
   }
 }
 
-/** A bar 1000px wide: the tray ending at `trayRight`, the right zone starting at 900. */
+/** A bar 1000px wide: the tray and what follows it (New task, History, 60px) ending at `trayRight`, the right zone starting at 900. */
 function Bar({ trayRight }: { trayRight: number }) {
   const bar = useRef<HTMLElement>(null)
   const spacer = useRef<HTMLDivElement>(null)
   const tray = useRef<HTMLDivElement>(null)
+  const after = useRef<HTMLDivElement>(null)
   const right = useRef<HTMLDivElement>(null)
   return (
     <header ref={bar} data-box="0,1000">
       <div ref={spacer} data-box="100,200" />
-      <div ref={tray} data-box={`200,${trayRight}`} />
-      <TallyMarks barRef={bar} spacerRef={spacer} trayRef={tray} rightRef={right} />
+      <div ref={tray} data-box={`200,${trayRight - 60}`} />
+      <div ref={after} data-box={`${trayRight - 60},${trayRight}`} />
+      <TallyMarks barRef={bar} spacerRef={spacer} trayRef={tray} afterRef={after} rightRef={right} />
       <div ref={right} data-box="900,1000" />
     </header>
   )

@@ -70,11 +70,15 @@ test('an or expression narrows every list and the counter; at rest its terms are
   await expect(pills(page)).toBeVisible()
   await expect(pills(page).locator('[data-top-bar-pill]')).toHaveText([/#vendor/, /@"Priya Nair"/, /@"Sam Ortiz"/, /!Waiting/])
   await expect(funnel(page)).toBeEnabled()
+  // Four pills are more than the field shows: the last fade before `+N more`, and come into view as earlier ones go.
+  await expect(tray(page).getByTestId('top-bar-pills-more')).toBeVisible()
 
+  await pills(page).getByRole('button', { name: 'Remove #vendor' }).click()
+  await expect.poll(() => listTitles(page)).toEqual(['Priya vendor call', 'Sam vendor contract', 'Priya q4 plan'])
   await pills(page).getByRole('button', { name: 'Remove @"Sam Ortiz"' }).click()
-  await expect.poll(() => listTitles(page)).toEqual(['Priya vendor call'])
+  await expect.poll(() => listTitles(page)).toEqual(['Priya vendor call', 'Priya q4 plan'])
   await pills(page).getByRole('button', { name: 'Remove !Waiting' }).click()
-  await expect.poll(() => listTitles(page)).toEqual(['Priya vendor call'])
+  await expect.poll(() => listTitles(page)).toEqual(['Priya vendor call', 'Priya q4 plan'])
 
   await funnel(page).click()
   await expect.poll(() => listTitles(page)).toEqual(ALL)

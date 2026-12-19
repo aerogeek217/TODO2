@@ -3,9 +3,9 @@ import { seedWorkspace, withSpareLayouts, type WorkspaceSeed, wsRow } from './fi
 import { filterField, filterPills } from './fixtures/filters'
 
 /**
- * The top bar's groups: the spaces and the gear first, then the layout tabs,
- * the filter tray in the middle, History and New task on the right. At
- * rest (no chip, no counter) the tray is centred in the bar, at least 20px
+ * The top bar's groups: the spaces first, then the layout tabs, the filter
+ * tray with New task and History after it in the middle, the gear on the
+ * right. At rest (no chip, no counter) the tray with them is centred in the bar, at least 20px
  * clear of both neighbours; a chip or the counter grows it rightwards — the
  * field never moves under the user — until it would reach the right zone. Short of room it sits as near
  * the centre as it can, then the fold takes over; never a wrap.
@@ -29,7 +29,7 @@ const SEED: WorkspaceSeed = {
 
 const MIN_GAP = 20
 
-/** The bar's groups now: the tabs' right edge, the middle group's edges, the field's left, the right zone's first control. */
+/** The bar's groups now: the tabs' right edge, the middle group's edges (the tray, then New task and History), the field's left, the right zone's first control. */
 const geometry = (page: Page) => page.locator('header').evaluate((bar) => {
   const rect = (sel: string) => bar.querySelector(sel)!.getBoundingClientRect()
   const box = bar.getBoundingClientRect()
@@ -40,7 +40,7 @@ const geometry = (page: Page) => page.locator('header').evaluate((bar) => {
     barCentre: box.left + box.width / 2,
     tabsRight: rect('[data-fold-part="layout"]').right,
     groupLeft: rect('[data-filter-row]').left,
-    groupRight: rect('[data-filter-row]').right,
+    groupRight: bar.querySelector('[data-filter-row]')!.nextElementSibling!.getBoundingClientRect().right,
     fieldLeft: rect('[data-fold-search]').left,
     rightLeft: Math.min(...rightControls.map((r) => r.left)),
     oneLine: box.height === 40 && bar.scrollWidth === bar.clientWidth
@@ -90,7 +90,7 @@ async function pickAisha(page: Page) {
   await expect(filterPills(page)).toHaveText([/@/])
 }
 
-// (The 440px field centres down to about 1240px; narrower, the tray sits at the tabs' least gap — the narrowing test.)
+// (The 296px field centres down to about 1100px; narrower, the tray sits at the tabs' least gap — the narrowing test.)
 for (const width of [1920, 1440, 1280]) {
   test(`at ${width}px, at rest, the filter tray is centred in the bar, clear of both neighbours`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -127,7 +127,7 @@ test('typing @name in the field filters without sliding the field under the care
 })
 
 test('with six layout tabs the group is off centre, still clear of them', async ({ page }) => {
-  // Wide enough for six tabs beside the tray and the right zone (History, New task).
+  // Wide enough for six tabs beside the tray, New task and History, and the gear.
   await page.setViewportSize({ width: 1570, height: 900 })
   await seedWorkspace(page, withSpareLayouts(SEED, 4))
   const g = await settled(page)

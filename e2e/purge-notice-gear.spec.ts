@@ -5,24 +5,24 @@ import { purgeDialog } from './fixtures/purge-notice'
 /**
  * The purge notice gives the storage status its words (`17 old completed`):
  * on the Settings gear it is a gray mark, the words the gear's tooltip and
- * in its name, so the group at the top bar's start keeps its width and the
- * bar still never wraps.
+ * in its name, so the gear at the top bar's end keeps its width, the group at
+ * its start keeps its own, and the bar still never wraps.
  */
 
 const header = (page: Page) => page.locator('header')
 
-/** The bar on one line (40px, nothing past its edges), the group whole at its start and the mark inside the gear. */
+/** The bar on one line (40px, nothing past its edges), the group whole at its start, the gear whole at its end and the mark inside it. */
 const fit = (page: Page) => header(page).evaluate((el) => {
   const box = el.getBoundingClientRect()
   const parts = [...el.querySelectorAll('button, input')].map((p) => p.getBoundingClientRect()).filter((r) => r.width > 0)
-  const gear = el.querySelector<HTMLElement>('nav[aria-label="Spaces"] [data-testid="settings-button"]')!
-  const group = gear.closest('nav')!.getBoundingClientRect()
+  const gear = el.querySelector<HTMLElement>('[data-testid="settings-button"]')!
+  const group = el.querySelector('nav[aria-label="Spaces"]')!.getBoundingClientRect()
   const g = gear.getBoundingClientRect()
   const m = gear.querySelector<HTMLElement>('[data-testid="settings-mark"]')!.getBoundingClientRect()
   return {
     oneLine: box.height === 40 && el.scrollWidth === el.clientWidth
       && parts.every((r) => r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5),
-    groupWhole: group.left === box.left + 8 && group.width === 115 && g.width === 32 && g.left >= group.left && g.right <= group.right,
+    groupWhole: group.left === box.left + 8 && group.width === 75 && g.width === 32 && g.right === box.right - 8,
     markInside: m.left >= g.left && m.right <= g.right && m.top >= g.top && m.bottom <= g.bottom,
     fold: el.dataset.fold,
   }
@@ -50,7 +50,7 @@ async function settled(page: Page) {
   return fit(page)
 }
 
-test('the gear is marked gray and says "17 old completed" with no dialog at launch; the group stays whole and the bar on one line from 1600 to 760px', async ({ page }) => {
+test('the gear is marked gray and says "17 old completed" with no dialog at launch; the group and the gear stay whole and the bar on one line from 1600 to 760px', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1600, height: 900 })
   await seedWorkspace(page, {

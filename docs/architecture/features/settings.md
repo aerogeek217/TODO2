@@ -183,7 +183,7 @@ On desktop Settings is a modal over either space, Tasks or Maps. Its state is in
 
 ### The gear and the storage status
 
-The gear (`layout/SettingsButton`) is the third button of the group that starts every desktop top row ([maps](maps.md#the-two-spaces)). It is tinted while Settings is open.
+The gear (`layout/SettingsButton`, through `SpaceGear`) ends every desktop top row, at its right ([maps](maps.md#the-two-spaces)). It is tinted while Settings is open, and its status popover hangs from its right edge.
 
 - **All well**, it is a plain gear: its tooltip is `Settings` with the shortcut and a click opens Settings. How the data is stored and backed up is read in Settings › Database.
 - **A warning or a notice** (`sync-status.useStorageStatus`) puts an 8px mark on its upper right: red for an error, amber for a backup warning or a backup due, gray for the purge notice. The tooltip is the status (`Backup due`; `Backup due · 2 warnings` with more than one), and the gear's name says it too (`Settings, Storage: Backup due`). A new warning is announced (`SyncWarningAnnouncer`).

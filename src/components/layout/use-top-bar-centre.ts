@@ -9,9 +9,9 @@ export interface CentreMeasure {
   barWidth: number
   /** Where the tray starts with no centring gap: as far left as it may go. */
   start: number
-  /** The tray at rest — the funnel, the field at its full width and the Filter button, no counter. */
+  /** The tray at rest — the funnel, the field at its full width and the Filter button, no counter — and what follows it (New task, History). */
   restWidth: number
-  /** The tray as it is now (its counter included). */
+  /** The tray as it is now (its counter included) and what follows it. */
   groupWidth: number
   /** The right zone's left edge (its padding is the least gap before it). */
   rightLeft: number
@@ -49,13 +49,15 @@ function restTrayWidth(tray: HTMLElement, trayBox: DOMRect): number {
  * The centring gap for the top bar's filter tray, measured (`centreOffset`)
  * after each resize of the bar or a part of it, on the next frame. `tray` =
  * the tray, `right` the right zone, `spacer` the gap's element (its laid-out
- * width is taken out of the measure, so the result doesn't depend on it).
+ * width is taken out of the measure, so the result doesn't depend on it),
+ * `after` what follows the tray and is centred with it (New task, History).
  */
 export function useTopBarCentre(
   barRef: RefObject<HTMLElement | null>,
   spacerRef: RefObject<HTMLElement | null>,
   trayRef: RefObject<HTMLElement | null>,
   rightRef: RefObject<HTMLElement | null>,
+  afterRef?: RefObject<HTMLElement | null>,
 ): number {
   const [offset, setOffset] = useState(0)
   useLayoutEffect(() => {
@@ -73,13 +75,16 @@ export function useTopBarCentre(
       const laidOut = spacerRef.current?.getBoundingClientRect().width ?? 0
       setOffset((shown) => {
         const start = trayBox.left - laidOut
-        const restWidth = restTrayWidth(tray, trayBox)
+        // What follows the tray, from the tray's right edge (the gap between included).
+        const after = afterRef?.current
+        const tail = after ? Math.max(0, after.getBoundingClientRect().right - trayBox.right) : 0
+        const restWidth = restTrayWidth(tray, trayBox) + tail
         const next = centreOffset({
           barLeft: barBox.left,
           barWidth: barBox.width,
           start,
           restWidth,
-          groupWidth: trayBox.width,
+          groupWidth: trayBox.width + tail,
           rightLeft: right.getBoundingClientRect().left,
         })
         return Math.abs(next - shown) <= 0.5 ? shown : next
@@ -90,7 +95,7 @@ export function useTopBarCentre(
     }
     const observer = new ResizeObserver(schedule)
     observer.observe(bar)
-    for (const el of [trayRef.current, rightRef.current]) if (el) observer.observe(el)
+    for (const el of [trayRef.current, rightRef.current, afterRef?.current]) if (el) observer.observe(el)
     // The tray's parts too: a part that shrinks keeps its box while its content changes.
     for (const child of Array.from(trayRef.current?.children ?? [])) observer.observe(child)
     schedule()

@@ -1,5 +1,6 @@
 /* The group at the start of every desktop top row: the spaces (Tasks, Maps),
- * the Settings gear, then a rule before the row's own controls. */
+ * then a rule before the row's own controls; and the Settings gear that ends
+ * the row (`SpaceGear`), in the same shape. */
 
 .nav {
   display: flex;
@@ -30,16 +31,17 @@
   color: var(--color-text-primary);
 }
 
-/* The space on screen. */
+/* The space on screen: its icon in the accent, no fill. */
 .current,
 .current:hover {
-  background: var(--color-accent-bg-medium);
+  background: transparent;
   color: var(--color-accent-text);
+  cursor: default;
 }
 
-/* The gear: a little apart from the spaces. */
+/* The gear: last in the row. */
 .gear {
-  margin-left: 6px;
+  flex: none;
 }
 
 /* The gear while Settings or its status popover is open. */

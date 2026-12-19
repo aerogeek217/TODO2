@@ -180,10 +180,10 @@ test('two warnings: the most urgent leads, their number in the tooltip, both in 
   await expect(popover.locator('h3')).toHaveText(['Backup warning', 'Time for a backup'])
   await expect(popover.getByRole('button', { name: 'Settings…' })).toBeVisible()
 
-  // Under the gear, starting at its left edge, its caret pointing up at the gear's middle.
+  // Under the gear, ending at its right edge (the gear ends the row), its caret pointing up at the gear's middle.
   const g = (await gear.boundingBox())!
   const b = (await popover.boundingBox())!
-  expect(Math.round(b.x - g.x)).toBe(0)
+  expect(Math.round(b.x + b.width - (g.x + g.width))).toBe(0)
   expect(Math.round(b.y - (g.y + g.height))).toBe(10)
   expect(Math.round(b.width)).toBe(340)
   const caret = (await popover.locator('[data-popover-caret="top"]').boundingBox())!

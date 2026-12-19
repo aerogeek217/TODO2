@@ -13,7 +13,7 @@ import { SyncWarningSections } from './SyncWarningSections'
 import { storageStatusLabel, storageStatusWords, useStorageStatus, warningTone } from './sync-status'
 
 interface SettingsButtonProps {
-  /** The button's shape (the group's: `SpaceNav`). */
+  /** The button's shape (the spaces' buttons': `SpaceGear`). */
   className?: string
   /** Added while Settings or the status popover is open. */
   openClassName?: string
@@ -21,14 +21,15 @@ interface SettingsButtonProps {
 }
 
 /**
- * The Settings gear of the desktop top rows, which carries the storage
- * status.
+ * The Settings gear at the end of the desktop top rows, which carries the
+ * storage status.
  *
  * - Nothing to report: the gear alone; a click opens Settings.
  * - A warning or notice (`Backup error`, `Backup warning`, `Backup due`,
  *   `N old completed`): a mark at its corner in the most urgent one's tone
  *   (red, amber, or gray for the notice), the status as its tooltip and in
- *   its name. A click then opens the status popover under it, not Settings:
+ *   its name. A click then opens the status popover under it (from its right
+ *   edge: the gear ends the row), not Settings:
  *   a section per warning, then the Settings… row, which goes on to Settings
  *   › Database. The popover closes with its last warning, and when Settings
  *   opens some other way (its shortcut, the palette).
@@ -49,7 +50,7 @@ export function SettingsButton({ className = '', openClassName = '', iconSize = 
   const { panelRef, style, caret } = usePopoverAnchor({
     anchor: { kind: 'ref', ref: triggerRef },
     open,
-    placement: 'bottom-start',
+    placement: 'bottom-end',
     offset: 8,
     onClose: close,
     caret: true,

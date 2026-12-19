@@ -94,7 +94,7 @@ async function expectEverywhere(page: Page, look: string): Promise<void> {
 /** Opens Settings › Maps on the Idea row's edit, the icon picker open. */
 async function openIdeaPicker(page: Page, name = 'Idea'): Promise<Locator> {
   if (!(await settings(page).isVisible())) {
-    await page.getByRole('navigation', { name: 'Spaces' }).getByRole('button', { name: 'Settings' }).click()
+    await page.getByTestId('settings-button').click()
     await settings(page).getByRole('button', { name: 'Maps', exact: true }).click()
   }
   await settings(page).locator(`[data-map-kind-row="${name}"]`).getByText(name, { exact: true }).click()

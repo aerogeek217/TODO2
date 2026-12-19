@@ -17,8 +17,8 @@ export function tabsFolded(fold: TopBarFold): boolean {
   return fold === 'tabs'
 }
 
-/** The filter field's width (560px at first; narrowed to 440px, feedback 2026-11-15). */
-export const SEARCH_WIDTH = 440
+/** The filter field's width. */
+export const SEARCH_WIDTH = 296
 /** The least it narrows to before the layout tabs fold: two or three pills still show. */
 export const SEARCH_MIN_WIDTH = 240
 /** The least it narrows to once they have folded (its placeholder's start and a pill still show). */
@@ -28,7 +28,7 @@ export const SEARCH_FOLDED_MIN_WIDTH = 160
 export interface TopBarMeasure {
   /** The bar's width. */
   bar: number
-  /** What every fold needs besides the filter tray and the layout controls (padding, gaps, the right zone with New task). */
+  /** What every fold needs besides the filter tray and the layout controls (padding, gaps, New task and History, the right zone with the gear). */
   base: number
   /** The tray with the field at `SEARCH_WIDTH`. */
   tray?: number
