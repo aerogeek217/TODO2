@@ -190,6 +190,10 @@ test.describe('the timeline object', () => {
     const days = (key: string) => Math.round((new Date(`${key}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86_400_000)
     const track = await t.locator('[data-timeline-scale]').boundingBox()
     if (!track) throw new Error('no axis')
+    // Its box holds the whole axis: as wide as the label and the track.
+    const box = await t.boundingBox()
+    if (!box) throw new Error('not drawn')
+    expect(track.x + track.width).toBeLessThanOrEqual(box.x + box.width)
     const bar = await row(page, 'Measure').locator('[data-timeline-mark="bar"]').boundingBox()
     const diamond = await row(page, 'Decide').locator('[data-timeline-mark="day"]').boundingBox()
     const today = await t.locator('[data-timeline-today]').boundingBox()

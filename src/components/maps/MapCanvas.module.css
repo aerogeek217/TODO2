@@ -1142,8 +1142,11 @@ button.kind::after {
   height: 30px;
 }
 
+/* The label and the track each have a width as well as a basis: Safari sizes the timeline (`max-content`) by the
+ * width, not the basis, and the track holds only placed marks, so with a basis alone it would count as nothing. */
 .timelineLabel {
   flex: 0 0 var(--label-width);
+  width: var(--label-width);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1155,6 +1158,7 @@ button.kind::after {
 .timelineTrack {
   position: relative;
   flex: 0 0 var(--axis-width);
+  width: var(--axis-width);
   height: 100%;
 }
 

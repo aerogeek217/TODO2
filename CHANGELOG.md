@@ -173,6 +173,8 @@ backup the newer copy made.
   items stay in place.
 - On a map's Canvas, a new item made by Enter and left without typing (Esc, or a click elsewhere) is removed, as a
   blank box or note is, instead of staying as an empty "Item".
+- In Safari, a timeline on a map's Canvas is now as wide as its dates, instead of drawing them past its box and over
+  its neighbors.
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
   that color instead of cutting it short after three.
 - American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in
