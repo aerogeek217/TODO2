@@ -30,11 +30,20 @@
   color: var(--color-text-muted);
 }
 
+/* Its buttons, side by side; they wrap in a narrow cell. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .action {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   height: 28px;
-  margin-top: 6px;
   padding: 0 10px;
   border: none;
   border-radius: var(--radius-md);
@@ -48,4 +57,9 @@
 
 .action:hover {
   background: var(--color-tint-12);
+}
+
+.actionIcon {
+  display: inline-flex;
+  margin-left: -2px;
 }

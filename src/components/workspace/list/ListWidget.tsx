@@ -253,6 +253,10 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
     || hasMarkers(seeding.markers)
     || mergedPredicate.expression != null
   )
+  /** Quick Add for this list: seeded from its filter when it names something to seed (`canAddTask`), else as the top bar's +. */
+  const openAddTask = () => {
+    useUIStore.getState().openQuickAdd(canAddTask && mergedPredicate ? { defaults: predicateToFilterDefaults(mergedPredicate) } : undefined)
+  }
 
   const groupedBy = definition.grouping
   const grouped = groupedBy !== 'none'
@@ -433,17 +437,23 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
         illustration={definition.runtimeFilter?.field === 'person' ? 'person' : 'list'}
         title={`Pick a ${promptLabel.toLowerCase()} to show this list`}
         text={`Type in the ${promptLabel} field above.`}
-        action={{ label: RUNTIME_PICK_ACTION[definition.runtimeFilter?.field ?? 'person'], onClick: () => runtimeInputRef.current?.focus() }}
+        actions={[{ label: RUNTIME_PICK_ACTION[definition.runtimeFilter?.field ?? 'person'], onClick: () => runtimeInputRef.current?.focus() }]}
       />
     )
   } else if (total === 0) {
+    // An empty list offers Add task in its empty state, where it is seen (the
+    // row would sit under it, past the scroll's end). It seeds what the list's
+    // filter names, as the row does; a filter that names nothing to seed opens
+    // Quick Add as the top bar's + does. Under the screen filter it stays only
+    // where the row would show.
+    const addTask = { label: 'Add task', icon: <PlusIcon size={12} strokeWidth={2} />, onClick: openAddTask }
     if (baseCount > 0) {
       body = (
         <EmptyState
           illustration="list"
           title="No tasks match"
           text={`All ${baseCount} ${baseCount === 1 ? 'task' : 'tasks'} in this list ${baseCount === 1 ? 'is' : 'are'} hidden by the screen filter.`}
-          action={screenUnhideAction(screenCount)}
+          actions={canAddTask ? [screenUnhideAction(screenCount), addTask] : [screenUnhideAction(screenCount)]}
         />
       )
     } else if (hasNarrowingFilters(predicate)) {
@@ -452,14 +462,11 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
           illustration="list"
           title="No tasks match"
           text={describeFilters(listItems)}
-          action={{
-            label: 'Edit filters',
-            onClick: () => openEditList(tab.id, definition.id),
-          }}
+          actions={[addTask, { label: 'Edit filters', onClick: () => openEditList(tab.id, definition.id) }]}
         />
       )
     } else {
-      body = <EmptyState illustration="list" title="No tasks in this list" />
+      body = <EmptyState illustration="list" title="No tasks in this list" actions={[addTask]} />
     }
   } else {
     const sourceLabel = drag ? sections.find((s) => s.key === drag.source.sectionKey)?.label : undefined
@@ -569,16 +576,13 @@ function ListWidgetBody({ tab, definition, onResult, faceRef }: {
         style={isMobile ? undefined : { viewTransitionName: transitionName('ws-list', tab.id) }}
       >
         {body}
-        {/* Add task: the list's last row, inside the scroll — it never covers a row. */}
-        {canAddTask && (
+        {/* Add task: the list's last row, inside the scroll — it never covers a row. An empty list's is in its empty state. */}
+        {canAddTask && total > 0 && (
           <button
             type="button"
             className={styles.addTask}
             data-tooltip="Add a task to this list"
-            onClick={() => {
-              if (!mergedPredicate) return
-              useUIStore.getState().openQuickAdd({ defaults: predicateToFilterDefaults(mergedPredicate) })
-            }}
+            onClick={openAddTask}
           >
             <span className={styles.addTaskIcon} aria-hidden="true"><PlusIcon size={12} strokeWidth={2} /></span>
             Add task

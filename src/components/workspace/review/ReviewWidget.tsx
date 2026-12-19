@@ -214,7 +214,7 @@ function ReviewWidgetBody({ tab, face, width, session, focusOnOpen }: {
           illustration="person"
           title="Pick who or what to review"
           text="Type @person, #tag, !status or any filter."
-          action={{ label: 'Pick', onClick: () => fieldRef.current?.focus() }}
+          actions={[{ label: 'Pick', onClick: () => fieldRef.current?.focus() }]}
         />
       </div>
     )

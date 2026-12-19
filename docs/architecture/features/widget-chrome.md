@@ -21,6 +21,7 @@ Outside the mode the cell has one menu, named **Cell options**. It opens from th
 - In a cell showing a tab strip, the two read **Add tab ›** and **Remove tab** (`cell-menu.showsTabStrip`). A Numbers widget's ⋯ has no **Add widget as tab ›** ([A Numbers widget](#a-numbers-widget)).
 - **A lone widget's cell stays, empty**: `workspace-store.removeWidget` / `workspace-layout-ops.removeTabKeepCell`, one undo step `Removed “X”`.
 - Only the mode's **Close cell** gives a cell's space away, by [the absorb rule](layout-ops.md#cells).
+- **A submenu stays open on the way to it**, as in every menu (`hooks/use-submenu-aim`). The pointer may cross other rows heading for it, as from **Add tab ›** diagonally to List. While it moves on toward the submenu, those rows don't take over. Moving away, or resting on a row for 300 ms, does.
 
 ## Name and icon…
 
