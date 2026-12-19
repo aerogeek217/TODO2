@@ -78,9 +78,20 @@ const BAR_EDGE = 8
  * the things' own top rather than over a neighbor below them; below them
  * only when they are taller than the view, or when the bar may never cover
  * them (`cover` false: a row being typed in). Always inside the viewport.
+ * A bar that would lie over `clear` (the Unsorted strip, which floats over
+ * the canvas) slides left until it is clear of it.
  */
-export function barPlace(box: { left: number; top: number; right: number; bottom: number }, w: number, h: number, vw: number, vh: number, gap: number, cover = true): { left: number; top: number; below: boolean } {
-  const left = Math.max(BAR_EDGE, Math.min((box.left + box.right) / 2 - w / 2, vw - w - BAR_EDGE))
+export function barPlace(
+  box: { left: number; top: number; right: number; bottom: number },
+  w: number,
+  h: number,
+  vw: number,
+  vh: number,
+  gap: number,
+  cover = true,
+  clear: { left: number; top: number; right: number; bottom: number } | null = null,
+): { left: number; top: number; below: boolean } {
+  let left = Math.max(BAR_EDGE, Math.min((box.left + box.right) / 2 - w / 2, vw - w - BAR_EDGE))
   let top = box.top - gap - h
   let below = false
   if (top < BAR_EDGE) {
@@ -92,5 +103,8 @@ export function barPlace(box: { left: number; top: number; right: number; bottom
     }
   }
   top = Math.max(BAR_EDGE, Math.min(top, vh - h - BAR_EDGE))
+  if (clear && left < clear.right && left + w > clear.left && top < clear.bottom && top + h > clear.top) {
+    left = Math.max(BAR_EDGE, Math.min(left, clear.left - BAR_EDGE - w))
+  }
   return { left: Math.round(left), top: Math.round(top), below }
 }

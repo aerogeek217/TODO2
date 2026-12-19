@@ -351,6 +351,19 @@ test('an item dragged out of a part becomes a note where it is dropped; a note d
   expect((await nodeOf(page, 'N'))?.at).toBeUndefined()
 })
 
+test('a box under the Unsorted strip keeps its bar clear of the strip', async ({ page }) => {
+  await openCanvas(page, [part('Wide', 1120, 140, 0, { width: 300 }), item('w1', 'Wide', 0), item('u1', null, 1)])
+  const strip = await page.locator('[data-canvas-unsorted]').boundingBox()
+  await head(page, 'Wide').click()
+  const bar = page.locator('[data-map-selection-bar]:not([hidden])')
+  await expect(bar).toBeVisible()
+  const at = await bar.boundingBox()
+  if (!strip || !at) throw new Error('no strip or bar')
+  // Centered over the box it would lie on the strip: it slides left of it, at the same height.
+  expect(at.y).toBeLessThan(strip.y + strip.height)
+  expect(at.x + at.width).toBeLessThanOrEqual(strip.x)
+})
+
 test('items are dragged into Unsorted and out of it onto the canvas and into a part', async ({ page }) => {
   await openCanvas(page, [part('P', 40, 40, 0), item('p1', 'P', 0), note('N', 500, 300, 1), item('u1', null, 2)])
   const strip = page.locator('[data-canvas-unsorted]')

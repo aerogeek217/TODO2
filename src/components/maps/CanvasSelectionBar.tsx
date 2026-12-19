@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { barPlace } from '../../utils/maps/canvas-view'
-import { CANVAS_FRAME_EVENT, boxOfTops, type ClientBox } from './canvas-context'
+import { CANVAS_FRAME_EVENT, UNSORTED_ATTR, boxOfTops, type ClientBox } from './canvas-context'
 import { MapActionBar, type ActionBarItem } from './MapActionBar'
 import styles from './MapCanvas.module.css'
 
@@ -67,9 +67,12 @@ export function CanvasFloatingBar({ viewportRef, worldRef, findBox, gap, cover =
     if (!box) return
     const v = vp.getBoundingClientRect()
     const local = { left: box.left - v.left, top: box.top - v.top, right: box.right - v.left, bottom: box.bottom - v.top }
+    // The Unsorted strip (or its pill) floats over the canvas: a bar over it would hide its lines.
+    const strip = vp.querySelector(`[${UNSORTED_ATTR}]`)?.getBoundingClientRect()
+    const clear = strip ? { left: strip.left - v.left, top: strip.top - v.top, right: strip.right - v.left, bottom: strip.bottom - v.top } : null
     const at = latest.current.beside
       ? besidePlace(local, spot.offsetWidth, spot.offsetHeight, v.height, latest.current.gap)
-      : barPlace(local, spot.offsetWidth, spot.offsetHeight, v.width, v.height, latest.current.gap, latest.current.cover)
+      : barPlace(local, spot.offsetWidth, spot.offsetHeight, v.width, v.height, latest.current.gap, latest.current.cover, clear)
     spot.style.left = `${at.left}px`
     spot.style.top = `${at.top}px`
     spot.toggleAttribute('data-below', at.below)

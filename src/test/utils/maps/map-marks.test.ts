@@ -89,6 +89,16 @@ describe('where the selection’s bar floats', () => {
     expect(barPlace({ left: -300, top: 300, right: -100, bottom: 400 }, 160, 34, 1200, 800, 10).left).toBe(8)
     expect(barPlace({ left: 0, top: 4, right: 100, bottom: 790 }, 160, 34, 1200, 800, 10).top).toBe(8)
   })
+  it('slides left off the Unsorted strip it would lie over; left where it is when clear of it', () => {
+    const strip = { left: 984, top: 16, right: 1184, bottom: 300 }
+    // A box under the strip's corner: centered, the bar would sit over the strip.
+    expect(barPlace({ left: 900, top: 120, right: 1200, bottom: 300 }, 160, 34, 1200, 800, 26, true, strip)).toEqual({ left: 816, top: 60, below: false })
+    // Below the strip's foot, or with no strip: where it always was.
+    expect(barPlace({ left: 900, top: 400, right: 1200, bottom: 500 }, 160, 34, 1200, 800, 26, true, strip).left).toBe(970)
+    expect(barPlace({ left: 900, top: 120, right: 1200, bottom: 300 }, 160, 34, 1200, 800, 26, true, null).left).toBe(970)
+    // Never off the viewport's left edge.
+    expect(barPlace({ left: 0, top: 120, right: 300, bottom: 300 }, 160, 34, 300, 800, 26, true, { left: 20, top: 0, right: 300, bottom: 800 }).left).toBe(8)
+  })
   it('below only for a thing taller than the view', () => {
     expect(barPlace({ left: 0, top: -100, right: 100, bottom: 900 }, 160, 34, 1200, 800, 10)).toEqual({ left: 8, top: 758, below: true })
   })
