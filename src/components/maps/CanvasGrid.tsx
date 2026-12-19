@@ -924,17 +924,30 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (columnId === null) store().addColumnFromTemplate(part.id, copiedColumn)
     else store().applyColumnTemplate(part.id, columnId, copiedColumn)
   }
-  /** Hide column (any but Item: `null`) and Show hidden columns (while the table leaves any out), as in a spreadsheet. */
-  const hideEntries = (key: HideableColumnKey | null): MenuEntry[] => [
-    ...(key !== null ? [{ kind: 'item' as const, label: 'Hide column', onSelect: () => { store().setColumnsHidden(part.id, [key], true) } }] : []),
-    ...(hiddenKeys.length > 0
-      ? [{
-        kind: 'item' as const,
-        label: hiddenKeys.length === 1 ? `Show “${hideableColumnName(part, hiddenKeys[0] ?? START)}”` : `Show ${hiddenKeys.length} hidden columns`,
-        onSelect: () => { store().setColumnsHidden(part.id, hiddenKeys, false) },
-      }]
-      : []),
-  ]
+  /**
+   * Hide column (any but Item: `null`) and the columns left out (while the table leaves any out), as in a spreadsheet:
+   * one by its name; several in a submenu, each by its name, then Show all.
+   */
+  const hideEntries = (key: HideableColumnKey | null): MenuEntry[] => {
+    const show = (keys: HideableColumnKey[]) => () => { store().setColumnsHidden(part.id, keys, false) }
+    const only = hiddenKeys.length === 1 ? hiddenKeys[0] : undefined
+    return [
+      ...(key !== null ? [{ kind: 'item' as const, label: 'Hide column', onSelect: () => { store().setColumnsHidden(part.id, [key], true) } }] : []),
+      ...(only !== undefined ? [{ kind: 'item' as const, label: `Show “${hideableColumnName(part, only)}”`, onSelect: show([only]) }] : []),
+      ...(hiddenKeys.length > 1
+        ? [{
+          kind: 'item' as const,
+          label: 'Show hidden column',
+          children: [
+            ...hiddenKeys.map((k): MenuEntry => ({ kind: 'item', label: hideableColumnName(part, k), onSelect: show([k]) })),
+            { kind: 'separator' },
+            { kind: 'item', label: `Show all ${hiddenKeys.length}`, onSelect: show(hiddenKeys) },
+          ] satisfies MenuEntry[],
+          childrenWidth: 200,
+        }]
+        : []),
+    ]
+  }
 
   /** `entries` with a separator before them (or after), none when there are none. */
   const withSeparator = (entries: MenuEntry[], side: 'before' | 'after' = 'before'): MenuEntry[] =>
