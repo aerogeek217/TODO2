@@ -164,6 +164,8 @@ backup the newer copy made.
   click then opens the status under the gear, with its actions and a Settings… row. `G` then `S` and the command
   palette still open Settings directly.
 - The screen filter stays on when you go to Maps and come back.
+- When an export (or a map's picture) goes to the browser as a download, the message now says "Downloading …"
+  rather than "Downloaded …": the browser may still ask before it saves the file.
 - The command palette (Ctrl+K) lists first the results whose name contains exactly what you typed, so Enter opens
   that task or map item instead of a command that only loosely matches the letters.
 

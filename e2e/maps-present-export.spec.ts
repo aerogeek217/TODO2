@@ -275,7 +275,7 @@ test.describe('Save picture', () => {
     expect(png.height).toBeGreaterThan(500)
     expect(png.corner.slice(0, 3)).toEqual([255, 255, 255])
     expect(png.darkShare).toBeGreaterThan(0.002)
-    await expect(page.getByText('Downloaded Spring fair.png — check your Downloads folder.')).toBeVisible()
+    await expect(page.getByText('Downloading Spring fair.png — check your Downloads folder.')).toBeVisible()
     // Nothing of the drawing is left on the page.
     await expect(page.locator('[data-map-export]')).toHaveCount(0)
   })

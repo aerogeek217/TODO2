@@ -96,7 +96,7 @@ export function MapExportHost({ map }: { map: PersistedMapDoc }) {
                 label: 'Save as picture',
                 run: () => {
                   downloadBlob(blob, fileName)
-                  useUndoStore.getState().notify(`Downloaded ${fileName} — check your Downloads folder.`)
+                  useUndoStore.getState().notify(`Downloading ${fileName} — check your Downloads folder.`)
                 },
               },
             })
@@ -104,7 +104,7 @@ export function MapExportHost({ map }: { map: PersistedMapDoc }) {
           return
         }
         downloadBlob(blob, fileName)
-        useUndoStore.getState().notify(`Downloaded ${fileName} — check your Downloads folder.`)
+        useUndoStore.getState().notify(`Downloading ${fileName} — check your Downloads folder.`)
       })
       .catch((err: unknown) => {
         console.warn('[maps] the picture could not be made', err)

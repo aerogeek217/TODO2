@@ -72,7 +72,7 @@ export async function saveTextFile(opts: SaveTextFileOptions): Promise<SaveTextF
  * saved it.
  */
 export function downloadedMessage(fileName: string): string {
-  return `Downloaded ${fileName} — check your Downloads folder.`
+  return `Downloading ${fileName} — check your Downloads folder.`
 }
 
 /**

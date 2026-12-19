@@ -65,7 +65,7 @@ describe('Settings → Import / Export — the Markdown file’s name', () => {
     try {
       render(<ImportExportSection />)
       fireEvent.click(await screen.findByRole('button', { name: 'Export Markdown' }))
-      expect(await screen.findByText('Downloaded todos-2026-10-21.md — check your Downloads folder.')).toBeTruthy()
+      expect(await screen.findByText('Downloading todos-2026-10-21.md — check your Downloads folder.')).toBeTruthy()
     } finally {
       vi.useRealTimers()
     }
@@ -89,8 +89,8 @@ describe('Settings → Import / Export — what an export says', () => {
     it(`${button}: a plain download names the file and points to the Downloads folder`, async () => {
       render(<ImportExportSection />)
       fireEvent.click(await screen.findByRole('button', { name: button }))
-      const message = await screen.findByText(/^Downloaded .+ — check your Downloads folder\.$/)
-      const name = /^Downloaded (.+) — check/.exec(message.textContent ?? '')?.[1] ?? ''
+      const message = await screen.findByText(/^Downloading .+ — check your Downloads folder\.$/)
+      const name = /^Downloading (.+) — check/.exec(message.textContent ?? '')?.[1] ?? ''
       expect(name).toMatch(fileName)
       expect(screen.queryByText(savedText)).toBeNull()
     })
@@ -100,7 +100,7 @@ describe('Settings → Import / Export — what an export says', () => {
       render(<ImportExportSection />)
       fireEvent.click(await screen.findByRole('button', { name: button }))
       expect(await screen.findByText(savedText)).toBeTruthy()
-      expect(screen.queryByText(/Downloaded/)).toBeNull()
+      expect(screen.queryByText(/Downloading/)).toBeNull()
       expect(URL.createObjectURL).not.toHaveBeenCalled()
     })
 
@@ -121,7 +121,7 @@ describe('Settings → Import / Export — what an export says', () => {
       await act(async () => {})
       expect(URL.createObjectURL).not.toHaveBeenCalled()
       expect(screen.queryByText(savedText)).toBeNull()
-      expect(screen.queryByText(/Downloaded/)).toBeNull()
+      expect(screen.queryByText(/Downloading/)).toBeNull()
     })
   }
 })
