@@ -3876,12 +3876,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           label="Canvas"
           closeOnScroll
           entries={[
-            { kind: 'item', label: 'Add box…', icon: <ToolIcon tool="part" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
-            { kind: 'item', label: 'Add note…', icon: <ToolIcon tool="note" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
-            { kind: 'item', label: 'Add table…', icon: <ToolIcon tool="table" />, onSelect: () => newTableAt(clearSpot(menu.at, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h)) },
-            { kind: 'item', label: 'Add timeline…', icon: <ToolIcon tool="timeline" />, onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
-            { kind: 'item', label: 'Add chart…', icon: <ToolIcon tool="chart" />, onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
-            { kind: 'item', label: 'Add board…', icon: <ToolIcon tool="board" />, onSelect: () => { const size = newBoardSize(); newBoardAt(clearSpot(menu.at, size.w, size.h)) } },
+            { kind: 'item', label: 'New box', icon: <ToolIcon tool="part" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'part') },
+            { kind: 'item', label: 'New note', icon: <ToolIcon tool="note" />, onSelect: () => newAt(clearSpot(menu.at, NOTE_WIDTH, NEW_NODE_HEIGHT), 'item') },
+            { kind: 'item', label: 'New table', icon: <ToolIcon tool="table" />, onSelect: () => newTableAt(clearSpot(menu.at, NEW_TABLE_ROOM.w, NEW_TABLE_ROOM.h)) },
+            { kind: 'item', label: 'New timeline', icon: <ToolIcon tool="timeline" />, onSelect: () => newTimelineAt(clearSpot(menu.at, NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
+            { kind: 'item', label: 'New chart', icon: <ToolIcon tool="chart" />, onSelect: () => { const size = newChartSize(); newChartAt(clearSpot(menu.at, size.w, size.h)) } },
+            { kind: 'item', label: 'New board', icon: <ToolIcon tool="board" />, onSelect: () => { const size = newBoardSize(); newBoardAt(clearSpot(menu.at, size.w, size.h)) } },
             { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ at: clearSpot(menu.at, 470, 155) }) },
             { kind: 'item', label: 'Add tasks…', icon: <TaskSquareIcon />, onSelect: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: null, at: { x: Math.round(menu.at.x), y: Math.round(menu.at.y) } }) },
           ]}

@@ -122,12 +122,12 @@ test.describe('placing a board', () => {
     await expect(made).toHaveCount(0)
   })
 
-  test('Add board… on the canvas’s menu; on a map with no table it says so', async ({ page }) => {
+  test('New board on the canvas’s menu; on a map with no table it says so', async ({ page }) => {
     await openTableMap(page, [{ id: 'P', parentId: null, order: 0, role: 'part', text: 'A list', at: { x: 60, y: 40 } }, tableItem('one', 'P', 0)])
     const canvas = await page.locator('[data-map-canvas]').boundingBox()
     if (!canvas) throw new Error('no canvas')
     await page.mouse.click(canvas.x + 700, canvas.y + 400, { button: 'right' })
-    await page.getByRole('menuitem', { name: 'Add board…' }).click()
+    await page.getByRole('menuitem', { name: 'New board' }).click()
     await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'board').map((n) => [n.text, n.reads ?? null])).toEqual([['Board', null]])
     await page.keyboard.press('Escape')
     const made = page.locator('[data-map-board]')

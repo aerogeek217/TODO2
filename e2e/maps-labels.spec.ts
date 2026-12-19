@@ -62,7 +62,7 @@ test.describe('the Maps words', () => {
     const vp = await page.locator('[data-map-canvas]').boundingBox()
     if (!vp) throw new Error('no canvas')
     await page.mouse.click(vp.x + 900, vp.y + 300, { button: 'right' })
-    await expect.poll(() => entries(page, 'Canvas')).toEqual(['Add box…', 'Add note…', 'Add table…', 'Add timeline…', 'Add chart…', 'Add board…', 'Compare options…', 'Add tasks…'])
+    await expect.poll(() => entries(page, 'Canvas')).toEqual(['New box', 'New note', 'New table', 'New timeline', 'New chart', 'New board', 'Compare options…', 'Add tasks…'])
     // Each has an icon: its tool's from the palette, the comparison's and a task's square.
     expect(await page.getByRole('menu', { name: 'Canvas', exact: true }).locator('[data-menu-label]').evaluateAll((els) => els.filter((e) => e.querySelector('svg')).length)).toBe(8)
     await page.keyboard.press('Escape')
