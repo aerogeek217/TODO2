@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-19
+
 ### Added
 
 - Lists: a list with no tasks to show has an Add task button in the middle, beside Edit filters, filled in with the
