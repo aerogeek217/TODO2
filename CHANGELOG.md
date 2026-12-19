@@ -20,6 +20,13 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Security
+
+- **The tools that build the app are updated for two reported vulnerabilities.** One let another computer on the
+  network run code through the development server used while working on the app; the other let a crafted version
+  number stall a library the code checks use. Neither is part of the online app or the offline file, which work as
+  before.
+
 ## 2026-12-12
 
 ### Changed
