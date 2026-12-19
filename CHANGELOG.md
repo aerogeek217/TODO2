@@ -145,8 +145,8 @@ backup the newer copy made.
     tasks on no map; picking an item or object opens its map at it, picking a task opens its details.
   - **Duplicating, presenting and exporting.** **Duplicate** (`Ctrl+D`) clones selected boxes, notes, tables, charts,
     boards and timelines in one undo step (remapping internal links and linked views copied together with their source),
-    **Duplicate structure** clones a table without its rows, and columns support **Duplicate column**, **Copy column
-    settings**, **Paste column settings** and **Add copied column**. Collapse all for walking through a map on a shared
+    **Duplicate structure** clones a table without its rows, and columns support **Duplicate column** (its values
+    too), **Copy column settings**, **Paste column settings** and **Add copied column**. Collapse all for walking through a map on a shared
     screen; Copy as text, Save picture (a light PNG) and Print / Save as PDF from a map's tab or the palette, plus
     **Copy as picture** and **Save as picture** for individual or multi-selected objects on the canvas.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond

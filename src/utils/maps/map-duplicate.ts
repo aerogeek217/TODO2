@@ -381,13 +381,25 @@ export function addColumnFromTemplate(
   return { doc: withTemplateSettings(placed, partId, made.id, template), id: made.id }
 }
 
-/** Duplicates column `columnId` (its formula, options, colors, and width) right next to itself inside table `partId`. */
+/**
+ * Duplicates column `columnId` right next to itself inside table `partId`:
+ * its formula, options, colors and width, and every cell it holds (a formula
+ * column's typed-over cells too), as a spreadsheet's duplicate does. Copy
+ * column settings is the way to take the settings alone.
+ */
 export function duplicateColumn(doc: MapDoc, partId: string, columnId: string): { doc: MapDoc; id: string | null } {
   const part = doc.nodes.find((n) => n.id === partId && n.role === 'part')
   if (!part) return { doc, id: null }
   const template = extractColumnTemplate(part, columnId)
   if (!template) return { doc, id: null }
-  return addColumnFromTemplate(doc, partId, template, { afterColumnId: columnId, makeUniqueName: true })
+  const out = addColumnFromTemplate(doc, partId, template, { afterColumnId: columnId, makeUniqueName: true })
+  const id = out.id
+  if (id === null) return out
+  const nodes = out.doc.nodes.map((n) => {
+    const text = n.cells?.[columnId]
+    return text === undefined ? n : { ...n, cells: { ...n.cells, [id]: text } }
+  })
+  return { doc: { ...out.doc, nodes }, id }
 }
 
 /**

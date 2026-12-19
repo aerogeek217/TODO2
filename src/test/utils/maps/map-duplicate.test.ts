@@ -157,6 +157,20 @@ describe('column duplication and settings reuse', () => {
     })
   })
 
+  it('duplicates a column’s cells with it, the original’s left as they were', () => {
+    const doc = sampleDoc()
+    const out = duplicateColumn(doc, 'T1', 'c4')
+    const id = out.id!
+    const cells = (rowId: string) => out.doc.nodes.find((n) => n.id === rowId)?.cells
+    expect(cells('r1')).toEqual({ c1: '2', c2: '5', c4: 'Active', [id]: 'Active' })
+    expect(cells('r2')).toEqual({ c1: '4', c2: '3', c4: 'Queued', [id]: 'Queued' })
+    expect(out.doc.nodes.find((n) => n.id === 'T1')!.columns!.find((c) => c.id === id)?.options).toEqual(['Queued', 'Active', 'Done'])
+    // A row with nothing in the column gets nothing in the copy; nodes outside the table are untouched.
+    const blank = duplicateColumn(doc, 'T1', 'c3')
+    expect(blank.doc.nodes.filter((n) => n.cells && blank.id! in n.cells)).toHaveLength(0)
+    expect(out.doc.nodes.find((n) => n.id === 'C1')).toBe(doc.nodes.find((n) => n.id === 'C1'))
+  })
+
   it('copies a column template from one table and adds or pastes it onto another table', () => {
     const doc = sampleDoc()
     const tpl = extractColumnTemplate(doc.nodes[0]!, 'c3')!
