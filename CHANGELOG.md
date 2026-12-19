@@ -93,7 +93,7 @@ backup the newer copy made.
   - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
     at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
     arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
-    double-click reset, or Column width…). Back to a list, the columns and widths are kept.
+    double-click to fit the widest entry, or Column width…). Back to a list, the columns and widths are kept.
   - **Tables that start plain.** A new table (the Table tool, G) opens ready to type in: Item, a column of your own
     and three blank rows. Any column but Item can be hidden, as in a spreadsheet: Hide column in its menu, and a small
     mark where it was (or Show in any header's menu, one column at a time or all) brings it back; a box with no dates shown as a table starts

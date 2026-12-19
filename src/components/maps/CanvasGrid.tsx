@@ -1061,6 +1061,39 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     api.setColumnResizing(true)
   }
 
+  /**
+   * The width (canvas units) that shows the column `key` whole, its header and every cell, as a spreadsheet's
+   * double-click fits a column: its header and cells are drawn for a moment with no width of their own and no cap on
+   * an item's words (`data-grid-fitting`), the header's width is read, and all is put back before the next paint.
+   */
+  const fitWidth = (key: string, th: HTMLElement): number | null => {
+    const table = th.closest('table')
+    if (!table) return null
+    const cells = key === ITEM
+      ? [...table.querySelectorAll<HTMLElement>(`:scope > tbody > tr > td.${styles.itemCell}`)]
+      : [...table.querySelectorAll<HTMLElement>(`:scope > tbody > tr > td[${GRID_CELL_ATTR}="${key}"]`)]
+    const els = [th, ...cells]
+    const saved = els.map((el) => ({ width: el.style.width, minWidth: el.style.minWidth, maxWidth: el.style.maxWidth, sized: el.hasAttribute('data-col-sized') }))
+    for (const el of els) {
+      el.style.width = ''
+      el.style.minWidth = ''
+      el.style.maxWidth = ''
+      el.removeAttribute('data-col-sized')
+    }
+    table.setAttribute('data-grid-fitting', '')
+    const width = th.offsetWidth
+    table.removeAttribute('data-grid-fitting')
+    els.forEach((el, i) => {
+      const was = saved[i]
+      if (!was) return
+      el.style.width = was.width
+      el.style.minWidth = was.minWidth
+      el.style.maxWidth = was.maxWidth
+      if (was.sized) el.setAttribute('data-col-sized', '')
+    })
+    return width
+  }
+
   /** Keyboard-accessible resize handle on the right edge of a column header. */
   const resizeHandle = (key: string, name: string) => {
     if (!api.interactive) return null
@@ -1079,14 +1112,16 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         className={`${styles.colResize} ${resizePreview?.key === key ? styles.colResizing : ''}`}
         data-grid-resize={key}
         data-map-control=""
-        data-tooltip="Resize · double-click to reset"
+        data-tooltip="Resize · double-click to fit"
         onPointerDown={(e) => startColumnResize(key, e)}
         onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          store().setColumnWidth(part.id, wKey, null)
+          const th = e.currentTarget.closest('th')
+          const fit = th ? fitWidth(key, th) : null
+          if (fit !== null) store().setColumnWidth(part.id, wKey, clampColumnWidth(wKey, fit))
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

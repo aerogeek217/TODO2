@@ -301,6 +301,11 @@
   overflow: hidden;
 }
 
+/* A column being fitted (`CanvasGrid.fitWidth`, for a moment before the next paint): an item's words whole, past the cap. */
+.grid[data-grid-fitting] .item {
+  max-width: none;
+}
+
 .item:hover {
   background: none;
 }

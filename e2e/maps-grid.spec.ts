@@ -470,7 +470,7 @@ test.describe('add row and resizable columns', () => {
     expect(await newestUndoStep(page)).toBe(moved)
   })
 
-  test('columns resize by drag at zoom, Esc cancels, double-click resets, keyboard menu sets width, and widths survive reorder, rename, List/Table and reload', async ({ page }) => {
+  test('columns resize by drag at zoom, Esc cancels, double-click fits, keyboard menu sets width, and widths survive reorder, rename, List/Table and reload', async ({ page }) => {
     await openMap(page)
     // Pan Plan near the center of the viewport, then zoom to 150% (100 -> 110 -> 125 -> 150).
     await page.keyboard.down('Space')
@@ -520,9 +520,28 @@ test.describe('add row and resizable columns', () => {
     await stored(async () => (await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c1')?.width).toBe(190)
     expect((await nodeOf(page, 'Plan'))?.columnWidths?.item).toBeDefined()
 
-    // Double-click handle resets width to auto.
+    // A double-click on the handle fits the column to its widest content: the width it had with none of its own.
     await grid(page).locator('[data-grid-resize="item"]').dblclick()
-    await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths).toBeUndefined()
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths?.item).toBe(Math.max(100, beforeW))
+  })
+
+  test('a double-click on a column’s grip fits it to its widest cell, past the cap a name has without a width', async ({ page }) => {
+    await openMap(page)
+    await grid(page).locator('tr[data-grid-row="Agree"] [data-map-words]').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' on the order of the stalls, the tables and the signs along the path')
+    await page.keyboard.press('Escape')
+    const shown = grid(page).locator('tr[data-grid-row="Agree"] [data-map-words]')
+    const cut = () => shown.evaluate((el: HTMLElement) => el.scrollWidth > el.clientWidth)
+    await expect.poll(cut).toBe(true)
+    await grid(page).locator('[data-grid-resize="item"]').dblclick()
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columnWidths?.item ?? 0).toBeGreaterThan(340)
+    await expect.poll(cut).toBe(false)
+    expect(await newestUndoStep(page)).toBe('Resized column “Item”')
+    // An added column fits too, to its header when its cells are shorter.
+    await grid(page).locator('[data-grid-resize="c:c2"]').dblclick()
+    const costW = await grid(page).locator('th[data-grid-column="c2"]').evaluate((el: HTMLElement) => el.offsetWidth)
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c2')?.width).toBe(Math.max(72, costW))
   })
 
   test('Column width… holds the keyboard: Tab goes round its controls, Esc on a button closes it, the keys back on the page', async ({ page }) => {
