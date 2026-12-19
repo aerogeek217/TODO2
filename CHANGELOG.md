@@ -180,6 +180,8 @@ backup the newer copy made.
   its neighbors.
 - In Safari, a table's Item column on a map's Canvas is now as wide as its items' names, instead of cutting them short
   ("Row…" for "Row A"), on the canvas and in a saved picture; a box's longest line no longer wraps its last word.
+- On a map's Canvas, an item or a box's title typed past the width of its box wraps onto more lines as it is
+  typed, as it is drawn afterward, instead of staying one line high with its start scrolled out of sight.
 - On a map's Canvas, the bar over a selected box (a board, a table, a note) no longer covers the Unsorted strip when
   the box sits under it: the bar moves left of the strip, so what was just added to Unsorted stays in sight.
 - Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives

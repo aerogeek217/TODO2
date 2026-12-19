@@ -371,6 +371,19 @@ test('the first Tab into the canvas shows a skip link to the Outline, which open
   expect((await storedMap(page)).nodes).toHaveLength(2)
 })
 
+test('an item typed past its box’s width wraps while it is typed, its start in sight', async ({ page }) => {
+  await openCanvas(page, [part('Plans', 80, 80, 0), item('p1', 'Plans', 0)])
+  await line(page, 'p1').locator('[data-map-words]').click()
+  const field = page.locator('[data-canvas-field="p1"]')
+  await expect(field).toBeFocused()
+  await field.press('ControlOrMeta+End')
+  await page.keyboard.type(' and then a long run of words that goes on well past the width a box has room for on one line')
+  const shown = await field.evaluate((el: HTMLTextAreaElement) => ({ h: el.clientHeight, sh: el.scrollHeight, top: el.scrollTop }))
+  expect(shown.h).toBeGreaterThan(18)
+  expect(shown.sh).toBeLessThanOrEqual(shown.h)
+  expect(shown.top).toBe(0)
+})
+
 test('a box under the Unsorted strip keeps its bar clear of the strip', async ({ page }) => {
   await openCanvas(page, [part('Wide', 1120, 140, 0, { width: 300 }), item('w1', 'Wide', 0), item('u1', null, 1)])
   const strip = await page.locator('[data-canvas-unsorted]').boundingBox()
