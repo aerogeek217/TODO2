@@ -668,6 +668,79 @@ describe('importing a board', () => {
   })
 })
 
+describe('importing a comparison of a table’s rows', () => {
+  function importMaps(maps: unknown[]) {
+    const prepared = prepareImport(fileWith({ maps }))
+    if (!prepared.ok) throw new Error(prepared.error)
+    return { map: prepared.data.maps[0], warnings: prepared.warnings }
+  }
+
+  const TABLE = { id: 'p', parentId: null, order: 0, role: 'part', text: 'Stalls', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Cost' }, { id: 'c2', name: 'Stage', options: ['Asked', 'Booked'] }] }
+  const ROWS = [
+    { id: 'a', parentId: 'p', order: 0, role: 'item', text: 'Cakes', cells: { c1: '12' } },
+    { id: 'b', parentId: 'p', order: 1, role: 'item', text: 'Pies' },
+  ]
+  const COMPARE = { id: 'k', parentId: null, order: 5, role: 'comparison', text: 'Comparison', at: { x: 0, y: 400 } }
+  const compareMap = (compare: Record<string, unknown>, others: unknown[] = []) =>
+    sampleMap({ nodes: [TABLE, ...ROWS, ...others, { ...COMPARE, ...compare }] as never, links: [] })
+  const compareOf = (map: MapDoc | undefined) => map?.nodes.find((n) => n.id === 'k')
+
+  it('takes a comparison as it is: its table, its rows and the columns it leaves out; and one with nothing picked', () => {
+    const full = compareMap({ reads: 'p', folded: true, compare: { rows: ['b', 'a'], omit: ['c2'] } })
+    expect(importMaps([full])).toEqual({ map: full, warnings: [] })
+    const bare = compareMap({})
+    expect(importMaps([bare])).toEqual({ map: bare, warnings: [] })
+    // No row picked is a pick: kept.
+    const none = compareMap({ reads: 'p', compare: { rows: [] } })
+    expect(importMaps([none])).toEqual({ map: none, warnings: [] })
+  })
+
+  it('keeps a comparison at the top with a place, holding nothing, no line to it', () => {
+    const doc = sampleMap({
+      nodes: [TABLE, ...ROWS, { ...COMPARE, parentId: 'p', at: undefined, kindId: 1, cells: { c1: 'x' }, reads: 'p', board: { lanes: 'c2' } }] as never,
+      links: [{ id: 'l1', from: 'a', to: 'k' }],
+    })
+    const { map, warnings } = importMaps([doc])
+    expect(compareOf(map)).toEqual({ ...COMPARE, at: { x: 0, y: 0 }, reads: 'p' })
+    expect(map?.links).toEqual([])
+    for (const fix of ['comparison moved to the top', 'comparison placed', 'comparison’s item fields dropped', 'board’s settings dropped']) {
+      expect(warnings[0], fix).toContain(fix)
+    }
+  })
+
+  it('drops a table that names no box, a row that names no item and a column that is not one of its table’s', () => {
+    const gone = importMaps([compareMap({ reads: 'gone', compare: { omit: ['c2'] } })])
+    expect(compareOf(gone.map)).toEqual(COMPARE)
+    expect(gone.warnings[0]).toContain('comparison’s table dropped')
+    expect(gone.warnings[0]).toContain('comparison’s column dropped')
+    const rows = importMaps([compareMap({ reads: 'p', compare: { rows: ['a', 'nope', 'p'], omit: ['c1', 'zz'] } })])
+    expect(compareOf(rows.map)?.compare).toEqual({ rows: ['a'], omit: ['c1'] })
+    expect(rows.warnings[0]).toContain('comparison’s rows dropped')
+    expect(rows.warnings[0]).toContain('comparison’s column dropped')
+  })
+
+  it('repairs lists that do not read, and drops its settings on what is no comparison', () => {
+    const odd = importMaps([compareMap({ reads: 'p', compare: { rows: 'a', omit: ['c1', 4, 'c1'] } })])
+    expect(compareOf(odd.map)?.compare).toEqual({ omit: ['c1'] })
+    expect(odd.warnings[0]).toContain('comparison’s rows reset')
+    expect(odd.warnings[0]).toContain('comparison’s columns repaired')
+    expect(importMaps([compareMap({ compare: 'rows' })]).warnings[0]).toContain('comparison’s settings dropped')
+    const onTable = importMaps([sampleMap({ nodes: [{ ...TABLE, compare: { rows: ['a'] } }] as never, links: [] })])
+    expect(onTable.map?.nodes[0]).toEqual(TABLE)
+    expect(onTable.warnings[0]).toContain('comparison’s settings dropped')
+  })
+
+  it('round-trips through an export and an import', async () => {
+    const doc = compareMap({ reads: 'p', compare: { rows: ['a'], omit: ['c2'] } })
+    await db.maps.add(doc)
+    const file = JSON.parse(JSON.stringify(await buildExportData()))
+    const prepared = prepareImport(file)
+    if (!prepared.ok) throw new Error(prepared.error)
+    expect(prepared.warnings).toEqual([])
+    expect(prepared.data.maps[0]?.nodes).toEqual(doc.nodes)
+  })
+})
+
 describe('a map’s icon and color', () => {
   it('round-trip through an export and an import, in a layout’s forms', async () => {
     await db.maps.bulkAdd([

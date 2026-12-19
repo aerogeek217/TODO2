@@ -22,25 +22,34 @@ export const DEFAULT_MAP_VIEW: MapView = 'canvas'
 
 /**
  * A part is a titled box that holds items; an item is a line of text, which
- * can hold items too. A timeline, a chart and a board are objects placed on
- * the canvas (`isMapObjectRole`): always at the top level with a place,
- * holding nothing, and not in the outline. A timeline draws the dates of the
- * items of the parts it shows; a chart draws the rows of one table as dots,
- * by two of its columns; a board draws them as cards, in lanes made from one
- * column's options.
+ * can hold items too. A timeline, a chart, a board and a comparison are
+ * objects placed on the canvas (`isMapObjectRole`): always at the top level
+ * with a place, holding nothing, and not in the outline. A timeline draws
+ * the dates of the items of the parts it shows; a chart draws the rows of
+ * one table as dots, by two of its columns; a board draws them as cards, in
+ * lanes made from one column's options; a comparison draws them side by
+ * side, with their cells and the rows under them.
  */
-export type MapNodeRole = 'part' | 'item' | 'timeline' | 'chart' | 'board'
+export type MapNodeRole = 'part' | 'item' | 'timeline' | 'chart' | 'board' | 'comparison'
 
 export function isMapNodeRole(v: unknown): v is MapNodeRole {
-  return v === 'part' || v === 'item' || v === 'timeline' || v === 'chart' || v === 'board'
+  return v === 'part' || v === 'item' || isMapObjectRole(v as MapNodeRole)
 }
 
 /** The roles that are objects on the canvas. */
-export type MapObjectRole = 'timeline' | 'chart' | 'board'
+export type MapObjectRole = 'timeline' | 'chart' | 'board' | 'comparison'
 
 /** Whether a node of role `role` is an object on the canvas: placed at the top level, holding nothing, read by no outline, the end of no line. */
 export function isMapObjectRole(role: MapNodeRole): role is MapObjectRole {
-  return role === 'timeline' || role === 'chart' || role === 'board'
+  return role === 'timeline' || role === 'chart' || role === 'board' || role === 'comparison'
+}
+
+/** The roles of the objects that read a table: a chart, a board, a comparison. */
+export type MapReaderRole = 'chart' | 'board' | 'comparison'
+
+/** Whether a node of role `role` reads a table (`MapNode.reads`). */
+export function isMapReaderRole(role: MapNodeRole): role is MapReaderRole {
+  return role === 'chart' || role === 'board' || role === 'comparison'
 }
 
 /** Which parts a timeline shows: the top-level parts named (by id), and the loose notes or not. */
@@ -71,8 +80,23 @@ export const DEFAULT_CHART_NAME = 'Chart'
 /** The name a new board gets, and one left unnamed keeps. */
 export const DEFAULT_BOARD_NAME = 'Board'
 
+/** The name a new comparison of a table's rows gets, and one left unnamed keeps. */
+export const DEFAULT_COMPARISON_NAME = 'Comparison'
+
 /** The name an object of role `role` gets, and keeps when left unnamed. */
-export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timeline: DEFAULT_TIMELINE_NAME, chart: DEFAULT_CHART_NAME, board: DEFAULT_BOARD_NAME }
+export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timeline: DEFAULT_TIMELINE_NAME, chart: DEFAULT_CHART_NAME, board: DEFAULT_BOARD_NAME, comparison: DEFAULT_COMPARISON_NAME }
+
+/**
+ * What a comparison draws of its table (`MapNode.reads`): the rows it
+ * compares, by id (absent: every row of the table that is under no other
+ * row), drawn in the table's order whatever order they are stored in; and
+ * the added columns it leaves out, by id (absent: none, so it draws every
+ * added column the table draws).
+ */
+export interface MapCompare {
+  rows?: string[]
+  omit?: string[]
+}
 
 /** How many bands a chart is cut into, across and up. */
 export interface MapChartBands {
@@ -282,12 +306,14 @@ export interface MapNode {
   shows?: MapTimelineShows
   /** A timeline’s window (absent: it fits every date it shows). */
   span?: MapTimelineSpan
-  /** A chart's or a board's table: the id of a part shown as a grid. Absent, or naming none: the object reads nothing. */
+  /** A chart's, a board's or a comparison's table: the id of a part shown as a grid. Absent, or naming none: the object reads nothing. */
   reads?: string
   /** What a chart draws of its table. */
   chart?: MapChart
   /** What a board draws of its table. */
   board?: MapBoard
+  /** What a comparison draws of its table. */
+  compare?: MapCompare
   /** A table or an explicit side-by-side comparison. */
   form?: MapPartForm
   /** A part's added columns, in order; kept while it is shown as a list. */

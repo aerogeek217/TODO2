@@ -31,8 +31,10 @@ import {
   isMapNodeRole,
   isMapTimelineScale,
   isMapObjectRole,
+  isMapReaderRole,
   isMapView,
   type MapBoard,
+  type MapCompare,
   type MapChart,
   type MapChartAxis,
   type MapColorRule,
@@ -243,9 +245,10 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       end: dates?.end,
       shows: pickShows(v.shows, fixes),
       span: pickSpan(v.span, fixes),
-      reads: pickReads(v.reads, v.role === 'board' ? 'board' : 'chart', fixes),
+      reads: pickReads(v.reads, v.role === 'board' || v.role === 'comparison' ? v.role : 'chart', fixes),
       chart: pickChart(v.chart, fixes),
       board: pickBoard(v.board, fixes),
+      compare: pickCompare(v.compare, fixes),
       form: pickForm(v.form, fixes),
       columns: pickColumns(v.columns, fixes),
       columnWidths: pickColumnWidths(v.columnWidths, fixes),
@@ -353,8 +356,8 @@ function pickSpan(v: unknown, fixes: Fixes): MapTimelineSpan | undefined {
   return { scale: v.scale, start: v.start }
 }
 
-/** The table an object (`object`: a chart, a board) reads as stored: a node's id; anything else is dropped (`repairReaders` checks that it names a part). */
-function pickReads(v: unknown, object: 'chart' | 'board', fixes: Fixes): string | undefined {
+/** The table an object (`object`: a chart, a board, a comparison) reads as stored: a node's id; anything else is dropped (`repairReaders` checks that it names a part). */
+function pickReads(v: unknown, object: 'chart' | 'board' | 'comparison', fixes: Fixes): string | undefined {
   if (v === undefined || v === null) return undefined
   if (isMapId(v)) return v
   fixes.add(`${object}’s table dropped`)
@@ -467,12 +470,42 @@ function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
 }
 
 /**
- * The objects as the canvas draws them (a timeline, a chart, a board): at
+ * What a comparison draws as stored: its rows and the columns it leaves out,
+ * each a list of ids (`repairReaders` checks them against its table), every
+ * id once. A list that does not read is dropped, and an id in it that does
+ * not; nothing left is no settings.
+ */
+function pickCompare(v: unknown, fixes: Fixes): MapCompare | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isRecord(v)) {
+    fixes.add('comparison’s settings dropped')
+    return undefined
+  }
+  const ids = (list: unknown, what: 'rows' | 'columns'): string[] | undefined => {
+    if (list === undefined || list === null) return undefined
+    if (!Array.isArray(list)) {
+      fixes.add(`comparison’s ${what} reset`)
+      return undefined
+    }
+    const kept = [...new Set(list.filter(isMapId))]
+    if (kept.length !== list.length) fixes.add(`comparison’s ${what} repaired`)
+    return kept
+  }
+  const out: MapCompare = {}
+  const rows = ids(v.rows, 'rows')
+  if (rows !== undefined) out.rows = rows
+  const omit = ids(v.omit, 'columns')
+  if (omit !== undefined && omit.length > 0) out.omit = omit
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/**
+ * The objects as the canvas draws them (a timeline, a chart, a board, a comparison): at
  * the top level with a place, holding nothing; what only items and parts
  * have (a type, a color, notes, a task, steps, dates, cells, a width)
  * dropped. A node that sat in one goes to Unsorted. Only a timeline shows
- * parts, and only top-level ones; only a chart and a board read a table,
- * each with its own settings.
+ * parts, and only top-level ones; only a chart, a board and a comparison
+ * read a table, each with its own settings.
  */
 function repairObjects(nodes: MapNode[], fixes: Fixes): void {
   const objects = new Map(nodes.filter((n) => isMapObjectRole(n.role)).map((n) => [n.id, n.role]))
@@ -485,7 +518,7 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
       delete n.span
       fixes.add('timeline’s scale dropped')
     }
-    const reads = n.role === 'chart' || n.role === 'board'
+    const reads = isMapReaderRole(n.role)
     if ((!reads && n.reads !== undefined) || (n.role !== 'chart' && n.chart !== undefined)) {
       if (!reads) delete n.reads
       delete n.chart
@@ -494,6 +527,10 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
     if (n.role !== 'board' && n.board !== undefined) {
       delete n.board
       fixes.add('board’s settings dropped')
+    }
+    if (n.role !== 'comparison' && n.compare !== undefined) {
+      delete n.compare
+      fixes.add('comparison’s settings dropped')
     }
     if (!isMapObjectRole(n.role)) {
       const holder = n.parentId === null ? undefined : objects.get(n.parentId)
@@ -530,15 +567,16 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
 }
 
 /**
- * The objects that read a table (a chart, a board) as the canvas draws
- * them, after the grids are repaired: each reads a part of its map (one
- * naming anything else reads nothing), and each column it draws is a column
- * of that part.
+ * The objects that read a table (a chart, a board, a comparison) as the
+ * canvas draws them, after the grids are repaired: each reads a part of its
+ * map (one naming anything else reads nothing), and each column it draws is
+ * a column of that part. A comparison's rows each name an item (one that
+ * has left the table is passed over as it is drawn, so undo brings it back).
  */
 function repairReaders(nodes: MapNode[], fixes: Fixes): void {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   for (const n of nodes) {
-    if (n.role !== 'chart' && n.role !== 'board') continue
+    if (!isMapReaderRole(n.role)) continue
     const table = n.reads === undefined ? undefined : byId.get(n.reads)
     if (n.reads !== undefined && table?.role !== 'part') {
       delete n.reads
@@ -564,6 +602,20 @@ function repairReaders(nodes: MapNode[], fixes: Fixes): void {
         fixes.add('board’s total dropped')
       }
       if (Object.keys(n.board).length === 0) delete n.board
+    }
+    if (n.compare !== undefined) {
+      if (n.compare.rows !== undefined) {
+        const rows = n.compare.rows.filter((id) => byId.get(id)?.role === 'item')
+        for (let i = rows.length; i < n.compare.rows.length; i++) fixes.add('comparison’s row dropped', 'comparison’s rows dropped')
+        n.compare.rows = rows
+      }
+      if (n.compare.omit !== undefined) {
+        const omit = n.compare.omit.filter((id) => columns.has(id))
+        for (let i = omit.length; i < n.compare.omit.length; i++) fixes.add('comparison’s column dropped', 'comparison’s columns dropped')
+        if (omit.length > 0) n.compare.omit = omit
+        else delete n.compare.omit
+      }
+      if (Object.keys(n.compare).length === 0) delete n.compare
     }
   }
 }

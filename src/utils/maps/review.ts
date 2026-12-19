@@ -1,4 +1,4 @@
-import { isMapObjectRole, type MapDoc, type MapNode, type MapObjectRole } from '../../models/maps/map-doc'
+import { isMapObjectRole, isMapReaderRole, type MapDoc, type MapNode, type MapObjectRole } from '../../models/maps/map-doc'
 import { mapKindMeaning, type PersistedMapKind } from '../../models/maps/map-kind'
 import { objectsOf, outlineRows } from './outline'
 import { readTable } from './map-tables'
@@ -7,6 +7,7 @@ import { readTable } from './map-tables'
 export const OBJECT_KIND_LABEL: Readonly<Record<MapObjectRole, string>> = {
   chart: 'Chart',
   board: 'Board',
+  comparison: 'Comparison',
   timeline: 'Timeline',
 }
 
@@ -35,7 +36,7 @@ export function isOpenMatter(node: MapNode, kinds: readonly PersistedMapKind[]):
 
 /** Source context for a canvas object (its table or single scoped box), so equal names stay distinguishable. */
 function objectContext(doc: Pick<MapDoc, 'nodes'>, node: MapNode): string {
-  if (node.role === 'chart' || node.role === 'board') {
+  if (isMapReaderRole(node.role)) {
     const table = readTable(doc, node)
     return table ? (table.text.trim() || 'Box') : ''
   }
@@ -47,7 +48,7 @@ function objectContext(doc: Pick<MapDoc, 'nodes'>, node: MapNode): string {
 }
 
 /**
- * Every item, box, note and named canvas object (chart, board, timeline) of a
+ * Every item, box, note and named canvas object (chart, board, comparison, timeline) of a
  * map as Find in map reads it, folded ones too: what it is under, the group
  * Unresolved files it in (by its type's meaning, never its icon), its color
  * and the texts a search reads. Objects are indexed separately from
