@@ -91,14 +91,14 @@ test.describe('sorting a table', () => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     for (const column of ['Item', 'Start', 'End']) {
       await columnMenu(page, column)
-      // A date column's ends with Hide column; Item's two entries for them are checkboxes.
+      // A date column's ends with Hide column; Item, the row itself, has none.
       expect(await menuEntries(page)).toEqual(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', ...(column === 'Item' ? [] : ['Hide column'])])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
     }
     // An added column's menu, in order.
     await columnMenu(page, 'Weight')
-    expect(await menuEntries(page)).toEqual(['Rename', 'Formula…', 'Options…', 'Color rules…', 'Duplicate column', 'Copy column settings', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', 'Move left', 'Move right', 'Remove'])
+    expect(await menuEntries(page)).toEqual(['Rename', 'Formula…', 'Options…', 'Color rules…', 'Duplicate column', 'Copy column settings', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', 'Move left', 'Move right', 'Hide column', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A click anywhere on the header opens it, as on an added column.

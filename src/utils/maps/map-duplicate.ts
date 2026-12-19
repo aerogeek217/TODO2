@@ -88,6 +88,7 @@ function cloneColumn(col: MapGridColumn, id: string, name = col.name): MapGridCo
     ...(col.options !== undefined ? { options: [...col.options] } : {}),
     ...(col.colors !== undefined ? { colors: cloneColors(col.colors) } : {}),
     ...(col.width !== undefined ? { width: col.width } : {}),
+    ...(col.hidden ? { hidden: true as const } : {}),
   }
 }
 

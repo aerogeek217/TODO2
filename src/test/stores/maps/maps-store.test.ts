@@ -852,14 +852,19 @@ describe('a board', () => {
 
   it('renames and hides a table’s built-in columns, each a step named for the column as the table calls it', async () => {
     const id = store().addTable({ x: 0, y: 900 }) ?? ''
-    expect(store().setDateColumnHidden(id, 'start', false)).toBe(true)
+    expect(store().setColumnsHidden(id, ['start'], false)).toBe(true)
     expect(names().at(-1)).toBe('Showed column “Start” of “Table”')
     expect((await nodeOf(id))?.hiddenColumns).toEqual(['end'])
     expect(store().renameFixedColumn(id, 'start', 'Opens')).toBe(true)
     expect((await nodeOf(id))?.columnNames).toEqual({ start: 'Opens' })
-    expect(store().setDateColumnHidden(id, 'start', true)).toBe(true)
+    expect(store().setColumnsHidden(id, ['start'], true)).toBe(true)
     expect(names().at(-1)).toBe('Hid column “Opens” of “Table”')
-    expect(store().setDateColumnHidden(id, 'start', true)).toBe(false)
+    const column = (await nodeOf(id))?.columns?.[0]?.id ?? ''
+    expect(store().setColumnsHidden(id, [{ columnId: column }], true)).toBe(true)
+    expect(store().setColumnsHidden(id, ['start', 'end', { columnId: column }], false)).toBe(true)
+    expect(names().at(-1)).toBe('Showed columns “Opens”, “End”, “Column” of “Table”')
+    expect(store().setColumnsHidden(id, ['start'], true)).toBe(true)
+    expect(store().setColumnsHidden(id, ['start'], true)).toBe(false)
     expect(store().renameFixedColumn(id, 'item', 'Stall')).toBe(true)
     store().sortGrid(id, 'item', 'desc', new Map())
     expect(store().renameFixedColumn(id, 'item', '')).toBe(true)

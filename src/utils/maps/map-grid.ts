@@ -173,15 +173,66 @@ export function dateColumnsOf(part: Pick<MapNode, 'hiddenColumns'>): MapDateColu
   return (['start', 'end'] as const).filter((k) => !part.hiddenColumns?.includes(k))
 }
 
+/** A column a table can leave out: Start, End or an added column (Item, the row itself, never). */
+export type HideableColumnKey = MapDateColumnKey | { columnId: string }
+
+/** Part `part`'s added columns as drawn: those it does not leave out. */
+export function shownColumnsOf(part: { columns?: readonly MapGridColumn[] }): readonly MapGridColumn[] {
+  return (part.columns ?? []).filter((c) => !c.hidden)
+}
+
 /**
- * Leaves date column `key` out of part `id`'s table, or draws it again. The dates themselves are the items':
- * nothing of theirs changes. Both drawn is stored too (an empty list), as a choice made.
+ * The columns a table leaves out, in runs: each run with the drawn column it comes just before (`before`:
+ * `start`, `end` or an added column's id), or `null` for a run after the last drawn column. Item is always
+ * drawn, so no run comes before it.
  */
-export function setDateColumnHidden(doc: MapDoc, id: string, key: MapDateColumnKey, hidden: boolean): MapDoc {
+export function hiddenColumnRuns(part: Pick<MapNode, 'columns' | 'hiddenColumns'>): { before: string | null; keys: HideableColumnKey[] }[] {
+  const order: { key: HideableColumnKey; at: string; hidden: boolean }[] = [
+    ...(['start', 'end'] as const).map((k) => ({ key: k, at: k as string, hidden: part.hiddenColumns?.includes(k) ?? false })),
+    ...columnsOf(part).map((c) => ({ key: { columnId: c.id }, at: c.id, hidden: c.hidden === true })),
+  ]
+  const runs: { before: string | null; keys: HideableColumnKey[] }[] = []
+  let run: HideableColumnKey[] = []
+  for (const o of order) {
+    if (o.hidden) run.push(o.key)
+    else if (run.length > 0) {
+      runs.push({ before: o.at, keys: run })
+      run = []
+    }
+  }
+  if (run.length > 0) runs.push({ before: null, keys: run })
+  return runs
+}
+
+/** What column `key` is called in `part`'s table. */
+export function hideableColumnName(part: Pick<MapNode, 'columns' | 'columnNames'>, key: HideableColumnKey): string {
+  return typeof key === 'string' ? fixedColumnName(part, key) : columnsOf(part).find((c) => c.id === key.columnId)?.name ?? ''
+}
+
+/**
+ * Leaves columns `keys` out of part `id`'s table, or draws them again. What they hold (the items' dates, the
+ * cells, a formula) is kept. Start and End both drawn is stored too (an empty list), as a choice made.
+ */
+export function setColumnsHidden(doc: MapDoc, id: string, keys: readonly HideableColumnKey[], hidden: boolean): MapDoc {
+  const dates = keys.filter((k): k is MapDateColumnKey => typeof k === 'string')
+  const ids = new Set(keys.flatMap((k) => (typeof k === 'string' ? [] : [k.columnId])))
   return withNode(doc, id, (n) => {
-    if (n.role !== 'part' || (n.hiddenColumns?.includes(key) ?? false) === hidden) return n
-    const others = (n.hiddenColumns ?? []).filter((k) => k !== key)
-    return { ...n, hiddenColumns: (['start', 'end'] as const).filter((k) => (k === key ? hidden : others.includes(k))) }
+    if (n.role !== 'part') return n
+    let next = n
+    if (dates.some((k) => (n.hiddenColumns?.includes(k) ?? false) !== hidden)) {
+      const was = n.hiddenColumns ?? []
+      next = { ...next, hiddenColumns: (['start', 'end'] as const).filter((k) => (dates.includes(k) ? hidden : was.includes(k))) }
+    }
+    if (columnsOf(n).some((c) => ids.has(c.id) && (c.hidden === true) !== hidden)) {
+      next = withColumns(next, columnsOf(n).map((c) => {
+        if (!ids.has(c.id) || (c.hidden === true) === hidden) return c
+        if (hidden) return { ...c, hidden: true as const }
+        const { hidden: _h, ...rest } = c
+        void _h
+        return rest
+      }))
+    }
+    return next
   })
 }
 
@@ -475,17 +526,19 @@ export function renameColumnOption(doc: MapDoc, id: string, columnId: string, fr
   }
 }
 
-/** Moves column `columnId` of part `id` one place left (-1) or right (1); the same map at an end. */
+/** Moves column `columnId` of part `id` one place left (-1) or right (1), past hidden columns; the same map at an end. */
 export function moveColumn(doc: MapDoc, id: string, columnId: string, delta: -1 | 1): MapDoc {
   return withNode(doc, id, (n) => {
     const cols = [...columnsOf(n)]
     const i = cols.findIndex((c) => c.id === columnId)
-    const j = i + delta
     const a = cols[i]
-    const b = cols[j]
-    if (i < 0 || !a || !b) return n
-    cols[i] = b
-    cols[j] = a
+    if (i < 0 || !a) return n
+    // A drawn column moves past the hidden ones beside it, to the other side of the next drawn column.
+    let j = i + delta
+    while (!a.hidden && cols[j]?.hidden) j += delta
+    if (!cols[j]) return n
+    cols.splice(i, 1)
+    cols.splice(j, 0, a)
     return withColumns(n, cols)
   })
 }

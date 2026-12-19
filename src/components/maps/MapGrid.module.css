@@ -177,6 +177,7 @@
 
 /* The quiet + past the last column. */
 .addHead {
+  position: relative;
   width: 28px;
   padding: 0 0 0 4px;
   background: none;
@@ -200,6 +201,40 @@
 .add:hover {
   background: var(--color-tint-8);
   color: var(--color-text-primary);
+}
+
+/* Where columns are left out: a small mark on the boundary they were on, as a spreadsheet marks them; a click draws them again. */
+.hiddenMark {
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+/* A header with the mark on its left edge: room before its name (after the last drawn column, before the +). */
+.head:has(> .hiddenMark) {
+  padding-left: 12px;
+}
+
+.addHead:has(> .hiddenMark) {
+  padding-left: 10px;
+}
+
+.hiddenMark:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 /* -- Rows -- */

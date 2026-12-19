@@ -141,7 +141,7 @@ export type MapPartForm = 'grid' | 'comparison'
 /** The built-in columns of a table (before the added columns). */
 export type MapFixedColumnKey = 'item' | 'start' | 'end'
 
-/** The built-in columns that hold an item's dates: a table can leave either out. */
+/** The built-in columns that hold an item's dates: a table can leave either out (Item, the row itself, never). */
 export type MapDateColumnKey = Exclude<MapFixedColumnKey, 'item'>
 
 /** Stored widths (canvas units) for a table's built-in columns; absent = auto width. */
@@ -180,6 +180,8 @@ export interface MapGridColumn {
   colors?: MapColumnColors
   /** Column width in canvas units (whole number in bounds); absent = auto width. */
   width?: number
+  /** Left out of the table as drawn (its cells and formulas kept, still named in formulas); absent = drawn. */
+  hidden?: true
 }
 
 /** How a color rule tests a cell against its value. */

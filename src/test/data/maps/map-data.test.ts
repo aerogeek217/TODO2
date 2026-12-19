@@ -774,7 +774,7 @@ describe('the audit and a stored map', () => {
     const good = sampleMap({
       nodes: [
         { id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid', columnNames: { item: 'Stall', end: 'Closes' }, hiddenColumns: ['start'] },
-        { id: 'q', parentId: null, order: 1, role: 'part', text: 'Open', at: { x: 400, y: 0 }, form: 'grid', hiddenColumns: [] },
+        { id: 'q', parentId: null, order: 1, role: 'part', text: 'Open', at: { x: 400, y: 0 }, form: 'grid', hiddenColumns: [], columns: [{ id: 'c1', name: 'Kept', hidden: true }, { id: 'c2', name: 'Drawn', hidden: 'yes' } as never] },
       ],
       links: [],
     })
@@ -783,6 +783,8 @@ describe('the audit and a stored map', () => {
     expect(ok.warnings).toEqual([])
     expect(ok.data.maps[0]?.nodes[0]).toMatchObject({ columnNames: { item: 'Stall', end: 'Closes' }, hiddenColumns: ['start'] })
     expect(ok.data.maps[0]?.nodes[1]?.hiddenColumns).toEqual([])
+    // An added column left out keeps it; anything but true is drawn.
+    expect(ok.data.maps[0]?.nodes[1]?.columns).toEqual([{ id: 'c1', name: 'Kept', hidden: true }, { id: 'c2', name: 'Drawn' }])
 
     const bad = sampleMap({
       nodes: [

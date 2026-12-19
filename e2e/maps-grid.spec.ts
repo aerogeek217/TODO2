@@ -287,7 +287,7 @@ test.describe('date cells', () => {
 })
 
 test.describe('the built-in columns', () => {
-  test('Start and End hide and come back, the dates kept; Item, Start and End are renamed; a box with no dates starts without them', async ({ page }) => {
+  test('any column but Item hides and comes back from a mark where it was or any header’s menu, what it holds kept; Item, Start and End are renamed; a box with no dates starts without them', async ({ page }) => {
     await openMap(page)
     const heads = grid(page).locator('thead th')
     const head = (key: string) => grid(page).locator(`[data-grid-head="${key}"]`)
@@ -308,17 +308,36 @@ test.describe('the built-in columns', () => {
     await page.locator('[data-canvas-item="Agree"] [data-map-words]').click()
     await page.keyboard.press('Tab')
     await expect(cell(page, 'Agree', 'c:c1')).toBeFocused()
-    // Item's menu brings each back.
+    // An added column hides from its own menu; its cells stay.
+    await grid(page).locator('th[data-grid-column="c1"]').click({ position: { x: 12, y: 10 } })
+    await page.getByRole('menuitem', { name: 'Hide column' }).click()
+    await expect(heads).toHaveText(['Item', 'Cost', ''])
+    await stored(async () => (await nodeOf(page, 'Plan'))?.columns?.find((c) => c.id === 'c1')?.hidden).toBe(true)
+    // A mark where they were, on Cost's left edge, names them; any header's menu offers them too.
+    const mark = grid(page).locator('th[data-grid-column="c2"] [data-grid-hidden]')
+    await expect(mark).toHaveAttribute('aria-label', 'Show Start, End, Owner')
     await head('item').click()
-    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Start column', 'End column'])
-    await expect(page.getByRole('menuitemcheckbox', { name: 'End column' })).toHaveAttribute('aria-checked', 'false')
-    await page.getByRole('menuitemcheckbox', { name: 'End column' }).click()
-    await expect(heads).toHaveText(['Item', 'End', 'Owner', 'Cost', ''])
-    await stored(async () => (await nodeOf(page, 'Plan'))?.hiddenColumns).toEqual(['start'])
+    await expect(page.getByRole('menuitem', { name: 'Show 3 hidden columns' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await mark.click()
+    await expect(heads).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
+    expect(await newestUndoStep(page)).toBe('Showed columns “Start”, “End”, “Owner” of “Plan”')
+    await stored(async () => (await nodeOf(page, 'Plan'))?.hiddenColumns).toEqual([])
+    await page.keyboard.press('Control+z')
+    await expect(heads).toHaveText(['Item', 'Cost', ''])
+    // One column left out, by its name; after the last drawn column the mark sits before the +.
     await page.keyboard.press('Control+z')
     await expect(heads).toHaveText(['Item', 'Owner', 'Cost', ''])
-    await page.keyboard.press('Control+z')
-    await expect(heads).toHaveText(['Item', 'Start', 'Owner', 'Cost', ''])
+    await head('item').click()
+    await page.getByRole('menuitem', { name: 'Show 2 hidden columns' }).click()
+    await expect(heads).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
+    await grid(page).locator('th[data-grid-column="c2"]').click({ position: { x: 12, y: 10 } })
+    await page.getByRole('menuitem', { name: 'Hide column' }).click()
+    await expect(grid(page).locator('thead th').last().locator('[data-grid-hidden]')).toHaveAttribute('aria-label', 'Show Cost')
+    await head('item').click()
+    await page.getByRole('menuitem', { name: 'Show “Cost”' }).click()
+    await expect(heads).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
+    await expect(grid(page).locator('[data-grid-hidden]')).toHaveCount(0)
 
     // A double-click, or Rename, names a built-in column for this table; blank gives it its own name back.
     await head('start').dblclick()
@@ -328,17 +347,14 @@ test.describe('the built-in columns', () => {
     await page.getByRole('menuitem', { name: 'Rename' }).click()
     await page.keyboard.type('Job')
     await page.keyboard.press('Enter')
-    await expect(heads).toHaveText(['Job', 'Opens', 'Owner', 'Cost', ''])
+    await expect(heads).toHaveText(['Job', 'Opens', 'End', 'Owner', 'Cost', ''])
     await stored(async () => (await nodeOf(page, 'Plan'))?.columnNames).toEqual({ start: 'Opens', item: 'Job' })
-    await head('item').click()
-    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Opens column', 'End column'])
-    await page.keyboard.press('Escape')
     await cell(page, 'Agree', 'start').hover()
     await expect(cell(page, 'Agree', 'start').getByRole('button', { name: 'Pick Opens of Agree' })).toBeVisible()
     await head('start').dblclick()
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Enter')
-    await expect(heads).toHaveText(['Job', 'Start', 'Owner', 'Cost', ''])
+    await expect(heads).toHaveText(['Job', 'Start', 'End', 'Owner', 'Cost', ''])
 
     // A box with no date in it is shown as a table without the date columns.
     await menu(page, header(page, 'Other'), 'Show as', 'Table')

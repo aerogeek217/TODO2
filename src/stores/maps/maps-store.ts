@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDateColumnKey, type MapDoc, type MapFixedColumnKey, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNode, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapDoc, type MapFixedColumnKey, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNode, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -48,7 +48,7 @@ import {
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
-import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnWidth, setDateColumnHidden, setFixedColumnName, setPartForm, type GridColumnWidthKey } from '../../utils/maps/map-grid'
+import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
 import { addColumnFromTemplate, applyColumnTemplate, duplicateColumn, duplicateSelection, type CopiedColumnTemplate, type DuplicateSelectionOptions } from '../../utils/maps/map-duplicate'
 import { setColumnColors } from '../../utils/maps/map-colors'
@@ -296,7 +296,8 @@ interface MapsState {
   /** Names built-in column `key` of part `id`'s table (blank: Item, Start or End again): one quiet step. */
   renameFixedColumn: (id: string, key: MapFixedColumnKey, name: string) => boolean
   /** Leaves date column `key` out of part `id`'s table, or draws it again (the items' dates stay): one step. */
-  setDateColumnHidden: (id: string, key: MapDateColumnKey, hidden: boolean) => boolean
+  /** Leaves columns `keys` out of table `id`, or draws them again: one undo step. */
+  setColumnsHidden: (id: string, keys: readonly HideableColumnKey[], hidden: boolean) => boolean
   /** Sets a column's formula from what was typed, or takes it off (null or blank): one step, `Set the formula of column “…”`. */
   setColumnFormula: (id: string, columnId: string, formula: string | null) => boolean
   /**
@@ -906,9 +907,11 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Renamed a column of ${nodeName(id)}`, (doc) => setFixedColumnName(doc, id, key, name), { quiet: true })
     },
 
-    setDateColumnHidden(id, key, hidden) {
-      const column = quoted(fixedColumnName(openNode(id), key))
-      return get().edit(`${hidden ? 'Hid' : 'Showed'} column ${column} of ${nodeName(id)}`, (doc) => setDateColumnHidden(doc, id, key, hidden))
+    setColumnsHidden(id, keys, hidden) {
+      const part = openNode(id)
+      const names = keys.map((k) => quoted(part ? hideableColumnName(part, k) : ''))
+      const what = names.length === 1 ? `column ${names[0] ?? ''}` : `columns ${names.join(', ')}`
+      return get().edit(`${hidden ? 'Hid' : 'Showed'} ${what} of ${nodeName(id)}`, (doc) => setColumnsHidden(doc, id, keys, hidden))
     },
 
     setColumnFormula(id, columnId, formula) {

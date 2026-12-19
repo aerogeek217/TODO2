@@ -33,6 +33,10 @@ import {
   columnWidthOf,
   columnsOf,
   dateColumnsOf,
+  hiddenColumnRuns,
+  hideableColumnName,
+  shownColumnsOf,
+  type HideableColumnKey,
   fixedColumnName,
   gridGroups,
   optionIndex,
@@ -169,8 +173,13 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const { map, kids, api, dates } = useCanvas()
   const groups = useMemo(() => gridGroups(kids, part), [kids, part])
   const columns = columnsOf(part)
+  /** The added columns drawn: those the table does not leave out. */
+  const shown = useMemo(() => shownColumnsOf({ columns }), [columns])
   /** The added columns' cells, then an item's: Item, Start, End and those. A heading row has Item and the added ones. */
-  const added = useMemo(() => columns.map((c) => columnKey(c.id)), [columns])
+  const added = useMemo(() => shown.map((c) => columnKey(c.id)), [shown])
+  /** The columns left out, in runs, each with the drawn column it comes before (null: after the last). */
+  const hiddenRuns = useMemo(() => hiddenColumnRuns({ columns: part.columns, hiddenColumns: part.hiddenColumns }), [part.columns, part.hiddenColumns])
+  const hiddenKeys = hiddenRuns.flatMap((r) => r.keys)
   /** The date columns this table draws: Start and End, but for those it leaves out. */
   const hidden = part.hiddenColumns
   const dateCols = useMemo(() => dateColumnsOf({ hiddenColumns: hidden }), [hidden])
@@ -915,6 +924,22 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (columnId === null) store().addColumnFromTemplate(part.id, copiedColumn)
     else store().applyColumnTemplate(part.id, columnId, copiedColumn)
   }
+  /** Hide column (any but Item: `null`) and Show hidden columns (while the table leaves any out), as in a spreadsheet. */
+  const hideEntries = (key: HideableColumnKey | null): MenuEntry[] => [
+    ...(key !== null ? [{ kind: 'item' as const, label: 'Hide column', onSelect: () => { store().setColumnsHidden(part.id, [key], true) } }] : []),
+    ...(hiddenKeys.length > 0
+      ? [{
+        kind: 'item' as const,
+        label: hiddenKeys.length === 1 ? `Show “${hideableColumnName(part, hiddenKeys[0] ?? START)}”` : `Show ${hiddenKeys.length} hidden columns`,
+        onSelect: () => { store().setColumnsHidden(part.id, hiddenKeys, false) },
+      }]
+      : []),
+  ]
+
+  /** `entries` with a separator before them (or after), none when there are none. */
+  const withSeparator = (entries: MenuEntry[], side: 'before' | 'after' = 'before'): MenuEntry[] =>
+    entries.length === 0 ? [] : side === 'before' ? [{ kind: 'separator' }, ...entries] : [...entries, { kind: 'separator' }]
+
   /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
     if (key === ITEM || key === START || key === END) {
@@ -925,17 +950,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         ...sortEntries(key),
         { kind: 'separator' },
         ...widthEntries(key, label, head),
-        { kind: 'separator' },
-        // The date columns are the table's to leave out: each hides from its own menu, and Item's brings either back.
-        ...(key === ITEM
-          ? ([START, END] as const).map((k) => ({
-            kind: 'item' as const,
-            label: `${fixedName(k)} column`,
-            checkbox: true,
-            checked: dateCols.includes(k),
-            onSelect: () => { store().setDateColumnHidden(part.id, k, dateCols.includes(k)) },
-          }))
-          : [{ kind: 'item' as const, label: 'Hide column', onSelect: () => { store().setDateColumnHidden(part.id, key, true) } }]),
+        ...withSeparator(hideEntries(key === ITEM ? null : key)),
         ...(key === ITEM && copiedColumn !== null
           ? [
             { kind: 'separator' as const },
@@ -944,8 +959,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           : []),
       ]
     }
-    const i = columns.findIndex((c) => columnKey(c.id) === key)
-    const column = columns[i]
+    const i = shown.findIndex((c) => columnKey(c.id) === key)
+    const column = shown[i]
     if (!column) return []
     const { id, name } = column
     return [
@@ -992,8 +1007,9 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       ...widthEntries(key, name, head),
       { kind: 'separator' },
       { kind: 'item', label: 'Move left', disabled: i <= 0, onSelect: () => { store().moveColumn(part.id, id, -1) } },
-      { kind: 'item', label: 'Move right', disabled: i >= columns.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
+      { kind: 'item', label: 'Move right', disabled: i >= shown.length - 1, onSelect: () => { store().moveColumn(part.id, id, 1) } },
       { kind: 'separator' },
+      ...withSeparator(hideEntries({ columnId: id }), 'after'),
       {
         kind: 'item',
         label: 'Remove',
@@ -1084,6 +1100,40 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     )
   }
 
+  /**
+   * Where columns are left out: a small mark on the left edge of the header they come before (`before`: Start,
+   * End, an added column's id, or null for the + after the last), as a spreadsheet marks hidden columns. A click
+   * draws them again.
+   */
+  const hiddenMark = (before: string | null) => {
+    if (!api.interactive) return null
+    const run = hiddenRuns.find((r) => r.before === before)
+    if (!run) return null
+    const names = run.keys.map((k) => hideableColumnName(part, k)).join(', ')
+    const label = `Show ${names}`
+    return (
+      <button
+        type="button"
+        className={styles.hiddenMark}
+        tabIndex={-1}
+        aria-label={label}
+        data-tooltip={label}
+        data-grid-hidden={run.keys.map((k) => (typeof k === 'string' ? k : k.columnId)).join(' ')}
+        data-map-control=""
+        onMouseDown={(e) => { if (!pressPans(e.currentTarget)) e.preventDefault() }}
+        onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
+        onClick={(e) => {
+          if (pressPans(e.currentTarget)) return
+          e.stopPropagation()
+          store().setColumnsHidden(part.id, run.keys, false)
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path d="M0.5 4 3.5 1v6zM9.5 4 6.5 1v6z" fill="currentColor" /></svg>
+      </button>
+    )
+  }
+
   /** The small chevron at a header's right: its menu's button. */
   const menuButton = (key: string, name: string) => (
     <button
@@ -1165,6 +1215,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           {menuButton(key, name)}
         </span>
         {resizeHandle(key, name)}
+        {key !== ITEM && hiddenMark(key)}
       </th>
     )
   }
@@ -1435,7 +1486,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           <tr className={styles.headRow}>
             {fixedHead(ITEM)}
             {dateCols.map((key) => fixedHead(key))}
-            {columns.map((c) => {
+            {shown.map((c) => {
               const key = columnKey(c.id)
               const w = effectiveWidth(key)
               return (
@@ -1483,6 +1534,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
                     {menuButton(key, c.name)}
                   </span>
                   {resizeHandle(key, c.name)}
+                  {hiddenMark(c.id)}
                 </th>
               )
             })}
@@ -1498,6 +1550,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
               >
                 <PlusIcon size={13} />
               </button>
+              {hiddenMark(null)}
             </th>
           </tr>
         </thead>

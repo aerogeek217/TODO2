@@ -624,6 +624,7 @@ function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
         fixes.add('column width dropped', 'column widths dropped')
       }
     }
+    if (c.hidden === true) column.hidden = true
     out.push(column)
   }
   return out.length > 0 ? out : undefined
