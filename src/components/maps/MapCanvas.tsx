@@ -1060,6 +1060,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       }
       return
     }
+    // A table row whose next row is blank (as a new table's are): Enter at its end goes down into that row, as a
+    // spreadsheet's does, in place of making a row above it (a row with rows drawn under it still makes its first).
+    const below = gridOwnerOf(doc, id) !== null && node.parentId !== null && (node.folded || childrenOf(doc, id).length === 0)
+      ? childrenOf(doc, node.parentId)[childrenOf(doc, node.parentId).findIndex((n) => n.id === id) + 1]
+      : undefined
+    const blankBelow = below && below.role === 'item' && emptyLeaf(doc, below) ? below : undefined
     const task = taskByNodeRef.current.get(id)
     if (task) {
       // A task's words are its title, typed in place: F2 / Ctrl+Enter open the task; Enter adds a line below,
@@ -1068,6 +1074,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       if (e.key === 'Backspace' && plain(e) && caret === 0 && end === 0) return handle(() => {})
       // (A task note that holds items too: the line goes under it, as under any note with items.)
       if (e.key === 'Enter' && plain(e) && (!isNote || childrenOf(doc, id).length > 0)) {
+        if (blankBelow) return handle(() => edit(blankBelow.id, 'end'))
         const len = node.text.length
         return handle(() => addItem((d) => enterAt(d, id, len, len)))
       }
@@ -1099,6 +1106,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           if (made !== null && nodeOf(made)?.text === '') fresh.current = made
         })
       }
+      if (blankBelow && caret === node.text.length && end === caret) return handle(() => edit(blankBelow.id, 'end'))
       return handle(() => addItem((d) => enterAt(d, id, caret, end)))
     }
     if (e.key === 'Enter' && shiftOnly(e)) return handle(() => openNotesRef.current(id))

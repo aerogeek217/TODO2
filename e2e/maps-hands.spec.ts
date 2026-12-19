@@ -453,6 +453,38 @@ test.describe('the tool palette', () => {
     await page.keyboard.press('Escape')
   })
 
+  test('Enter at the end of a table row goes down into a blank row below, and makes one only past the last', async ({ page }) => {
+    await openCanvas(page, [])
+    const canvas = await page.locator('[data-map-canvas]').boundingBox()
+    if (!canvas) throw new Error('no canvas')
+    await tool(page, 'Table').click()
+    await page.mouse.click(canvas.x + 300, canvas.y + 200)
+    await page.keyboard.type('Stalls')
+    // The table's name, then its rows in their order.
+    const texts = async () => {
+      const nodes = (await storedMap(page)).nodes
+      const rows = nodes.filter((n) => n.parentId !== null).sort((x, y) => x.order - y.order)
+      return [...nodes.filter((n) => n.parentId === null), ...rows].map((n) => n.text)
+    }
+    // Down the three blank rows a new table starts with, typing in each: no row made above them.
+    for (const name of ['Cakes', 'Pies', 'Jam']) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(name)
+    }
+    await stored(texts).toEqual(['Stalls', 'Cakes', 'Pies', 'Jam'])
+    // Past the last row a new one is made, and taken back when left blank.
+    await page.keyboard.press('Enter')
+    await stored(async () => (await texts()).length).toBe(5)
+    await page.keyboard.press('Escape')
+    await stored(texts).toEqual(['Stalls', 'Cakes', 'Pies', 'Jam'])
+    // A row with words below: Enter makes a row between, as before.
+    await page.locator('[data-map-words]', { hasText: 'Cakes' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Bread')
+    await stored(texts).toEqual(['Stalls', 'Cakes', 'Bread', 'Pies', 'Jam'])
+  })
+
   test('each tool’s tooltip names it and its key', async ({ page }) => {
     await openCanvas(page, [])
     await tool(page, 'Insert').press('Enter')

@@ -95,7 +95,7 @@ backup the newer copy made.
     arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
     double-click to fit the widest entry, or Column width…). Back to a list, the columns and widths are kept.
   - **Tables that start plain.** A new table (the Table tool, G) opens ready to type in: Item, a column of your own
-    and three blank rows. Any column but Item can be hidden, as in a spreadsheet: Hide column in its menu, and a small
+    and three blank rows, which Enter fills in turn. Any column but Item can be hidden, as in a spreadsheet: Hide column in its menu, and a small
     mark where it was (or Show in any header's menu, one column at a time or all) brings it back; a box with no dates shown as a table starts
     without Start and End. Item, Start and End can
     be renamed like any column (double-click the header). A date cell has a calendar button (or Alt+↓) for the
