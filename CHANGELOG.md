@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- Lists: a list with no tasks to show has an Add task button in the middle, beside Edit filters, filled in with the
+  people, tags, status and priority its filter names. A list whose filter names none of these opens a plain new task.
+
 ## 2026-12-12
 
 ### Changed

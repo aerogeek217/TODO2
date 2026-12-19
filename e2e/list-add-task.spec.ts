@@ -9,6 +9,7 @@ import { seedWorkspace, wsListWidget, type WorkspaceSeed } from './fixtures/work
  * as drawn over the last row), and while a view transition runs the list's
  * groups are clipped to the scroll (their pictures nest in the scroll's).
  * Its click opens Quick Add with the list's defaults already shown as chips.
+ * An empty list has it in its empty state instead, where it is seen.
  */
 
 const TAB = 'L'
@@ -133,4 +134,30 @@ test('Add task opens Quick Add with the list’s person, tag and status as chips
   await expect.poll(() => assignedNames(page, 'Book room')).toEqual(['Ann'])
   expect(await assignedNames(page, 'Book room', 'tags')).toEqual([])
   expect(await statusOf('Book room')).toBe('Waiting')
+})
+
+test('an empty list’s Add task is in its empty state, in view; it adds a task the list then shows', async ({ page }) => {
+  await seedWorkspace(page, {
+    people: ['Ann'],
+    listDefinitions: [{ name: 'Ann’s', people: ['Ann'] }],
+    tasks: [{ title: 'Someone else’s' }],
+    layouts: [{ name: 'Main', table: { areas: ['a'], cells: [{ id: 'a', tabs: [{ id: TAB, kind: 'lens', listDefIdx: 0 }] }] } }],
+  })
+  const widget = wsListWidget(page, TAB)
+  const empty = widget.locator('[data-empty-state="list"]')
+  await expect(empty).toContainText('No tasks match')
+  // One Add task, beside Edit filters — none under the empty state, past the scroll's end.
+  const add = widget.getByRole('button', { name: 'Add task' })
+  await expect(add).toHaveCount(1)
+  await expect(empty.getByRole('button', { name: 'Add task' })).toBeInViewport()
+  await expect(empty.getByRole('button', { name: 'Edit filters' })).toBeVisible()
+
+  await add.click()
+  const dialog = page.getByRole('dialog', { name: 'Quick add task' })
+  await expect(dialog.getByRole('group', { name: 'What the task gets' })).toContainText('@Ann')
+  await dialog.getByPlaceholder('New task…').fill('Call Ann')
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(widget.locator('[data-row-key]')).toHaveCount(1)
+  await expect(empty).toHaveCount(0)
 })

@@ -35,23 +35,25 @@ const ILLUSTRATIONS: Record<EmptyIllustration, ReactElement> = {
 interface EmptyStateAction {
   label: string
   onClick: () => void
+  /** A leading icon (Add task's +). */
+  icon?: ReactNode
 }
 
 interface EmptyStateProps {
   illustration: EmptyIllustration
   title: string
   text?: string
-  /** The one action (a button under the text). */
-  action?: EmptyStateAction
-  /** In place of `action`, when the action is more than one button (the empty layout's widget kinds). */
+  /** Its actions: buttons side by side under the text (a list's Add task · Edit filters). */
+  actions?: readonly EmptyStateAction[]
+  /** In place of `actions`, when they are more than buttons (the empty layout's widget kinds). */
   children?: ReactNode
 }
 
 /**
  * An empty widget or layout: a line illustration, a title, a line of
- * text and one action, centred in the space it fills.
+ * text and its actions, centred in the space it fills.
  */
-export function EmptyState({ illustration, title, text, action, children }: EmptyStateProps): ReactElement {
+export function EmptyState({ illustration, title, text, actions, children }: EmptyStateProps): ReactElement {
   return (
     <div className={styles.empty} data-empty-state={illustration}>
       <svg
@@ -71,10 +73,15 @@ export function EmptyState({ illustration, title, text, action, children }: Empt
       </svg>
       <span className={styles.title}>{title}</span>
       {text && <span className={styles.text}>{text}</span>}
-      {action && (
-        <button type="button" className={styles.action} onClick={action.onClick}>
-          {action.label}
-        </button>
+      {actions && actions.length > 0 && (
+        <div className={styles.actions}>
+          {actions.map((a) => (
+            <button key={a.label} type="button" className={styles.action} onClick={a.onClick}>
+              {a.icon && <span className={styles.actionIcon} aria-hidden="true">{a.icon}</span>}
+              {a.label}
+            </button>
+          ))}
+        </div>
       )}
       {children}
     </div>

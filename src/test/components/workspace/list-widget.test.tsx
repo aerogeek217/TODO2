@@ -168,18 +168,47 @@ describe('ListWidget', () => {
     setup(def())
     act(() => useFilterStore.getState().setSearchText('nothing matches this'))
     expect(screen.getByText('All 3 tasks in this list are hidden by the screen filter.')).toBeInTheDocument()
+    // A list with nothing to seed has no Add task, here as in its rows.
+    expect(screen.queryByRole('button', { name: 'Add task' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Clear screen filter' }))
     expect(useFilterStore.getState().isActive).toBe(false)
     expect(titles()).toHaveLength(3)
   })
 
-  it('the list’s own filters returning nothing: names them, Edit filters opens Edit list', () => {
+  it('screen filters hiding a list that seeds: Add task beside the way out, in the empty state', () => {
+    setup(def({}, { personIds: [1] }))
+    act(() => useFilterStore.getState().setSearchText('nothing matches this'))
+    const empty = document.querySelector<HTMLElement>('[data-empty-state="list"]')!
+    expect(within(empty).getAllByRole('button').map((b) => b.textContent)).toEqual(['Clear screen filter', 'Add task'])
+    expect(queryByTooltip(document.body, 'Add a task to this list')).toBeNull()
+    fireEvent.click(within(empty).getByRole('button', { name: 'Add task' }))
+    expect(useUIStore.getState().quickAddDraft?.defaults?.personIds).toEqual([1])
+  })
+
+  it('the list’s own filters returning nothing: names them; Add task and Edit filters', () => {
     useStatusStore.setState({ statuses: [{ id: 5, name: 'Waiting', color: '#aa0', sortOrder: 0 }] })
     setup(def({}, { statusIds: [5] }))
     expect(screen.getByText('No tasks match')).toBeInTheDocument()
     expect(screen.getByText('Status Waiting')).toBeInTheDocument()
+    const empty = document.querySelector<HTMLElement>('[data-empty-state="list"]')!
+    expect(within(empty).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add task', 'Edit filters'])
+    // One Add task: the empty state's — the row would sit under it, past the scroll's end.
+    expect(screen.getAllByRole('button', { name: 'Add task' })).toHaveLength(1)
+    expect(queryByTooltip(document.body, 'Add a task to this list')).toBeNull()
+    // It seeds what the filter names, as the row does.
+    fireEvent.click(within(empty).getByRole('button', { name: 'Add task' }))
+    expect(useUIStore.getState().quickAddOpen).toBe(true)
+    expect(useUIStore.getState().quickAddDraft?.defaults?.statusId).toBe(5)
     fireEvent.click(screen.getByRole('button', { name: 'Edit filters' }))
     expect(useUIStore.getState().listEditor).toEqual({ listDefinitionId: 7, tabId: 't1' })
+  })
+
+  it('a filter with nothing to seed returning nothing: its Add task opens Quick Add as the top bar’s + does', () => {
+    setup(def({}, { searchText: 'nothing matches this' }))
+    expect(screen.getByText('No tasks match')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(useUIStore.getState().quickAddOpen).toBe(true)
+    expect(useUIStore.getState().quickAddDraft).toBeNull()
   })
 
   it('the group · sort summary opens Edit list, and closes it when it is open', () => {
@@ -252,10 +281,13 @@ describe('ListWidget', () => {
     expect(rowsIn('priority-urgent')).toEqual(['1'])
   })
 
-  it('an empty list without filters', () => {
+  it('an empty list without filters offers Add task: a new task lands in it', () => {
     useTodoStore.setState({ todos: [] })
     setup(def())
     expect(screen.getByText('No tasks in this list')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(useUIStore.getState().quickAddOpen).toBe(true)
+    expect(useUIStore.getState().quickAddDraft).toBeNull()
   })
 
   it('shows every task: no "Showing N of M" line', () => {
