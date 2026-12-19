@@ -160,12 +160,12 @@ describe('over a tile', () => {
     // A row there by its follow-up: planned, the follow-up left alone.
     start(chase, TODAY_KEY)
     over(tile(3))
-    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: MON_KEY, drop: { kind: 'plan', day: day(3) }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: MON_KEY, group: null, drop: { kind: 'plan', day: day(3) }, index: null })
     // A row placed by its due date: planned too.
     end()
     start(monday, MON_KEY)
     over(tile(5))
-    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: '2026-11-25', drop: { kind: 'plan', day: day(5) }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: '2026-11-25', group: null, drop: { kind: 'plan', day: day(5) }, index: null })
     // Its own day: nothing to write.
     over(tile(3))
     expect(preview()?.drop).toEqual({ kind: 'none' })
@@ -173,7 +173,7 @@ describe('over a tile', () => {
     end()
     start(makeTodo({ id: 8, uid: 'venue', doDate: day(1), dueDate: day(3) }), null)
     over(tile(3))
-    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: MON_KEY, drop: { kind: 'own', day: day(3) }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'tile', key: MON_KEY, group: null, drop: { kind: 'own', day: day(3) }, index: null })
     over(tile(4))
     expect(preview()?.drop).toEqual({ kind: 'plan', day: day(4) })
   })
@@ -186,7 +186,7 @@ describe('over a group', () => {
     over(group(TODAY_KEY))
     // Above the first row's middle (115).
     move(105)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: TODAY_KEY, drop: { kind: 'none' }, index: 0 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: TODAY_KEY, group: TODAY_KEY, drop: { kind: 'none' }, index: 0 })
     // Between the first and the second row's middles.
     move(120)
     expect(preview()?.index).toBe(1)
@@ -202,7 +202,7 @@ describe('over a group', () => {
     start(chase, TODAY_KEY)
     over(group(MON_KEY))
     move(90)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: MON_KEY, drop: { kind: 'plan', day: day(3) }, index: 0 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: MON_KEY, group: MON_KEY, drop: { kind: 'plan', day: day(3) }, index: 0 })
     move(125)
     expect(preview()?.index).toBe(1)
   })
@@ -214,11 +214,11 @@ describe('over a group', () => {
     expect(active()).toBe('mon:elsewhere')
     over(group(TODAY_KEY))
     move(150)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: TODAY_KEY, drop: { kind: 'plan', day: TODAY }, index: 2 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: TODAY_KEY, group: TODAY_KEY, drop: { kind: 'plan', day: TODAY }, index: 2 })
     // Over its own day's group: nothing to write, a reorder among the rows without it.
     over(group(MON_KEY))
     move(135)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: MON_KEY, drop: { kind: 'none' }, index: 0 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: MON_KEY, group: MON_KEY, drop: { kind: 'none' }, index: 0 })
   })
 
   it('has no place for a refused drop: Delayed, Unplanned for a task with no plan, a completed task anywhere', () => {
@@ -227,19 +227,19 @@ describe('over a group', () => {
     start(monday, MON_KEY)
     over(group('delayed'))
     move(410)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'delayed', drop: { kind: 'refuse' }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'delayed', group: 'delayed', drop: { kind: 'refuse' }, index: null })
     end()
     // A dated row with no plan: nothing is put in Unplanned by hand.
     start(monday, MON_KEY)
     over(group('unplanned'))
     move(470)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', drop: { kind: 'refuse' }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'refuse' }, index: null })
     end()
     // A list's row with no plan and no date, not in Focus: refused too.
     start(makeTodo({ id: 9, uid: 'plain' }), null, { listTabId: 'a-list', sectionKey: 'all', rowKey: 'all|9' })
     over(group('unplanned'))
     move(470)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', drop: { kind: 'refuse' }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'refuse' }, index: null })
     end()
     // A completed task is refused everywhere.
     start({ ...chase, isCompleted: true }, TODAY_KEY)
@@ -254,7 +254,7 @@ describe('over a group', () => {
     over(group('unplanned'))
     // Above the middle of the tray's one row (475).
     move(465)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', drop: { kind: 'unplan' }, index: 0 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'unplan' }, index: 0 })
     // Past the middle of the group's one row.
     move(490)
     expect(preview()?.index).toBe(1)
@@ -263,13 +263,13 @@ describe('over a group', () => {
     start(makeTodo({ id: 10, uid: 'venue', doDate: day(1), dueDate: day(3) }), null)
     over(group('unplanned'))
     move(470)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', drop: { kind: 'unplan' }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'unplan' }, index: null })
     end()
     // Planned, no date, not in Focus: cleared, it leaves the Planner — no place either.
     start(makeTodo({ id: 11, uid: 'bare', doDate: day(1) }), null)
     over(group('unplanned'))
     move(470)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', drop: { kind: 'unplan' }, index: null })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'unplan' }, index: null })
   })
 
   it('reorders a Delayed row among its own', () => {
@@ -277,7 +277,7 @@ describe('over a group', () => {
     start(missed, 'delayed')
     over(group('delayed'))
     move(405)
-    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'delayed', drop: { kind: 'none' }, index: 0 })
+    expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'delayed', group: 'delayed', drop: { kind: 'none' }, index: 0 })
   })
 })
 

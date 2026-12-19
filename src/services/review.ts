@@ -233,7 +233,7 @@ export const REVIEW_SWEEPS: readonly ReviewSweep[] = [
 // ── A Planner group ─────────────────────────────────────────────────────────
 
 /** `field` on a day from `start` through `end` days from today (null: open). */
-const offsetRange = (field: 'planned', start: number | null, end: number | null): FilterExpr => ({
+const offsetRange = (field: 'planned' | 'deadline' | 'followup', start: number | null, end: number | null): FilterExpr => ({
   kind: 'date',
   field,
   match: {
@@ -257,22 +257,22 @@ const byToday = (field: 'deadline' | 'followup'): FilterExpr => ({
  * - Delayed: `planned < today`;
  * - Today: `planned = today`, or — not planned, or planned past the
  *   window (`planned >= +{offset + 7}d`), where it sits on its natural day —
- *   `due <= today or followup <= today`.
+ *   `due <= today or followup <= today`;
+ * - late (Also today's Review button): those not planned, or planned past
+ *   the window, with `due < today or followup < today`.
  */
-export function plannerReviewFilter(group: 'today' | 'delayed', offset: number): ReviewFilter {
+export function plannerReviewFilter(group: 'today' | 'late' | 'delayed', offset: number): ReviewFilter {
   if (group === 'delayed') return reviewFilterOf(offsetRange('planned', null, -1))
   const pastWindow = plannerOffset(offset) + PLANNER_WINDOW_DAYS
+  const onItsDates: FilterExpr = { kind: 'or', items: [{ kind: 'date', field: 'planned', match: { match: 'unset' } }, offsetRange('planned', pastWindow, null)] }
+  if (group === 'late') {
+    return reviewFilterOf({ kind: 'and', items: [onItsDates, { kind: 'or', items: [offsetRange('deadline', null, -1), offsetRange('followup', null, -1)] }] })
+  }
   return reviewFilterOf({
     kind: 'or',
     items: [
       offsetRange('planned', 0, 0),
-      {
-        kind: 'and',
-        items: [
-          { kind: 'or', items: [{ kind: 'date', field: 'planned', match: { match: 'unset' } }, offsetRange('planned', pastWindow, null)] },
-          { kind: 'or', items: [byToday('deadline'), byToday('followup')] },
-        ],
-      },
+      { kind: 'and', items: [onItsDates, { kind: 'or', items: [byToday('deadline'), byToday('followup')] }] },
     ],
   })
 }

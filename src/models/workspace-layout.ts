@@ -234,11 +234,13 @@ export function plannerUnplannedFilter(config: PlannerTabConfig): TodoPredicate 
  * cell (the portrait layout) the trays dock under the days:
  * `dockShare` is the dock's share of the height (absent: the default,
  * `PLANNER_DOCK_SHARE`), `dockFolded` folds it to one bar.
+ * `alsoTodayFolded` folds Today's second part to its heading.
  */
 export interface PlannerTabViewState {
   order?: string[]
   dockShare?: number
   dockFolded?: true
+  alsoTodayFolded?: true
 }
 
 /** The trays dock's share of a portrait Planner's height when the tab stores none. */

@@ -32,6 +32,8 @@ export interface PlannerDragPreview {
   over: 'tile' | 'group'
   /** The target's key: its day's `dayKey` (Today's group and today's tile: today's), or its tray's (`PLANNER_DELAYED_KEY`, `PLANNER_UNPLANNED_KEY`). */
   key: string
+  /** Over a group: its own key, which Today's two parts don't share (`PLANNER_ALSO_TODAY_KEY`). Null over a tile. */
+  group: string | null
   /** What a drop there does to the task's plan (`utils/planner.plannerDrop`). */
   drop: PlannerDrop
   /**

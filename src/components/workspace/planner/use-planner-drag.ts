@@ -40,7 +40,7 @@ function ownRow(data: unknown, tabId: string): ListRowDragData | null {
 const dropDetail = (drop: PlannerDrop): number | null => ('day' in drop ? drop.day.getTime() : null)
 
 const samePreview = (a: PlannerDragPreview | null, b: PlannerDragPreview | null): boolean =>
-  a === b || (a != null && b != null && a.tabId === b.tabId && a.over === b.over && a.key === b.key && a.index === b.index
+  a === b || (a != null && b != null && a.tabId === b.tabId && a.over === b.over && a.key === b.key && a.group === b.group && a.index === b.index
     && a.drop.kind === b.drop.kind && dropDetail(a.drop) === dropDetail(b.drop))
 
 /**
@@ -105,7 +105,7 @@ export function usePlannerDrag(tabId: string, hostRef: RefObject<HTMLElement | n
         index = listRowDropTarget({ sections: [section] }, contentY(measured.scrollEl, pointer.y), source, true)?.index ?? null
       }
     }
-    setPreview({ tabId, over: group ? 'group' : 'tile', key: plannerTargetKey(over.target), drop, index })
+    setPreview({ tabId, over: group ? 'group' : 'tile', key: plannerTargetKey(over.target), group: group?.key ?? null, drop, index })
   }
 
   const end = () => {

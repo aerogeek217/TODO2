@@ -1,7 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTodoStore } from '../../../stores/todo-store'
-import { useStatusUpdateStore } from '../../../stores/status-update-store'
-import { markFollowedUpWithUpdate } from '../../../services/mark-followed-up'
 import { usePersonStore } from '../../../stores/person-store'
 import { personPickerItems, PERSON_PICKER_PLACEHOLDER } from '../../../utils/person'
 import { useTagStore } from '../../../stores/tag-store'
@@ -10,13 +8,12 @@ import { ChipSelector } from '../../shared/ChipSelector'
 import { AnchoredPicker } from '../../shared/AnchoredPicker'
 import { StatusIcon } from '../../shared/StatusIcon'
 import { FollowupFlagIcon } from '../../shared/FollowupIcons'
-import { FollowupPopover } from '../../shared/followup/FollowupPopover'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useToday } from '../../../hooks/use-today'
-import { isFollowedUpToday, sharedNextFollowup } from '../../../utils/followup'
 import { followedUpMenuEntry, markerMenuEntries } from '../../task/task-menu-entries'
 import { MenuPopover } from '../../shared/MenuPopover'
 import { AtIcon, CheckIcon, CloseIcon, HashIcon, MoreIcon, TrashIcon } from '../../shared/icons'
+import { BulkFollowupPopover } from './BulkFollowupPopover'
 import styles from './ListWidget.module.css'
 import { KEEPS_SELECTION_ATTR } from '../../../utils/dom-contract'
 
@@ -71,19 +68,6 @@ export function ListBulkBar({ ids, onOpenList }: { ids: readonly number[]; onOpe
   const today = useToday()
   const sharedPeople = useMemo(() => sharedIds(assignedPeopleMap, ids), [assignedPeopleMap, ids])
   const sharedTags = useMemo(() => sharedIds(assignedTagsMap, ids), [assignedTagsMap, ids])
-  // The follow-up popover edits "the selection": what it starts from is the
-  // tasks' shared next follow-up (none when none has one), or mixed.
-  const followupNow = useMemo(() => sharedNextFollowup(selectedTodos), [selectedTodos])
-  const followupSeed = selectedTodos[0]
-  // The selection's newest status update, when every task's newest is the same.
-  const statusUpdates = useStatusUpdateStore((s) => s.byTodo)
-  const newestUpdate = useMemo(() => {
-    const newest = selectedTodos.map((t) => statusUpdates.get(t.id)?.at(0))
-    const [first] = newest
-    if (!first) return undefined
-    const same = newest.every((u) => u && u.text === first.text && u.date.getTime() === first.date.getTime())
-    return same ? first : undefined
-  }, [selectedTodos, statusUpdates])
 
   const close = () => setOpen(null)
   const toggle = (picker: Exclude<OpenPicker, null>) => setOpen((cur) => (cur === picker ? null : picker))
@@ -207,18 +191,7 @@ export function ListBulkBar({ ids, onOpenList }: { ids: readonly number[]; onOpe
         <CloseIcon size={12} />
       </button>
 
-      {open === 'followup' && followupSeed && (
-        <FollowupPopover
-          todo={followupSeed}
-          anchor={{ kind: 'ref', ref: followupRef }}
-          onClose={close}
-          onSetNext={(d) => { void useTodoStore.getState().bulkSetFollowup(list, d) }}
-          onFollowedUp={(next, update) => { void markFollowedUpWithUpdate(list, next === undefined ? undefined : { next }, update) }}
-          current={followupNow}
-          newestUpdate={newestUpdate}
-          followedUpToday={selectedTodos.length > 0 && selectedTodos.every((t) => isFollowedUpToday(t, today))}
-        />
-      )}
+      {open === 'followup' && <BulkFollowupPopover tasks={selectedTodos} anchorRef={followupRef} onClose={close} />}
       {open === 'more' && (
         <MenuPopover
           anchorRef={moreRef}

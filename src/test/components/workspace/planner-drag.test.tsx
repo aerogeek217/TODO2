@@ -57,7 +57,7 @@ const marked = () => [...root().querySelectorAll('[data-planner-drop]')].map((el
 const sequence = (key: string) => [...group(key).querySelectorAll('[data-task-title], [data-drop-slot]')].map((el) => el.getAttribute('data-task-title') ?? '(slot)')
 
 const preview = (over: 'tile' | 'group', key: string, drop: PlannerDrop, index: number | null = null, tabId = 'plan'): PlannerDragPreview =>
-  ({ tabId, over, key, drop, index })
+  ({ tabId, over, key, group: over === 'group' ? key : null, drop, index })
 const hover = (next: PlannerDragPreview | null) => act(() => usePlannerStore.getState().setDrag(next))
 
 beforeEach(() => {
