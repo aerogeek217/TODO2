@@ -194,6 +194,25 @@ backup the newer copy made.
 - American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in
   the messages after a canceled import, restore, phone download or subtask drag.
 
+## 2026-12-19
+
+### Added
+
+- Lists: a list with no tasks to show has an Add task button in the middle, beside Edit filters, filled in with the
+  people, tags, status and priority its filter names. A list whose filter names none of these opens a plain new task.
+
+### Fixed
+
+- Menus: moving the pointer diagonally from an item such as Add tab › to its submenu no longer closes the submenu on
+  the way, when the pointer crosses the menu's other rows.
+
+### Security
+
+- **The tools that build the app are updated for two reported vulnerabilities.** One let another computer on the
+  network run code through the development server used while working on the app; the other let a crafted version
+  number stall a library the code checks use. Neither is part of the online app or the offline file, which work as
+  before.
+
 ## 2026-12-12
 
 ### Changed

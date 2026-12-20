@@ -104,7 +104,7 @@ export function MapsPage() {
         <EmptyState
           illustration="layout"
           title="No maps yet"
-          action={{ label: 'New map', onClick: () => useMapDialogsStore.getState().openDialog({ kind: 'new' }) }}
+          actions={[{ label: 'New map', onClick: () => useMapDialogsStore.getState().openDialog({ kind: 'new' }) }]}
         />
       )}
       {loaded && map && map.view === 'canvas' && <MapCanvas key={map.id} map={map} rootRef={rootRef} onSelection={rememberSelection} />}

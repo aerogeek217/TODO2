@@ -59,6 +59,7 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'hooks/use-popover-anchor.ts': ['CARET_GAP_PX', 'computePopoverCaret'],
   'hooks/use-recent-emoji.ts': ['layoutIcons', 'statusIcons'],
   'hooks/use-sky-events.ts': ['SKY_EVENT_DEBUG'],
+  'hooks/use-submenu-aim.ts': ['aimCorridor', 'headingForSubmenu', 'insidePolygon', 'SUBMENU_AIM_DELAY_MS'],
   'models/chart-widgets.ts': ['DUE_COLUMN_COLOR', 'FOLLOWUP_COLUMN_COLOR', 'isBreakdownColumnId'],
   'models/glance-widgets.ts': ['isNumberBreakdown', 'numberConfigOfItem'],
   'models/icon.ts': ['asEmoji'],

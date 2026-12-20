@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { DRAG_ACTIVATION_DISTANCE_PX } from '../../constants'
 import { anchorAtPoint, usePopoverAnchor, type AnchorRect, type PopoverAnchor, type PopoverCaret, type PopoverPlacement } from '../../hooks/use-popover-anchor'
 import { useLatestRef } from '../../hooks/use-latest-ref'
+import { useSubmenuAim, type AimPoint } from '../../hooks/use-submenu-aim'
 import { CheckIcon, ChevronRightIcon, DashIcon, MinusIcon, PlusIcon } from './icons'
 import styles from './MenuPopover.module.css'
 import { PopoverRoot } from './PopoverRoot'
@@ -286,6 +287,22 @@ export function MenuPopover({
 
   const openEntry = sub != null ? entries[sub] : undefined
 
+  // The pointer's way to the open submenu across other rows doesn't switch
+  // it (`useSubmenuAim`): a row's hover waits while the pointer heads there.
+  const aim = useSubmenuAim(subRef)
+  const hoverItem = (index: number, entry: MenuItemEntry, p: AimPoint) => {
+    if (index === sub) {
+      aim.reset()
+      return
+    }
+    const opens = !!entry.children && !entry.disabled
+    if (!opens && sub == null) return
+    aim.hover(p, () => setOpen((prev) => {
+      if (opens) return prev?.index === index ? prev : { index, focus: false }
+      return prev && prev.index !== index ? null : prev
+    }))
+  }
+
   return (
     <>
       {createPortal(
@@ -299,11 +316,8 @@ export function MenuPopover({
           openIndex={sub}
           onSelect={select}
           onReorder={onReorder}
-          onHoverItem={(index, entry) => {
-            if (entry.children && !entry.disabled) {
-              setOpen((prev) => (prev?.index === index ? prev : { index, focus: false }))
-            } else if (open && index !== open.index) setOpen(null)
-          }}
+          onHoverItem={hoverItem}
+          onLeaveItem={(index, p) => { if (index === sub) aim.leave(p) }}
           onKey={(e, panel) => {
             const focusedIndex = Number((document.activeElement as HTMLElement | null)?.dataset.menuIndex ?? -1)
             const focused = entries[focusedIndex]
@@ -334,6 +348,7 @@ export function MenuPopover({
             onRun={run}
             onClose={onClose}
             onBack={closeSub}
+            onArrive={aim.reset}
           />
         )}
       </PopoverLevelContext.Provider>
@@ -395,7 +410,7 @@ function handleMenuKeys(
   return true
 }
 
-function MenuPanel({ panelRef, entries, label, className, style, caret, openIndex, onSelect, onReorder, onHoverItem, onKey }: {
+function MenuPanel({ panelRef, entries, label, className, style, caret, openIndex, onSelect, onReorder, onHoverItem, onLeaveItem, onPointerEnter, onKey }: {
   panelRef: (el: HTMLDivElement | null) => void
   entries: readonly MenuEntry[]
   label: string
@@ -405,7 +420,12 @@ function MenuPanel({ panelRef, entries, label, className, style, caret, openInde
   openIndex: number | null
   onSelect: (entry: MenuItemEntry, index: number, viaKeyboard: boolean) => void
   onReorder?: (dragId: string, toIndex: number) => void
-  onHoverItem?: (index: number, entry: MenuItemEntry) => void
+  /** The pointer over an item (`p`, where): entering it, and each move on it with no button held. */
+  onHoverItem?: (index: number, entry: MenuItemEntry, p: AimPoint) => void
+  /** The pointer (a mouse or pen) left an item at `p`. */
+  onLeaveItem?: (index: number, p: AimPoint) => void
+  /** The pointer entered the panel. */
+  onPointerEnter?: () => void
   onKey: (e: React.KeyboardEvent<HTMLDivElement>, panel: HTMLDivElement | null) => boolean
 }) {
   const elRef = useRef<HTMLDivElement | null>(null)
@@ -430,6 +450,7 @@ function MenuPanel({ panelRef, entries, label, className, style, caret, openInde
       gutter,
       onSelect,
       onHoverItem,
+      onLeaveItem,
     }
     return dragIds.length > 1 && entry.dragId != null
       ? <SortableMenuItem key={`drag-${entry.dragId}`} dragId={entry.dragId} {...props} />
@@ -447,6 +468,7 @@ function MenuPanel({ panelRef, entries, label, className, style, caret, openInde
       // cursor move, edit or complete behind it).
       {...shortcutScope('none')}
       onKeyDown={(e) => { onKey(e, elRef.current) }}
+      onPointerEnter={onPointerEnter}
       {...KEEP_EVENTS_INSIDE}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation() }}
     >
@@ -521,7 +543,8 @@ interface MenuItemButtonProps {
   /** Another item of the panel has an icon: an item without one keeps the slot empty (one left edge). */
   gutter: boolean
   onSelect: (entry: MenuItemEntry, index: number, viaKeyboard: boolean) => void
-  onHoverItem?: (index: number, entry: MenuItemEntry) => void
+  onHoverItem?: (index: number, entry: MenuItemEntry, p: AimPoint) => void
+  onLeaveItem?: (index: number, p: AimPoint) => void
 }
 
 function SortableMenuItem({ dragId, ...props }: MenuItemButtonProps & { dragId: string }) {
@@ -539,7 +562,7 @@ function SortableMenuItem({ dragId, ...props }: MenuItemButtonProps & { dragId: 
   )
 }
 
-function MenuItemButton({ entry, index: i, expanded, gutter, onSelect, onHoverItem, sortable }: MenuItemButtonProps & {
+function MenuItemButton({ entry, index: i, expanded, gutter, onSelect, onHoverItem, onLeaveItem, sortable }: MenuItemButtonProps & {
   sortable?: {
     ref: (el: HTMLElement | null) => void
     listeners: ReturnType<typeof useSortable>['listeners']
@@ -568,8 +591,18 @@ function MenuItemButton({ entry, index: i, expanded, gutter, onSelect, onHoverIt
         ref={sortable?.ref}
         {...sortable?.listeners}
         onPointerDown={onTipPointerDown ? (e) => { sortablePointerDown?.(e); onTipPointerDown() } : sortablePointerDown}
-        onPointerLeave={entry.onHover ? () => { tip.triggerProps.onPointerLeave?.(); entry.onHover?.(false) } : tip.triggerProps.onPointerLeave}
-        onPointerMove={entry.onHover ? (e) => { if (e.buttons === 0) entry.onHover?.(true) } : undefined}
+        onPointerLeave={(e) => {
+          tip.triggerProps.onPointerLeave?.()
+          entry.onHover?.(false)
+          // A mouse's or pen's way out, for the submenu's aim (a touch has no hover).
+          if (e.pointerType !== 'touch') onLeaveItem?.(i, { x: e.clientX, y: e.clientY })
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons !== 0) return
+          entry.onHover?.(true)
+          // Each move weighs a hover the submenu's aim holds back.
+          if (e.pointerType !== 'touch') onHoverItem?.(i, entry, { x: e.clientX, y: e.clientY })
+        }}
         onFocus={tip.triggerProps.onFocus}
         onBlur={tip.triggerProps.onBlur}
         style={sortable?.style}
@@ -601,7 +634,7 @@ function MenuItemButton({ entry, index: i, expanded, gutter, onSelect, onHoverIt
         ].join(' ')}
         onPointerEnter={onHoverItem || tipText ? (e) => {
           tip.triggerProps.onPointerEnter?.(e)
-          onHoverItem?.(i, entry)
+          onHoverItem?.(i, entry, { x: e.clientX, y: e.clientY })
         } : undefined}
         onClick={(e) => onSelect(entry, i, e.detail === 0)}
       >
@@ -682,7 +715,7 @@ function useBesideItem(
  * on the right. With `nestedRef`, an item of its own with `children` opens
  * one more level (hover, click, →; ← goes back), counted inside the menu.
  */
-function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, entries, label, width, maxHeight, autoFocus, onRun, onClose, onBack }: {
+function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, entries, label, width, maxHeight, autoFocus, onRun, onClose, onBack, onArrive }: {
   subRef: RefObject<HTMLDivElement | null>
   /** Where its own submenu goes (none: it opens none). */
   nestedRef?: RefObject<HTMLDivElement | null>
@@ -700,6 +733,8 @@ function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, en
   onRun: (entry: MenuItemEntry) => void
   onClose: () => void
   onBack: () => void
+  /** The pointer reached it (its menu's aim stops waiting). */
+  onArrive?: () => void
 }) {
   const { panelRef, style } = useBesideItem(parentRef, parentIndex, MENU_PADDING_PX, onBack)
   const setRef = useCallback((el: HTMLDivElement | null) => {
@@ -731,6 +766,21 @@ function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, en
   }
   const nestedEntry = nested ? entries[nested.index] : undefined
 
+  // Its own submenu's aim, as the menu's (`useSubmenuAim`).
+  const aim = useSubmenuAim(nestedRef)
+  const hoverItem = (index: number, entry: MenuItemEntry, p: AimPoint) => {
+    if (index === nested?.index) {
+      aim.reset()
+      return
+    }
+    const opens = !!entry.children && !entry.disabled
+    if (!opens && !nested) return
+    aim.hover(p, () => setNested((prev) => {
+      if (opens) return prev?.index === index ? prev : { index, focus: false }
+      return prev && prev.index !== index ? null : prev
+    }))
+  }
+
   return (
     <>
       {createPortal(
@@ -748,10 +798,9 @@ function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, en
       }}
       openIndex={nested?.index ?? null}
       onSelect={select}
-      onHoverItem={nestedRef ? (index, entry) => {
-        if (entry.children && !entry.disabled) setNested((prev) => (prev?.index === index ? prev : { index, focus: false }))
-        else if (nested && index !== nested.index) setNested(null)
-      } : undefined}
+      onHoverItem={nestedRef ? hoverItem : undefined}
+      onLeaveItem={nestedRef ? (index, p) => { if (index === nested?.index) aim.leave(p) } : undefined}
+      onPointerEnter={onArrive}
       onKey={(e, panel) => {
         if (e.key === 'ArrowLeft') {
           e.preventDefault()
@@ -783,6 +832,7 @@ function Submenu({ subRef, nestedRef, closeNestedRef, parentRef, parentIndex, en
           onRun={onRun}
           onClose={onClose}
           onBack={closeNested}
+          onArrive={aim.reset}
         />
       )}
     </>
