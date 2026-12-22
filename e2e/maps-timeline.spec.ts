@@ -105,7 +105,7 @@ test('a year that ends just after New Year: the year’s name, the last on the a
 })
 
 test.describe('Dates…', () => {
-  test('on an item: Start and End typed, each one undo step; Clear dates; one date alone is a start', async ({ page }) => {
+  test('on an item: Start and End typed, each one undo step; one date alone stays in its field', async ({ page }) => {
     await openMap(page)
     const dialog = await openDates(page, itemEl(page, 'Undated'))
     // It opens with the caret in Start.
@@ -129,6 +129,20 @@ test.describe('Dates…', () => {
     await page.keyboard.press('Control+z')
     await stored(() => datesOf(page, 'Undated')).toEqual([null, null])
     await expect(row(page, 'Undated')).toHaveCount(0)
+
+    // An end alone is an end: one day on the timeline, and in End when Dates… opens again.
+    const again = await openDates(page, itemEl(page, 'Undated'))
+    await again.getByRole('textbox', { name: 'End date' }).click()
+    await page.keyboard.type('4w')
+    await page.keyboard.press('Enter')
+    await stored(() => datesOf(page, 'Undated')).toEqual([null, dayIn(28)])
+    await page.keyboard.press('Escape')
+    await expect(again).toBeHidden()
+    await expect(row(page, 'Undated')).toHaveAttribute('data-dates', dayIn(28))
+    await expect(row(page, 'Undated').locator('[data-timeline-mark="day"]')).toBeVisible()
+    const third = await openDates(page, itemEl(page, 'Undated'))
+    await expect(third.getByRole('textbox', { name: 'Start date' })).toHaveValue('')
+    await expect(third.getByRole('textbox', { name: 'End date' })).not.toHaveValue('')
   })
 
   test('a past day typed again without its year stays past, and its range the right way round', async ({ page }) => {

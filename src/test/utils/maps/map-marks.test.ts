@@ -32,6 +32,7 @@ describe('a timeline mark dragged', () => {
   it('the bar moves both dates; a diamond moves as a point', () => {
     expect(draggedDates({ start: '2026-12-01', end: '2026-12-05' }, 'move', 3)).toEqual({ start: '2026-12-04', end: '2026-12-08' })
     expect(draggedDates({ start: '2026-12-01' }, 'move', -2)).toEqual({ start: '2026-11-29' })
+    expect(draggedDates({ end: '2026-12-01' }, 'move', -2)).toEqual({ end: '2026-11-29' })
   })
   it('an end moves its date alone, never past the other (onto it: one day)', () => {
     expect(draggedDates({ start: '2026-12-01', end: '2026-12-05' }, 'end', 2)).toEqual({ start: '2026-12-01', end: '2026-12-07' })

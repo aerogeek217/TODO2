@@ -35,11 +35,13 @@ const own = (n: MapNode): MapDates | null => (n.id === 'b1' ? { start: '2027-01-
 const timelineNode = (d: MapDoc = SAMPLE) => d.nodes.find((n) => n.id === 'T') as MapNode
 
 describe('dates', () => {
-  it('reads only real calendar days; one date alone is a start; an end before its start swaps; the same day is one date', () => {
+  it('reads only real calendar days; one date alone stays a start or an end; an end before its start swaps; the same day is one date', () => {
     expect(isDayKey('2027-02-28')).toBe(true)
     expect(isDayKey('2027-02-30')).toBe(false)
     expect(isDayKey('2027-2-3')).toBe(false)
-    expect(normalDates(null, '2027-03-01')).toEqual({ start: '2027-03-01' })
+    expect(normalDates(null, '2027-03-01')).toEqual({ end: '2027-03-01' })
+    expect(normalDates('2027-03-01', null)).toEqual({ start: '2027-03-01' })
+    expect(ownDates({ end: '2027-03-01' })).toEqual({ end: '2027-03-01' })
     expect(normalDates('2027-03-05', '2027-03-01')).toEqual({ start: '2027-03-01', end: '2027-03-05' })
     expect(normalDates('2027-03-05', '2027-03-05')).toEqual({ start: '2027-03-05' })
     expect(normalDates(null, null)).toBeNull()
@@ -47,7 +49,7 @@ describe('dates', () => {
 
   it('a task’s dates are its planned day to its due date; one alone is one day', () => {
     expect(taskDates({ doDate: new Date(2027, 0, 3), dueDate: new Date(2027, 0, 9) })).toEqual({ start: '2027-01-03', end: '2027-01-09' })
-    expect(taskDates({ dueDate: new Date(2027, 0, 9) })).toEqual({ start: '2027-01-09' })
+    expect(taskDates({ dueDate: new Date(2027, 0, 9) })).toEqual({ end: '2027-01-09' })
     expect(taskDates({})).toBeNull()
   })
 
@@ -101,6 +103,8 @@ describe('the timeline’s rows, groups and range', () => {
     expect(axis.dayLabels).toBe(true)
     expect(axis.todayX).toBeCloseTo(9.5 * (44 / 7))
     expect(axis.months.map((m) => m.label)).toEqual([new Date(2027, 0, 1).toLocaleString(undefined, { month: 'short' }), new Date(2027, 1, 1).toLocaleString(undefined, { month: 'short' })])
+    // An end alone is one day, as a start alone is.
+    expect(placeOnAxis(axis, { end: '2027-01-05' })).toEqual(placeOnAxis(axis, { start: '2027-01-05' }))
     expect(placeOnAxis(axis, { start: '2027-01-05', end: '2027-01-12' })).toEqual({ x: 44 / 7, w: 8 * (44 / 7) })
     expect(placeOnAxis(axis, { start: '2027-01-20' })).toEqual({ mid: 16.5 * (44 / 7) })
   })

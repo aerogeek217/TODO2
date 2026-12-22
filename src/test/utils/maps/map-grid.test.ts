@@ -27,7 +27,7 @@ import {
 } from '../../../utils/maps/map-grid'
 import { MAP_FORMULA_MAX, MAP_GRID_COL_WIDTH_MAX, MAP_GRID_COL_WIDTH_MIN, MAP_OPTION_LIMIT, MAP_OPTION_MAX } from '../../../models/maps/map-doc'
 import { moveNode, setNodeRole } from '../../../utils/maps/map-edits'
-import { rowDay } from '../../../utils/maps/map-dates'
+import { rowDates, rowDay } from '../../../utils/maps/map-dates'
 
 /** A part shown as a grid, pure: what is drawn as one, its rows, and its edits. */
 
@@ -350,12 +350,15 @@ describe('the grid’s edits', () => {
 })
 
 describe('a day in the user’s row-date words', () => {
-  it('relative: today, a weekday this week, else MM/DD; numeric: MM/DD', () => {
+  it('relative: today, a weekday this week, else MM/DD; numeric: MM/DD; another year’s with its year', () => {
     const today = new Date(2026, 11, 8)
     expect(rowDay('2026-12-08', today, 'relative')).toBe('Today')
     expect(rowDay('2026-12-29', today, 'relative')).toBe('12/29')
     expect(rowDay('2026-12-09', today, 'numeric')).toBe('12/09')
-    expect(rowDay('2028-03-01', today, 'numeric')).toBe('03/01')
+    expect(rowDay('2028-03-01', today, 'numeric')).toBe('03/01/2028')
+    expect(rowDay('2024-06-10', today, 'relative')).toBe('06/10/2024')
+    expect(rowDates({ start: '2026-12-20', end: '2027-01-05' }, today, 'relative')).toBe('12/20 – 01/05/2027')
+    expect(rowDay('2027-01-02', new Date(2026, 11, 30), 'relative')).toBe(new Date(2027, 0, 2).toLocaleDateString(undefined, { weekday: 'short' }))
   })
 })
 

@@ -148,7 +148,7 @@ export function moveAmongSiblings(doc: MapDoc, id: string, delta: -1 | 1): MapDo
 
 /** A blank title can still hold work. Explicit Remove remains available. */
 export function emptyLeaf(doc: MapDoc, node: MapNode): boolean {
-  return !node.text && !node.notes && !node.start && !node.resolved && node.taskId === undefined && node.kindId === undefined && node.statusId === undefined &&
+  return !node.text && !node.notes && !node.start && !node.end && !node.resolved && node.taskId === undefined && node.kindId === undefined && node.statusId === undefined &&
     !node.cells && !node.columns && !node.columnWidths && !node.columnNames && !node.hiddenColumns && !node.form && !node.color && !node.steps && !node.width &&
     !doc.nodes.some((n) => n.parentId === node.id || n.shows?.parts.includes(node.id)) &&
     !doc.links.some((l) => l.from === node.id || l.to === node.id)
@@ -172,8 +172,8 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
   if (text.length > MAP_TEXT_MAX || notes.length > MAP_NOTES_MAX) return refuse('The combined text is too long.')
   if (node.form || node.columns?.length || node.columnWidths || node.columnNames || node.width || node.steps || isMapObjectRole(node.role)
     || doc.nodes.some((n) => n.shows?.parts.includes(id))) return refuse('Joining would lose the box’s settings.')
-  if (previous.taskId !== undefined && (node.text || node.notes || node.start || node.statusId !== undefined)) return refuse('Joining would change a linked task.')
-  if (node.start && previous.start && (node.start !== previous.start || node.end !== previous.end)) return refuse('The dates differ.')
+  if (previous.taskId !== undefined && (node.text || node.notes || node.start || node.end || node.statusId !== undefined)) return refuse('Joining would change a linked task.')
+  if ((node.start || node.end) && (previous.start || previous.end) && (node.start !== previous.start || node.end !== previous.end)) return refuse('The dates differ.')
   if ((node.kindId !== undefined && previous.kindId !== undefined && node.kindId !== previous.kindId)
     || (node.color && previous.color && node.color !== previous.color)) return refuse('The types or colors differ.')
   if (node.statusId !== undefined && previous.statusId !== undefined && node.statusId !== previous.statusId) return refuse('The statuses differ.')
@@ -186,7 +186,8 @@ export function backspaceAtStart(doc: MapDoc, id: string, previousId: string | n
     ...(node.kindId !== undefined ? { kindId: node.kindId } : {}),
     ...(node.statusId !== undefined ? { statusId: node.statusId } : {}),
     ...(node.color ? { color: node.color } : {}),
-    ...(node.start ? { start: node.start, ...(node.end ? { end: node.end } : {}) } : {}),
+    ...(node.start ? { start: node.start } : {}),
+    ...(node.end ? { end: node.end } : {}),
     ...(node.cells ? { cells: { ...previous.cells, ...node.cells } } : {}),
   }
   // Validate before removing either endpoint. Never turn a line into a duplicate or a self-loop.

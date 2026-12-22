@@ -27,7 +27,7 @@ import styles from './MapMakeTask.module.css'
  * goes back to the item.
  *
  * When the map item has dates, a Maps bar above Quick Add prefills its start
- * as the planned day and its end as the due date (single day: planned with a
+ * as the planned day and its end as the due date (single day: planned, or due for an end alone, with a
  * one-click switch to due), editable and removable before creation. Undated
  * items render plain Quick Add unchanged.
  *
@@ -151,7 +151,7 @@ function MapMakeTaskSession({ mapId, nodeId, rawTitle, initialDates }: {
 
   const rowDates = useSettingsStore((s) => s.rowDates)
   const today = startOfDay(new Date())
-  const startedSingle = initialDates !== null && initialDates.end === undefined
+  const startedSingle = initialDates !== null && (initialDates.start === undefined || initialDates.end === undefined)
   const singleKey = (carried.doDate !== null) !== (carried.dueDate !== null) ? (carried.doDate ?? carried.dueDate) : null
   const showSingleSwitch = startedSingle && singleKey !== null
 

@@ -314,10 +314,10 @@ export interface MapNode {
   steps?: true
   /**
    * Its start date, a calendar day as `YYYY-MM-DD` (an item or a part; a
-   * task item has none: its dates are its task's). One date alone is a start.
+   * task item has none: its dates are its task's). One date alone, a start or an end, is one day.
    */
   start?: string
-  /** Its end date, as `start` is; only with a start, and after it. */
+  /** Its end date, as `start` is; with a start, after it. */
   end?: string
   /** A timeline's parts (absent: every top-level part and the loose notes). */
   shows?: MapTimelineShows

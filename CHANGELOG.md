@@ -68,6 +68,7 @@ backup the newer copy made.
     its tab goes, and it stays in the list, in search and in your backups until you restore it.
   - **Dates** (an item's or a box's menu, a table's Start and End). A day typed without its year is the one nearest to
     the date it replaces, so past dates can be put right as easily as coming ones.
+    An End with no Start stays an End, as a one-day date, and a day of another year is written with its year.
   - **Copy and paste.** Ctrl+C on selected boxes, notes, tables or items and Ctrl+V paste them whole, on the same map or
     another; in another app they paste as an outline.
   - **Alignment.** A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around

@@ -4,7 +4,7 @@ import { useSettingsStore } from '../../stores/settings-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { dayKey } from '../../utils/date'
-import { dayOf, fullDates, type MapDates } from '../../utils/maps/map-dates'
+import { dayOf, firstDay, fullDates, type MapDates } from '../../utils/maps/map-dates'
 import { shownEnd } from '../../utils/maps/map-links'
 import { daysDragged, draggedDates, offAxis, placeOnAxis, scrolledStart, spanAt, timelineAxis, timelineGroups, type TimelineAxis, type TimelineGrip, type TimelineGroup, type TimelineRow } from '../../utils/maps/map-timeline'
 import { CalendarIcon } from '../shared/CommandIcons'
@@ -132,7 +132,7 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
       dragRef.current = null
       setDrag(null)
       const moved = d.dates.start !== d.from.start || d.dates.end !== d.from.end
-      if (moved && e.type === 'pointerup') useMapsStore.getState().setNodeDates(d.id, d.dates.start, d.dates.end ?? null)
+      if (moved && e.type === 'pointerup') useMapsStore.getState().setNodeDates(d.id, d.dates.start ?? null, d.dates.end ?? null)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !dragRef.current) return
@@ -212,7 +212,7 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
   }
 
   /** Brings dates lying outside the window into it: their first day in its second week. */
-  const jump = span ? (dates: MapDates) => { useMapsStore.getState().setTimelineSpan(timelineId, spanAt(span.scale, dayOf(dates.start), weekStartsOn)) } : undefined
+  const jump = span ? (dates: MapDates) => { useMapsStore.getState().setTimelineSpan(timelineId, spanAt(span.scale, dayOf(firstDay(dates)), weekStartsOn)) } : undefined
 
   /** What mark `id` (dated `dates` as stored) is dragged by. */
   const gripOf = (id: string, dates: MapDates): MarkGrip => ({
@@ -287,7 +287,7 @@ function Row({ row, axis, grip, jump }: { row: TimelineRow; axis: TimelineAxis; 
     <div
       className={styles.timelineRow}
       {...{ [TIMELINE_ROW_ATTR]: item.id }}
-      data-dates={row.dates.end ? `${row.dates.start}/${row.dates.end}` : row.dates.start}
+      data-dates={row.dates.start && row.dates.end ? `${row.dates.start}/${row.dates.end}` : firstDay(row.dates)}
       onPointerEnter={(e) => light(e, true)}
       onPointerLeave={(e) => light(e, false)}
     >

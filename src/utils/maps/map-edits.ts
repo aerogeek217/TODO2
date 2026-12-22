@@ -175,7 +175,7 @@ export function setNodeKind(doc: MapDoc, id: string, kindId: number | null): Map
 
 /**
  * Sets an item's or a part's dates (`map-dates.normalDates`: one date alone
- * is a start; an end before its start swaps with it); null and null clear
+ * stays a start or an end; an end before its start swaps with it); null and null clear
  * them. A task item (its dates are its task's) and an object have none.
  */
 export function setNodeDates(doc: MapDoc, id: string, start: string | null, end: string | null): MapDoc {
@@ -183,7 +183,7 @@ export function setNodeDates(doc: MapDoc, id: string, start: string | null, end:
   return withNode(doc, id, (n) => {
     if (isMapObjectRole(n.role) || n.taskId !== undefined) return n
     if ((n.start ?? null) === (next?.start ?? null) && (n.end ?? null) === (next?.end ?? null)) return n
-    return { ...withoutDates(n), ...(next ? { start: next.start } : {}), ...(next?.end ? { end: next.end } : {}) }
+    return { ...withoutDates(n), ...(next?.start ? { start: next.start } : {}), ...(next?.end ? { end: next.end } : {}) }
   })
 }
 

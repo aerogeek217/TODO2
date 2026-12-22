@@ -141,7 +141,7 @@ describe('importing a map', () => {
       ['p', '2027-01-04', '2027-02-01'],
       ['a', '2027-02-01', '2027-03-01'],
       ['b', null, null],
-      ['c', '2027-05-05', null],
+      ['c', null, '2027-05-05'],
       ['d', null, null],
     ])
     expect(warnings[0]).toContain('dates swapped')

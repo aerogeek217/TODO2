@@ -25,7 +25,7 @@ const NO_OTHERS: readonly string[] = []
  * A field is written when it is left (⏎ and Tab leave it), and however the
  * popover closes what was typed
  * is kept: each change one undo step (`maps-store.setNodeDates`). One date
- * alone is a start; an end before its start swaps with it.
+ * alone stays in its field; an end before its start swaps with it.
  *
  * For several items (`others`, beside `nodeId`), each field shows the date
  * they share (none when they differ) and sets it on all of them, each
@@ -49,7 +49,7 @@ export function MapDatesPopover({ mapId, nodeId, others = NO_OTHERS, anchor, onC
       const keys = new Set(nodes.map((n) => n[which]))
       return keys.size === 1 ? [...keys][0] : undefined
     }
-    return { start: one('start'), end: one('end'), any: nodes.some((n) => n.start !== undefined), found: nodes.length > 0 }
+    return { start: one('start'), end: one('end'), any: nodes.some((n) => n.start !== undefined || n.end !== undefined), found: nodes.length > 0 }
   }))
   const node = shared.found ? shared : undefined
   const labelId = useId()

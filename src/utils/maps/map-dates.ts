@@ -1,18 +1,25 @@
 import type { MapNode } from '../../models/maps/map-doc'
-import { dayKey, formatDateWith, formatRowDate } from '../date'
+import { dayKey, formatDateNumeric, formatDateWith, formatRowDate } from '../date'
 import type { RowDates } from '../row-dates'
 
 /**
  * The dates of a map's items and parts, pure. A date is a calendar day kept
  * as `YYYY-MM-DD` (`utils/date.dayKey`), so it reads the same in every time
- * zone and goes through the JSON export as it is. A node has a start, or a
- * start and an end after it; one date alone is a start.
+ * zone and goes through the JSON export as it is. A node has a start, an
+ * end, or a start and an end after it; one of them alone is a single day.
  */
 
-/** A node's dates as drawn: a start, and an end on a later day (absent: a single day). */
-export interface MapDates {
-  start: string
-  end?: string
+/** A node's dates: a start and an end on a later day, or one of the two alone (a single day). */
+export type MapDates = { start: string; end?: string } | { start?: undefined; end: string }
+
+/** The first day of `dates` (an end alone: that day). */
+export function firstDay(dates: MapDates): string {
+  return dates.start === undefined ? dates.end : dates.start
+}
+
+/** The last day of `dates`. */
+export function lastDay(dates: MapDates): string {
+  return dates.start === undefined ? dates.end : dates.end ?? dates.start
 }
 
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -42,26 +49,32 @@ export function keyOf(date: Date): string {
 }
 
 /**
- * Two dates as stored: one alone is a start; an end before its start
+ * Two dates as stored: one alone stays what it is; an end before its start
  * swaps with it; an end on the start's own day is dropped. Null: no dates.
  */
 export function normalDates(start: string | null | undefined, end: string | null | undefined): MapDates | null {
   const a = start ?? null
   const b = end ?? null
-  if (a === null && b === null) return null
-  if (a === null || b === null) return { start: (a ?? b) as string }
+  if (a === null) return b === null ? null : { end: b }
+  if (b === null) return { start: a }
   if (a === b) return { start: a }
   return a < b ? { start: a, end: b } : { start: b, end: a }
 }
 
 /** Node `node`'s own dates, or null. */
 export function ownDates(node: Pick<MapNode, 'start' | 'end'>): MapDates | null {
-  return node.start === undefined ? null : normalDates(node.start, node.end)
+  return normalDates(node.start, node.end)
 }
 
-/** Day `key` in the user's row-date words (Settings' row dates: `Today`, `Sat`, `12/29`), as a task row writes its dates. */
+/**
+ * Day `key` in the user's row-date words (Settings' row dates: `Today`,
+ * `Sat`, `12/29`), as a task row writes its dates, but with its year when
+ * that is not this one (`06/10/2024`): a map lays out what is long past too.
+ */
 export function rowDay(key: string, today: Date, mode: RowDates): string {
-  return formatRowDate(dayOf(key), today, mode)
+  const day = dayOf(key)
+  const words = formatRowDate(day, today, mode)
+  return day.getFullYear() !== today.getFullYear() && words === formatDateNumeric(day) ? `${words}/${day.getFullYear()}` : words
 }
 
 /** What a table's Start or End cell (`key`) says for a row dated `dates`, in the user's row-date words; blank with no such date. */
@@ -76,14 +89,14 @@ export function dateCellText(dates: MapDates | undefined, key: 'start' | 'end', 
  * two ends read alike.
  */
 export function rowDates(dates: MapDates, today: Date, mode: RowDates): string {
-  if (dates.end === undefined) return rowDay(dates.start, today, mode)
+  if (dates.start === undefined || dates.end === undefined) return rowDay(firstDay(dates), today, mode)
   return `${rowDay(dates.start, today, 'numeric')} – ${rowDay(dates.end, today, 'numeric')}`
 }
 
 /** Dates `dates` in full, for a tooltip: `Dec 9, 2026`, or `Dec 9, 2026 – Dec 22, 2026`. */
 export function fullDates(dates: MapDates): string {
   const full = (key: string) => formatDateWith(dayOf(key), { month: 'short', day: 'numeric', year: 'numeric' })
-  return dates.end === undefined ? full(dates.start) : `${full(dates.start)} – ${full(dates.end)}`
+  return dates.start === undefined || dates.end === undefined ? full(firstDay(dates)) : `${full(dates.start)} – ${full(dates.end)}`
 }
 
 /** Day `key` moved by `days` (a calendar day, any time zone). */
@@ -93,8 +106,8 @@ export function shiftDay(key: string, days: number): string {
 }
 
 /**
- * A task's dates as its item draws them: its planned day to its due date;
- * one of them alone is a single day.
+ * A task's dates as its item draws them: its planned day its start, its due
+ * date its end; one of them alone is a single day.
  */
 export function taskDates(task: { doDate?: Date; dueDate?: Date }): MapDates | null {
   return normalDates(task.doDate ? keyOf(task.doDate) : null, task.dueDate ? keyOf(task.dueDate) : null)
@@ -106,10 +119,10 @@ export interface CarriedTaskDates {
   dueDate: string | null
 }
 
-/** Prefills carried task dates from a map item's own dates: start -> planned, end -> due (single day -> planned). */
+/** Prefills carried task dates from a map item's own dates: start -> planned, end -> due (one alone: that one). */
 export function initialCarriedDates(dates: MapDates | null): CarriedTaskDates {
   if (!dates) return { doDate: null, dueDate: null }
-  return { doDate: dates.start, dueDate: dates.end ?? null }
+  return { doDate: dates.start ?? null, dueDate: dates.end ?? null }
 }
 
 /**

@@ -29,13 +29,14 @@ function namesNoYear(text: string): boolean {
  *   an end that would fall in a year before the start's is the first after
  *   the start;
  * - a first end: the first on or after the start;
- * - a first start: the next one.
+ * - a first start: the next one, or beside an end the last on or before it.
  */
 export function readMapDate(text: string, today: Date, which: 'start' | 'end', dates: Partial<MapDates> | null | undefined): Typed {
   const typed = parseFollowupInput(text, today, 'future')
   const own = dates?.[which]
+  const end = which === 'start' && dates?.end !== undefined ? dayOf(dates.end) : undefined
   const start = which === 'end' && dates?.start !== undefined ? dayOf(dates.start) : undefined
-  if (typed.kind !== 'date' || (own === undefined && !start) || !namesNoYear(text)) return typed
+  if (typed.kind !== 'date' || (own === undefined && !start && !end) || !namesNoYear(text)) return typed
   const { date } = typed
   const inYear = (year: number): Date[] => {
     const d = new Date(year, date.getMonth(), date.getDate())
@@ -44,7 +45,7 @@ export function readMapDate(text: string, today: Date, which: 'start' | 'end', d
   }
   const years = (around: Date) => [-1, 0, 1, 2, 3, 4].flatMap((n) => inYear(around.getFullYear() + n))
   const afterStart = start && years(start).find((d) => d >= start)
-  if (own === undefined) return { ...typed, date: afterStart ?? date }
+  if (own === undefined) return { ...typed, date: afterStart ?? (end && years(end).findLast((d) => d <= end)) ?? date }
   const near = [dayOf(own), today]
   const off = (d: Date) => Math.min(...near.map((n) => Math.abs(d.getTime() - n.getTime())))
   const nearest = near.flatMap(years).reduce((best, d) => (off(d) < off(best) || (off(d) === off(best) && d > best) ? d : best), date)

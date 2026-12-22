@@ -305,7 +305,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
   repairReaders(nodes, fixes)
   // A task item's dates are its task's.
   for (const n of nodes) {
-    if (n.taskId !== undefined && n.start !== undefined) {
+    if (n.taskId !== undefined && (n.start !== undefined || n.end !== undefined)) {
       delete n.start
       delete n.end
       fixes.add('dates of a task item dropped')

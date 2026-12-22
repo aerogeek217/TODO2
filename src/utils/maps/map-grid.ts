@@ -243,7 +243,7 @@ function holdsDates(doc: Pick<MapDoc, 'nodes'>, id: string): boolean {
   for (const parent of queue) {
     for (const n of doc.nodes) {
       if (n.parentId !== parent || seen.has(n.id)) continue
-      if (n.start !== undefined || n.taskId !== undefined) return true
+      if (n.start !== undefined || n.end !== undefined || n.taskId !== undefined) return true
       seen.add(n.id)
       queue.push(n.id)
     }

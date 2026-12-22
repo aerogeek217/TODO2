@@ -1,6 +1,6 @@
 import type { MapDoc, MapNode, MapTimelineScale, MapTimelineSpan } from '../../models/maps/map-doc'
 import { addDays, dayKey, MS_PER_DAY } from '../date'
-import { dayOf, normalDates, shiftDay, type MapDates } from './map-dates'
+import { dayOf, firstDay, lastDay, normalDates, shiftDay, type MapDates } from './map-dates'
 import { childrenOf, outlineTop } from './outline'
 
 /**
@@ -138,8 +138,8 @@ function scaleWeekWidth(scale: MapTimelineScale): number {
 function dateKeys(groups: readonly TimelineGroup[]): string[] {
   const keys: string[] = []
   for (const g of groups) {
-    if (g.dates) keys.push(g.dates.start, g.dates.end ?? g.dates.start)
-    for (const r of g.rows) keys.push(r.dates.start, r.dates.end ?? r.dates.start)
+    if (g.dates) keys.push(firstDay(g.dates), lastDay(g.dates))
+    for (const r of g.rows) keys.push(firstDay(r.dates), lastDay(r.dates))
   }
   return keys.sort()
 }
@@ -197,16 +197,16 @@ export function timelineAxis(groups: readonly TimelineGroup[], today: Date, week
 
 /** Where dates `dates` sit on `axis`: a bar's left and width (its last day included), or a single day's middle. */
 export function placeOnAxis(axis: TimelineAxis, dates: MapDates): { x: number; w: number } | { mid: number } {
-  const a = daysBetween(axis.start, dayOf(dates.start))
-  if (dates.end === undefined) return { mid: (a + 0.5) * axis.dayWidth }
+  const a = daysBetween(axis.start, dayOf(firstDay(dates)))
+  if (dates.start === undefined || dates.end === undefined) return { mid: (a + 0.5) * axis.dayWidth }
   const b = daysBetween(axis.start, dayOf(dates.end))
   return { x: a * axis.dayWidth, w: (b - a + 1) * axis.dayWidth }
 }
 
 /** Which side of `axis` dates `dates` lie wholly off (a window that does not reach them), or null when any day of them is on it. */
 export function offAxis(axis: TimelineAxis, dates: MapDates): 'before' | 'after' | null {
-  const a = daysBetween(axis.start, dayOf(dates.start))
-  const b = daysBetween(axis.start, dayOf(dates.end ?? dates.start))
+  const a = daysBetween(axis.start, dayOf(firstDay(dates)))
+  const b = daysBetween(axis.start, dayOf(lastDay(dates)))
   if (b < 0) return 'before'
   return a >= axis.weeks * 7 ? 'after' : null
 }
@@ -247,7 +247,9 @@ export type TimelineGrip = 'move' | 'start' | 'end'
  */
 export function draggedDates(dates: MapDates, grip: TimelineGrip, days: number): MapDates {
   if (days === 0) return dates
-  const end = dates.end ?? dates.start
+  // An end alone is one day, moved whole: it stays an end.
+  if (dates.start === undefined) return { end: shiftDay(dates.end, days) }
+  const end = lastDay(dates)
   if (grip === 'move') {
     const start = shiftDay(dates.start, days)
     return dates.end === undefined ? { start } : { start, end: shiftDay(dates.end, days) }

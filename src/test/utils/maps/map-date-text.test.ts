@@ -29,6 +29,11 @@ describe('readMapDate', () => {
     expect(read('12/1', 'end', { start: '2025-01-10', end: '2025-01-20' }, new Date(2026, 5, 15))).toBe('2025-12-01')
   })
 
+  it('a first start beside an end is the last one on or before it', () => {
+    expect(read('12/1', 'start', { end: '2025-12-20' })).toBe('2025-12-01')
+    expect(read('12/30', 'start', { end: '2026-01-05' })).toBe('2025-12-30')
+  })
+
   it('a first date is the next one, and anything else reads as it does in a task', () => {
     expect(read('12/10', 'start')).toBe('2027-12-10')
     const past = { start: '2025-12-09', end: '2025-12-15' }
