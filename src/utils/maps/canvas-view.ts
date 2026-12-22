@@ -35,6 +35,17 @@ export function zoomAround(view: CanvasView, p: MapPoint, zoom: number): CanvasV
   return { x: p.x - c.x * z, y: p.y - c.y * z, zoom: z }
 }
 
+/**
+ * How many times larger (below 1: smaller) a wheel turned `dy` pixels with
+ * Ctrl held makes the canvas. A pinch on a trackpad comes as that wheel in
+ * small steps, and zooms as far as the fingers spread; a mouse wheel's notch
+ * is one big step, and zooms by about a fifth.
+ */
+export function wheelZoom(dy: number): number {
+  const by = Math.abs(dy)
+  return Math.exp(-Math.sign(dy) * Math.max(by * 0.002, Math.min(by * 0.01, 0.2)))
+}
+
 /** The zoom steps the − / + buttons go through. */
 const STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 

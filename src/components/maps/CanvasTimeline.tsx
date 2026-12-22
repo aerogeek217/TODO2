@@ -13,7 +13,7 @@ import { Chevron, Words } from './CanvasNodes'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
 import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
-import { GRAB_ATTR, OBJECT_ATTR, TIMELINE_ATTR, TIMELINE_ROW_ATTR, lightNode, pressPans, useCanvas } from './canvas-context'
+import { GRAB_ATTR, OBJECT_ATTR, TIMELINE_ATTR, TIMELINE_ROW_ATTR, lightNode, pressPans, useCanvas, mainPress, pointIn } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
 /**
@@ -65,24 +65,25 @@ export function CanvasTimeline({ node }: { node: MapNode }) {
   )
 }
 
-/** A mark being dragged: whose dates, by which grip, from what, and how far a day is on screen. */
+/** A mark being dragged: whose dates, by which grip, from what, and how wide a day is. */
 interface MarkDrag {
   id: string
   grip: TimelineGrip
   from: MapDates
   pointerId: number
+  /** Where the press was, in the timeline's own units. */
   startX: number
-  /** One day's width on screen (the axis's day, zoomed). */
-  pxPerDay: number
+  dayWidth: number
   dates: MapDates
 }
 
-/** A window being moved by its header: from which first day, how far a week is on screen, and where it is now. */
+/** A window being moved by its header: from which first day, how wide a week is, and where it is now. */
 interface WindowDrag {
   pointerId: number
+  /** Where the press was, in the timeline's own units. */
   startX: number
   from: string
-  pxPerWeek: number
+  weekWidth: number
   now: string
 }
 
@@ -119,9 +120,9 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
     if (active === null) return
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current
-      if (!d || d.pointerId !== e.pointerId) return
+      if (!d || d.pointerId !== e.pointerId || !bodyRef.current) return
       e.preventDefault()
-      const dates = draggedDates(d.from, d.grip, daysDragged(e.clientX - d.startX, d.pxPerDay))
+      const dates = draggedDates(d.from, d.grip, daysDragged(pointIn(bodyRef.current, e.clientX, 0).x - d.startX, d.dayWidth))
       if (dates.start === d.dates.start && dates.end === d.dates.end) return
       d.dates = dates
       setDrag({ ...d })
@@ -166,9 +167,9 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
     }
     const onMove = (e: PointerEvent) => {
       const d = scrollRef.current
-      if (!d || d.pointerId !== e.pointerId) return
+      if (!d || d.pointerId !== e.pointerId || !bodyRef.current) return
       e.preventDefault()
-      const now = scrolledStart(d.from, e.clientX - d.startX, d.pxPerWeek)
+      const now = scrolledStart(d.from, pointIn(bodyRef.current, e.clientX, 0).x - d.startX, d.weekWidth)
       if (now === d.now) return
       d.now = now
       onPeek(now)
@@ -200,14 +201,12 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
   /** A press on the date header of a timeline with a window: the window is dragged along. */
   const onScalePress = (e: ReactPointerEvent<HTMLElement>) => {
     // With the Hand tool or Space held, the press pans the canvas, as anywhere on it.
-    if (!span || e.button !== 0 || pressPans(e.currentTarget)) return
+    if (!span || !mainPress(e) || pressPans(e.currentTarget) || !bodyRef.current) return
     // The header's own: never the timeline's drag or a selection.
     e.preventDefault()
     e.stopPropagation()
-    const body = bodyRef.current
-    const zoom = body && body.offsetWidth > 0 ? body.getBoundingClientRect().width / body.offsetWidth : 1
     const from = dayKey(axis.start)
-    scrollRef.current = { pointerId: e.pointerId, startX: e.clientX, from, pxPerWeek: axis.dayWidth * 7 * zoom, now: from }
+    scrollRef.current = { pointerId: e.pointerId, startX: pointIn(bodyRef.current, e.clientX, 0).x, from, weekWidth: axis.dayWidth * 7, now: from }
     setScrolling(true)
   }
 
@@ -220,13 +219,11 @@ function TimelineBody({ groups, axis, timelineId, span, weekStartsOn, onPeek }: 
     dragging: drag?.id === id ? drag.grip : null,
     onGrip: (e, grip) => {
       // With the Hand tool or Space held, the press pans the canvas, as anywhere on it.
-      if (e.button !== 0 || pressPans(e.currentTarget)) return
+      if (!mainPress(e) || pressPans(e.currentTarget) || !bodyRef.current) return
       // The mark's own: never the timeline's drag or a selection.
       e.preventDefault()
       e.stopPropagation()
-      const body = bodyRef.current
-      const zoom = body && body.offsetWidth > 0 ? body.getBoundingClientRect().width / body.offsetWidth : 1
-      const next: MarkDrag = { id, grip, from: dates, pointerId: e.pointerId, startX: e.clientX, pxPerDay: axis.dayWidth * zoom, dates }
+      const next: MarkDrag = { id, grip, from: dates, pointerId: e.pointerId, startX: pointIn(bodyRef.current, e.clientX, 0).x, dayWidth: axis.dayWidth, dates }
       dragRef.current = next
       setDrag(next)
     },

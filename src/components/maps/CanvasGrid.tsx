@@ -93,6 +93,8 @@ import {
   STACK_ATTR,
   TASK_ATTR,
   focusGridCell,
+  mainPress,
+  pointIn,
   pressPans,
   useCanvas,
 } from './canvas-context'
@@ -219,7 +221,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const [widthPopover, setWidthPopover] = useState<{ key: string; label: string; currentWidth: number; anchor: HTMLElement } | null>(null)
   /** Live column width preview during a resize-handle drag (never written until commit). */
   const [resizePreview, setResizePreview] = useState<{ key: string; width: number } | null>(null)
-  const colResizeRef = useRef<{ key: string; pointerId: number; startX: number; startW: number; width: number; moved: boolean } | null>(null)
+  const colResizeRef = useRef<{ key: string; pointerId: number; head: HTMLElement; startX: number; startW: number; width: number; moved: boolean } | null>(null)
   const suppressHeadClick = useRef(false)
   /** The list of a cell in a column with options, open under the cell (`typed`: the key that opened it). */
   const [optionMenu, setOptionMenu] = useState<{ row: string; col: string; point: ReturnType<typeof pointBelow>; typed: string | null } | null>(null)
@@ -266,10 +268,11 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     const onMove = (e: PointerEvent) => {
       const r = colResizeRef.current
       if (!r || r.pointerId !== e.pointerId) return
-      if (!r.moved && Math.abs(e.clientX - r.startX) < 2) return
+      const dx = pointIn(r.head, e.clientX, 0).x - r.startX
+      if (!r.moved && Math.abs(dx) < 2) return
       e.preventDefault()
       r.moved = true
-      const next = clampColumnWidth(widthKeyOf(r.key), r.startW + (e.clientX - r.startX) / api.getZoom())
+      const next = clampColumnWidth(widthKeyOf(r.key), r.startW + dx)
       r.width = next
       setResizePreview({ key: r.key, width: next })
       requestAnimationFrame(() => api.emitFrame())
@@ -1028,14 +1031,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
 
   /** Starts a column resize drag from a header's edge handle. */
   const startColumnResize = (key: string, e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || pressPans(e.currentTarget)) return
+    if (!mainPress(e) || pressPans(e.currentTarget)) return
     const th = e.currentTarget.closest('th')
     if (!th) return
     e.preventDefault()
     e.stopPropagation()
     setColMenu(null)
     const startW = th.offsetWidth
-    colResizeRef.current = { key, pointerId: e.pointerId, startX: e.clientX, startW, width: startW, moved: false }
+    colResizeRef.current = { key, pointerId: e.pointerId, head: th, startX: pointIn(th, e.clientX, 0).x, startW, width: startW, moved: false }
     api.setColumnResizing(true)
   }
 
@@ -1350,7 +1353,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         data-grid-range-anchor={isAnchor ? '' : undefined}
         {...{ [GRID_CELL_ATTR]: col }}
         onPointerDown={(e) => {
-          if (e.button !== 0 || pressPans(e.currentTarget) || e.detail >= 2) return
+          if (!mainPress(e) || pressPans(e.currentTarget) || e.detail >= 2) return
           if (typing) return
           if (editRef.current) return
           const c = coordOf(node.id, col)

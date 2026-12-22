@@ -6,7 +6,7 @@ import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { MoreIcon } from '../shared/icons'
 import { Chevron, OptionActions, Words } from './CanvasNodes'
-import { COMPARE_ATTR, COMPARE_OPTION_ATTR, COMPARE_POINT_ATTR, COMPARE_VALUE_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ComparePick } from './canvas-context'
+import { COMPARE_ATTR, COMPARE_OPTION_ATTR, COMPARE_POINT_ATTR, COMPARE_VALUE_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ComparePick, mainPress } from './canvas-context'
 import { CompareValue } from './CompareValue'
 import { CompareGlyph } from './MapBarGlyphs'
 import { MapKindMark } from './MapKindGlyph'
@@ -168,7 +168,7 @@ function CompareOptions({ node, read }: { node: MapNode; read: Extract<CompareRe
   const point = (el: Element, id: string | null) => lightNode(el, id === null ? null : shownEnd(map, id))
   /** A press on a row drawn here is its own: it neither selects nor drags the comparison. With the Hand tool or Space held it pans. */
   const press = (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || !api.interactive || onTaskControl(e.target as Element) || pressPans(e.currentTarget)) return
+    if (!mainPress(e) || !api.interactive || onTaskControl(e.target as Element) || pressPans(e.currentTarget)) return
     e.preventDefault()
     e.stopPropagation()
   }

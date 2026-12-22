@@ -16,7 +16,7 @@ Boxes, notes and timelines are selected as things on the canvas; items across bo
 
 ## Several items
 
-Ctrl-click (⌘-click on Mac) collects rows across boxes, notes, tables and Unsorted. Loose notes can join the same selection. Shift-click and Shift+↑ / ↓ select a range within one container. `MapCanvas` holds the selection while it is open. The rules live in `utils/maps/item-selection`.
+Ctrl-click (⌘-click on a Mac, where Ctrl-click is a right-click and opens the menu alone: `canvas-context.mainPress`) collects rows across boxes, notes, tables and Unsorted. Loose notes can join the same selection. Shift-click and Shift+↑ / ↓ select a range within one container. `MapCanvas` holds the selection while it is open. The rules live in `utils/maps/item-selection`.
 
 - **Clicks.** A plain click still puts the caret in one item. **Ctrl-click** adds an item (the caret's item with it the first time) or takes one out; **Shift-click** selects the run from the selection's anchor (the item last Ctrl-clicked, else the caret's) to the one clicked, across depths (`itemRun` over `containerRows`: the rows as drawn, a collapsed line's children left out). The item clicked takes the caret. **Shift+↑ / ↓** in an item's words extends the run a line at a time. With items selected, Ctrl-click in the caret's own words takes that item out or adds it back. Fewer than two rows is just the caret.
 - **The look.** Each selected row is marked `data-item-selected` and takes a selected task row's fill (`--color-accent-bg-medium`, the list's `.rowSelected`); a nested box, its title row; a table's row, across its cells. The caret's row keeps its ring over the fill, as a list's cursor sits on a selected row.

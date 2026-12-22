@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import type { MapBoardField, MapNode } from '../../models/maps/map-doc'
+import type { MapBoardField, MapNode, MapPoint } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useStatusStore } from '../../stores/status-store'
@@ -10,7 +10,7 @@ import { boardBoxes, mapTables } from '../../utils/maps/map-tables'
 import { LayoutIcon, MoreIcon } from '../shared/icons'
 import { StatusMark } from '../shared/StatusMark'
 import { Chevron, Words } from './CanvasNodes'
-import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type BoardPick } from './canvas-context'
+import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type BoardPick, mainPress, pointIn } from './canvas-context'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
 import { onTaskControl, openTask, statusOf, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
@@ -148,11 +148,8 @@ interface CardPress {
   pointerId: number
   startX: number
   startY: number
-  /** Screen pixels per canvas unit (the canvas's zoom). */
-  zoom: number
-  /** Where the card sits in the lanes' frame, and how wide it is (canvas units). */
-  left: number
-  top: number
+  /** Where on the card the pointer holds it, and how wide it is (canvas units). */
+  held: MapPoint
   width: number
 }
 
@@ -207,6 +204,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
   // A press on a card: followed on the window until it is let go, so the canvas never takes it for its own.
   useEffect(() => {
     if (pressed === null) return
+    let last: MapPoint | null = null
     /** The lane under a client point: by where it is across the lanes, anywhere down the board; null outside it. */
     const laneAt = (x: number, y: number): number | null => {
       const frame = frameRef.current
@@ -228,16 +226,24 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       setPressed(null)
       setDrag(null)
     }
+    /** Draws the card under client point `x`, `y`. */
+    const follow = (p: CardPress, x: number, y: number) => {
+      const frame = frameRef.current
+      if (!frame) return
+      last = { x, y }
+      const at = pointIn(frame, x, y)
+      setDrag({ id: p.id, from: p.from, left: at.x - p.held.x, top: at.y - p.held.y, width: p.width, over: laneAt(x, y) })
+    }
     const onMove = (e: PointerEvent) => {
       const p = press.current
       if (!p || p.pointerId !== e.pointerId) return
-      const dx = e.clientX - p.startX
-      const dy = e.clientY - p.startY
-      if (!dragging.current && Math.hypot(dx, dy) < DRAG_START) return
+      if (!dragging.current && Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < DRAG_START) return
       dragging.current = true
       e.preventDefault()
-      setDrag({ id: p.id, from: p.from, left: p.left + dx / p.zoom, top: p.top + dy / p.zoom, width: p.width, over: laneAt(e.clientX, e.clientY) })
+      follow(p, e.clientX, e.clientY)
     }
+    // The canvas panned or zoomed under the drag (it says so as a scroll): the card stays under the pointer.
+    const onScroll = () => { if (press.current && dragging.current && last) follow(press.current, last.x, last.y) }
     const onUp = (e: PointerEvent) => {
       const p = press.current
       if (!p || p.pointerId !== e.pointerId) return
@@ -266,12 +272,14 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
     window.addEventListener('blur', end)
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
       window.removeEventListener('blur', end)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('keydown', onKey, true)
     }
   }, [pressed, map.id, node.id, board.by])
@@ -281,15 +289,10 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
    * the Hand tool or Space held it pans the canvas, as anywhere on it.
    */
   const grip = (e: ReactPointerEvent<HTMLElement>, item: MapNode, lane: number) => {
-    if (e.button !== 0 || !api.interactive || onTaskControl(e.target as Element) || pressPans(e.currentTarget)) return
+    if (!mainPress(e) || !api.interactive || onTaskControl(e.target as Element) || pressPans(e.currentTarget)) return
     e.preventDefault()
     e.stopPropagation()
-    const frame = frameRef.current
-    if (!frame) return
-    const f = frame.getBoundingClientRect()
-    const c = e.currentTarget.getBoundingClientRect()
-    const zoom = frame.offsetWidth > 0 ? f.width / frame.offsetWidth || 1 : 1
-    press.current = { id: item.id, from: lane, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, zoom, left: (c.left - f.left) / zoom, top: (c.top - f.top) / zoom, width: e.currentTarget.offsetWidth }
+    press.current = { id: item.id, from: lane, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, held: pointIn(e.currentTarget, e.clientX, e.clientY), width: e.currentTarget.offsetWidth }
     dragging.current = false
     setPressed(item.id)
   }

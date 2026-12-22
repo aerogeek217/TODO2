@@ -148,6 +148,7 @@ import {
   type CanvasState,
   type ClientBox,
   boxOfTops,
+  mainPress,
 } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
@@ -207,7 +208,9 @@ interface Marker { x: number; y: number; length: number; upright: boolean }
 /** A press on a node, until it is let go (a click) or travels (a drag). */
 interface Press {
   pointerId: number
+  /** Where it was pressed: on screen, and on the canvas (which a drag is measured by, so it holds through a pan or a zoom). */
   start: MapPoint
+  at: MapPoint
   node: MapNode
   /** Where it came from: a top-level part or note, a line in a stack (or a part in a part), Unsorted. */
   from: 'top' | 'stack' | 'unsorted'
@@ -234,8 +237,10 @@ interface Press {
   delta: MapPoint
   /** Snapping, for a top-level drag: the selection's box and the dragged thing's at the start, and the things in view around them. */
   snap: { bounds: SnapBox; own: SnapBox | null; others: SnapBox[] } | null
-  /** The pointer last (client pixels), so Alt pressed or let go mid-drag snaps again where it is. */
+  /** The pointer last (client pixels), so Alt pressed or let go, or the canvas moved under it, places it again. */
   last: MapPoint
+  /** Alt held then: not snapped. */
+  alt: boolean
 }
 
 /** A drag over the empty canvas: a selection box, or a pan (the middle button, Hand, Space held). */
@@ -244,8 +249,10 @@ let cornerAsks = 0
 
 interface BackgroundPress {
   pointerId: number
+  /** Where it was pressed, on screen and on the canvas, and the pointer last. */
   start: MapPoint
-  view: { x: number; y: number }
+  at: MapPoint
+  last: MapPoint
   marquee: boolean
   /** Shift, Ctrl or ⌘ held: the box adds to the selection, a click keeps it. */
   adding: boolean
@@ -1515,7 +1522,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
    * go — one step, the push after it as after a drag — or Esc puts it back.
    */
   function startResize(id: string, e: ReactPointerEvent<HTMLElement>) {
-    if (e.button !== 0) return
+    if (!mainPress(e)) return
     e.preventDefault()
     e.stopPropagation()
     const el = e.currentTarget.parentElement
@@ -1525,7 +1532,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       id,
       pointerId: e.pointerId,
       el,
-      startX: e.clientX,
+      startX: canvasPoint(e.clientX, e.clientY).x,
       startW: el.offsetWidth,
       width: el.style.width,
       maxWidth: el.style.maxWidth,
@@ -2145,8 +2152,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const r = rectOf(p.grabEl)
     if (p.from === 'top') {
       const at = p.node.at ?? { x: 0, y: 0 }
-      const c = canvasPoint(p.start.x, p.start.y)
-      p.offset = { x: c.x - at.x, y: c.y - at.y }
+      p.offset = { x: p.at.x - at.x, y: p.at.y - at.y }
       p.size = sizeOf(p.node.id)
       // What it snaps to: the selection's box, the dragged thing's own (several moved), and the things in view.
       const mine = p.ids.map(boxOf).filter((b): b is SnapBox => b !== null)
@@ -2178,12 +2184,14 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }
     p.target = target
     p.last = { x: clientX, y: clientY }
+    p.alt = alt
     let guides = NO_GUIDES
     let gaps = NO_GAPS
     if (p.from === 'top') {
       // Whole canvas units, then snapped to the things in view (Alt held: not snapped).
-      let dx = Math.round((clientX - p.start.x) / v.zoom)
-      let dy = Math.round((clientY - p.start.y) / v.zoom)
+      const now = canvasPoint(clientX, clientY)
+      let dx = Math.round(now.x - p.at.x)
+      let dy = Math.round(now.y - p.at.y)
       if (target?.kind === 'canvas' && p.snap && !alt) {
         const { bounds, own, others } = p.snap
         const snapped = snapMove(shifted(bounds, dx, dy), own ? shifted(own, dx, dy) : null, others, SNAP_DISTANCE / v.zoom)
@@ -2210,6 +2218,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     })
     emitFrame()
   }
+
+  /** The canvas moved under a drag (a scroll, a zoom): what is dragged stays under the pointer, a selection box from where it began. */
+  const followView = () => {
+    const p = press.current
+    if (p?.dragging && !p.cancelled) moveDrag(p, p.last.x, p.last.y, p.alt)
+    const b = bgPress.current
+    if (b?.marquee && b.moved) setMarquee({ a: b.at, b: canvasPoint(b.last.x, b.last.y) })
+  }
+
+  const follow = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => { follow.current = followView })
+  useLayoutEffect(() => { follow.current?.() }, [view])
 
   /** Ends a drag: the lifted nodes go back to their places (a drop then moves them). */
   const endDrag = (p: Press, dropped = false) => {
@@ -2435,12 +2455,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       // Making a line: a press on a node takes it (on its handle: kept to that side); anywhere else lets go.
       e.preventDefault()
       e.stopPropagation()
-      const to = e.button === 0 && viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
+      const to = mainPress(e) && viewportRef.current ? dropTargetAt(viewportRef.current, e.clientX, e.clientY) : null
       setLinking(null)
       if (to !== null) makeLink(linking.from, to.node, linking.arrow, { fromSide: linking.fromSide, toSide: to.side ?? undefined })
       return
     }
-    if (e.button === 2) return
+    // A right-click (on a Mac, Ctrl-click too) opens the menu alone.
+    if (e.button === 2 || (e.button === 0 && !mainPress(e))) return
     // The palette and the zoom readout are their own; Unsorted's lines are dragged as ever, and nothing else of it pans or places.
     const inStrip = target.closest(`[${UNSORTED_ATTR}]`) !== null
     if (target.closest(`[data-canvas-zoom], [${TOOLS_ATTR}]`) || (inStrip && tool !== 'select')) return
@@ -2453,7 +2474,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       bgPress.current = {
         pointerId: e.pointerId,
         start: { x: e.clientX, y: e.clientY },
-        view: { x: latest.current.view.x, y: latest.current.view.y },
+        at: canvasPoint(e.clientX, e.clientY),
+        last: { x: e.clientX, y: e.clientY },
         marquee,
         adding: e.shiftKey || e.ctrlKey || e.metaKey,
         moved: false,
@@ -2529,6 +2551,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       press.current = {
         pointerId: e.pointerId,
         start: { x: e.clientX, y: e.clientY },
+        at: canvasPoint(e.clientX, e.clientY),
         node,
         from,
         grabEl,
@@ -2545,6 +2568,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         delta: { x: 0, y: 0 },
         snap: null,
         last: { x: e.clientX, y: e.clientY },
+        alt: false,
       }
       return
     }
@@ -2564,8 +2588,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       if (r && r.pointerId === e.pointerId) {
         // The width follows the pointer (canvas units), held between the limits.
         e.preventDefault()
-        const dx = (e.clientX - r.startX) / latest.current.view.zoom
-        if (!r.moved && Math.abs(e.clientX - r.startX) < 2) return
+        const dx = canvasPoint(e.clientX, e.clientY).x - r.startX
+        if (!r.moved && Math.abs(dx) * latest.current.view.zoom < 2) return
         r.moved = true
         r.w = clampNodeWidth(r.startW + dx)
         // Its edge snaps to the upright lines of the things in view (Alt: not this time).
@@ -2595,16 +2619,17 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       }
       const b = bgPress.current
       if (!b || b.pointerId !== e.pointerId) return
-      const dx = e.clientX - b.start.x
-      const dy = e.clientY - b.start.y
-      if (!b.moved && Math.hypot(dx, dy) < DRAG_START) return
+      if (!b.moved && Math.hypot(e.clientX - b.start.x, e.clientY - b.start.y) < DRAG_START) return
       b.moved = true
+      b.last = { x: e.clientX, y: e.clientY }
       if (b.marquee) {
-        setMarquee({ a: canvasPoint(b.start.x, b.start.y), b: canvasPoint(e.clientX, e.clientY) })
+        setMarquee({ a: b.at, b: canvasPoint(e.clientX, e.clientY) })
         return
       }
       setPanning(true)
-      setView((v) => ({ ...v, x: b.view.x + dx, y: b.view.y + dy }))
+      // What was pressed stays under the pointer.
+      const to = viewportPoint(e.clientX, e.clientY)
+      setView((v) => ({ ...v, x: to.x - b.at.x * v.zoom, y: to.y - b.at.y * v.zoom }))
     }
     const onUp = (e: PointerEvent) => {
       const r = resize.current
@@ -2637,7 +2662,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         window.setTimeout(() => { panned.current = false }, 0)
       }
       if (b.marquee && b.moved) {
-        const a = canvasPoint(b.start.x, b.start.y)
+        const a = b.at
         const z = canvasPoint(e.clientX, e.clientY)
         const hit = rectsTouched(rects.current?.values() ?? [], { x: Math.min(a.x, z.x), y: Math.min(a.y, z.y), w: Math.abs(a.x - z.x), h: Math.abs(a.y - z.y) })
         setSelection((cur) => new Set(b.adding ? [...cur, ...hit] : hit))

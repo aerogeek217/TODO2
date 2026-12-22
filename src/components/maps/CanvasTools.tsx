@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { ChevronDownIcon, LayoutIcon, LinkIcon, WidgetKindIcon } from '../shared/icons'
 import { useUndoStore } from '../../stores/undo-store'
 import { TOOL_KEYS, type CanvasTool } from '../../utils/maps/canvas-keys'
+import { mainPress } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
 /** Marks the Canvas's tool palette (what a press, a right-click or a drop on it is not the canvas's). */
@@ -219,7 +220,7 @@ export function CanvasTools({ tool, hint, onTool, onDrag, onDrop, actions }: {
               onMouseDown={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 dragged.current = false
-                if (e.button !== 0 || !PLACING.has(t)) return
+                if (!mainPress(e) || !PLACING.has(t)) return
                 press.current = { tool: t, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dragging: false }
               }}
               onClick={() => {

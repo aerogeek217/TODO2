@@ -14,7 +14,7 @@ import { pointBelow } from '../shared/filters/popover-point'
 import { FollowupDateButton } from '../shared/followup/FollowupDateButton'
 import { WarningIcon } from '../shared/icons'
 import { StatusIcon } from '../shared/StatusIcon'
-import { COMPARE_OPTION_ATTR, COMPARE_VALUE_ATTR, pressPans, useCanvas } from './canvas-context'
+import { COMPARE_OPTION_ATTR, COMPARE_VALUE_ATTR, pressPans, useCanvas, mainPress } from './canvas-context'
 import { MapCellOptions } from './MapCellOptions'
 import { MapFormulaAssist } from './MapFormulaAssist'
 import { MapFormulaField } from './MapFormulaField'
@@ -254,7 +254,7 @@ export function CompareValue({ table, option, column, values, style, first, lit,
       onPointerEnter={(e) => onPoint(e.currentTarget, true)}
       onPointerLeave={(e) => onPoint(e.currentTarget, false)}
       onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
-        if (e.button !== 0 || !api.interactive || pressPans(e.currentTarget)) return
+        if (!mainPress(e) || !api.interactive || pressPans(e.currentTarget)) return
         // Its own press: it neither selects nor drags the comparison (in the field, the caret goes where it was pressed).
         e.stopPropagation()
         if (!edit) e.preventDefault()

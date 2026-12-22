@@ -115,7 +115,7 @@ test.describe('the Maps words', () => {
     // An item in a box.
     await rightClick(page, page.locator('[data-map-node="Plants"] [data-map-words]').first(), 0.3)
     const plants = await entries(page, 'Item Plants')
-    expect(plants).toEqual(['Make a task', 'Type', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Indent', 'Outdent', 'Move to…', 'Remove'])
+    expect(plants).toEqual(['Make a task', 'Type', 'Status', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Indent', 'Outdent', 'Move to…', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A line: its own menu, named Line.

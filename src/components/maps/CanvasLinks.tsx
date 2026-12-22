@@ -4,7 +4,7 @@ import { linkShape, type LinkEnds } from '../../utils/maps/link-path'
 import { linkLook } from '../../utils/maps/link-look'
 import { checkLink, shownEnd } from '../../utils/maps/map-links'
 import { HANDLE_ATTR, anchorsOf, dropTargetAt, handleSpots, nodeElement, yieldsTo } from './link-anchors'
-import { CANVAS_FRAME_EVENT, NODE_ATTR, TOP_ATTR, UNSORTED_ATTR, nodeIdOf } from './canvas-context'
+import { CANVAS_FRAME_EVENT, NODE_ATTR, TOP_ATTR, UNSORTED_ATTR, nodeIdOf, mainPress } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
 /** Marks a line's group in the layer, its label, and the item a pointing pick would take. */
@@ -436,7 +436,7 @@ export const CanvasLinks = memo(function CanvasLinks({
           onPointerDown={(e) => {
             const { node: from, side } = e.currentTarget.dataset
             // While a line is being made by pointing, a press on a handle picks it (the canvas's own press).
-            if (e.button !== 0 || !from || !side || latest.current.picking) return
+            if (!mainPress(e) || !from || !side || latest.current.picking) return
             // Over another thing's content, the press is that thing's (the canvas reads what is under the handle).
             const vp = viewportRef.current
             if (vp && yieldsTo(vp, e.clientX, e.clientY, from)) return
@@ -459,7 +459,7 @@ export const CanvasLinks = memo(function CanvasLinks({
           {...{ [GRIP_ATTR]: end }}
           onPointerDown={(e) => {
             const id = latest.current.selectedLine
-            if (e.button !== 0 || !id) return
+            if (!mainPress(e) || !id) return
             e.preventDefault()
             e.stopPropagation()
             onStartReattach(id, end, { x: e.clientX, y: e.clientY })

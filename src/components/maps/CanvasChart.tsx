@@ -11,7 +11,7 @@ import { MoreIcon, WidgetKindIcon } from '../shared/icons'
 import { usePopoverFocus } from '../shared/use-popover-focus'
 import { Chevron, Words } from './CanvasNodes'
 import { CHART_CORNERS } from './map-chart-menu'
-import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ChartPick } from './canvas-context'
+import { CHART_ATTR, CHART_DOT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, mainPress, pressPans, useCanvas, type ChartPick } from './canvas-context'
 import canvasStyles from './MapCanvas.module.css'
 import styles from './MapChart.module.css'
 
@@ -207,7 +207,7 @@ function ChartPlot({ node, chart }: { node: MapNode; chart: Extract<ChartRead, {
     onPointerEnter: (e: { currentTarget: Element }) => point(e.currentTarget, mark.id),
     onPointerLeave: (e: { currentTarget: Element }) => point(e.currentTarget, null),
     // The press is the dot's own: it neither selects nor drags the chart. With the Hand tool or Space held it pans the canvas.
-    onPointerDown: (e: { button: number; currentTarget: Element; stopPropagation: () => void }) => { if (e.button === 0 && !pressPans(e.currentTarget)) e.stopPropagation() },
+    onPointerDown: (e: { button: number; ctrlKey: boolean; currentTarget: Element; stopPropagation: () => void }) => { if (mainPress(e) && !pressPans(e.currentTarget)) e.stopPropagation() },
     onClick: () => pick(mark),
   })
 

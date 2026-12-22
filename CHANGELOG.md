@@ -196,6 +196,11 @@ backup the newer copy made.
 
 ### Fixed
 
+- On a map's Canvas, scrolling or zooming in the middle of a drag keeps the item under the pointer, and a selection box
+  keeps the corner it began from.
+- On a map's Canvas, a pinch on a trackpad zooms as far as the fingers spread, in Safari too.
+- On a Mac, Ctrl-click on a map's Canvas opens the menu and no longer changes the selection; ⌘-click still adds and
+  takes out.
 - Joining items with Backspace keeps details, dates, types and connections. When a join would lose information, both
   items stay in place.
 - On a map's Canvas, a new item made by Enter and left without typing (Esc, or a click elsewhere) is removed, as a

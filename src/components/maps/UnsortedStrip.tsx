@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import type { MapNode } from '../../models/maps/map-doc'
 import { ChevronDownIcon, ChevronRightIcon } from '../shared/icons'
 import { UnsortedLine } from './CanvasNodes'
-import { UNSORTED_ATTR } from './canvas-context'
+import { UNSORTED_ATTR, mainPress } from './canvas-context'
 import styles from './MapCanvas.module.css'
 
 /**
@@ -74,7 +74,7 @@ export function UnsortedStrip({ stripRef, newItemRef, rootRef, unsorted, folded,
         className={`${styles.item} ${styles.newItem}`}
         data-canvas-new-item=""
         onMouseDown={(e) => {
-          if (e.target === newItemRef.current || e.button !== 0) return
+          if (e.target === newItemRef.current || !mainPress(e)) return
           e.preventDefault()
           newItemRef.current?.focus()
         }}

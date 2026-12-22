@@ -1,7 +1,8 @@
 import { createContext, useContext, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import type { MapNode, PersistedMapDoc } from '../../models/maps/map-doc'
+import type { MapNode, MapPoint, PersistedMapDoc } from '../../models/maps/map-doc'
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import type { MapDates } from '../../utils/maps/map-dates'
+import { isMacLike } from '../../utils/platform'
 import type { MapTask } from './map-task'
 
 /** What the canvas's parts, items and notes call back (stable across renders). */
@@ -179,6 +180,21 @@ export const CANVAS_SPACE_ATTR = 'data-space'
  */
 export function pressPans(el: Element): boolean {
   return el.closest(`[${CANVAS_ATTR}]:is([${CANVAS_TOOL_ATTR}="hand"], [${CANVAS_SPACE_ATTR}])`) !== null
+}
+
+/**
+ * Whether press `e` is the main button's own: not Ctrl-click on a Mac, which
+ * is a right-click there and opens the menu alone.
+ */
+export function mainPress(e: { button: number; ctrlKey: boolean }): boolean {
+  return e.button === 0 && !(e.ctrlKey && isMacLike())
+}
+
+/** Client point `x`, `y` in `el`'s own units (canvas units), so a drag measured by it holds through a pan or a zoom. */
+export function pointIn(el: HTMLElement, x: number, y: number): MapPoint {
+  const r = el.getBoundingClientRect()
+  const zoom = el.offsetWidth > 0 ? r.width / el.offsetWidth || 1 : 1
+  return { x: (x - r.left) / zoom, y: (y - r.top) / zoom }
 }
 
 /**
