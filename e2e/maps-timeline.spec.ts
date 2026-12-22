@@ -86,6 +86,24 @@ async function openDates(page: Page, target: Locator): Promise<Locator> {
   return dialog
 }
 
+test('a year that ends just after New Year: the year’s name, the last on the axis, is inside it and the card', async ({ page }) => {
+  await openMap(page, { nodes: () => [
+    part('Fair', 60, 600, 0),
+    item('Hall', 'Fair', 0, { start: '2027-01-08' }),
+    item('Stalls', 'Fair', 1, { start: '2027-02-01', end: '2027-04-20' }),
+    item('Signs', 'Fair', 2, { start: '2027-06-01' }),
+    item('Deposit', 'Fair', 3, { start: '2027-07-05', end: '2027-07-06' }),
+    item('Open day', 'Fair', 4, { start: '2027-12-30', end: '2028-01-08' }),
+    { id: 'T', parentId: null, order: 1, role: 'timeline', text: 'Fair timeline', at: { x: 60, y: 40 } },
+  ] })
+  await expect(row(page, 'Open day')).toBeVisible()
+  const axis = timeline(page).locator('[data-timeline-scale]')
+  const right = (loc: Locator) => loc.evaluate((el) => el.getBoundingClientRect().right)
+  await expect(axis.getByText('2028', { exact: true })).toBeVisible()
+  expect(await right(axis.getByText('2028', { exact: true }))).toBeLessThanOrEqual(await right(axis))
+  expect(await right(axis)).toBeLessThan(await right(timeline(page)))
+})
+
 test.describe('Dates…', () => {
   test('on an item: Start and End typed, each one undo step; Clear dates; one date alone is a start', async ({ page }) => {
     await openMap(page)

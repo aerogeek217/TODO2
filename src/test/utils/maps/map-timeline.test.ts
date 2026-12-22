@@ -118,6 +118,44 @@ describe('the timeline’s rows, groups and range', () => {
     expect(timelineAxis([], new Date(), 1)).toBeNull()
   })
 
+  it('no month’s name runs past the axis’s end: fitted, it runs on for the latest date’s month; a month with no room and no date goes unnamed', () => {
+    const own = (start: string, end: string) => doc([
+      node('P', null, 0, { role: 'part', at: { x: 0, y: 0 } }),
+      node('x', 'P', 0, { start, end }),
+      node('T', null, 1, { role: 'timeline', text: 'T', at: { x: 0, y: 0 } }),
+    ])
+    const axisOf = (start: string, end: string, span?: Parameters<typeof timelineAxis>[3]) => {
+      const d = own(start, end)
+      const axis = timelineAxis(timelineGroups(d, timelineNode(d), ownDates), new Date(2020, 0, 1), 1, span)
+      if (!axis) throw new Error('no axis')
+      return axis
+    }
+    const short = (d: Date) => d.toLocaleString(undefined, { month: 'short' })
+    // A year that ends just after New Year: 53 weeks, and two more so that 2028 has room.
+    const year = axisOf('2027-01-08', '2028-01-08')
+    expect(year.weeks).toBe(55)
+    expect(year.width).toBe(720)
+    expect(year.months.at(-1)?.label).toBe('2028')
+    // Held to six weeks, whose last day is Sunday 1 August: nothing is dated in that month, so it is not named.
+    const held = axisOf('2027-06-21', '2027-07-10')
+    expect(held.weeks).toBe(6)
+    expect(held.months.at(-1)?.label).toBe(short(new Date(2027, 6, 1)))
+    // Every end over two years, fitted and at each scale: the last name always has its room, the dates are on the axis.
+    for (let i = 0; i < 730; i++) {
+      const day = new Date(2027, 0, 8 + i)
+      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+      const fit = axisOf('2027-01-08', key)
+      expect(fit.width - (fit.months.at(-1)?.x ?? 0)).toBeGreaterThanOrEqual(34)
+      // Past the first month, the latest date's month is always named.
+      if (i >= 31) expect(fit.months.map((m) => m.label)).toContain(day.getMonth() === 0 ? String(day.getFullYear()) : short(day))
+      const at = placeOnAxis(fit, { start: key })
+      expect('mid' in at && at.mid < fit.width).toBe(true)
+      const moved = axisOf('2027-01-08', '2027-02-01', { scale: 'months', start: key })
+      expect(moved.weeks).toBe(45)
+      expect(moved.width - (moved.months.at(-1)?.x ?? 0)).toBeGreaterThanOrEqual(34)
+    }
+  })
+
   it('a window starts at its first day’s week and runs about 720 px at its scale, whatever the dates', () => {
     const groups = timelineGroups(SAMPLE, timelineNode(), own)
     const today = new Date(2027, 0, 13)

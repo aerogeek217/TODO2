@@ -114,7 +114,7 @@ const AXIS_AIM = 720
 const MIN_WEEKS = 6
 /** A week wide enough for its day's number. */
 const LABEL_WEEK = 26
-/** Room a month's name needs before the next. */
+/** Room a month's name needs before the next, and the last one before the axis ends. */
 const MONTH_ROOM = 34
 
 const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / MS_PER_DAY)
@@ -149,9 +149,12 @@ function dateKeys(groups: readonly TimelineGroup[]): string[] {
  * the week of the earliest date to the end of the week of the latest (rows
  * and the parts' own dates), at least `MIN_WEEKS`; a week is 44 px while the
  * axis fits in about 720 px, and longer ranges compress down to 8 px a week,
- * so the box never grows absurdly wide. With a window it starts at the week
- * of `span.start` and runs about 720 px at the scale's week (16 weeks, 45,
- * 90), whatever the dates. Null with nothing dated.
+ * so the box never grows absurdly wide. When the latest date's month starts
+ * too near the end for its name, it runs on until the name has room. With a
+ * window it starts at the week of `span.start` and runs about 720 px at the
+ * scale's week (16 weeks, 45, 90), whatever the dates. A last month whose
+ * name has no room is not named, so a name never runs past the axis. Null
+ * with nothing dated.
  */
 export function timelineAxis(groups: readonly TimelineGroup[], today: Date, weekStartsOn: 0 | 1, span?: MapTimelineSpan): TimelineAxis | null {
   const keys = dateKeys(groups)
@@ -159,8 +162,13 @@ export function timelineAxis(groups: readonly TimelineGroup[], today: Date, week
   const first = dayOf(keys[0] ?? '')
   const last = dayOf(keys.at(-1) ?? '')
   const start = weekStart(span ? dayOf(span.start) : first, weekStartsOn)
-  const weeks = span ? Math.floor(AXIS_AIM / scaleWeekWidth(span.scale)) : Math.max(MIN_WEEKS, Math.floor(daysBetween(start, last) / 7) + 1)
-  const weekWidth = span ? scaleWeekWidth(span.scale) : Math.max(MIN_WEEK, Math.min(WEEK_WIDTH, AXIS_AIM / weeks))
+  const fitted = (n: number) => Math.max(MIN_WEEK, Math.min(WEEK_WIDTH, AXIS_AIM / n))
+  let weeks = span ? Math.floor(AXIS_AIM / scaleWeekWidth(span.scale)) : Math.max(MIN_WEEKS, Math.floor(daysBetween(start, last) / 7) + 1)
+  if (!span) {
+    const lastMonth = daysBetween(start, new Date(last.getFullYear(), last.getMonth(), 1))
+    while (lastMonth > 0 && (weeks * 7 - lastMonth) * (fitted(weeks) / 7) < MONTH_ROOM) weeks++
+  }
+  const weekWidth = span ? scaleWeekWidth(span.scale) : fitted(weeks)
   const dayWidth = weekWidth / 7
   const width = Math.round(weeks * weekWidth)
   const weeksAt = Array.from({ length: weeks }, (_, i) => ({ x: i * weekWidth, day: addDays(start, i * 7).getDate() }))
@@ -171,6 +179,7 @@ export function timelineAxis(groups: readonly TimelineGroup[], today: Date, week
     // A year's first month is written as the year, so a long or a moved axis says where it is.
     months.push({ label: d.getMonth() === 0 ? String(d.getFullYear()) : monthName(d), x: daysBetween(start, d) * dayWidth })
   }
+  if ((months.at(-1)?.x ?? 0) > width - MONTH_ROOM) months.pop()
   // The first month's name at the start, unless the next one starts too near.
   if ((months[0]?.x ?? Infinity) >= MONTH_ROOM) months.unshift({ label: monthName(start), x: 0 })
   const t = daysBetween(start, today)
