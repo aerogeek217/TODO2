@@ -237,9 +237,9 @@ test.describe('the task layout holds still while a field changes', () => {
   })
 })
 
-/** The tops of the band's cells: one value when the six share one line. */
+/** The tops of the facts' headers: one value when the six share one line (the dates' block is inset in its cell). */
 async function factTops(host: Locator): Promise<number[]> {
-  return host.locator('[data-task-facts] [data-fact]').evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().top)))
+  return host.locator('[data-task-facts] [data-fact] > [id]').evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().top)))
 }
 
 test.describe('the compact facts row', () => {

@@ -91,8 +91,9 @@ The review card and the task editor share one layout (`task/TaskDetailsBody`): t
 Labeled cells in one row on a slightly darker ground, with thin dividers between them, wrapping when narrow.
 
 - Each cell's width is set by the band's width, never by its value. A change to one fact moves no other cell, and the band wraps by its width alone.
-- Priority is as wide as its three toggles, Status at most 120px (its name cut with an ellipsis), People and Tags start at 100px and share what is left, and Due and Planned take 136px at least. The 920px editor (`min(920px, 100vw − 32px)`) holds all six cells on one line, and a review card keeps them on one line from about 750px. People's and Tags' pills wrap inside their cells.
+- Priority is as wide as its three toggles, Status at most 180px (its name cut with an ellipsis), People and Tags start at 80px and share what is left, and the block of dates takes 288px at least. The 1040px editor holds all six facts on one line, and a review card does from about 770px. People's and Tags' pills wrap inside their cells.
 - No cell holds more than two lines, so the band is about 92px tall.
+- **Due and Planned are one raised block** at the right end, their two fields joined into one box, each with its bar (magenta; the hollow plan bar). They wrap together. The footer's follow-up fields are the same kind of block.
 - Each fact sits under the standard section label: 11px bold caps, muted, no color and no icon.
 
 The cells, in order:
@@ -106,7 +107,7 @@ The cells, in order:
 Planned's states:
 
 - not planned: `Not planned`, muted, on the first line;
-- a planned day: the hollow bar and the day in the rows' words, how far it is under the field, muted (`tomorrow`);
+- a planned day: the day in the rows' words, how far it is under the field, muted (`tomorrow`);
 - after a real date: `1 day after due ▾` (or `… after follow-up`) under the day in the deadline color, opening [the Planner's fixes](planner.md#a-conflicts-fix);
 - missed (a day passed): muted, `3 days ago · Delayed` under the day.
 
@@ -143,19 +144,19 @@ Its title row:
 Its **footer**:
 
 - ‹ **Back** and **Skip** › are at its left end. They write nothing.
-- At its right are the follow-up fields, then **Plan ▾** (the ⋯'s Plan for day ›; none for a completed task) and **Mark followed up ›**.
+- At its right is the follow-up block (`Follow-up`, Last and Next in one box, the quick intervals), then **Plan ▾** (the ⋯'s Plan for day ›; none for a completed task) and **Mark followed up ›**.
 - **Last** is a field: a date, never in the future. ⏎ / Tab / blur write it after the notes, as its own undo step. ⏎ hands the focus back to the update line. Esc reverts.
 - **Next** comes with the quick intervals. Its × clears it; there is no None.
 - **Mark followed up ›** is also ⏎ in the empty update line (the button shows ⏎ while the line is empty). Its tooltip says what it will do, and the field it reads is right beside it. It follows the follow-up popover's rules (the typed update and the follow-up as one undo step), then the next card opens. It reads **Mark reviewed** while Next is empty (nothing proposed, or cleared), and does the same.
 - **⏎ on a typed update** writes the same — the update and the follow-up, one undo step — and **the card stays**: the entry joins the log, the line empties and keeps the focus, so another can be added or the dates set before moving on.
 - In the DOM the fields, Plan ▾ and Mark followed up come before Back and Skip. So from the update line, Tab reaches Last, then (after Last's calendar) Next.
-- As the footer narrows, the quick intervals go first, then the fields' relative words, then the labels, then Plan ▾ (the ⋯ keeps Plan for day ›).
+- As the footer narrows, the quick intervals go first, then `Follow-up`, the fields' relative words, their labels, then Plan ▾ (the ⋯ keeps Plan for day ›).
 
 Typed update and Next-date drafts are kept per task in the widget's session. A new filter keeps them; a data replace clears them.
 
 ### The task editor
 
-**The task editor** (`TaskEditPopup`, 920px wide, `min(920px, 100vw − 32px)`) has the same band and columns.
+**The task editor** (`TaskEditPopup`, 1040px wide, `min(1040px, 100vw − 32px)`) has the same band and columns.
 
 - Its header holds the box, the title, the muted `Created … · Modified …`, ⋯ and ×.
 - Its footer is `Last · Next [quick] · Mark followed up · Done`.

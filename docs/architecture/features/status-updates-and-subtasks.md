@@ -35,7 +35,7 @@ Entries are added, edited and removed in the task layout's Status updates sectio
 - Then the **add line**: ⏎ adds the entry dated today with `addStatusUpdate`'s rules. In a review card, ⏎ there is Mark followed up with that update. A past day is set by editing the entry.
 - Each write is its own undo step.
 
-The follow-up fields are the footer's (`TaskFollowupFields`): `Last [date] · Next [date] [1d][1w][1m][3m]`, just before **Mark followed up**.
+The follow-up fields are the footer's (`TaskFollowupFields`): one block, `Follow-up [Last date | Next date] [1d][1w][1m][3m]`, just before **Mark followed up**.
 
 - The buttons are Settings › Tasks' quick follow-up intervals.
 - The fields' help is in the footer's spare room.

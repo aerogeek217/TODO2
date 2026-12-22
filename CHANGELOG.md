@@ -32,6 +32,8 @@ History before 2026-11-19 is in the git log.
 - Planner: Today shows the tasks you planned for today first, then a separate Also today part, which you can fold, for
   tasks that are there because they are due, need a follow-up or are late. Drag a task to Planned to plan it for today,
   or back to Also today to clear its plan.
+- Task editor and review card: Due and Planned are joined in one block of dates at the right, and the follow-up dates
+  below them are grouped the same way. Each date has the color bar it has in a list.
 
 ## 2026-12-19
 

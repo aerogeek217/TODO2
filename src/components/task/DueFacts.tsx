@@ -28,9 +28,9 @@ interface DueFactsProps {
 
 /**
  * **Due**, the fact band's cell after Tags (the task editor
- * and the review card alike), on two short lines. The first is a typed date
+ * and the review card alike; one block with Planned), on two short lines. The first is a typed date
  * field as the follow-up fields are (`TypedDateField`): at rest the date in
- * the rows' words (`Today`, `Fri`, `11/24`, coloured late / soon; its
+ * the rows' words after the due bar (`Today`, `Fri`, `11/24`, coloured late / soon; its
  * tooltip the full date) or `None`; typed `fri`, `11/30` or `2w`, written
  * when the field is left; × (**Clear due date**, on hover and focus), the
  * **↻** repeat button while there is a date, and the calendar, opening the
@@ -62,7 +62,14 @@ export function DueFacts({ deadline, repeat, onDeadlineChange, onRepeatChange, t
           date={deadline ?? undefined}
           kind="due"
           empty="None"
-          words={words ? <span className={styles.dateWords} data-tone={tone ? `due-${tone}` : undefined}>{words.words}</span> : undefined}
+          words={(
+            <>
+              <span className={styles.dateMark} data-kind="due" />
+              {words
+                ? <span className={styles.dateWords} data-tone={tone ? `due-${tone}` : undefined}>{words.words}</span>
+                : <span className={styles.dateEmpty}>None</span>}
+            </>
+          )}
           fill
           clear={{ label: 'Clear due date' }}
           pick={{ label: 'Pick due date' }}

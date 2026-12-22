@@ -48,11 +48,11 @@ interface PlannedFactsProps {
  * `2w`) or picked from the calendar plans the task for it (`onPlan`) —
  * today or later; an earlier day typed is refused with a message, the
  * picker starts at today —, and × (**Clear plan**) clears the plan state
- * while there is one; an emptied field clears it too. Its states at rest:
+ * while there is one; an emptied field clears it too. Its states at rest,
+ * each after the hollow bar (the Planner's plan mark):
  *
  * - not planned — `Not planned`, muted;
- * - a planned day — the hollow bar (the Planner's plan mark) and the day
- *   in the rows' words, how far it is under the field, muted
+ * - a planned day — the day in the rows' words, how far it is under the field, muted
  *   (`tomorrow`); planned after a real date, `1 day after due ▾` under it
  *   in the deadline color, a button opening the Planner's fixes
  *   (`plannerFixLabel`); a day passed (**missed**) — muted, `3 days ago ·
@@ -88,12 +88,14 @@ function PlannedFacts({ task, editable, onPlan, onFix, onClear }: PlannedFactsPr
     },
   })
 
-  const face = planned && words ? (
+  const face = (
     <>
       <span className={styles.planBar} aria-hidden="true" />
-      <span className={styles.planDay}>{words.words}</span>
+      {words
+        ? <span className={styles.planDay}>{words.words}</span>
+        : <span className={styles.dateEmpty}>Not planned</span>}
     </>
-  ) : undefined
+  )
   // Under the field: how far the day is (a missed day's with Delayed); none with the fixes there instead.
   const under = !words ? undefined
     : missed ? [words.relative, 'Delayed'].filter(Boolean).join(' · ')
@@ -118,7 +120,7 @@ function PlannedFacts({ task, editable, onPlan, onFix, onClear }: PlannedFactsPr
           />
         ) : (
           <span className={styles.planValue} role="img" aria-label={name}>
-            {face ?? <span className={styles.dateEmpty}>Not planned</span>}
+            {face}
           </span>
         )}
         {entry.input.dirty ? (
