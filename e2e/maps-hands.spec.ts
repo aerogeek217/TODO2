@@ -573,6 +573,8 @@ test.describe('making inside', () => {
     await expect.poll(count).toBe(4)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
+    // The caret back in it.
+    await expect(page.locator('textarea[data-canvas-field]')).toBeFocused()
     await page.keyboard.press('Escape')
     await stored(count).toBe(3)
     // Enter at the start of an item's words: a blank line above, the caret staying put; Esc keeps it.
