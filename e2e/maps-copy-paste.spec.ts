@@ -135,3 +135,36 @@ test('notes with headings are pasted as boxes in view, nested as written, clear 
   await page.keyboard.press('ControlOrMeta+z')
   await listed(page, 1).toEqual(seeded)
 })
+
+test('Copy link copies an address in an item’s details, on the Canvas and in the Outline; several are a list; no item without one has it', async ({ page }) => {
+  await openCanvas(page)
+  await page.evaluate(() => navigator.clipboard.writeText('- [Seed list](https://example.com/seeds)\n- Two at https://example.com/a and https://example.com/b.'))
+  await page.keyboard.press('ControlOrMeta+v')
+  await listed(page, 1).toContain('Unsorted › Seed list')
+  await page.keyboard.press('Escape')
+  const url = page.url()
+  const copyLink = page.getByRole('menuitem', { name: 'Copy link' })
+
+  await page.locator('[data-map-words]', { hasText: 'Seed list' }).click({ button: 'right' })
+  await copyLink.click()
+  await expect.poll(() => clipboard(page)).toBe('https://example.com/seeds')
+  await expect(page.locator('[data-snackbar-live]')).toContainText('Copied the link')
+
+  await page.locator('[data-map-words]', { hasText: 'Two at' }).click({ button: 'right' })
+  await copyLink.click()
+  await page.getByRole('menuitem', { name: 'https://example.com/b', exact: true }).click()
+  await expect.poll(() => clipboard(page)).toBe('https://example.com/b')
+
+  await words(page, 'Straw').click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible()
+  await expect(copyLink).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('radio', { name: 'Outline' }).or(page.getByRole('button', { name: 'Outline', exact: true })).first().click()
+  await page.locator('[data-map-outline]').getByText('Seed list').click({ button: 'right' })
+  await copyLink.click()
+  await expect.poll(() => clipboard(page)).toBe('https://example.com/seeds')
+  // Nothing was opened.
+  expect(page.context().pages()).toHaveLength(1)
+  expect(page.url()).toBe(url)
+})

@@ -3,6 +3,7 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useTodoStore } from '../../stores/todo-store'
 import { useUndoStore } from '../../stores/undo-store'
+import { webAddresses } from '../../utils/maps/web-addresses'
 import { mapAsText, type MapTextTask } from '../../utils/maps/map-text'
 
 /**
@@ -51,6 +52,23 @@ export async function copyMapAsText(mapId: number): Promise<boolean> {
   }
   useUndoStore.getState().notify(`Copied “${name}” as text`)
   return true
+}
+
+/** The addresses in a map item's words and details (a task item's: its task's title and notes), for Copy link. */
+export function nodeAddresses(node: MapNode): string[] {
+  const task = node.taskId === undefined ? undefined : useTodoStore.getState().todos.find((t) => t.id === node.taskId)
+  return task ? webAddresses(task.title, task.notes) : webAddresses(node.text, node.notes)
+}
+
+/** Copy link: `address` on the clipboard, then `Copied the link` in the bar. Nothing is opened. */
+export async function copyAddress(address: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(address)
+  } catch {
+    useUndoStore.getState().notify(MAP_COPY_REFUSED)
+    return
+  }
+  useUndoStore.getState().notify('Copied the link')
 }
 
 /** Save picture / Print for map `mapId`: the map opens (if it isn't), and the Maps page draws it light and saves or prints it. */

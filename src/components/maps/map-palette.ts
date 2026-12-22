@@ -20,6 +20,7 @@ const PALETTE_NAMES: Readonly<Record<string, string>> = {
   'Create comparison': 'Create Comparison',
   'Create board': 'Create Board',
   'Create timeline': 'Create Timeline',
+  'Copy link': 'Copy Link',
   'Move to…': 'Move To…',
   'Focus on box': 'Focus on Box',
   'Edit label…': 'Edit Label…',

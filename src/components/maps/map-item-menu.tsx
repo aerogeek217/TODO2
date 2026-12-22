@@ -2,12 +2,13 @@ import { isMapObjectRole, type MapDoc, type MapNode } from '../../models/maps/ma
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUIStore } from '../../stores/ui-store'
+import { copyAddress, nodeAddresses } from '../../services/maps/map-export'
 import { formatShortcut } from '../../utils/platform'
 import { isOpenMatter, setResolved } from '../../utils/maps/review'
 import { HUE_NAMES } from '../../models/workspace-layout'
 import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
 import type { MenuEntry } from '../shared/MenuPopover'
-import { CheckCircleIcon, LinkIcon, NotesIcon, OpenIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, CopyIcon, LinkIcon, NotesIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import type { BoxForm } from '../../utils/maps/box-form'
 import { ToolIcon } from './CanvasTools'
@@ -199,6 +200,19 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
       ],
     }]
     : []
+  const addresses = nodeAddresses(node)
+  const only = addresses.at(0)
+  const copyEntries: MenuEntry[] = only === undefined
+    ? []
+    : addresses.length === 1
+      ? [{ kind: 'item', label: 'Copy link', icon: <CopyIcon />, onSelect: () => { void copyAddress(only) } }]
+      : [{
+        kind: 'item',
+        label: 'Copy link',
+        icon: <CopyIcon />,
+        childrenWidth: 320,
+        children: addresses.map((a) => ({ kind: 'item', label: a, onSelect: () => { void copyAddress(a) } }) satisfies MenuEntry),
+      }]
   return [
     ...taskEntries,
     { kind: 'item', label: 'Type', children: kindEntries([node.id], node.kindId, kinds), childrenWidth: 200 },
@@ -206,6 +220,7 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     ...(takesColor(node) ? [{ kind: 'item', label: 'Color', children: colorEntries([node.id], node.color, openColor), childrenWidth: 200 } satisfies MenuEntry] : []),
     ...(showAs ? [{ kind: 'item', label: 'Show as', children: showAs, childrenWidth: 220 } satisfies MenuEntry] : []),
     { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Details…' : 'Add details…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },
+    ...copyEntries,
     // A task item's dates are its task's, set in the task details.
     ...(openDates && !isTask
       ? [{ kind: 'item', label: 'Dates…', icon: <span className={styles.menuIcon}><CalendarIcon /></span>, onSelect: () => openDates(node.id) } satisfies MenuEntry]

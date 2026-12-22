@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { copyMapAsText, exportMap } from '../../services/maps/map-export'
+import { copyAddress, copyMapAsText, exportMap, nodeAddresses } from '../../services/maps/map-export'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useTodoStore } from '../../stores/todo-store'
@@ -51,6 +51,18 @@ describe('copyMapAsText', () => {
     expect(writeText).not.toHaveBeenCalled()
     expect(await copyMapAsText(2)).toBe(false)
     expect(useUndoStore.getState().snackbar?.description).toBe('Couldn’t copy: the browser didn’t allow access to the clipboard.')
+  })
+})
+
+describe('Copy link', () => {
+  it('reads an item’s words and details, a task item’s from its task, and copies one address', async () => {
+    useTodoStore.setState({ loaded: true, todos: [{ id: 5, title: 'Book', notes: 'https://example.com/room', isCompleted: false } as PersistedTodoItem] })
+    expect(nodeAddresses({ id: 'a', parentId: null, order: 0, role: 'item', text: 'See www.example.org', notes: 'https://example.com/x' })).toEqual(['www.example.org', 'https://example.com/x'])
+    expect(nodeAddresses({ id: 'b', parentId: null, order: 1, role: 'item', text: 'Book', taskId: 5 })).toEqual(['https://example.com/room'])
+    const writeText = useClipboard(() => Promise.resolve())
+    await copyAddress('https://example.com/x')
+    expect(writeText).toHaveBeenCalledWith('https://example.com/x')
+    expect(useUndoStore.getState().snackbar?.description).toBe('Copied the link')
   })
 })
 
