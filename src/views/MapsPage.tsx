@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { shortcutScope } from '../utils/dom-contract'
+import { beforePageClose } from '../utils/page-hide'
 import { useKeepFocusInside } from '../hooks/maps/use-keep-focus-inside'
 import { useDrawingPosition } from '../hooks/maps/use-drawing-position'
 import { mapUndoAction } from '../hooks/maps/map-undo-keys'
@@ -56,6 +57,12 @@ export function MapsPage() {
   useEffect(() => {
     void useMapsStore.getState().ensureLoaded()
   }, [])
+
+  // A field written as it is left (a cell, a column's name, a task's title) is left as the page closes, before the
+  // store writes what is not stored yet.
+  useEffect(() => beforePageClose(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }), [])
 
   // A notice (a line refused, a write failed) does not stay over the Settings modal opened after it.
   const settingsOpen = useUIStore((s) => s.settingsOpen)

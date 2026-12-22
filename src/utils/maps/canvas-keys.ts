@@ -9,8 +9,8 @@
  *   nudge it by 8 canvas units (32 with Shift).
  * - With one thing selected: **Enter / F2** puts the caret in its words.
  * - A tool's letter arms it ({@link TOOL_KEYS}), whether or not anything is
- *   selected. Typing a word on the bare canvas starts an Unsorted item
- *   ({@link typeOnCanvas}).
+ *   selected. A word typed on the canvas is kept ({@link typeOnCanvas}): in
+ *   the box or note selected, else as an Unsorted item.
  */
 
 /** What a press on the canvas does: select, pan, place a part / note / table / timeline / chart / board, or start a line. */
@@ -33,37 +33,62 @@ const TOOL_BY_LETTER: ReadonlyMap<string, CanvasTool> = new Map(
   (Object.entries(TOOL_KEYS) as Array<[CanvasTool, string]>).map(([tool, key]) => [key.toLowerCase(), tool]),
 )
 
-/** The tool letters typed on the bare canvas so far, and when the last one was (an event's `timeStamp`, ms). */
+/**
+ * The tool letters typed on the canvas so far, and when the last one was (an
+ * event's `timeStamp`, ms). `brief`: the last one went back to Select from
+ * another tool, which is most often all it was for.
+ */
 export interface TypedAhead {
   text: string
   at: number
+  brief?: true
 }
 
-/** How long after a tool's letter the next character still belongs to the same word (ms). */
+/** How long letters typed in a row belong to one word whatever they did (ms). */
 const TYPE_AHEAD_MS = 800
 
-/** The tool letters still waiting for the rest of their word at `now`: none once {@link TYPE_AHEAD_MS} has passed. */
+/**
+ * The tool letters still waiting for the rest of their word at `now`. They
+ * wait as long as it takes (a press, Esc or any other key forgets them), so
+ * a word typed slowly keeps its first letter; `brief` ones only
+ * {@link TYPE_AHEAD_MS}.
+ */
 export function typedAhead(ahead: TypedAhead | null, now: number): string {
-  return ahead && now - ahead.at <= TYPE_AHEAD_MS ? ahead.text : ''
+  return ahead && (!ahead.brief || now - ahead.at <= TYPE_AHEAD_MS) ? ahead.text : ''
 }
 
 /**
- * A character typed on the bare canvas (nothing selected, no field), after
- * the tool letters `ahead`. `does` is what the canvas's keys make of it: a
- * tool's letter, another of its keys (Space, a zoom), or nothing.
+ * A character typed on the canvas (no field holding the caret), after the
+ * tool letters `ahead`. `does` is what the canvas's keys make of it: a
+ * tool's letter, one that goes back to Select from another tool, Space,
+ * another of its keys (a zoom), or nothing.
  *
  * - **A tool's letter** arms its tool as ever and is kept: several in a row
  *   only switch tools (`H` then `V` leaves nothing behind).
- * - **Any other character** the canvas has no use for starts an Unsorted
- *   item (`capture`) holding the tool letters typed just before it and
- *   itself, so a word that starts with tool letters ("the") arrives whole.
+ * - **Any other character** the canvas has no use for starts the words
+ *   (`capture`): the tool letters typed before it, then itself, so a word
+ *   that starts with tool letters ("the", or "b", a pause, "uy") arrives
+ *   whole.
+ * - **Space** straight after two letters or more is the space after a word
+ *   ("tv ads"). After one letter it pans, as it does with none (B, then
+ *   Space held to reach the place), and is kept in case words follow.
  * - **Another canvas key** keeps its meaning and forgets the letters.
  */
-export function typeOnCanvas(ahead: TypedAhead | null, char: string, does: 'tool' | 'other' | 'nothing', now: number): { ahead: TypedAhead | null; capture: string | null } {
+export function typeOnCanvas(ahead: TypedAhead | null, char: string, does: 'tool' | 'select' | 'space' | 'other' | 'nothing', now: number): { ahead: TypedAhead | null; capture: string | null } {
   const before = typedAhead(ahead, now)
-  if (does === 'tool') return { ahead: { text: before + char, at: now }, capture: null }
-  if (does === 'other') return { ahead: null, capture: null }
-  return { ahead: null, capture: before + char }
+  switch (does) {
+    case 'tool':
+      return { ahead: { text: before + char, at: now }, capture: null }
+    case 'select':
+      return { ahead: { text: before + char, at: now, brief: true }, capture: null }
+    case 'space':
+      if (before.length >= 2 && ahead && now - ahead.at <= TYPE_AHEAD_MS) return { ahead: null, capture: before + char }
+      return { ahead: before === '' || !ahead ? null : { ...ahead, text: before + char, at: now }, capture: null }
+    case 'other':
+      return { ahead: null, capture: null }
+    case 'nothing':
+      return { ahead: null, capture: before + char }
+  }
 }
 
 /** How far an arrow nudges the selection (canvas units): 8, with Shift 32. */

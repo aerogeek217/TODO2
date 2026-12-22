@@ -628,19 +628,22 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       return out.doc
     }, { quiet: !loud })
     if (result.notice) useUndoStore.getState().notify(result.notice)
-    if (result.focus) edit(result.focus.id, result.focus.caret)
-    return result.focus?.id ?? null
-  }, [edit, store])
+    // Refused (the map is full): what it would have made is not there to type in.
+    const { focus: to } = result
+    if (!to || !docNow().nodes.some((n) => n.id === to.id)) return null
+    edit(to.id, to.caret)
+    return to.id
+  }, [edit, store, docNow])
 
   /** A new top-level node at `at` (a part or a note), its words ready to type. */
   const newAt = useCallback((at: MapPoint, role: 'part' | 'item') => {
     const made: { id: string | null } = { id: null }
-    store().edit(role === 'part' ? 'Added box' : 'Added note', (doc) => {
+    const added = store().edit(role === 'part' ? 'Added box' : 'Added note', (doc) => {
       const out = addNode(doc, { parentId: null, role, at: { x: Math.round(at.x), y: Math.round(at.y) } })
       made.id = out.id
       return out.doc
     }, { quiet: true })
-    if (made.id) {
+    if (added && made.id) {
       fresh.current = made.id
       edit(made.id)
     }
@@ -702,7 +705,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (id) edit(id, 'all')
   }
 
-  /** The tool letters typed on the bare canvas just now: a word may be starting (`typeOnCanvas`). */
+  /** The tool letters typed on the canvas just now: a word may be starting (`typeOnCanvas`). */
   const pendingLetter = useRef<TypedAhead | null>(null)
   const prepareCapture = () => {
     pendingLetter.current = null
@@ -738,6 +741,32 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }, !!branches)
   }
   useQuickCapture(rootRef, openNewItem, startUnsorted)
+
+  /**
+   * Words begun with no field holding the caret (`typeOnCanvas`), kept where
+   * they are meant: with one box selected, a new last item in it (a table's
+   * new last row); with one note, after its own words; else in Unsorted.
+   */
+  const typeWords = (text: string) => {
+    const { selection: sel, line, picks: pk } = latest.current
+    const [id] = [...sel]
+    const only = sel.size === 1 && line === null && !pk && id !== undefined ? nodeOf(id) : undefined
+    const into = only?.role === 'part' ? 'box' : only?.role === 'item' && only.taskId === undefined ? 'note' : null
+    if (!only || into === null) {
+      startUnsorted(text)
+      return
+    }
+    prepareCapture()
+    if (into === 'box') {
+      run('Added item', (doc) => {
+        const out = addNode(setNodeFolded(doc, only.id, false), { parentId: only.id, role: 'item', text: oneLine(text) })
+        return out.id === null ? { doc } : { doc: out.doc, focus: { id: out.id, caret: text.length } }
+      })
+      return
+    }
+    const words = only.text.trim() === '' ? text : `${only.text.trimEnd()} ${text}`
+    run('Edited item', (doc) => ({ doc: setNodeText(doc, only.id, oneLine(words)), focus: { id: only.id, caret: words.length } }))
+  }
 
   /** The top-level node node `id` sits in (itself at the top level). */
   const topOf = useCallback((id: string): MapNode | undefined => {
@@ -1357,6 +1386,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   const onFieldBlur = (id: string, to: EventTarget | null) => {
+    // Another window or app took the focus: the field still has it here, so it is not left (nor is a blank new line).
+    if (to === null && !document.hasFocus()) return
     setEditing((cur) => (cur?.id === id ? null : cur))
     // Into the item's own bar (Alt+F10): the bar stays while the focus is in it.
     setItemBarHold(to instanceof Element && to.closest(`[${ITEM_BAR_ATTR}]`) ? id : null)
@@ -2656,13 +2687,13 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const notes = top.placed.filter((n) => shownSelection.has(n.id) && n.role === 'item')
     if (notes.length === 0) return
     const made: { id: string | null } = { id: null }
-    store().edit(`Grouped ${plural(notes.length, 'note')} into a box`, (doc) => {
+    const grouped = store().edit(`Grouped ${plural(notes.length, 'note')} into a box`, (doc) => {
       const out = groupIntoPart(doc, notes.map((n) => n.id))
       made.id = out.id
       return out.doc
     })
     setSelection(new Set())
-    if (made.id) edit(made.id)
+    if (grouped && made.id) edit(made.id)
   }
 
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -2730,17 +2761,25 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         }
       }
       const key = canvasKey(e, onPage ? sel.size : 0)
-      // A tool's letter arms its tool; tool letters in a row only switch tools. A word typed on the
-      // bare canvas starts an Unsorted item, the tool letters it began with included (`typeOnCanvas`).
+      // A tool's letter arms its tool; tool letters in a row only switch tools. A word typed is kept, the
+      // tool letters it began with included (`typeOnCanvas`, `typeWords`).
       const waiting = pendingLetter.current
+      // A letter held down (it repeats) is one letter, and Space held after one pans.
+      if (e.repeat && waiting && (key?.kind === 'tool' || key?.kind === 'space')) {
+        take()
+        return
+      }
       if (e.key !== 'Shift') pendingLetter.current = null
-      if (onPage && !sel.size && !line && !pk && !linking && !spaceHeld && !press.current &&
-        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (tool === 'select' || typedAhead(waiting, e.timeStamp))) {
-        const typed = typeOnCanvas(waiting, e.key, key?.kind === 'tool' ? 'tool' : key ? 'other' : 'nothing', e.timeStamp)
+      if (onPage && !linking && (!spaceHeld || typedAhead(waiting, e.timeStamp)) && !press.current &&
+        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const does = key?.kind === 'tool' ? (key.tool === 'select' && tool !== 'select' ? 'select' : 'tool')
+          : key?.kind === 'space' ? 'space' : key ? 'other' : 'nothing'
+        const typed = typeOnCanvas(waiting, e.key, does, e.timeStamp)
         pendingLetter.current = typed.ahead
         if (typed.capture !== null) {
           take()
-          startUnsorted(typed.capture)
+          setSpaceHeld(false)
+          typeWords(typed.capture)
           return
         }
       }

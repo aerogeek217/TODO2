@@ -4,6 +4,8 @@ import {
   DEFAULT_MAP_VIEW,
   DEFAULT_TIMELINE_NAME,
   MAP_LINK_LABEL_MAX,
+  MAP_LINK_LIMIT,
+  MAP_NODE_LIMIT,
   MAP_NODE_WIDTH_MAX,
   MAP_NODE_WIDTH_MIN,
   MAP_NOTES_MAX,
@@ -317,6 +319,39 @@ export function setNodeSteps(doc: MapDoc, id: string, on: boolean): MapDoc {
     void _old
     return on ? { ...rest, steps: true } : rest
   })
+}
+
+/**
+ * `doc` with each node folded or open as it is in `now` (one `now` hasn't
+ * stays as `doc` has it): a fold is view state, which an undo leaves alone.
+ */
+export function withFoldsOf<T extends MapDoc>(doc: T, now: MapDoc): T {
+  const folded = new Map(now.nodes.map((n) => [n.id, n.folded === true]))
+  let changed = false
+  const nodes = doc.nodes.map((n) => {
+    const on = folded.get(n.id)
+    if (on === undefined || on === (n.folded === true)) return n
+    changed = true
+    const { folded: _old, ...rest } = n
+    void _old
+    return on ? { ...rest, folded: true } : rest
+  })
+  return changed ? { ...doc, nodes } : doc
+}
+
+/**
+ * Why `after` can't be stored over `before`, in words: an edit took the map
+ * past what one map holds (the read rules drop what is past it). Null when
+ * it can, as when a map already past it only gets smaller.
+ */
+export function pastMapLimit(before: MapDoc, after: MapDoc): string | null {
+  if (after.nodes.length > MAP_NODE_LIMIT && after.nodes.length > before.nodes.length) {
+    return `Nothing was added: a map holds at most ${MAP_NODE_LIMIT.toLocaleString('en-US')} items. Start another map for more.`
+  }
+  if (after.links.length > MAP_LINK_LIMIT && after.links.length > before.links.length) {
+    return `Nothing was added: a map holds at most ${MAP_LINK_LIMIT.toLocaleString('en-US')} lines.`
+  }
+  return null
 }
 
 /** Folds a node (its children hidden), or unfolds it. */

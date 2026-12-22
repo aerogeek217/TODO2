@@ -85,16 +85,38 @@ describe('typing on the bare canvas (typeOnCanvas)', () => {
     expect(typeOnCanvas(h.ahead, 'e', 'nothing', 180)).toEqual({ ahead: null, capture: 'the' })
   })
 
-  it('tool letters wait 0.8 s for the rest of their word, then are forgotten', () => {
-    const ahead = { text: 'hv', at: 1000 }
-    expect(typedAhead(ahead, 1800)).toBe('hv')
-    expect(typedAhead(ahead, 1801)).toBe('')
+  it('a word typed slowly keeps its first letter: tool letters wait as long as it takes', () => {
+    const b = typeOnCanvas(null, 'b', 'tool', 1000)
+    expect(typedAhead(b.ahead, 60_000)).toBe('b')
+    expect(typeOnCanvas(b.ahead, 'u', 'nothing', 60_000)).toEqual({ ahead: null, capture: 'bu' })
     expect(typedAhead(null, 0)).toBe('')
-    expect(typeOnCanvas(ahead, 'a', 'nothing', 5000)).toEqual({ ahead: null, capture: 'a' })
-    expect(typeOnCanvas(ahead, 'b', 'tool', 5000)).toEqual({ ahead: { text: 'b', at: 5000 }, capture: null })
   })
 
-  it('another canvas key (Space, a zoom) keeps its meaning and forgets the letters', () => {
-    expect(typeOnCanvas({ text: 't', at: 0 }, ' ', 'other', 100)).toEqual({ ahead: null, capture: null })
+  it('V back to Select from another tool is part of a word only when it goes straight on', () => {
+    const h = typeOnCanvas(null, 'h', 'tool', 1000)
+    const v = typeOnCanvas(h.ahead, 'v', 'select', 1200)
+    expect(v).toEqual({ ahead: { text: 'hv', at: 1200, brief: true }, capture: null })
+    expect(typeOnCanvas(v.ahead, 'a', 'nothing', 2000)).toEqual({ ahead: null, capture: 'hva' })
+    expect(typeOnCanvas(v.ahead, 'a', 'nothing', 2001)).toEqual({ ahead: null, capture: 'a' })
+    expect(typeOnCanvas(v.ahead, 'b', 'tool', 5000)).toEqual({ ahead: { text: 'b', at: 5000 }, capture: null })
+  })
+
+  it('Space straight after two letters or more is the space of a word', () => {
+    const tv = { text: 'tv', at: 1000, brief: true as const }
+    expect(typeOnCanvas(tv, ' ', 'space', 1300)).toEqual({ ahead: null, capture: 'tv ' })
+    // Two tools tried, then Space held a while later to reach the place: it pans, and is kept in case words follow.
+    expect(typeOnCanvas({ text: 'ht', at: 1000 }, ' ', 'space', 4000)).toEqual({ ahead: { text: 'ht ', at: 4000 }, capture: null })
+  })
+
+  it('Space after one letter pans, and the letter is still there when words follow', () => {
+    const b = typeOnCanvas({ text: 'b', at: 0 }, ' ', 'space', 200)
+    expect(b).toEqual({ ahead: { text: 'b ', at: 200 }, capture: null })
+    expect(typeOnCanvas(b.ahead, 'o', 'nothing', 400)).toEqual({ ahead: null, capture: 'b o' })
+    // With nothing typed before it, Space only pans.
+    expect(typeOnCanvas(null, ' ', 'space', 0)).toEqual({ ahead: null, capture: null })
+  })
+
+  it('another canvas key (a zoom) keeps its meaning and forgets the letters', () => {
+    expect(typeOnCanvas({ text: 't', at: 0 }, '!', 'other', 100)).toEqual({ ahead: null, capture: null })
   })
 })

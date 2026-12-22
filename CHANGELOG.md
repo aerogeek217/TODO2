@@ -31,7 +31,8 @@ backup the newer copy made.
   thoughts not yet placed, which always ends with a New item line to type into. Maps are tabs in Maps' own top
   bar, each with a name, an icon and a color of its own as a layout has (Name, icon and color… in its tab's menu,
   and in New map… and Duplicate map…); the open map's tab glows in its color.
-  - Type on the Canvas with nothing selected, or press Alt+I, to capture an item in Unsorted. Paste a list to keep its
+  - Type on the Canvas to add to the selected box or note or, with nothing selected, to Unsorted (Alt+I goes there from
+    anywhere). Paste a list to keep its
     indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
     new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
     of another list box to nest the whole branch.

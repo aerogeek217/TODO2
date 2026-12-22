@@ -9,7 +9,7 @@ import { replaceData, restoreFromImport } from '../../../services/replace-data'
 import { prepareImport } from '../../../data/import-pipeline'
 import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
 import { MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
-import type { MapDoc, PersistedMapDoc } from '../../../models/maps/map-doc'
+import { MAP_NODE_LIMIT, type MapDoc, type PersistedMapDoc } from '../../../models/maps/map-doc'
 import { resetDb } from '../../helpers'
 
 /**
@@ -333,6 +333,57 @@ describe('editing the open map', () => {
     expect((await stored(1))?.nodes[0]?.folded).toBe(true)
     await undo()
     expect((await stored(1))?.view).toBe('canvas')
+    expect((await stored(1))?.nodes[0]).toMatchObject({ text: 'Alpha', folded: true })
+  })
+
+  it('an edit made while an undo is being written is kept, and is a step of its own', async () => {
+    store().setNodeText('a', 'Changed')
+    await settleModuleWork()
+    const undoing = undo()
+    // Shown at once; its write is still under way.
+    expect(store().maps[0]?.nodes[0]?.text).toBe('Alpha')
+    store().setNodeText('b', 'Typed meanwhile')
+    await undoing
+    const both = ['Alpha', 'Typed meanwhile']
+    expect(store().maps[0]?.nodes.map((n) => n.text)).toEqual(both)
+    expect((await stored(1))?.nodes.map((n) => n.text)).toEqual(both)
+    // The redo it made stale is gone: it would have written over the words.
+    expect(useUndoStore.getState().redoStack).toEqual([])
+    await undo()
+    expect((await stored(1))?.nodes.map((n) => n.text)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('an edit made while a type is being removed is kept', async () => {
+    const kindId = await store().addKind({ name: 'Idea', color: '#4fb286', icon: 'idea' })
+    if (kindId === null) throw new Error('no type')
+    store().setNodeKind('a', kindId)
+    await settleModuleWork()
+    const removing = store().removeKind(kindId)
+    store().setNodeText('b', 'Typed meanwhile')
+    await removing
+    expect((await stored(1))?.nodes[1]?.text).toBe('Typed meanwhile')
+    expect(store().maps[0]?.nodes[1]?.text).toBe('Typed meanwhile')
+    expect((await stored(1))?.nodes[0]?.kindId).toBeUndefined()
+  })
+
+  it('edits a map that isn’t the open one, when asked to', async () => {
+    expect(store().edit('Edited item', (doc) => ({ ...doc, name: 'Elsewhere' }), { mapId: 2 })).toBe(true)
+    expect((await stored(2))?.name).toBe('Elsewhere')
+    expect((await stored(1))?.name).toBe('Map 1')
+  })
+
+  it('a full map takes no more items or lines, and says so', async () => {
+    const nodes: MapDoc['nodes'] = Array.from({ length: MAP_NODE_LIMIT }, (_, i) => ({ id: `n${i + 1}`, parentId: null, order: i, role: 'item', text: String(i) }))
+    useMapsStore.setState({ maps: [mapRow(1, { nodes })], openMapId: 1 })
+    expect(store().addNode({ text: 'One more' })).toBeNull()
+    expect(store().maps[0]?.nodes).toHaveLength(MAP_NODE_LIMIT)
+    expect(useUndoStore.getState().snackbar?.description).toBe('Nothing was added: a map holds at most 2,000 items. Start another map for more.')
+    expect(useUndoStore.getState().undoStack).toEqual([])
+    expect(store().addTasks([{ id: 9, title: 'A task' }], { parentId: null })).toEqual([])
+    // What is there can still be changed and removed.
+    expect(store().setNodeText('n1', 'Changed')).toBe(true)
+    expect(store().removeNode('n2')).toBe(true)
+    expect(store().addNode({ text: 'Room again' })).not.toBeNull()
   })
 
   it('Collapse all and Expand all are one quiet write each: no step, no undo bar', async () => {
