@@ -1037,7 +1037,7 @@ describe('TaskEditPopup', () => {
       typeTitle('Call /')
       expect(screen.getByRole('listbox', { name: 'Commands' })).toBeInTheDocument()
       fireEvent.keyDown(screen.getByPlaceholderText(TITLE_PLACEHOLDER), { key: 'Enter' })
-      expect(screen.getByPlaceholderText(TITLE_PLACEHOLDER)).toHaveValue('Call /focus ')
+      expect(screen.getByPlaceholderText(TITLE_PLACEHOLDER)).toHaveValue('Call /plan ')
     })
 
     it('/ is plain text in an existing task’s title', () => {

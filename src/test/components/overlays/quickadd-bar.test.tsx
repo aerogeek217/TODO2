@@ -607,17 +607,19 @@ describe('QuickAddBar', () => {
       typeAtCaret('Call legal /')
       expect(screen.getByRole('listbox', { name: 'Commands' })).toBeInTheDocument()
       expect(options().map((t) => t.split(/[A-Z]/)[0])).toEqual([
-        '/focus', '/urgent', '/important', '/due', '/followup', '/repeat', '/plan',
+        '/plan', '/due', '/followup', '/repeat', '/important', '/urgent', '/focus',
       ])
       typeAtCaret('Call legal /fo')
-      expect(options()).toEqual(['/focusAdd to Focus', '/followupNext follow-up…'])
+      expect(options()).toEqual(['/followupNext follow-up…', '/focusAdd to Focus'])
     })
 
-    it('after ↓, ⏎ picks a command (no submit)', async () => {
+    it('after ↑ / ↓, ⏎ picks a command (no submit)', async () => {
       const onSubmit = vi.fn()
       render(<QuickAddBar open onClose={noop} onSubmit={onSubmit} />)
       typeAtCaret('Call legal /fo')
       await act(async () => { fireEvent.keyDown(getInput(), { key: 'ArrowDown' }) })
+      expect(screen.getByRole('option', { name: /focus/ })).toHaveAttribute('aria-selected', 'true')
+      await act(async () => { fireEvent.keyDown(getInput(), { key: 'ArrowUp' }) })
       expect(screen.getByRole('option', { name: /followup/ })).toHaveAttribute('aria-selected', 'true')
       await act(async () => { fireEvent.keyDown(getInput(), { key: 'Enter' }) })
       expect(onSubmit).not.toHaveBeenCalled()

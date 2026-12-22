@@ -91,14 +91,14 @@ describe('command list', () => {
   it('lists every command, in order, with the footer', () => {
     const view = at('Call legal /')
     expect(view?.header).toBe('Commands')
-    expect(labels(view)).toEqual(['/focus', '/urgent', '/important', '/due', '/followup', '/repeat', '/plan'])
+    expect(labels(view)).toEqual(['/plan', '/due', '/followup', '/repeat', '/important', '/urgent', '/focus'])
     expect(view?.footer).toBe(true)
     expect(view?.anchor).toBe(11)
   })
 
   it('filters by prefix, any case, marking the typed part; no footer', () => {
     const view = at('Draft agenda #q4 /FO')
-    expect(labels(view)).toEqual(['/focus', '/followup'])
+    expect(labels(view)).toEqual(['/followup', '/focus'])
     expect(view?.rows[0]).toMatchObject({ kind: 'command', matchLength: 2 })
     expect(view?.footer).toBe(false)
   })
@@ -125,7 +125,7 @@ describe('command list', () => {
 
   it('keeps the text after the cursor', () => {
     const view = computeAutocomplete('a /fo b', 5, sources)!
-    expect(applyAutocompletePick('a /fo b', view, view.rows[0]!)?.value).toBe('a /focus b')
+    expect(applyAutocompletePick('a /fo b', view, view.rows[0]!)?.value).toBe('a /followup b')
   })
 })
 
@@ -500,12 +500,12 @@ describe('carrySelection', () => {
     const a = at('x /')
     const b = at('x /f')
     if (!a || !b) throw new Error('no popup')
-    // /followup: 5th in the full list, 2nd under /f.
-    const followupAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'followup')
-    expect(followupAt).toBe(4)
-    expect(carrySelection(a, followupAt, b)).toBe(1)
+    // /focus: last in the full list, 2nd under /f.
+    const focusAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'focus')
+    expect(focusAt).toBe(6)
+    expect(carrySelection(a, focusAt, b)).toBe(1)
     const kept = b.rows[1]
-    expect(kept?.kind === 'command' && kept.command.name).toBe('followup')
+    expect(kept?.kind === 'command' && kept.command.name).toBe('focus')
     // Highlighted a command the narrower list drops: the best match.
     const dueAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'due')
     expect(carrySelection(a, dueAt, b)).toBe(0)

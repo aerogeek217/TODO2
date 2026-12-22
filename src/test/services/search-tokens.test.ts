@@ -249,7 +249,7 @@ describe('search-tokens: the popup', () => {
   it('/ lists the commands without /repeat — no status', () => {
     const view = searchAutocomplete('/', 1, ac)
     const labels = view?.rows.map((r) => (r.kind === 'command' ? `/${r.command.name}` : r.kind === 'value' ? r.label : r.kind))
-    expect(labels).toEqual(['/focus', '/urgent', '/important', '/due', '/followup'])
+    expect(labels).toEqual(['/due', '/followup', '/important', '/urgent', '/focus'])
     expect(searchAutocomplete('/wa', 3, ac)).toBeNull()
   })
 

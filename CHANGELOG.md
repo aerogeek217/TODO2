@@ -34,6 +34,8 @@ History before 2026-11-19 is in the git log.
   or back to Also today to clear its plan.
 - Task editor and review card: Due and Planned are joined in one block of dates at the right, and the follow-up dates
   below them are grouped the same way. Each date has the color bar it has in a list.
+- Quick Add: the / menu starts with /plan, then the other dates and /repeat, and ends with the priorities. Typing /f
+  now offers /followup before /focus.
 
 ## 2026-12-19
 

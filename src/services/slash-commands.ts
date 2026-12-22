@@ -25,15 +25,15 @@ export interface SlashCommandSpec {
   argumentLabel?: string
 }
 
-/** The commands in menu order. */
+/** The commands in menu order: the dates (the planned day first) and the repeat, then the priorities. */
 export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
-  { name: 'focus', aliases: [], description: 'Add to Focus' },
-  { name: 'urgent', aliases: [], description: 'Mark urgent' },
-  { name: 'important', aliases: [], description: 'Mark important' },
+  { name: 'plan', aliases: [], description: 'Planned day…', argumentLabel: 'Planned day' },
   { name: 'due', aliases: [], description: 'Due date…', argumentLabel: 'Due date' },
   { name: 'followup', aliases: ['follow-up'], description: 'Next follow-up…', argumentLabel: 'Next follow-up' },
   { name: 'repeat', aliases: [], description: 'Repeat…', argumentLabel: 'Repeat' },
-  { name: 'plan', aliases: [], description: 'Planned day…', argumentLabel: 'Planned day' },
+  { name: 'important', aliases: [], description: 'Mark important' },
+  { name: 'urgent', aliases: [], description: 'Mark urgent' },
+  { name: 'focus', aliases: [], description: 'Add to Focus' },
 ]
 
 /** Whether the command takes an argument. */

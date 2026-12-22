@@ -28,13 +28,13 @@ const SECTIONS: NlpSyntaxSection[] = [
   {
     label: 'Commands — type / for the menu',
     rows: [
-      { syntax: '/focus', description: 'Priority: add to Focus' },
-      { syntax: '/urgent', description: 'Priority: mark urgent' },
-      { syntax: '/important', description: 'Priority: mark important' },
+      { syntax: '/plan <date>', description: 'Plan it for that day (the Planner’s planned day)' },
       { syntax: '/due <date>', description: 'Set the due date' },
       { syntax: '/followup <date | interval | none>', description: 'Set the next follow-up (instead of the default); none = no follow-up' },
       { syntax: '/repeat <interval>', description: 'Repeat from the due date: daily, weekly, biweekly, monthly, quarterly, yearly, or any interval — 2w, every 3 days, every 6 months' },
-      { syntax: '/plan <date>', description: 'Plan it for that day (the Planner’s planned day)' },
+      { syntax: '/important', description: 'Priority: mark important' },
+      { syntax: '/urgent', description: 'Priority: mark urgent' },
+      { syntax: '/focus', description: 'Priority: add to Focus' },
     ],
   },
   {

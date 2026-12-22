@@ -76,6 +76,7 @@ test.describe('Quick Add slash commands', () => {
     await expect(menu).toBeVisible()
     await expect(menu.getByRole('option')).toHaveCount(7)
     await expect(menu.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+    await expect(menu.getByRole('option').first()).toContainText('/plan')
     await expect(menu).toContainText('or type the whole command')
 
     // Anchored at the trigger: below the input, starting near the `/`.
@@ -84,10 +85,12 @@ test.describe('Quick Add slash commands', () => {
     expect(menuBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height)
     expect(menuBox.x).toBeGreaterThan(inputBox.x + 100)
 
-    // Typing filters by prefix; ↓ moves; ⏎ after ↓ picks (no submit).
+    // Typing filters by prefix; ↓ / ↑ move; ⏎ after them picks (no submit).
     await page.keyboard.type('fo')
     await expect(menu.getByRole('option')).toHaveCount(2)
     await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('option', { name: /focus/ })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('ArrowUp')
     await expect(menu.getByRole('option', { name: /followup/ })).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
     await expect(dialog).toBeVisible()
