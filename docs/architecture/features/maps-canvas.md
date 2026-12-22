@@ -25,6 +25,7 @@ Everything is placed by hand, with pointer events (not dnd-kit). A press that tr
 - A thing made by the palette, a menu, the tool palette or a double-click opens with the caret in its words.
 - **The push.** Nothing overlaps a box: when a box grows into a neighbor or is dropped onto one, the neighbor moves just far enough out of the way, 16 canvas units clear, and its neighbors in turn (`utils/maps/canvas-push.settleCanvas`, pure over the sizes the canvas measures). Only boxes (and timelines) push: a note is moved off a box, never off another note. The note being typed in is left out of the push until typing ends.
 - **The push joins the step it follows** (`maps-store.settlePlaces`): on the map exactly as the newest step left it, its places are written into that step, so one Ctrl+Z takes back the line typed and the move. Otherwise — a map grown in the outline, settled on opening the canvas — the places are a quiet write, no step.
+- **Expanding is a look inside.** What a box pushes as it is expanded, on either drawing, is remembered with where it was (`utils/maps/pushed-aside.settleAside`) and goes back when the box, or one it is in, is collapsed. It stays when it was moved since or a note now sits in its place; what still needs the room (another expanded box, a box put there) keeps it just clear.
 - **Order on the canvas is the outline's order**: the outline and Copy as text read the boxes and notes left to right, top to bottom, as they sit (`utils/maps/outline.outlineRows`).
 
 ## Alignment guides

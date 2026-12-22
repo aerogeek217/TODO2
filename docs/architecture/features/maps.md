@@ -104,7 +104,7 @@ On `/maps` the command palette holds Maps' commands and finds the items of every
 ## What is remembered where
 
 - In the data: the maps (with their drawing, collapses, colors, widths, dates and tables) and the types. They are in every export, backup, restore and audit through the table registry.
-- In this browser (`localStorage`), never exported: the open map (`todo2-maps-open-map`), each map's pan and zoom (`todo2-maps-view-<mapId>`, written after a 250 ms pause and when the map closes) and whether its Unsorted strip is collapsed (`todo2-maps-unsorted-folded-<mapId>`).
+- In this browser (`localStorage`), never exported: the open map (`todo2-maps-open-map`), each map's pan and zoom (`todo2-maps-view-<mapId>`, written after a 250 ms pause and when the map closes) whether its Unsorted strip is collapsed (`todo2-maps-unsorted-folded-<mapId>`) and what its expanded boxes pushed aside (`todo2-maps-pushed-aside-<mapId>`).
 - In memory: the dialogs, requests (Make a task, Add tasks, a reveal, a zoom, an export), the marked and current items and the drawing's palette commands (`stores/maps/map-dialogs-store`); the canvas's selection.
 
 ## The boundary

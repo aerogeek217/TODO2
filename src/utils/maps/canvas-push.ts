@@ -25,7 +25,7 @@ export const CANVAS_GAP = 16
 type Box = Pick<CanvasRect, 'x' | 'y' | 'w' | 'h'>
 
 /** Whether `a` comes nearer `b` than the gap (touching at exactly the gap is clear). */
-function crowds(a: Box, b: Box, gap = CANVAS_GAP): boolean {
+export function crowds(a: Box, b: Box, gap = CANVAS_GAP): boolean {
   return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
 }
 

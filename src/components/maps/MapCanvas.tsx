@@ -17,7 +17,9 @@ import { useSettingsStore } from '../../stores/settings-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
-import { CANVAS_GAP, placeClear, rectsTouched, settleCanvas, type CanvasRect } from '../../utils/maps/canvas-push'
+import { CANVAS_GAP, placeClear, rectsTouched, type CanvasRect } from '../../utils/maps/canvas-push'
+import { settleAside } from '../../utils/maps/pushed-aside'
+import { expandedSince, readPushedAside, rememberPushedAside } from '../../hooks/maps/pushed-aside-memory'
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
 import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead } from '../../utils/maps/canvas-keys'
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
@@ -302,7 +304,8 @@ const NEW_TABLE_ROOM = { w: 340, h: 110 }
  *   reorder its stack, into another part, out onto the canvas (a note) or
  *   into Unsorted; Esc cancels a drag. A marker shows where it lands.
  * - When a part grows into a neighbor, the neighbor moves just far enough
- *   (`settleCanvas`); that push is part of the edit's undo step.
+ *   (`settleCanvas`); that push is part of the edit's undo step. What an
+ *   expanded box pushed goes back once it is collapsed (`settleAside`).
  * - Drag the empty canvas or scroll to pan; Ctrl+scroll or pinch to zoom.
  *   Shift+drag draws a selection; Shift- or Ctrl-click adds to it; its menu
  *   groups notes into a part.
@@ -563,7 +566,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       }).map((r) => r.id)
       : []
     rects.current = new Map(measured.map((r) => [r.id, r]))
-    const moves = settleCanvas(measured, changed)
+    // What a box expanded pushes is remembered, and goes back once the box is collapsed.
+    const remembered = readPushedAside(doc.id)
+    const { moves, aside } = settleAside(measured, changed, doc.nodes, expandedSince(doc.id, doc.nodes), remembered)
+    if (aside !== null || remembered !== null) rememberPushedAside(doc.id, aside)
     if (moves.size > 0) store().settlePlaces(moves)
     emitFrame()
   }, [docNow, emitFrame, store])
