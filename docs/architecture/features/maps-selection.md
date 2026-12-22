@@ -31,7 +31,8 @@ Ctrl-click (⌘-click on Mac) collects rows across boxes, notes, tables and Unso
 The items' menu also holds (`utils/maps/organize`, each one undo step):
 
 - **Group into a box** (Ctrl+G) puts whole branches in reading order under a new box. Siblings stay together at the first row’s position. Rows from different parents or Unsorted go to a free place on the canvas.
-- **Move to…** in either drawing accepts a destination path or Unsorted. Recent boxes appear first for this map in this session. ↑ / ↓ and Enter pick a result. Below the matches a Create row makes a box of the typed name and moves the selection in, one step: it is the first row when nothing matches, and is left out when a destination already has that name. The picker excludes descendants and destinations that would put either end of a line inside the other.
+- **Move to…** in either drawing accepts a destination path, Unsorted or another map. Recent boxes appear first for this map in this session. ↑ / ↓ and Enter pick a result. Below the matches a Create row makes a box of the typed name and moves the selection in, one step: it is the first row when nothing matches, and is left out when a destination already has that name. The picker excludes descendants and destinations that would put either end of a line inside the other.
+- **Another map** (the maps with a tab, `Map` beside each name) is one undo step over both maps, undone from either (`maps-store.moveToMap`, `utils/maps/map-transfer`). Boxes and notes land right of what is on its canvas, laid out as they were; items go last in its Unsorted. Tasks stay tasks, and details, dates and lines between the things moved go along; lines to what stays do not, nor a row's cells. Objects can only go to another map, and a chart, board or comparison only with its table. The page stays on the map it was on.
 
 ## The selection bar
 
@@ -45,11 +46,12 @@ For one selected object `components/maps/CanvasSelectionBar` floats `MapActionBa
 
 While an item inside a box or a note, a box inside a box, a table row's Item cell or an Unsorted line has the caret, a slim bar (`CanvasFloatingBar`, `ITEM_BAR_ATTR`) floats in the slot of its outermost top-level box's or note's selection bar, placed by the same rule, so it stays put as the caret moves down a list and covers none of its rows unless pinned; for an Unsorted line it sits beside the strip, on its left, level with the line. It and the box's own bar never show together: **Type · Dates… · Connect to… · Make a task · More…**, leaving out what does not apply as the menu does (a task item: no Dates…, no Make a task, and **Open** (F2) before More…; a box: no Make a task). Each does what its menu entry does; More… opens the item's menu at the bar. It hides while characters are typed and shows again when typing pauses or the pointer moves. **Alt+F10** goes into it (Tab is the outline's in the words); ← → move between its buttons; Esc puts the caret back. A popover or picker opened from it puts the caret back in the words when it closes.
 
-## Copy and Paste
+## Copy, Cut and Paste
 
 **Ctrl+C / Cmd+C** on the Canvas copies the boxes, notes and objects selected, or the items selected (`hooks/maps/use-canvas-clipboard`, on the browser's own copy and paste events). With nothing selected, or a line alone, the clipboard keeps what it holds. The clipboard gets two things: an outline as text, for another app or the Outline, and the things whole (`utils/maps/map-clip.clipOf`, `application/x-todo2-map-things`), for any map of this app.
 
 - **Boxes, notes and objects** are pasted in free room in the middle of what is on screen, laid out as they were, and selected.
 - **Items** go last in the box selected, else beside the items selected, else into Unsorted. A row's cells come along only in its own table.
-- The copies are new, made as Duplicate makes them, and a task's is a plain item. A chart, board or comparison pasted without its table reads the same table on its own map, and none on another. One undo step.
+- **Ctrl+X / Cmd+X** copies, then removes, as Remove does (one step).
+- The copies are new, made as Duplicate makes them, and a task's is a plain item, unless its task sits on no map by then, as after a Cut: it is a task again (`map-clip.homelessTasks`). A chart, board or comparison pasted without its table reads the same table on its own map, and none on another. One undo step.
 - What is read off the clipboard goes through the repair a stored map gets (`data/maps/map-clip-read`). Any other paste is text ([maps-canvas](maps-canvas.md#capturing-items)).

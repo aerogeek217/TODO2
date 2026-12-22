@@ -33,6 +33,16 @@ export interface MapClip {
 
 type Source = Pick<MapDoc, 'nodes' | 'links' | 'createdAt'> & { id: number }
 
+/**
+ * Which tasks of `clip` are tasks again where it is pasted: those of a map
+ * of these (`maps`) that sit on none of them now, as after a Cut.
+ */
+export function homelessTasks(clip: MapClip, maps: readonly Source[], live: (taskId: number) => boolean): (taskId: number) => boolean {
+  if (!maps.some((m) => isFrom(clip, m))) return () => false
+  const held = new Set(maps.flatMap((m) => m.nodes.map((n) => n.taskId)))
+  return (id) => !held.has(id) && live(id)
+}
+
 /** `ids` of `doc` as a clip: canvas things, or with `items` the items picked (one inside another goes with it). Null when there is nothing. */
 export function clipOf(doc: Source, ids: readonly string[], items: boolean, size: { w: number; h: number }): MapClip | null {
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
@@ -100,11 +110,11 @@ function isFrom(clip: MapClip, doc: Source): boolean {
 /**
  * `clip` pasted: its canvas things with their top left at `at`, laid out as
  * they were; its items last in `into` (null: Unsorted), which opens. All of
- * it new, tasks as plain items (`duplicateSelection`). A view pasted without
+ * it new, tasks as plain items but those `keepTask` names (`duplicateSelection`). A view pasted without
  * its table goes on reading it on the map it is from, and reads nothing on
  * another. A row's cells stay when it is pasted in its own table.
  */
-export function pasteClip(doc: MapDoc & { id: number }, clip: MapClip, to: { at: MapPoint } | { into: string | null }): { doc: MapDoc; ids: string[]; notice?: string } {
+export function pasteClip(doc: MapDoc & { id: number }, clip: MapClip, to: { at: MapPoint } | { into: string | null }, keepTask?: (taskId: number) => boolean): { doc: MapDoc; ids: string[]; notice?: string } {
   const roots = clip.nodes.filter((n) => clip.roots.includes(n.id))
   const home = isFrom(clip, doc)
   const places = new Map<string, MapPoint>()
@@ -113,7 +123,7 @@ export function pasteClip(doc: MapDoc & { id: number }, clip: MapClip, to: { at:
     const y = Math.min(...roots.map((n) => n.at?.y ?? 0))
     for (const n of roots) places.set(n.id, { x: Math.round((n.at?.x ?? 0) - x + to.at.x), y: Math.round((n.at?.y ?? 0) - y + to.at.y) })
   }
-  const out = duplicateSelection(doc, clip.roots, { places, from: { nodes: clip.nodes, links: clip.links, foreign: !home } })
+  const out = duplicateSelection(doc, clip.roots, { places, from: { nodes: clip.nodes, links: clip.links, foreign: !home }, keepTask })
   if (out.ids.length === 0 || 'at' in to) return out
 
   const { into } = to

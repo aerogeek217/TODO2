@@ -3,16 +3,17 @@ import { MAP_CLIP_MIME } from '../../utils/maps/map-clip'
 import { isMapsKeyTarget } from './map-key-target'
 
 /**
- * Copy and Paste on the Canvas of what is selected, by the browser's own
+ * Copy, Cut and Paste on the Canvas of what is selected, by the browser's own
  * events, so no permission is asked. `copy` gives the clipboard's text and
  * clip (null: nothing selected, and the clipboard keeps what it holds);
+ * Cut is Copy, then `cut`, which takes what was copied off the map.
  * `paste` takes a clip, and says whether it did: else the paste is text
  * (`useQuickCapture`, a field's own). `picking`: several items are selected,
  * which a field holding the caret with no words selected stands for.
  */
 export function useCanvasClipboard(
   rootRef: RefObject<HTMLElement | null>,
-  handlers: { copy: () => { text: string; clip: string } | null; paste: (raw: string) => boolean; picking: () => boolean },
+  handlers: { copy: () => { text: string; clip: string } | null; cut: () => void; paste: (raw: string) => boolean; picking: () => boolean },
 ) {
   const latest = useRef(handlers)
   useLayoutEffect(() => { latest.current = handlers })
@@ -37,6 +38,7 @@ export function useCanvasClipboard(
       e.clipboardData.setData(MAP_CLIP_MIME, out.clip)
       e.preventDefault()
       e.stopPropagation()
+      if (e.type === 'cut') latest.current.cut()
     }
     const onPaste = (e: ClipboardEvent) => {
       const raw = e.clipboardData?.getData(MAP_CLIP_MIME)
@@ -46,9 +48,11 @@ export function useCanvasClipboard(
     }
     // Ahead of the page's own paste of text.
     window.addEventListener('copy', onCopy, { capture: true })
+    window.addEventListener('cut', onCopy, { capture: true })
     window.addEventListener('paste', onPaste, { capture: true })
     return () => {
       window.removeEventListener('copy', onCopy, { capture: true })
+      window.removeEventListener('cut', onCopy, { capture: true })
       window.removeEventListener('paste', onPaste, { capture: true })
     }
   }, [rootRef])

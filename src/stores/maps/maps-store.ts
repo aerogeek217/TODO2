@@ -50,6 +50,7 @@ import {
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { mapBeside } from '../../utils/maps/map-tabs'
+import { leftReading, moveToMap } from '../../utils/maps/map-transfer'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
@@ -204,7 +205,7 @@ let stepSerial = 0
  * The newest step made here: the open map as it left it, and how it was
  * recorded. A push the canvas finds on exactly that map joins the step.
  */
-let lastStep: { doc: PersistedMapDoc; mergeKey: string; description: string; openId: number | undefined; showed: boolean; before: readonly PersistedMapDoc[] } | null = null
+let lastStep: { doc: PersistedMapDoc; mergeKey: string; description: string; openId: number | undefined; showed: boolean; before: readonly PersistedMapDoc[]; others: readonly number[] } | null = null
 registerModuleReset(() => {
   stepSerial = 0
   lastStep = null
@@ -256,6 +257,8 @@ interface MapsState {
   duplicateMap: (id: number, name: string, look?: MapLook) => Promise<number | null>
   /** Renames a map, and with `look` sets its icon and color in the same write (Name, icon and color…): one step. */
   renameMap: (id: number, name: string, look?: MapLook) => boolean
+  /** Moves things or items of the open map to another map, tasks staying tasks: one step over both. */
+  moveToMap: (ids: readonly string[], toId: number) => boolean
   /** Archives a map (its tab goes; open, the map beside it opens) or restores it: one step. */
   setMapArchived: (id: number, archived: boolean) => boolean
   /** Removes a map: one step (its undo puts the map back). */
@@ -587,7 +590,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     const shown = stamped.find((d) => d.id === get().openMapId)
     // A step joined (the push after an edit, a line's typing) keeps the documents from before its first part.
     const from = lastStep !== null && lastStep.mergeKey === mergeKey ? lastStep.before : before
-    lastStep = shown ? { doc: shown, mergeKey, description, openId, showed, before: from } : null
+    lastStep = shown ? { doc: shown, mergeKey, description, openId, showed, before: from, others: stamped.flatMap((d) => (d.id === shown.id ? [] : [d.id])) } : null
   }
 
   /** Map `mapId` (default: the open one), unless a replace holds writes (which says so). */
@@ -750,6 +753,26 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const lookChanged = !sameIcon(next.icon, doc.icon) || (next.hue ?? null) !== (doc.hue ?? null)
       if (doc.name === clean && !lookChanged) return false
       commitStep(lookChanged ? `Changed map “${doc.name}”` : `Renamed map “${doc.name}”`, [doc], [next], undefined)
+      return true
+    },
+
+    moveToMap(ids, toId) {
+      const from = openMapForEdit()
+      const to = get().maps.find((m) => m.id === toId)
+      if (!from || !to || to.id === from.id) return false
+      const reader = leftReading(from, ids)
+      if (reader) {
+        useUndoStore.getState().notify(`${quoted(reader.text.trim() || 'Untitled')} reads a table that isn’t selected. Select both to move them.`)
+        return false
+      }
+      const first = ids.length === 1 ? nodeName(ids[0] ?? '') : `${ids.length} items`
+      const out = moveToMap(from, to, ids)
+      if (!out) {
+        useUndoStore.getState().notify(`Map “${to.name}” has no room for ${first}.`)
+        return false
+      }
+      if (refusedAsFull(to, out.to)) return false
+      commitStep(`Moved ${first} to map “${to.name}”`, [from, to], [out.from, out.to], undefined)
       return true
     },
 
@@ -1225,7 +1248,9 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const next = setPlaces(doc, moves)
       if (next === doc || refusedByReplaceHold()) return
       // The step's undo stays (back to before the edit); its redo becomes the edit with the push.
-      commitStep(step.description, [doc], [next], step.openId, { mergeKey: step.mergeKey, quiet: !step.showed })
+      // Another map the step changed stays in it: its redo puts that back too.
+      const others = maps.filter((m) => step.others.includes(m.id))
+      commitStep(step.description, [doc, ...others], [next, ...others], step.openId, { mergeKey: step.mergeKey, quiet: !step.showed })
     },
 
     withdrawLastStep(madeId) {

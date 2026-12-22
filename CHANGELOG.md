@@ -56,6 +56,8 @@ backup the newer copy made.
     Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
     (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows
     it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **Move to…** can move boxes, notes and items to another map, in one step; tasks stay tasks. Ctrl+X (Cmd+X) cuts, to
+    paste on this map or another.
   - **All maps** (the arrow after +) lists every map and finds one by name. A map you are done with can be **archived**:
     its tab goes, and it stays in the list, in search and in your backups until you restore it.
   - **Dates** (an item's or a box's menu, a table's Start and End). A day typed without its year is the one nearest to

@@ -43,6 +43,8 @@ export interface DuplicateSelectionOptions {
    * view reads and isn't copied with it is let go (its id may name something else here).
    */
   from?: Pick<MapDoc, 'nodes' | 'links'> & { foreign: boolean }
+  /** The tasks that stay tasks in the copy: those on no map once it is made (a move). Default: none. */
+  keepTask?: (taskId: number) => boolean
 }
 
 interface DuplicateSelectionResult {
@@ -169,8 +171,8 @@ export function duplicateSelection(
     const order = isRoot ? nextTopOrder++ : n.order
 
     // Strip taskId per Duplicate map's one-place rule (keep the item's words).
-    const { taskId: _task, ...base } = n
-    void _task
+    const { taskId, ...untied } = n
+    const base: Omit<MapNode, 'taskId'> & { taskId?: number } = taskId !== undefined && opts.keepTask?.(taskId) ? { ...untied, taskId } : untied
 
     const at = isRoot && n.at
       ? (opts.places?.get(n.id) ?? { x: Math.round(n.at.x + 40), y: Math.round(n.at.y + 40) })

@@ -18,7 +18,7 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
 import { CANVAS_GAP, placeClear, rectsTouched, type CanvasRect } from '../../utils/maps/canvas-push'
-import { clipOf, clipText, pasteClip } from '../../utils/maps/map-clip'
+import { clipOf, clipText, homelessTasks, pasteClip } from '../../utils/maps/map-clip'
 import { readMapClip } from '../../data/maps/map-clip-read'
 import { storeTaskOf } from '../../services/maps/map-export'
 import { useCanvasClipboard } from '../../hooks/maps/use-canvas-clipboard'
@@ -99,6 +99,7 @@ import { LineColorGlyph, LineEndsGlyph, LineStyleGlyph, ReverseGlyph } from './M
 import { PencilIcon } from '../shared/icons'
 import { linkLook } from '../../utils/maps/link-look'
 import type { LinkCheck } from '../../utils/maps/map-links'
+import { useTodoStore } from '../../stores/todo-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { useMapDialogsStore, type MapCurrentItem, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
 import { useMapPalette } from '../../hooks/maps/use-map-palette'
@@ -782,7 +783,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const name = clip.nodes.find((n) => n.id === clip.roots[0])?.text.trim()
     const what = clip.roots.length === 1 && name ? `“${name.length > 40 ? `${name.slice(0, 40)}…` : name}”` : plural(clip.roots.length, 'item')
     const made = store().edit(`Pasted ${what}`, (doc) => {
-      const out = pasteClip({ ...doc, id: map.id }, clip, to)
+      const out = pasteClip({ ...doc, id: map.id }, clip, to, homelessTasks(clip, store().maps, (id) => useTodoStore.getState().todos.some((t) => t.id === id)))
       ids = out.ids
       notice = out.notice
       return ids.length > 0 ? out.doc : doc
@@ -798,7 +799,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     requestAnimationFrame(() => { if (ids[0]) intoView(ids[0]) })
     return true
   }
-  useCanvasClipboard(rootRef, { copy: copySelected, paste: pasteCopied, picking: () => latest.current.picks !== null })
+  useCanvasClipboard(rootRef, { copy: copySelected, cut: () => { const pk = latest.current.picks; if (pk) removePicks(pk); else removeSelection() }, paste: pasteCopied, picking: () => latest.current.picks !== null })
 
   /**
    * Words begun with no field holding the caret (`typeOnCanvas`), kept where
@@ -3110,7 +3111,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const notesOnly = onlyNotesSelected(typed)
     return [
       ...(notesOnly ? [{ kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), onSelect: groupSelection } satisfies MenuEntry] : []),
-      ...(typed.length === ids.length ? [{ kind: 'item', label: 'Move to…', onSelect: () => setMoveIds(ids) } satisfies MenuEntry] : []),
+      // Objects go to another map only.
+      ...(typed.length === ids.length || store().maps.length > 1 ? [{ kind: 'item', label: 'Move to…', onSelect: () => setMoveIds(ids) } satisfies MenuEntry] : []),
       ...alignEntries(ids.length, alignApi.align, alignApi.distribute),
       ...(typed.length > 0
         ? [
@@ -3677,7 +3679,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     return {
       label: 'Selection',
       items: [
-        ...(typed.length === ids.length ? organizeActions(notesOnly ? barApi.group : null, () => setMoveIds(ids)) : []),
+        ...(typed.length === ids.length || store().maps.length > 1 ? organizeActions(notesOnly ? barApi.group : null, () => setMoveIds(ids)) : []),
         ...(typed.length > 0 ? [typeItem] : []),
         moreItem,
       ],

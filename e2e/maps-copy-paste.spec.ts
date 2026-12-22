@@ -76,3 +76,41 @@ test('items copied are pasted into the box selected; text copied elsewhere still
   await page.keyboard.press('ControlOrMeta+v')
   await expect.poll(async () => ((await readStores(page, ['maps'])).maps?.find((m) => m.id === 1) as unknown as MapDoc).nodes.at(-1)).toMatchObject({ text: 'Rain barrels', parentId: null })
 })
+
+test('a box moved to another map, and one cut and pasted there, keep their tasks; the move is undone from either map', async ({ page }) => {
+  await openCanvas(page)
+  const taskId = Number((await readStores(page, ['todos'])).todos?.[0]?.id)
+  const nodes = NODES.map((n) => (n.id === 'Mulch' ? { ...n, text: 'Anything', taskId } : n))
+  await writeStores(page, { clear: ['maps'], add: { maps: [1, 2].map((id) => ({ id, name: id === 1 ? 'Garden' : 'House', sortOrder: id, view: 'canvas', nodes: id === 1 ? nodes : [], links: [], createdAt: AT, modifiedAt: AT })) } })
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+  const taskOn = (id: number) => expect.poll(async () => {
+    const map = (await readStores(page, ['maps'])).maps?.find((m) => m.id === id) as unknown as MapDoc
+    return map.nodes.filter((n) => n.taskId !== undefined).map((n) => n.taskId)
+  })
+  const seeded = [' › Beds', 'Beds › Anything', 'Beds › Straw', ' › Paths']
+
+  await words(page, 'Beds').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Move to…' }).click()
+  await page.keyboard.type('hou')
+  await expect(page.getByRole('option', { name: 'House Map' })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await listed(page, 1).toEqual([' › Paths'])
+  await listed(page, 2).toEqual([' › Beds', 'Beds › Anything', 'Beds › Straw'])
+  await taskOn(2).toEqual([taskId])
+
+  await page.getByRole('tab', { name: 'House' }).click()
+  await page.locator('[data-map-canvas]').focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await listed(page, 1).toEqual(seeded)
+  await listed(page, 2).toEqual([])
+
+  await page.getByRole('tab', { name: 'Garden' }).click()
+  await words(page, 'Beds').click()
+  await page.keyboard.press('ControlOrMeta+x')
+  await listed(page, 1).toEqual([' › Paths'])
+  await page.getByRole('tab', { name: 'House' }).click()
+  await page.keyboard.press('ControlOrMeta+v')
+  await listed(page, 2).toEqual([' › Beds', 'Beds › Anything', 'Beds › Straw'])
+  await taskOn(2).toEqual([taskId])
+})

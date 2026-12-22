@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NODE_LIMIT, MAP_TEXT_MAX, isMapObjectRole, type MapDoc, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { optionRows } from '../../utils/maps/map-compare'
 import { kidsByParent, mapTables } from '../../utils/maps/map-tables'
 import { childrenOf } from '../../utils/maps/outline'
@@ -10,6 +10,13 @@ import { Dialog, DialogActions } from '../shared/Dialog'
 import { SegmentedControl, type SegmentOption } from '../shared/SegmentedControl'
 import styles from './MapDialogs.module.css'
 
+type Destination = { id: string | null; name: string } | { mapId: number; name: string }
+
+/**
+ * Move to…: a box of this map, Unsorted, or another map (those with a tab;
+ * the things go to its canvas, items to its Unsorted), found by name, or a
+ * new box of the name typed. Objects of the canvas go to another map only.
+ */
 export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
   map: PersistedMapDoc
   ids: readonly string[]
@@ -23,23 +30,33 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
   const listId = useId()
   const list = useRef<HTMLDivElement>(null)
   const recent = useMapDialogsStore((s) => s.destinations[map.id])
-  const boxes = useMemo(() => {
+  const allMaps = useMapsStore((s) => s.maps)
+  const boxes = useMemo((): Destination[] => {
+    if (map.nodes.some((n) => ids.includes(n.id) && isMapObjectRole(n.role))) return []
     const rank = (id: string) => recent?.includes(id) ? recent.indexOf(id) : Infinity
-    return moveChoices(map, ids).sort((a, b) => rank(a.id) - rank(b.id))
+    return [...moveChoices(map, ids).sort((a, b) => rank(a.id) - rank(b.id)), { id: null, name: 'Unsorted' }]
   }, [map, ids, recent])
   const name = query.trim()
   const typed = name.toLowerCase()
-  const choices = [...boxes, { id: null, name: 'Unsorted' }]
-    .filter((b) => b.name.toLowerCase().includes(typed))
+  const inMap = boxes.filter((b) => b.name.toLowerCase().includes(typed))
+  const choices: Destination[] = [
+    ...inMap,
+    ...allMaps.filter((m) => m.id !== map.id && m.archived !== true && m.name.toLowerCase().includes(typed)).map((m) => ({ mapId: m.id, name: m.name })),
+  ]
   // A Create row below the matches, as Quick Add has; none when a destination is already named just this.
-  const taken = choices.some((b) => b.name.toLowerCase() === typed || b.name.toLowerCase().endsWith(` › ${typed}`))
-  const create = name !== '' && !taken && map.nodes.length < MAP_NODE_LIMIT
+  const taken = inMap.some((b) => b.name.toLowerCase() === typed || b.name.toLowerCase().endsWith(` › ${typed}`))
+  const create = boxes.length > 0 && name !== '' && !taken && map.nodes.length < MAP_NODE_LIMIT
   const rows = choices.length + (create ? 1 : 0)
   const active = Math.max(0, Math.min(index, rows - 1))
   const pick = (i: number) => {
     const target = choices[i]
     const creating = !target && create && i === choices.length
     if (!target && !creating) return
+    if (target && 'mapId' in target) {
+      onClose()
+      if (useMapsStore.getState().moveToMap(ids, target.mapId)) onMoved?.()
+      return
+    }
     const at = creating ? newPlace() : null
     let dest = target?.id
     const moved = useMapsStore.getState().edit(creating ? 'Created box and moved items' : 'Moved items', (doc) => {
@@ -61,7 +78,7 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
   }, [active, query])
   return (
     <Dialog open title="Move to" onClose={onClose} initialFocusRef={input}>
-      <input ref={input} className={styles.input} value={query} aria-label="Find a box" placeholder="Find or create a box"
+      <input ref={input} className={styles.input} value={query} aria-label={boxes.length > 0 ? 'Find a box or map' : 'Find a map'} placeholder={boxes.length > 0 ? 'Find a box or map, or create a box' : 'Find a map'}
         role="combobox" aria-controls={listId} aria-expanded aria-autocomplete="list" maxLength={MAP_TEXT_MAX}
         aria-activedescendant={rows ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
@@ -77,13 +94,13 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
         }} />
       <div ref={list} id={listId} className={styles.destinations} role="listbox" aria-label="Destinations">
         {choices.map((b, i) => (
-          <button key={b.id ?? ''} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
-            aria-selected={active === i} onClick={() => pick(i)}>{b.name}</button>
+          <button key={'mapId' in b ? `map-${b.mapId}` : b.id ?? ''} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
+            aria-selected={active === i} onClick={() => pick(i)}>{b.name}{'mapId' in b && <>{' '}<span className={styles.destinationNote}>Map</span></>}</button>
         ))}
         {create && <button type="button" role="option" tabIndex={-1} id={`${listId}-${choices.length}`}
           aria-selected={active === choices.length} onClick={() => pick(choices.length)}>Create “{name}” and move here</button>}
       </div>
-      {!rows && <span role="status">No room for another box on this map.</span>}
+      {!rows && <span role="status">{boxes.length > 0 ? 'No room for another box on this map.' : 'No other map has that name.'}</span>}
       <DialogActions><button type="button" className={styles.ghost} onClick={onClose}>Cancel</button></DialogActions>
     </Dialog>
   )
