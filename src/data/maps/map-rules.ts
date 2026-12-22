@@ -1050,6 +1050,7 @@ export function readMap(v: Raw): { row: AllFields<MapDoc>; fixes: string[] } {
     sortOrder: isFiniteNum(v.sortOrder) ? v.sortOrder : MAP_ORDER_RESET,
     view: isMapView(v.view) ? v.view : DEFAULT_MAP_VIEW,
     manualOrder: v.manualOrder === true ? true : undefined,
+    archived: v.archived === true ? true : undefined,
     nodes,
     links,
     createdAt: isDateLike(v.createdAt) ? toDate(v.createdAt) : now,

@@ -427,6 +427,8 @@ export interface MapDoc {
   view: MapView
   /** Read placed branches by their sibling order, independent of Canvas positions. */
   manualOrder?: true
+  /** Put away: no tab while it is closed; still found, exported and backed up. */
+  archived?: true
   nodes: MapNode[]
   links: MapLink[]
   createdAt: Date

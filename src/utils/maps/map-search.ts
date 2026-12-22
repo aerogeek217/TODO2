@@ -3,7 +3,7 @@ import { reviewIndex } from './review'
 
 /** What the Maps palette's search reads: the maps in the tabs' order, the open one, and the tasks by id. */
 export interface MapSearchSource {
-  maps: readonly (Pick<MapDoc, 'name' | 'nodes' | 'manualOrder'> & Partial<Pick<MapDoc, 'links'>> & { id: number })[]
+  maps: readonly (Pick<MapDoc, 'name' | 'nodes' | 'manualOrder'> & Partial<Pick<MapDoc, 'links' | 'archived'>> & { id: number })[]
   openMapId: number | null
   /** Every task read, with its title. */
   tasks: readonly { id: number; title: string; notes?: string }[]
@@ -20,7 +20,7 @@ type MapSearchHit =
  * the text).
  *
  * - **Items and named canvas objects of every map** by their words: the open
- *   map's first, then the others in the tabs' order, each map in the outline's
+ *   map's first, then the others in the tabs' order and the archived ones last, each map in the outline's
  *   order followed by its named charts, boards and timelines. A task item is
  *   found by its task's title (as it is drawn); one whose task is not read
  *   draws, and is found by, its own words. Details, line labels and cell text
@@ -31,7 +31,7 @@ export function searchMaps(query: string, { maps, openMapId, tasks }: MapSearchS
   const q = query.trim().toLowerCase()
   if (!q) return []
   const taskIndex = new Map(tasks.map((t) => [t.id, t]))
-  const ordered = [...maps.filter((m) => m.id === openMapId), ...maps.filter((m) => m.id !== openMapId)]
+  const ordered = [...maps.filter((m) => m.id === openMapId), ...[false, true].flatMap((archived) => maps.filter((m) => m.id !== openMapId && (m.archived === true) === archived))]
   const hits: MapSearchHit[] = []
   const onAMap = new Set<number>()
   for (const map of ordered) {

@@ -49,7 +49,7 @@ export function searchMapsCommands(query: string, source: MapSearchSource): Comm
 
 /** What the Maps palette's commands are built from: the maps (in the tabs' order), the open one and its drawing. */
 interface MapsCommandContext {
-  maps: readonly { id: number; name: string }[]
+  maps: readonly { id: number; name: string; archived?: true }[]
   openMapId: number | null
   /** The open map's drawing; null with no map open. */
   view: MapView | null
@@ -87,7 +87,8 @@ const DRAWINGS: readonly { view: MapView; name: string }[] = [
  * - **Go to Map ›** each map, the open one marked (as Go to Layout ›): a
  *   map tab's click.
  * - **New Map…**, and for the open map **Map Name, Icon and Color…**, **Duplicate Map…**
- *   and **Remove Map…**: the map tabs' name dialogs and confirm.
+ *   and **Remove Map…**: the map tabs' name dialogs and confirm; **Archive
+ *   Map** or **Restore Map**, as its tab's menu.
  * - **Drawing ›** Canvas / Outline, the open one marked: the top row's
  *   switch.
  * - **Zoom to Fit**, **Zoom to 100%** while the open map is on the canvas:
@@ -118,6 +119,7 @@ export function createMapsCommands({ maps, openMapId, view, folds, drawing = [] 
         name: m.name,
         category: 'maps',
         ...(m.id === openMapId ? { current: true } : {}),
+        ...(m.archived ? { hint: 'Archived' } : {}),
         action: () => useMapsStore.getState().openMap(m.id),
       })),
     })
@@ -128,6 +130,7 @@ export function createMapsCommands({ maps, openMapId, view, folds, drawing = [] 
     commands.push(
       { id: 'maps-rename', name: 'Map Name, Icon and Color…', category: 'maps', action: () => dialogs().openDialog({ kind: 'rename', mapId: id }) },
       { id: 'maps-duplicate', name: 'Duplicate Map…', category: 'maps', action: () => dialogs().openDialog({ kind: 'duplicate', mapId: id }) },
+      { id: 'maps-archive', name: open.archived ? 'Restore Map' : 'Archive Map', category: 'maps', action: () => { useMapsStore.getState().setMapArchived(id, open.archived !== true) } },
       { id: 'maps-remove', name: 'Remove Map…', category: 'maps', action: () => dialogs().openDialog({ kind: 'remove', mapId: id }) },
       {
         id: 'maps-drawing',

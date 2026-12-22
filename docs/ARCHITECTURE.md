@@ -108,7 +108,8 @@ One file per feature, at most 4,000 words each. Each says how the feature behave
 | History | [history](architecture/features/history.md) | the top bar's History button and popover, rows from the stored log, Undo on a row, the undo bar and the New notice under the button |
 | Ambience | [ambience](architecture/features/ambience.md) | the sky, the seasons, the settings |
 | Popovers and editors | [popovers-and-editors](architecture/features/popovers-and-editors.md) | what a dismissal keeps, the editor-leave rule and everything that asks it |
-| Maps | [maps](architecture/features/maps.md) | the two spaces and the group that picks them, a map and its types, writes and undo, an item's menu, keys, map tabs, Settings › Maps, Collapse all and the exports, what is remembered where, the boundary, removing Maps |
+| Maps | [maps](architecture/features/maps.md) | the two spaces and the group that picks them, a map and its types, writes and undo, an item's menu, keys, Collapse all and the exports, what is remembered where, the boundary, removing Maps |
+| Maps: tabs and types | [maps-tabs](architecture/features/maps-tabs.md) | map tabs and their dialogs, All maps, archiving a map, Settings › Maps |
 | Maps: the outline | [maps-outline](architecture/features/maps-outline.md) | what the Outline draws, its keys, a pasted outline, Copy as text, references, Unresolved and Find in map |
 | Maps canvas | [maps-canvas](architecture/features/maps-canvas.md) | boxes, notes and Unsorted on the canvas, placing and the push, alignment guides, the tool palette, the canvas's keys, capturing items, comparing options, Focus, right-click, pan and zoom, Save picture and Print |
 | Maps: selection and bars | [maps-selection](architecture/features/maps-selection.md) | selecting boxes, notes and timelines, Align and Distribute, the width grip, several items in one box and their keys, the selection bar, the item's bar, Copy and Paste |

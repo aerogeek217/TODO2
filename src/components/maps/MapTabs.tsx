@@ -1,18 +1,20 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { PersistedMapDoc } from '../../models/maps/map-doc'
 import { DRAG_ACTIVATION_DISTANCE_PX } from '../../constants'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { tabbedMaps } from '../../utils/maps/map-tabs'
 import { toggleOutlineOrder } from '../../utils/maps/outline'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { copyMapAsText, exportMap } from '../../services/maps/map-export'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
-import { CheckCircleIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../shared/icons'
 import { AppIcon } from '../shared/AppIcon'
 import { hueAttr, hueColor } from '../../utils/layout-hue'
 import { MapGlyph } from './MapKindGlyph'
+import { MapList } from './MapList'
 import styles from './MapTabs.module.css'
 
 /** Only sideways: the tabs reorder along the bar. */
@@ -24,23 +26,31 @@ const dragIdOf = (id: number) => `map-${id}`
 type MenuPoint = { x: number; y: number }
 
 /**
- * The maps as tabs in the Maps top row, then `+` (New map), drawn and
+ * The maps as tabs in the Maps top row (an archived one only while it is
+ * open), then `+` (New map) and All maps (`MapList`), drawn and
  * handled as the layout tabs are: a click or Enter / Space opens a map;
  * ← → / Home / End move the focus; right-click or Shift+F10 / the
  * context-menu key opens the tab's menu (Add tasks… into its Unsorted;
  * Copy as text, Save picture, Print / Save as PDF…; Name, icon and color…,
- * Duplicate map…, Move left / right, Remove map…); a drag sideways reorders.
+ * Duplicate map…, Move left / right, Archive map or Restore map, Remove map…); a drag sideways reorders.
  * A tab draws its map's icon (the map glyph until one is picked; none for
  * No icon), in the map's color while open, as a layout's tab draws its
  * hue. The open map is remembered in this browser.
  */
 export function MapTabs() {
-  const maps = useMapsStore((s) => s.maps)
+  const all = useMapsStore((s) => s.maps)
   const openMapId = useMapsStore((s) => s.openMapId)
+  const maps = tabbedMaps(all, openMapId)
   const loaded = useMapsStore((s) => s.loaded)
   const openDialog = useMapDialogsStore((s) => s.openDialog)
   const [menu, setMenu] = useState<{ id: number | null } & MenuPoint | null>(null)
+  const [list, setList] = useState<HTMLElement | null>(null)
   const tabEls = useRef(new Map<string, HTMLDivElement>())
+  // The open map's tab is in view, however many there are.
+  const tabCount = maps.length
+  useLayoutEffect(() => {
+    if (loaded && openMapId !== null && tabCount > 0) tabEls.current.get(dragIdOf(openMapId))?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [loaded, openMapId, tabCount])
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE_PX } }))
   // A right-click on the top row past the tabs: the open map's menu (with none, New map…).
   const asked = useMapDialogsStore((s) => s.tabMenu)
@@ -110,6 +120,7 @@ export function MapTabs() {
       { kind: 'item', label: 'Move left', icon: <ChevronLeftIcon />, disabled: index <= 0, onSelect: () => move(id, index - 1) },
       { kind: 'item', label: 'Move right', icon: <ChevronRightIcon />, disabled: index < 0 || index >= maps.length - 1, onSelect: () => move(id, index + 1) },
       { kind: 'separator' },
+      { kind: 'item', label: doc?.archived ? 'Restore map' : 'Archive map', onSelect: () => { store().setMapArchived(id, doc?.archived !== true) } },
       { kind: 'item', label: 'Remove map…', icon: <TrashIcon />, danger: true, onSelect: () => openDialog({ kind: 'remove', mapId: id }) },
     ]
   }
@@ -118,7 +129,13 @@ export function MapTabs() {
     <div className={styles.tabStrip}>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[horizontalOnly]} autoScroll={false} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-          <div className={styles.tabs} role="tablist" aria-label="Maps">
+          <div
+            className={styles.tabs}
+            role="tablist"
+            aria-label="Maps"
+            // More tabs than there is room for: the wheel moves along them.
+            onWheel={(e) => { if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY }}
+          >
             {maps.map((m) => {
               const key = dragIdOf(m.id)
               return (
@@ -150,6 +167,20 @@ export function MapTabs() {
       >
         <PlusIcon />
       </button>
+      {(all.length > 1 || all.length > maps.length) && (
+        <button
+          type="button"
+          className={styles.add}
+          aria-label="All maps"
+          aria-haspopup="dialog"
+          aria-expanded={list !== null}
+          data-tooltip="All maps"
+          onClick={(e) => { const el = e.currentTarget; setList((was) => (was ? null : el)) }}
+        >
+          <ChevronDownIcon />
+        </button>
+      )}
+      {list && <MapList anchor={list} onClose={() => setList(null)} />}
       {shownMenu && (
         <MenuPopover
           point={{ x: shownMenu.x, y: shownMenu.y }}
@@ -217,6 +248,7 @@ function SortableMapTab({ dragId, map, active, focusable, onActivate, onOpenMenu
         <span className={styles.tabIcon} data-map-tab-icon="">{map.icon ? <AppIcon icon={map.icon} size={12} /> : <MapGlyph />}</span>
       )}
       <span className={styles.tabName}>{map.name}</span>
+      {map.archived && <span className={styles.tabNote}>Archived</span>}
     </div>
   )
 }

@@ -114,6 +114,14 @@ export function MapsPage() {
           actions={[{ label: 'New map', onClick: () => useMapDialogsStore.getState().openDialog({ kind: 'new' }) }]}
         />
       )}
+      {loaded && hasMaps && !map && (
+        <EmptyState
+          illustration="layout"
+          title="No map open"
+          text="Your maps are under All maps, beside + in the top row."
+          actions={[{ label: 'New map', onClick: () => useMapDialogsStore.getState().openDialog({ kind: 'new' }) }]}
+        />
+      )}
       {loaded && map && map.view === 'canvas' && <MapCanvas key={map.id} map={map} rootRef={rootRef} onSelection={rememberSelection} />}
       {loaded && map && map.view !== 'canvas' && <MapOutline key={map.id} map={map} rootRef={rootRef} onMenuFallback={setMenuFallback} />}
       {loaded && map && <MapExportHost key={`export-${map.id}`} map={map} />}

@@ -49,6 +49,7 @@ import {
   withFoldsOf,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
+import { mapBeside } from '../../utils/maps/map-tabs'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
@@ -255,6 +256,8 @@ interface MapsState {
   duplicateMap: (id: number, name: string, look?: MapLook) => Promise<number | null>
   /** Renames a map, and with `look` sets its icon and color in the same write (Name, icon and color…): one step. */
   renameMap: (id: number, name: string, look?: MapLook) => boolean
+  /** Archives a map (its tab goes; open, the map beside it opens) or restores it: one step. */
+  setMapArchived: (id: number, archived: boolean) => boolean
   /** Removes a map: one step (its undo puts the map back). */
   removeMap: (id: number) => Promise<boolean>
   /** Puts the maps in this order: one step. */
@@ -679,7 +682,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
         return
       }
       const wanted = get().openMapId ?? rememberedOpenMap()
-      const openId = read.maps.some((m) => m.id === wanted) ? wanted : (read.maps[0]?.id ?? null)
+      const openId = read.maps.some((m) => m.id === wanted) ? wanted : (read.maps.find((m) => m.archived !== true)?.id ?? null)
       // Read after any replace's write: the maps and the tasks are of the same data again.
       if (!replaceHoldActive()) tasksStale = false
       set({ maps: read.maps, kinds: read.kinds, loaded: true })
@@ -750,6 +753,16 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return true
     },
 
+    setMapArchived(id, archived) {
+      const doc = get().maps.find((m) => m.id === id)
+      if (!doc || (doc.archived === true) === archived || refusedByReplaceHold()) return false
+      const { archived: _was, ...rest } = doc
+      void _was
+      commitStep(`${archived ? 'Archived' : 'Restored'} map “${doc.name}”`, [doc], [archived ? { ...rest, archived: true } : rest], undefined)
+      if (archived && get().openMapId === id) open(mapBeside(get().maps, id))
+      return true
+    },
+
     async removeMap(id) {
       const map = get().maps.find((m) => m.id === id)
       if (!map || refusedByReplaceHold()) return false
@@ -757,9 +770,9 @@ export const useMapsStore = create<MapsState>((set, get) => {
       /** Removes the map (`map`, as it is now) from the database and the screen; a map open goes to the next. */
       const take = async () => {
         await queueWrite(() => mapRepository.remove(id))
-        const maps = get().maps.filter((m) => m.id !== id)
-        set({ maps })
-        if (get().openMapId === id) open(maps[0]?.id ?? null)
+        const next = mapBeside(get().maps, id)
+        set({ maps: get().maps.filter((m) => m.id !== id) })
+        if (get().openMapId === id) open(next)
       }
       try {
         await take()

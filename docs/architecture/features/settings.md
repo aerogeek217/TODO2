@@ -164,7 +164,7 @@ These drive [the purge notice](startup-and-data-replaces.md).
 On desktop Settings is a modal over either space, Tasks or Maps. Its state is in `useUIStore`:
 
 - `settingsOpen`.
-- `settingsSection: SettingsSectionId`, the section shown: `appearance`, `tasks`, `entities`, `maps`, `database`, `shortcuts`, `about`. `maps` (Settings › Maps, the map types: [maps](maps.md#settings--maps)) is desktop only, as Maps is.
+- `settingsSection: SettingsSectionId`, the section shown: `appearance`, `tasks`, `entities`, `maps`, `database`, `shortcuts`, `about`. `maps` (Settings › Maps, the map types: [maps](maps-tabs.md#settings--maps)) is desktop only, as Maps is.
 - `settingsPart: SettingsPartId | null`, a merged section's part to scroll to once: `theme`, `task-rows`, `ambience`, `new-tasks`, `rules`, `new-lists`, `completed`, `backup-folder`, `backups`, `import-export`, `data-integrity`. `clearSettingsPart` and `closeSettings` clear it.
 
 ### The section it opens on

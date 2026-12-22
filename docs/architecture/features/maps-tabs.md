@@ -1,0 +1,21 @@
+# Maps: tabs and types
+
+The maps in the top row and the types in Settings. Maps itself: [maps](maps.md).
+
+## Map tabs
+
+`components/maps/MapTabs` draws the maps as tabs in the top row, then `+` (New map) and All maps, handled as layout tabs are: a click or Enter / Space opens a map, ← → (round at the ends) Home End move the focus, a drag sideways reorders.
+
+- Right-click, Shift+F10 or the menu key opens the tab's menu (a right-click on the row past the tabs, the open map's; with no map open, **New map…** alone): Add tasks… (into its Unsorted); Copy as text, Save picture (both off for an empty map), Print / Save as PDF…; Name, icon and color…, Duplicate map…, Move left / right (off at the ends); Archive map or Restore map, Remove map….
+- More tabs than fit scroll sideways (the wheel too); the open one is kept in view.
+- **All maps** (`components/maps/MapList`, the chevron after `+`, there from the second map) is a popover with a search over the names (every word, anywhere: `utils/maps/map-tabs.findMaps`), the maps on the tabs, then **Archived**. ↑ ↓ move along the rows, ⏎ or a click opens one; the row pointed at or moved to has Archive or Restore, which keeps the list open.
+- **Archiving** (`MapDoc.archived`, `maps-store.setMapArchived`, one step) takes a map off the tabs and nothing else: it stays in exports and backups, the palette finds it (its items after the other maps', `Archived` beside it in Go to Map) and Show on map opens it. Opened, it has a tab reading `Archived` until another map opens. Archiving or removing the open map opens the one after it among the tabs, else before it (`map-tabs.mapBeside`); with every map archived and none open the page reads `No map open`.
+- A tab draws its map's icon (the map glyph until one is picked; none for No icon); the open tab's name is bright, its icon and a line on the row's bottom edge in its color, as a layout's tab (`--map-hue`).
+- `MapDialogs` mirrors the layout's Name, icon and hue…: **New map** (Create map), **Name, icon and color** (Apply) and **Duplicate map** (Duplicate, the name prefilled `<name> copy`) each have the name (New map's blank, the others' prefilled and selected; the button off while it is blank), the app's `IconPicker` (Maps draws its button with `IconPickerButton`'s styles, so it can show the map glyph; its summary reads `The map icon` until one is picked) and Color (None, then `ColorPicker`; a preset stored by its name, any other color as a hex). Duplicate starts from the map's values. A change is one step (`maps-store.renameMap`).
+- **Remove map…** asks `Remove map “name”?` (the map and its items go, the tasks stay), the focus on Cancel.
+- New map opens the new map on the canvas with a first box in the middle, its title taking the caret (left blank, it is taken back; `map-dialogs-store.focusFirstLine`); a click on a tab leaves the focus on the tab.
+- With no map, the page shows `No maps yet` with New map; a right-click there offers New map….
+
+## Settings › Maps
+
+`components/maps/MapKindsSettings` is the Maps section (`settings-sections`, after People, statuses & tags; desktop only), headed **Types** and edited as statuses are: a row per type (drag handle, color, icon, name) that a click turns into its edit row (Save / Cancel; Enter saves, Esc cancels), `+ Add Type`, a drag to reorder; `No types yet` while there are none. A name another type has, ignoring case, is refused (`A type named "…" already exists`). The icon button opens the app's own icon picker (`shared/IconPicker`, no **No icon**), as the status editor's does: its Icons tab the eight glyphs under the types' names, then the app's other line icons (`map-kind-icon-choices`); its Emoji tab with Show as and Recent (the types' emoji first, then the app's from `useRecentEmoji`). Every Type list on the map side ends with **Edit types…**, which opens it (`ui-store.openSettings('maps')`). Adding, changing and reordering are written at once, no step. **Remove** asks first (**Remove type**, naming how many items have it) and is one undo step: the type leaves every item, and its undo gives both back (`maps-store.removeKind`). Its rows and icon button are the status editor's (`shared/EntityRows.module.css`, `EntityIconButton`).
