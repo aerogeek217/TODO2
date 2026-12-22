@@ -342,7 +342,7 @@ test('the offline file requests nothing through the glance widgets and the Negle
   await seedWorkspace(page, {
     tags: [{ name: 'Project: Atlas', color: '#4f8cff' }],
     tasks: [
-      { title: 'Ship the beta', focus: true, dueInDays: 2, tags: ['Project: Atlas'] },
+      { title: 'Ship the beta', important: true, dueInDays: 2, tags: ['Project: Atlas'] },
       { title: 'Renew the domain', dueInDays: -1, modifiedInDays: -20, tags: ['Project: Atlas'] },
       { title: 'Pay the invoice', dueInDays: 0, tags: ['Project: Atlas'] },
       { title: 'Archive old tickets', modifiedInDays: -50 },

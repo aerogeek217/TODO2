@@ -24,7 +24,7 @@ const LONG = 'x'.repeat(SUBTASK_TITLE_MAX + 100)
 const LONG_TEXT = 'y'.repeat(STATUS_UPDATE_TEXT_MAX + 100)
 
 const base: TaskDraft = {
-  title: 'T', urgent: false, important: false, focus: false,
+  title: 'T', urgent: false, important: false,
   personIds: [], newPeople: [], tagIds: [], newTags: [],
 }
 

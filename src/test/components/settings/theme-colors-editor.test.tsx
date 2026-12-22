@@ -23,8 +23,8 @@ afterEach(() => {
     '--color-border', '--color-header-bg',
     '--color-danger', '--color-warning', '--color-followup',
     '--color-deadline', '--color-accent-dim',
-    '--color-marker-focus', '--color-marker-urgent', '--color-marker-important',
-    '--color-marker-focus-bg', '--color-marker-urgent-bg', '--color-marker-important-bg', '--color-marker-focus-text',
+    '--color-marker-urgent', '--color-marker-important',
+    '--color-marker-urgent-bg', '--color-marker-important-bg',
   ]) root.style.removeProperty(v)
 })
 
@@ -69,7 +69,6 @@ describe('ThemeColorsEditor', () => {
 
     // Urgent follows Danger, its override included; nothing of its own is written.
     expect(swatch('Urgent priority').value).toBe('#ff0000')
-    expect(swatch('Focus priority').value).toBe(DEFAULT_THEMED_COLORS.dark.accent)
     expect(swatch('Important priority').value).toBe(DEFAULT_THEMED_COLORS.dark.star)
     expect(root.style.getPropertyValue('--color-marker-urgent')).toBe('')
 
@@ -109,15 +108,15 @@ describe('ThemeColorsEditor', () => {
 
     it('a color set in the editor gets its Reset at once', async () => {
       render(<ThemeColorsEditor onClose={() => {}} />)
-      expect(reset('Focus priority')).toBeNull()
-      fireEvent.change(swatch('Focus priority'), { target: { value: '#3b82f6' } })
-      await waitFor(() => expect(reset('Focus priority')).not.toBeNull())
+      expect(reset('Important priority')).toBeNull()
+      fireEvent.change(swatch('Important priority'), { target: { value: '#3b82f6' } })
+      await waitFor(() => expect(reset('Important priority')).not.toBeNull())
     })
 
     it('resets that one priority: it follows Danger again — its override included — and the other overrides stay', async () => {
       await useSettingsStore.getState().setColor('dark', 'danger', '#ff0000')
       await useSettingsStore.getState().setColor('dark', 'urgent', '#00ff00')
-      await useSettingsStore.getState().setColor('dark', 'focus', '#3b82f6')
+      await useSettingsStore.getState().setColor('dark', 'important', '#3b82f6')
       render(<ThemeColorsEditor onClose={() => {}} />)
       const root = document.documentElement
       expect(swatch('Urgent priority').value).toBe('#00ff00')
@@ -128,12 +127,12 @@ describe('ThemeColorsEditor', () => {
       expect(swatch('Urgent priority').value).toBe('#ff0000')
       expect(reset('Urgent priority')).toBeNull()
       await waitFor(async () => expect(await db.settings.get('color.dark.urgent')).toBeUndefined())
-      // Danger and Focus keep their own.
+      // Danger and Important keep their own.
       expect(swatch('Danger accent').value).toBe('#ff0000')
-      expect(swatch('Focus priority').value).toBe('#3b82f6')
-      expect(root.style.getPropertyValue('--color-marker-focus')).toBe('#3b82f6')
+      expect(swatch('Important priority').value).toBe('#3b82f6')
+      expect(root.style.getPropertyValue('--color-marker-important')).toBe('#3b82f6')
       expect(reset('Danger accent')).not.toBeNull()
-      expect(reset('Focus priority')).not.toBeNull()
+      expect(reset('Important priority')).not.toBeNull()
     })
 
     it('the focus moves to the row’s swatch (the button goes with the override)', async () => {
@@ -158,18 +157,5 @@ describe('ThemeColorsEditor', () => {
       expect(useSettingsStore.getState().colors.dark.important).toBe('#ff0000')
       expect(swatch('Important priority').value).toBe(DEFAULT_THEMED_COLORS.light.star)
     })
-  })
-
-  it('Focus’s own color is its typed token’s text and fill', async () => {
-    await useSettingsStore.getState().setColor('dark', 'focus', '#3b82f6')
-    const root = document.documentElement
-    expect(root.style.getPropertyValue('--color-marker-focus')).toBe('#3b82f6')
-    expect(root.style.getPropertyValue('--color-marker-focus-text')).toBe('#3b82f6')
-    expect(root.style.getPropertyValue('--color-marker-focus-bg')).toBe('color-mix(in srgb, #3b82f6 12%, transparent)')
-    // The accent is not Focus's to change.
-    expect(root.style.getPropertyValue('--color-accent')).toBe('')
-    await useSettingsStore.getState().resetColors('dark')
-    expect(root.style.getPropertyValue('--color-marker-focus-text')).toBe('')
-    expect(root.style.getPropertyValue('--color-marker-focus-bg')).toBe('')
   })
 })

@@ -23,7 +23,6 @@ const TOKENS = '@Ben #planning #fresh /urgent /due tomorrow /repeat monthly /fol
 interface StoredTask {
   urgent?: boolean
   important?: boolean
-  focus?: boolean
   statusId?: number
   dueDate?: string
   nextFollowupAt?: string
@@ -45,7 +44,6 @@ async function readTask(page: Page, title: string): Promise<StoredTask | null> {
   return {
     urgent: t.urgent as boolean | undefined,
     important: t.important as boolean | undefined,
-    focus: t.focus as boolean | undefined,
     statusId: t.statusId as number | undefined,
     dueDate: day(t.dueDate),
     nextFollowupAt: day(t.nextFollowupAt),

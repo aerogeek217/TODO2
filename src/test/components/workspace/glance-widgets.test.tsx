@@ -130,8 +130,8 @@ describe('Number widget', () => {
     // The tooltip's delay on a fake clock too (the suite's clock fakes only Date).
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date(2026, 9, 10, 10))
-    setup(numberTab('n', 'focus'))
-    expect(numberCount()).toBe('3')
+    setup(numberTab('n', 'important'))
+    expect(numberCount()).toBe('4')
     expect(number().dataset.lit).toBeUndefined()
     expect(within(number()).getByTestId('number-count').style.color).toBe('var(--color-text-primary)')
     const line = number().querySelector<HTMLElement>('[data-number-line]')!
@@ -148,7 +148,7 @@ describe('Number widget', () => {
     // Once the log covers the whole line, it is exact: no tooltip.
     cleanup()
     useSettingsStore.setState({ historyLogSince: new Date(2026, 8, 1) })
-    setup(numberTab('n', 'focus'))
+    setup(numberTab('n', 'important'))
     expect(number().querySelector<HTMLElement>('[data-number-line]')!.dataset.approximate).toBeUndefined()
     expect(number().getAttribute('aria-label')).not.toMatch(/About/)
   })

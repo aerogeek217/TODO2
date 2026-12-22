@@ -61,10 +61,10 @@ describe('undo / redo log the reversing change', () => {
 
   it('a marker set in bulk', async () => {
     const id = await addTask('Quote')
-    await useTodoStore.getState().bulkSetFocus([id], true)
+    await useTodoStore.getState().bulkSetImportant([id], true)
     await undo()
     await redo()
-    expect(await typed(id, 'marker')).toEqual([['marker', null, 'focus'], ['marker', 'focus', null], ['marker', null, 'focus']])
+    expect(await typed(id, 'marker')).toEqual([['marker', null, 'important'], ['marker', 'important', null], ['marker', null, 'important']])
   })
 
   it('a follow-up marked (Mark followed up)', async () => {
@@ -137,7 +137,7 @@ describe('an undo marks the events it writes; the change and its redo are ordina
     await useTodoStore.getState().markFollowedUp([id])
     await undo()
     expect(await marks(id, 'followedUp')).toEqual([['followedUp', false], ['followedUp', true]])
-    await useTodoStore.getState().bulkSetFocus([id], true)
+    await useTodoStore.getState().bulkSetImportant([id], true)
     await undo()
     expect(await marks(id, 'marker')).toEqual([['marker', false], ['marker', true]])
   })

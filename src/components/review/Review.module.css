@@ -566,18 +566,28 @@ input.titleInput {
   margin: 0 6px 0 12px;
 }
 
-/* As the footer narrows (the widget's cell): the quick intervals go first, then the fields' words
- * shorten to the date (the relative part goes; the fields narrow), then the labels go, then Plan ▾
+/* As the footer narrows (the widget's cell): the quick intervals go first, then `Follow-up`, then the
+ * fields' words shorten to the date (the relative part goes; the fields narrow), then the labels go, then Plan ▾
  * (the card's ⋯ still has Plan for day ›). The steps are the footer's content width. */
-@container review-footer (max-width: 1059px) {
+@container review-footer (max-width: 1124px) {
   .footer [data-followup-quick] {
     display: none;
   }
 }
 
-@container review-footer (max-width: 899px) {
+@container review-footer (max-width: 979px) {
+  .footer [data-followup-heading] {
+    display: none;
+  }
+
+  .footer [data-followup-block] {
+    padding-inline: 5px;
+  }
+}
+
+@container review-footer (max-width: 904px) {
   .footer [data-fact-date-field] {
-    width: 116px;
+    width: 106px;
   }
 
   .footer [data-date-relative] {
@@ -585,13 +595,13 @@ input.titleInput {
   }
 }
 
-@container review-footer (max-width: 799px) {
+@container review-footer (max-width: 814px) {
   .footer [data-followup-label] {
     display: none;
   }
 }
 
-@container review-footer (max-width: 739px) {
+@container review-footer (max-width: 744px) {
   .footer:not(.footerCompact) [data-review-plan] {
     display: none;
   }

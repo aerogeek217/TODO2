@@ -21,7 +21,7 @@ const SEED: WorkspaceSeed = {
     { title: 'Ann active', people: ['Ann'], status: 'Active' },
     { title: 'Bob waiting', people: ['Bob'], status: 'Waiting' },
     { title: 'Bob urgent', people: ['Bob'], urgent: true },
-    { title: 'Focus plain', focus: true },
+    { title: 'Focus plain', important: true },
   ],
   layouts: [{ name: 'Main', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 't1', kind: 'lens', listDefIdx: 0 }] })] }] }],
 }
@@ -150,8 +150,8 @@ test('the field settles while its popup is open: no render loop (cr33 wave 2)', 
   await editList.getByRole('radiogroup', { name: 'Filter mode' }).getByRole('radio', { name: 'Expression' }).click()
   const field = editList.getByRole('textbox', { name: 'Filter expression' })
   await field.press('End')
-  await field.pressSequentially(' and /fo')
-  await expect(page.getByRole('listbox').getByRole('option', { name: /Focus/ })).toBeVisible()
+  await field.pressSequentially(' and /im')
+  await expect(page.getByRole('listbox').getByRole('option', { name: /important/ })).toBeVisible()
   expect(await goesIdle(page, 3000)).toBe(true)
   // Idle, the popup measures its anchor no more.
   const measured = () => page.evaluate(() => (window as unknown as { measured: number }).measured)
@@ -159,5 +159,5 @@ test('the field settles while its popup is open: no render loop (cr33 wave 2)', 
   expect(await goesIdle(page, 3000)).toBe(true)
   expect(await measured()).toBe(before)
   await field.press('Tab')
-  await expect(field).toHaveValue(/^@Ann and \/focus\s*$/)
+  await expect(field).toHaveValue(/^@Ann and \/important\s*$/)
 })

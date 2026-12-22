@@ -52,15 +52,14 @@ describe('oneTaskMenuHandlers — search context menu', () => {
   })
 
   it('markers act on just this task', () => {
-    const bulkSetFocus = vi.fn()
     const bulkSetImportant = vi.fn()
     const bulkSetUrgent = vi.fn()
-    vi.spyOn(useTodoStore, 'getState').mockReturnValue({ bulkSetFocus, bulkSetImportant, bulkSetUrgent, todos: [] } as never)
+    vi.spyOn(useTodoStore, 'getState').mockReturnValue({ bulkSetImportant, bulkSetUrgent, todos: [] } as never)
     const h = oneTaskMenuHandlers({ todo: makeTodo({ id: 9 }), onOpen: vi.fn() })
-    h.onSetMarker('focus', true)
+    h.onSetMarker('important', true)
     h.onSetMarker('important', false)
     h.onSetMarker('urgent', true)
-    expect(bulkSetFocus).toHaveBeenCalledWith([9], true)
+    expect(bulkSetImportant).toHaveBeenCalledWith([9], true)
     expect(bulkSetImportant).toHaveBeenCalledWith([9], false)
     expect(bulkSetUrgent).toHaveBeenCalledWith([9], true)
   })

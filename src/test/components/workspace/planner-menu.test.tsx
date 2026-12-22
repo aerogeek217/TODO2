@@ -53,7 +53,7 @@ describe('Plan for day ›', () => {
   })
 
   it('has no explaining line, whatever put the row on its day', () => {
-    for (const over of [{ nextFollowupAt: day(0) }, { nextFollowupAt: day(1), dueDate: day(1) }, { doDate: day(2) }, { focus: true }, { focus: true, doDate: day(1) }]) {
+    for (const over of [{ nextFollowupAt: day(0) }, { nextFollowupAt: day(1), dueDate: day(1) }, { doDate: day(2) }, { important: true }, { important: true, doDate: day(1) }]) {
       expect(build(todo(over)).children.some((e) => e.kind === 'label')).toBe(false)
     }
   })
@@ -71,7 +71,7 @@ describe('Plan for day ›', () => {
     expect(planned.items.filter((i) => i.checked).map((i) => i.label)).toEqual(['Tue, Nov 24'])
     expect(planned.move.note).toBe('Tue, Nov 24')
     // In a tray: no day checked, the tray named.
-    const focus = build(todo({ focus: true }))
+    const focus = build(todo({ important: true }))
     expect(focus.items.filter((i) => i.checked)).toEqual([])
     expect(focus.move.note).toBe('Unplanned')
     const missed = build(todo({ doDate: day(-1) }))
@@ -107,7 +107,7 @@ describe('Snooze', () => {
   })
 
   it('is not offered on a row in Unplanned: nothing there is planned to put off', () => {
-    expect(build(todo({ focus: true })).snooze).toBeUndefined()
+    expect(build(todo({ important: true })).snooze).toBeUndefined()
   })
 
   it('a pick snoozes', () => {
@@ -120,7 +120,7 @@ describe('Snooze', () => {
 
 describe('Unplan', () => {
   it('is offered only on a row with a plan — on a day or in Delayed —, a pick unplans; it comes last', () => {
-    for (const over of [{ doDate: day(1), dueDate: day(4) }, { doDate: day(-2), dueDate: day(2) }, { focus: true, doDate: day(2) }]) {
+    for (const over of [{ doDate: day(1), dueDate: day(4) }, { doDate: day(-2), dueDate: day(2) }, { important: true, doDate: day(2) }]) {
       const { entries, unplan, actions } = build(todo(over))
       expect(unplan).toMatchObject({ label: 'Unplan' })
       expect(unplan?.disabled).toBeFalsy()
@@ -141,7 +141,7 @@ describe('Unplan', () => {
   })
 
   it('is not offered on a row with no plan: on a day by its own date, or in Unplanned — never a disabled entry', () => {
-    for (const over of [{ dueDate: day(2) }, { nextFollowupAt: day(0) }, { focus: true }]) {
+    for (const over of [{ dueDate: day(2) }, { nextFollowupAt: day(0) }, { important: true }]) {
       expect(build(todo(over)).unplan).toBeUndefined()
     }
   })

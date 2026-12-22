@@ -50,7 +50,7 @@ describe('buildTaskMenuEntries — the one task menu', () => {
     expect(shape(build(makeTodo({ id: 1 })))).toEqual([
       'Open', 'Mark complete', 'Copy', '--',
       'Set due date…', 'Follow-up', 'Mark followed up', 'Assign people…', 'Add tag…', '--',
-      '[Priority]', 'Focus', 'Urgent', 'Important', '--',
+      '[Priority]', 'Urgent', 'Important', '--',
       'Delete',
     ])
   })
@@ -64,7 +64,7 @@ describe('buildTaskMenuEntries — the one task menu', () => {
       'Open', 'Mark complete', 'Copy', '--',
       'Set due date…', 'Follow-up', 'Mark followed up', 'Assign people…', 'Add tag…', '--',
       'Add subtask…', 'Make subtask of…', '--',
-      '[Priority]', 'Focus', 'Urgent', 'Important', '--',
+      '[Priority]', 'Urgent', 'Important', '--',
       'Delete',
     ])
     item(entries, 'Add subtask…').onSelect?.()
@@ -85,7 +85,7 @@ describe('buildTaskMenuEntries — the one task menu', () => {
     })
     expect(shape(entries)).toEqual([
       'Mark complete', '--', 'Follow-up', 'Mark followed up', '--',
-      '[Priority]', 'Focus', 'Urgent', 'Important', '--', 'Delete',
+      '[Priority]', 'Urgent', 'Important', '--', 'Delete',
     ])
     expect(shape(item(entries, 'Follow-up').children!)).toEqual(['1 day', '1 week', '1 month', '3 months'])
   })
@@ -119,21 +119,18 @@ describe('buildTaskMenuEntries — the one task menu', () => {
 
   it('markers are checkbox items by flag: a due date that makes the task urgent is a note + tooltip, not a check', () => {
     const h = handlers()
-    const entries = build(makeTodo({ id: 1, dueDate: new Date(2026, 9, 12), focus: true }), { h })
+    const entries = build(makeTodo({ id: 1, dueDate: new Date(2026, 9, 12), important: true }), { h })
     expect(item(entries, 'Urgent')).toMatchObject({
       checkbox: true,
       checked: false,
       note: 'By due date',
       title: 'Urgent by due date — due Mon 12. Click to flag it urgent too.',
     })
-    expect(item(entries, 'Important')).toMatchObject({ checkbox: true, checked: false })
-    expect(item(entries, 'Focus')).toMatchObject({ checkbox: true, checked: true })
+    expect(item(entries, 'Important')).toMatchObject({ checkbox: true, checked: true })
     item(entries, 'Urgent').onSelect!()
     item(entries, 'Important').onSelect!()
-    item(entries, 'Focus').onSelect!()
     expect(h.onSetMarker).toHaveBeenNthCalledWith(1, 'urgent', true)
-    expect(h.onSetMarker).toHaveBeenNthCalledWith(2, 'important', true)
-    expect(h.onSetMarker).toHaveBeenNthCalledWith(3, 'focus', false)
+    expect(h.onSetMarker).toHaveBeenNthCalledWith(2, 'important', false)
     // Flagged and due soon: checked; clearing clears the flag only — the tooltip says the date keeps it urgent.
     const flagged = build(makeTodo({ id: 1, urgent: true, dueDate: new Date(2026, 9, 12) }), { h })
     expect(item(flagged, 'Urgent')).toMatchObject({
@@ -178,7 +175,6 @@ describe('buildTaskMenuEntries — the one task menu', () => {
     expect(shape(entries).at(-1)).toBe('Delete 3 tasks')
     expect(item(entries, 'Urgent')).toMatchObject({ checked: 'mixed', note: '1 of 3' })
     expect(item(entries, 'Important')).toMatchObject({ checked: 'mixed', note: '2 of 3' })
-    expect(item(entries, 'Focus')).toMatchObject({ checked: false, note: undefined })
     // Mixed → on for all.
     item(entries, 'Urgent').onSelect!()
     expect(h.onSetMarker).toHaveBeenCalledWith('urgent', true)

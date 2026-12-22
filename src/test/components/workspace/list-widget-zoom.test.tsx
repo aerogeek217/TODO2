@@ -170,7 +170,7 @@ describe('a list tab’s zoom', () => {
       todos: [
         makeTodo({ id: 1, title: 'Late one', sortOrder: 1, dueDate: new Date(Date.now() - 2 * DAY) }),
         makeTodo({ id: 2, title: 'Plain one', sortOrder: 2 }),
-        makeTodo({ id: 3, title: 'Focus and important', sortOrder: 3, focus: true, important: true }),
+        makeTodo({ id: 3, title: 'Important', sortOrder: 3, important: true }),
       ],
     })
     show('lines')
@@ -183,9 +183,8 @@ describe('a list tab’s zoom', () => {
     // Plain: no ring, no date.
     expect(line(2).querySelector('[data-priority-ring]')).toBeNull()
     expect(line(2).querySelector('[data-line-date]')).toBeNull()
-    // Focus and Important: the important ring with the Focus glow, as a row's checkbox.
+    // Important: its ring, as a row's checkbox.
     expect(line(3).querySelector('[data-line-box] [data-priority-ring]')).toHaveAttribute('data-priority-ring', 'important')
-    expect(line(3).querySelector('[data-line-box] [data-focus-glow]')).not.toBeNull()
   })
 
   it('Lines: a right-click opens the task menu, as a row’s does; its pickers open at the line, and a click in them is not the line’s', () => {

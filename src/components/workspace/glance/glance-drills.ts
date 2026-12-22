@@ -27,7 +27,7 @@ const BREAKDOWN_WORDS: Record<NumberBreakdownBy, { glyph: GlanceGlyphName; named
   people: { glyph: 'people', named: (label) => `assigned to ${label}`, none: 'with nobody assigned' },
   tags: { glyph: 'tag', named: (label) => `tagged ${label}`, none: 'with no tag' },
   status: { glyph: 'status', named: (label) => `with the status ${label}`, none: 'with no status' },
-  priority: { glyph: 'focus', named: (label) => `with the priority ${label}`, none: 'with no priority' },
+  priority: { glyph: 'priority', named: (label) => `with the priority ${label}`, none: 'with no priority' },
 }
 
 /** What a shown breakdown is by (every choice but `none`). */

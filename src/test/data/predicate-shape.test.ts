@@ -29,10 +29,10 @@ const APP_PREDICATES: Array<[string, TodoPredicate]> = [
       created: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } },
       modified: { match: 'range', start: { kind: 'offset', days: -30 }, end: null },
     },
-    markers: [{ values: ['focus'] }, { values: ['urgent'] }], tags: [3, 4],
+    markers: [{ values: ['important'] }, { values: ['urgent'] }], tags: [3, 4],
   }],
   ['Hot markers and relative dates', {
-    ...emptyPredicate(), markers: [{ values: ['focus'] }],
+    ...emptyPredicate(), markers: [{ values: ['important'] }],
     dates: { deadline: { match: 'range', start: { kind: 'relative', token: 'start-of-week' }, end: { kind: 'relative', token: 'end-of-month-plus-3' } } },
   }],
   ['a due date that must be set', { ...emptyPredicate(), dates: { deadline: { match: 'set' } } }],
@@ -44,14 +44,14 @@ const APP_PREDICATES: Array<[string, TodoPredicate]> = [
   }],
   ['"is not" on one field', { ...emptyPredicate(), statusIds: [1, 0], tags: [3], negate: { statusIds: true } }],
   ['Priority of several values', { ...emptyPredicate(), markers: [{ values: ['urgent', 'important'] }] }],
-  ['Priority is not every marker', { ...emptyPredicate(), markers: [{ values: ['focus', 'urgent', 'important'], not: true }] }],
+  ['Priority is not every marker', { ...emptyPredicate(), markers: [{ values: ['urgent', 'important'], not: true }] }],
   ['an expression', {
     ...emptyPredicate(), showCompleted: true,
     expression: {
       kind: 'and',
       items: [
         { kind: 'status', id: 1 },
-        { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'date', field: 'deadline', match: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } } }] },
+        { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'date', field: 'deadline', match: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } } }] },
         { kind: 'not', item: { kind: 'and', items: [{ kind: 'person', id: 2 }, { kind: 'tag', id: 0 }, { kind: 'text', text: 'call' }] } },
       ],
     },
@@ -85,7 +85,7 @@ describe('pickPredicate', () => {
   })
 
   it('a Priority filter past the cap is stored capped, as reported; a condition naming nothing and a repeated value go', () => {
-    const many = Array.from({ length: MARKER_CLAUSES_MAX + 1 }, (_, i) => ({ values: [i % 2 === 0 ? 'urgent' : 'focus'] }))
+    const many = Array.from({ length: MARKER_CLAUSES_MAX + 1 }, (_, i) => ({ values: [i % 2 === 0 ? 'urgent' : 'important'] }))
     const capped = pickPredicate({ ...emptyPredicate(), markers: many })
     expect(capped.fixes).toEqual(['priority filter capped'])
     expect(capped.predicate.markers).toEqual(many.slice(0, MARKER_CLAUSES_MAX))
@@ -93,8 +93,8 @@ describe('pickPredicate', () => {
     expect(pickPredicate(capped.predicate).fixes).toEqual([])
     // An empty condition doesn't count towards the cap.
     expect(pickPredicate({ ...emptyPredicate(), markers: [...many.slice(0, MARKER_CLAUSES_MAX), { values: [] }] }).fixes).toEqual([])
-    expect(pickPredicate({ ...emptyPredicate(), markers: [{ values: [] }, { values: ['urgent', 'urgent', 'focus'], not: true }] }))
-      .toEqual({ predicate: { ...emptyPredicate(), markers: [{ values: ['urgent', 'focus'], not: true }] }, fixes: [] })
+    expect(pickPredicate({ ...emptyPredicate(), markers: [{ values: [] }, { values: ['urgent', 'urgent', 'important'], not: true }] }))
+      .toEqual({ predicate: { ...emptyPredicate(), markers: [{ values: ['urgent', 'important'], not: true }] }, fixes: [] })
     expect(pickPredicate({ ...emptyPredicate(), markers: [{ values: [] }] }).predicate.markers).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('pickPredicate', () => {
 
   it('drops unknown keys (the old single-range keys included, and keys inside clauses and anchors) silently', () => {
     const { predicate, fixes } = pickPredicate({
-      ...emptyPredicate(), focus: true, __proto__x: 1, dateField: 'followup', hasDeadline: true,
+      ...emptyPredicate(), important: true, __proto__x: 1, dateField: 'followup', hasDeadline: true,
       dates: { deadline: { match: 'range', start: null, end: { kind: 'offset', days: 3, extra: 'x' }, extra: 1 } },
     })
     expect(predicate).toEqual({ ...emptyPredicate(), dates: { deadline: { match: 'range', start: null, end: { kind: 'offset', days: 3 } } } })

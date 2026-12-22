@@ -4,6 +4,7 @@ import { upgradeV89 } from './upgrades/v89'
 import { upgradeV90 } from './upgrades/v90'
 import { upgradeV91 } from './upgrades/v91'
 import { upgradeV92 } from './upgrades/v92'
+import { upgradeV94 } from './upgrades/v94'
 
 /**
  * Permanent schema-upgrade pipeline.
@@ -90,6 +91,8 @@ export const SCHEMA_UPGRADES: ReadonlyMap<number, SchemaUpgrade> = new Map<numbe
   [91, upgradeV91],
   // Every calendar stores whether it shows plans: one saved before calendars showed them gets `plan: true`. The `priorityCues` setting keeps each priority's `semibold` and drops its `glow`. (The step's third part, backups of a retired kind made manual, is `database.ts`'s alone: this registry skips `backups`.)
   [92, upgradeV92],
+  // The priorities are Urgent and Important: a task in Focus becomes Important, and Focus reads as Important in every stored filter and in the history log. (93 adds the Maps tables: no transform.)
+  [94, upgradeV94],
 ])
 
 /**

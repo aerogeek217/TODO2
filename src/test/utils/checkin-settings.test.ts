@@ -30,8 +30,8 @@ describe('the check-in filter', () => {
     expect(checkinFilterOf({ ...emptyPredicate(), dates: { deadline: due, completed: range } }))
       .toEqual({ ...emptyPredicate(), dates: { deadline: due } })
     // In an expression a Completed date folds away where the term allows it: inside an or it is false.
-    expect(checkinFilterOf({ ...emptyPredicate(), expression: { kind: 'and', items: [{ kind: 'or', items: [{ kind: 'date', field: 'completed', match: range }, { kind: 'tag', id: 4 }] }, { kind: 'priority', value: 'focus' }] } }))
-      .toEqual({ ...emptyPredicate(), expression: { kind: 'and', items: [{ kind: 'tag', id: 4 }, { kind: 'priority', value: 'focus' }] } })
+    expect(checkinFilterOf({ ...emptyPredicate(), expression: { kind: 'and', items: [{ kind: 'or', items: [{ kind: 'date', field: 'completed', match: range }, { kind: 'tag', id: 4 }] }, { kind: 'priority', value: 'important' }] } }))
+      .toEqual({ ...emptyPredicate(), expression: { kind: 'and', items: [{ kind: 'tag', id: 4 }, { kind: 'priority', value: 'important' }] } })
     expect(isNoCheckinFilter({ ...emptyPredicate(), dates: { completed: range } })).toBe(true)
     const stored = JSON.stringify({ ...emptyPredicate(), dates: { deadline: due, completed: range } })
     expect(readCheckinFilterSetting(stored)).toEqual({
@@ -56,7 +56,7 @@ describe('the check-in filter', () => {
     const never: FilterExpr = { kind: 'and', items: [q4, noPerson] }
     expect(of(never)).toEqual({ ...emptyPredicate(), expression: never })
     expect(isNoCheckinFilter({ ...emptyPredicate(), expression: never })).toBe(false)
-    expect(of({ kind: 'and', items: [completed, { kind: 'priority', value: 'focus' }] }).expression).toEqual({ kind: 'and', items: [completed, { kind: 'priority', value: 'focus' }] })
+    expect(of({ kind: 'and', items: [completed, { kind: 'priority', value: 'important' }] }).expression).toEqual({ kind: 'and', items: [completed, { kind: 'priority', value: 'important' }] })
   })
 
   it('reading a stored filter reports the person terms an expression drops (cr33 D3)', () => {
@@ -74,7 +74,7 @@ describe('the check-in filter', () => {
   it('no filter: nothing narrows (people and completed tasks don’t count)', () => {
     expect(isNoCheckinFilter(emptyPredicate())).toBe(true)
     expect(isNoCheckinFilter({ ...emptyPredicate(), personIds: [3], showCompleted: true })).toBe(true)
-    expect(isNoCheckinFilter({ ...emptyPredicate(), markers: [{ values: ['focus'] }] })).toBe(false)
+    expect(isNoCheckinFilter({ ...emptyPredicate(), markers: [{ values: ['important'] }] })).toBe(false)
   })
 
   it('two filters are equal when they pick the same tasks (id lists as sets)', () => {

@@ -23,7 +23,6 @@ function withUpdate(text: string, date = new Date(2026, 3, 14)) {
 let spies: {
   toggleComplete: ReturnType<typeof vi.spyOn>
   update: ReturnType<typeof vi.spyOn>
-  bulkSetFocus: ReturnType<typeof vi.spyOn>
   bulkSetUrgent: ReturnType<typeof vi.spyOn>
   bulkSetImportant: ReturnType<typeof vi.spyOn>
   markFollowedUp: ReturnType<typeof vi.spyOn>
@@ -48,7 +47,6 @@ function resetStores() {
   spies = {
     toggleComplete: vi.spyOn(useTodoStore.getState(), 'toggleComplete').mockResolvedValue(),
     update: vi.spyOn(useTodoStore.getState(), 'update').mockResolvedValue(true),
-    bulkSetFocus: vi.spyOn(useTodoStore.getState(), 'bulkSetFocus').mockResolvedValue(),
     bulkSetUrgent: vi.spyOn(useTodoStore.getState(), 'bulkSetUrgent').mockResolvedValue(),
     bulkSetImportant: vi.spyOn(useTodoStore.getState(), 'bulkSetImportant').mockResolvedValue(),
     markFollowedUp: vi.spyOn(useTodoStore.getState(), 'markFollowedUp').mockResolvedValue(),
@@ -435,7 +433,7 @@ describe('TaskRow', () => {
         expect(mItem(name, menu)).toBeInTheDocument()
       }
       expect(mItem('Follow-up', menu)).toHaveAttribute('aria-haspopup', 'menu')
-      for (const name of ['Urgent', 'Important', 'Focus']) {
+      for (const name of ['Urgent', 'Important']) {
         expect(mItem(name, menu)).toHaveAttribute('aria-checked', 'false')
       }
     })
@@ -458,17 +456,14 @@ describe('TaskRow', () => {
     })
 
     it('Markers are checkbox items that set the marker on the row task (or its selection)', () => {
-      render(<TaskRow todo={makeTodo({ id: 3, focus: true })} />)
+      render(<TaskRow todo={makeTodo({ id: 3, important: true })} />)
       fireEvent.contextMenu(getRow())
-      expect(mItem('Focus')).toHaveAttribute('aria-checked', 'true')
-      fireEvent.click(mItem('Focus'))
-      expect(spies.bulkSetFocus).toHaveBeenCalledWith([3], false)
+      expect(mItem('Important')).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(mItem('Important'))
+      expect(spies.bulkSetImportant).toHaveBeenCalledWith([3], false)
       fireEvent.contextMenu(getRow())
       fireEvent.click(mItem('Urgent'))
       expect(spies.bulkSetUrgent).toHaveBeenCalledWith([3], true)
-      fireEvent.contextMenu(getRow())
-      fireEvent.click(mItem('Important'))
-      expect(spies.bulkSetImportant).toHaveBeenCalledWith([3], true)
     })
 
     it('a task urgent only by its due date shows Urgent unchecked, by due date; clicking flags it', () => {
@@ -557,27 +552,20 @@ describe('TaskRow', () => {
       useSettingsStore.setState({ urgentDueWithinDays: 3 })
     })
 
-    it('one button named by the markers before the checkbox: a flag (shown on hover), the ring on the checkbox, Focus under another ring its halo', () => {
-      render(<TaskRow todo={makeTodo({ id: 1, title: 'All three', urgent: true, important: true, focus: true })} />)
-      const gutter = screen.getByRole('button', { name: 'Priority: Focus, Urgent, Important' })
+    it('one button named by the markers before the checkbox: a flag (shown on hover), the ring on the checkbox', () => {
+      render(<TaskRow todo={makeTodo({ id: 1, title: 'Both', urgent: true, important: true })} />)
+      const gutter = screen.getByRole('button', { name: 'Priority: Urgent, Important' })
       expect(gutter.querySelector('[data-gutter-flag]')).not.toBeNull()
       expect(gutter.compareDocumentPosition(screen.getByRole('checkbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       // The ring is drawn over the checkbox, decorative (the gutter names it).
       const ring = screen.getByRole('checkbox').parentElement!.querySelector('[data-priority-ring]')
       expect(ring).toHaveAttribute('data-priority-ring', 'split')
       expect(ring).toHaveAttribute('aria-hidden', 'true')
-      // Focus: the glow around the box, beside the ring.
-      expect(screen.getByRole('checkbox').parentElement!.querySelector('[data-focus-glow]')).not.toBeNull()
     })
 
-    it('Focus alone: the glow, no ring (the box keeps its border); no priority: neither, an empty gutter', () => {
-      const { unmount } = render(<TaskRow todo={makeTodo({ id: 1, focus: true })} />)
-      expect(document.querySelector('[data-priority-ring]')).toBeNull()
-      expect(document.querySelector('[data-focus-glow]')).not.toBeNull()
-      unmount()
+    it('no priority: no ring, an empty gutter', () => {
       render(<TaskRow todo={makeTodo({ id: 1 })} />)
       expect(document.querySelector('[data-priority-ring]')).toBeNull()
-      expect(document.querySelector('[data-focus-glow]')).toBeNull()
     })
 
     it('urgent only by its due date is the dashed ring, named and explained in the tooltip', () => {
@@ -603,17 +591,16 @@ describe('TaskRow', () => {
     })
 
     it('a click opens the markers menu; its items flip the flags (urgent by date: unchecked, a click flags it)', () => {
-      render(<TaskRow todo={makeTodo({ id: 4, focus: true, dueDate: new Date(2026, 3, 18) })} onOpenDetail={vi.fn()} />)
-      fireEvent.click(rowBtn('Priority: Focus, Urgent (due soon)'))
+      render(<TaskRow todo={makeTodo({ id: 4, important: true, dueDate: new Date(2026, 3, 18) })} onOpenDetail={vi.fn()} />)
+      fireEvent.click(rowBtn('Priority: Urgent (due soon), Important'))
       const menu = screen.getByRole('menu', { name: 'Priority' })
-      expect(mItem('Focus', menu)).toHaveAttribute('aria-checked', 'true')
-      expect(mItem('Important', menu)).toHaveAttribute('aria-checked', 'false')
+      expect(mItem('Important', menu)).toHaveAttribute('aria-checked', 'true')
       expect(mItem('Urgent', menu)).toHaveAttribute('aria-checked', 'false')
       fireEvent.click(mItem('Urgent', menu))
       expect(spies.bulkSetUrgent).toHaveBeenCalledWith([4], true)
       fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Priority:"]')!)
       fireEvent.click(mItem('Important'))
-      expect(spies.bulkSetImportant).toHaveBeenCalledWith([4], true)
+      expect(spies.bulkSetImportant).toHaveBeenCalledWith([4], false)
     })
   })
 
@@ -951,7 +938,7 @@ describe('TaskRow', () => {
       })
       expect(screen.getByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
       expect(screen.getByRole('menuitem', { name: 'Mark complete' })).toBeInTheDocument()
-      expect(screen.getByRole('menuitemcheckbox', { name: 'Focus' })).toBeInTheDocument()
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Important' })).toBeInTheDocument()
       expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
       // A ghost row renders no pickers, so the menu leaves their items out.
       expect(screen.queryByRole('menuitem', { name: 'Assign people…' })).toBeNull()

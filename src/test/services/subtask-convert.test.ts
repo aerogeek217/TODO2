@@ -55,13 +55,13 @@ describe('droppedFields', () => {
     const statusId = await useStatusStore.getState().add('Waiting', '#888')
     await useTodoStore.getState().update(id, {
       dueDate: new Date(2026, 10, 20), recurrenceRule: { every: { count: 1, unit: 'w' as const } }, nextFollowupAt: new Date(2026, 10, 10),
-      lastFollowupAt: new Date(2026, 10, 3), statusId, urgent: true, focus: true, notes: 'bring the deck',
+      lastFollowupAt: new Date(2026, 10, 3), statusId, urgent: true, important: true, notes: 'bring the deck',
     })
     await useStatusUpdateStore.getState().add(id, { date: startOfToday(), text: 'asked' })
     await useStatusUpdateStore.getState().add(id, { date: startOfToday(), text: 'asked again' })
     expect(droppedFields(id)).toEqual([
       'Due 11/20', 'Repeats', 'Next follow-up 11/10', 'Last follow-up 11/03', 'Lena Vogel', '2 tags', 'Status: Waiting',
-      'Focus', 'Urgent', '2 status updates', 'Notes',
+      'Urgent', 'Important', '2 status updates', 'Notes',
     ])
     expect(droppedFields(other)).toEqual([])
     expect(droppedFields(9999)).toEqual([])
@@ -220,7 +220,7 @@ describe('makeTaskFromSubtask', () => {
     const parent = await addTask('Offsite')
     const waiting = await useStatusStore.getState().add('Waiting', '#888')
     await useTodoStore.getState().update(parent, {
-      statusId: waiting, dueDate: new Date(2026, 10, 20), nextFollowupAt: new Date(2026, 10, 10), urgent: true, focus: true, notes: 'the parent’s',
+      statusId: waiting, dueDate: new Date(2026, 10, 20), nextFollowupAt: new Date(2026, 10, 10), urgent: true, important: true, notes: 'the parent’s',
     })
     const lena = await usePersonStore.getState().getOrCreate('Lena')
     await usePersonStore.getState().assignPerson(parent, lena)
@@ -236,8 +236,7 @@ describe('makeTaskFromSubtask', () => {
     const id = await makeTaskFromSubtask(a!.id)
     expect(id).not.toBeNull()
     const made = todos().find((t) => t.id === id)!
-    expect(made).toMatchObject({ title: 'Book the venue', isCompleted: false, statusId: waiting, dueDate: new Date(2026, 10, 20), nextFollowupAt: new Date(2026, 10, 10), urgent: true, focus: true })
-    expect(made.important).toBeUndefined()
+    expect(made).toMatchObject({ title: 'Book the venue', isCompleted: false, statusId: waiting, dueDate: new Date(2026, 10, 20), nextFollowupAt: new Date(2026, 10, 10), urgent: true, important: true })
     expect(made.notes).toBeUndefined()
     expect(made.recurrenceRule).toBeUndefined()
     expect(usePersonStore.getState().assignedPeopleMap.get(id!)?.map((p) => p.name)).toEqual(['Lena'])

@@ -149,11 +149,6 @@
   color: var(--color-marker-important);
 }
 
-.chip[data-tint="focus"] {
-  background: var(--color-marker-focus-bg);
-  color: var(--color-marker-focus-text);
-}
-
 .chip[data-tint="followup"] {
   background: var(--color-followup-bg);
   color: var(--color-followup);

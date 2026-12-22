@@ -150,20 +150,21 @@ test('Tab in a list’s prompt field adds the highlighted person and keeps the f
 test('the top bar’s Priority picker takes the focus: arrows and Space tick a value (cr31 UI F2)', async ({ page }) => {
   await seedWorkspace(page, {
     ...SEED,
-    tasks: [{ title: 'Calm task' }, { title: 'Focus task', focus: true }],
+    tasks: [{ title: 'Calm task' }, { title: 'Flagged task', important: true }],
   })
-  await expect.poll(() => titles(page)).toEqual(['Calm task', 'Focus task'])
+  await expect.poll(() => titles(page)).toEqual(['Calm task', 'Flagged task'])
 
   await openFilterPickerByKeyboard(page, 'Priority')
   const list = page.getByRole('listbox', { name: 'Priority' })
   // No search box: the focus is on its first row.
   await expect(list.getByRole('option').first()).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  const focus = list.getByRole('option', { name: 'Focus' })
-  await expect(focus).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const important = list.getByRole('option', { name: 'Important' })
+  await expect(important).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(focus).toHaveAttribute('aria-selected', 'true')
-  await expect.poll(() => titles(page)).toEqual(['Focus task'])
+  await expect(important).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => titles(page)).toEqual(['Flagged task'])
   await page.keyboard.press('Escape')
   await expect(list).toHaveCount(0)
   await expect(filterMenuRow(page, 'Priority')).toBeFocused()

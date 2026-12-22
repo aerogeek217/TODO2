@@ -28,13 +28,12 @@ const SECTIONS: NlpSyntaxSection[] = [
   {
     label: 'Commands — type / for the menu',
     rows: [
-      { syntax: '/focus', description: 'Priority: add to Focus' },
-      { syntax: '/urgent', description: 'Priority: mark urgent' },
-      { syntax: '/important', description: 'Priority: mark important' },
+      { syntax: '/plan <date>', description: 'Plan it for that day (the Planner’s planned day)' },
       { syntax: '/due <date>', description: 'Set the due date' },
       { syntax: '/followup <date | interval | none>', description: 'Set the next follow-up (instead of the default); none = no follow-up' },
       { syntax: '/repeat <interval>', description: 'Repeat from the due date: daily, weekly, biweekly, monthly, quarterly, yearly, or any interval — 2w, every 3 days, every 6 months' },
-      { syntax: '/plan <date>', description: 'Plan it for that day (the Planner’s planned day)' },
+      { syntax: '/important', description: 'Priority: mark important' },
+      { syntax: '/urgent', description: 'Priority: mark urgent' },
     ],
   },
   {
@@ -60,7 +59,7 @@ const SECTIONS: NlpSyntaxSection[] = [
     label: 'Search — the top bar’s search box',
     rows: [
       { syntax: '@name, #tag, !status', description: 'The People / Tags / Status filter (several OR); a search never creates — an unknown name stays words' },
-      { syntax: '/urgent /important /focus', description: 'The Priority filter (several: any of them)' },
+      { syntax: '/urgent /important', description: 'The Priority filter (both: either of them)' },
       { syntax: 'overdue', description: 'Due before today' },
       { syntax: 'due today / tomorrow / fri / 11/03', description: 'Due that day' },
       { syntax: 'due this week / next week / this month', description: 'Due in that range (from today)' },

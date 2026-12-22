@@ -39,7 +39,7 @@ const EVERY_KIND: WorkspaceSeed = {
   tags: ['Project: Atlas'],
   listDefinitions: [{ name: 'Tasks' }],
   tasks: [
-    { title: 'Ship the beta', focus: true, dueInDays: 2, tags: ['Project: Atlas'], people: ['Ada Lovelace'] },
+    { title: 'Ship the beta', important: true, dueInDays: 2, tags: ['Project: Atlas'], people: ['Ada Lovelace'] },
     { title: 'Renew the domain', dueInDays: -1, modifiedInDays: -40, tags: ['Project: Atlas'] },
     { title: 'Pay the invoice', dueInDays: 0 },
     { title: 'Closed already', completedInDays: -1 },

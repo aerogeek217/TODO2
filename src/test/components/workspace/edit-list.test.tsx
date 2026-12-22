@@ -99,7 +99,7 @@ describe('Edit list', () => {
     // each note the item's tooltip and accessible description, not a line under its name.
     const priority = menuRadio('Priority')
     expect(priority).not.toHaveTextContent('NEW')
-    expect(priority).toHaveAccessibleDescription('Focus first, then Urgent + Important, Urgent, Important, the rest · ties by due date')
+    expect(priority).toHaveAccessibleDescription('Urgent + Important first, then Urgent, Important, the rest · ties by due date')
     expect(priority).not.toHaveTextContent('ties by due date')
     expect(menuRadio('Manual')).toHaveAccessibleDescription('Your drag order (per list)')
     fireEvent.click(priority)

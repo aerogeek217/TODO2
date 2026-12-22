@@ -28,7 +28,7 @@ async function archiveFromSourceDb(): Promise<{ json: string; sourceTodoId: numb
   const id = await todoRepository.insert({
     title: 'Ship release', notes: 'notes', isCompleted: true, completedAt: daysAgo(60),
     createdAt: daysAgo(90), modifiedAt: daysAgo(60), sortOrder: 1, statusId, dueDate: daysAgo(70),
-    focus: true,
+    important: true,
   })
   await db.todoPeople.add({ todoId: id, personId })
   await db.todoTags.add({ todoId: id, tagId })
@@ -113,7 +113,7 @@ describe('appendImportTasks — archive from another database', () => {
     const row = await db.todos.get(newId!)
     expect(row).toMatchObject({
       title: 'Ship release', notes: 'notes', uid: sourceUid, isCompleted: true,
-      statusId: waiting, focus: true,
+      statusId: waiting, important: true,
     })
     expect('projectId' in row! || 'canvasId' in row!).toBe(false)
     expect(row?.completedAt).toBeInstanceOf(Date)
@@ -176,13 +176,13 @@ describe('appendImportTasks — the history log H3 (D26)', () => {
     const gone = await db.people.add({ name: 'Gone', initials: 'GO' }) as number
     const ops = await db.tags.add({ name: 'ops', color: '#fff' }) as number
     const at = daysAgo(5).toISOString()
-    const id = await todoRepository.insert({ title: 'Ship', isCompleted: false, createdAt: daysAgo(9), modifiedAt: daysAgo(5), sortOrder: 1, focus: true })
+    const id = await todoRepository.insert({ title: 'Ship', isCompleted: false, createdAt: daysAgo(9), modifiedAt: daysAgo(5), sortOrder: 1, important: true })
     await db.todoPeople.add({ todoId: id, personId: ann })
     await db.todoEvents.bulkAdd([
       { todoId: id, type: 'person', fromValue: null, toValue: ann, timestamp: at },
       { todoId: id, type: 'person', fromValue: gone, toValue: null, timestamp: at },
       { todoId: id, type: 'tag', fromValue: ops, toValue: null, timestamp: at },
-      { todoId: id, type: 'marker', fromValue: null, toValue: 'focus', timestamp: at },
+      { todoId: id, type: 'marker', fromValue: null, toValue: 'important', timestamp: at },
       { todoId: id, type: 'followup', fromValue: null, toValue: at, timestamp: at },
     ])
     await db.todoTags.add({ todoId: id, tagId: ops })
@@ -204,7 +204,7 @@ describe('appendImportTasks — the history log H3 (D26)', () => {
     expect(events.filter((e) => e.type !== 'created').map((e) => [e.type, e.fromValue, e.toValue])).toEqual([
       ['person', null, annHere],
       ['tag', opsHere, null],
-      ['marker', null, 'focus'],
+      ['marker', null, 'important'],
       ['followup', null, at],
     ])
   })

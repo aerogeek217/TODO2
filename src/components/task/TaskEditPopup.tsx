@@ -207,10 +207,9 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
   })
   const [draftLastFollowup, setDraftLastFollowup] = useState<Date | undefined>(undefined)
   // Create mode: marker drafts, seeded from a Markers filter and Quick Add's
-  // `/urgent` `/important` `/focus`.
+  // `/urgent` `/important`.
   const [draftUrgent, setDraftUrgent] = useState(seed?.urgent === true || filterDefaults?.markers?.urgent === true || quickAddSeed?.resolved.urgent === true)
   const [draftImportant, setDraftImportant] = useState(seed?.important === true || filterDefaults?.markers?.important === true || quickAddSeed?.resolved.important === true)
-  const [draftFocus, setDraftFocus] = useState(seed?.focus === true || filterDefaults?.markers?.focus === true || quickAddSeed?.resolved.focus === true)
   const [nextFollowupIsDefault, setNextFollowupIsDefault] = useState(mode === 'create' && !seededFollowup)
   // Create mode: the plan, held until Create (edit mode reads and writes the task's own), seeded from a draft's or a Quick Add `/plan`.
   const [draftPlan, setDraftPlan] = useState<TaskPlan>(() => {
@@ -447,16 +446,6 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
     }
   }
 
-  const focusOn = isEdit ? todo?.focus === true : draftFocus
-  const handleToggleFocus = () => {
-    if (isEdit && todo) {
-      void flushNotes()
-      void useTodoStore.getState().bulkSetFocus([todo.id], !focusOn)
-    } else {
-      setDraftFocus((v) => !v)
-    }
-  }
-
   // A create in flight: a second Create / Enter waits for it.
   const creatingRef = useRef(false)
   const handleCreate = async () => {
@@ -482,7 +471,6 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
       recurrenceRule: buildRule(),
       ...(draftUrgent ? { urgent: true } : {}),
       ...(draftImportant ? { important: true } : {}),
-      ...(draftFocus ? { focus: true } : {}),
       ...(draftPlan ? { doDate: draftPlan.day } : {}),
     }
     const assignments = { personIds: [...pendingPersonIds], tagIds: [...pendingTagIds] }
@@ -511,7 +499,6 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
     last: draftLastFollowup?.getTime(),
     urgent: draftUrgent,
     important: draftImportant,
-    focus: draftFocus,
     plan: draftPlan?.day.getTime(),
     repeat,
     people: [...pendingPersonIds].sort((a, b) => a - b),
@@ -701,12 +688,10 @@ export function TaskEditPopup(props: TaskEditPopupProps) {
           facts={(
             <>
               <PriorityFacts
-                focusOn={focusOn}
                 urgentOn={urgentOn}
                 importantOn={importantOn}
                 urgentState={urgentState}
                 urgentHint={urgentHint}
-                onToggleFocus={handleToggleFocus}
                 onToggleUrgent={handleToggleUrgent}
                 onToggleImportant={handleToggleImportant}
               />

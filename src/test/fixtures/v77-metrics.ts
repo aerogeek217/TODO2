@@ -48,7 +48,7 @@ export interface MetricStats {
    * `next` = the soonest follow-up after today, however far.
    */
   followupDue: { ids: number[]; late: number; today: number; upcoming: number; next: Date | null }
-  /** In Focus; `dueToday` of them due today. */
+  /** Important; `dueToday` of them due today. */
   focus: { ids: number[]; dueToday: number }
   /** Due today; `upcoming` = due tomorrow … today + 6, not in the count. */
   dueToday: { ids: number[]; upcoming: number }
@@ -101,7 +101,7 @@ export function computeMetrics(tasks: readonly PersistedTodoItem[], ctx: StatsCo
       if (at && (!followupNext || at.getTime() < followupNext.getTime())) followupNext = at
     }
 
-    if (t.focus === true) {
+    if (t.important === true) {
       focus.push(t)
       if (due === 0) focusDueToday++
     }

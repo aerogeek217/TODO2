@@ -63,7 +63,7 @@ const EXPRESSION: FilterExpr = {
       { kind: 'person', id: 2 },
       { kind: 'text', text: 'call' },
       { kind: 'date', field: 'followup', match: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null } },
-      { kind: 'priority', value: 'focus' },
+      { kind: 'priority', value: 'important' },
       { kind: 'tag', id: 0 },
     ] },
     { kind: 'not', item: { kind: 'or', items: [{ kind: 'status', id: 1 }, { kind: 'status', id: 0 }] } },
@@ -72,7 +72,7 @@ const EXPRESSION: FilterExpr = {
 }
 
 /** The check-in's: no person, no Completed range (a check-in drops them). */
-const CHECKIN_EXPRESSION: FilterExpr = { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'not', item: { kind: 'tag', id: 1 } }] }
+const CHECKIN_EXPRESSION: FilterExpr = { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'not', item: { kind: 'tag', id: 1 } }] }
 
 function buildSeed(): Seed {
   return {
@@ -85,7 +85,6 @@ function buildSeed(): Seed {
         nextFollowupAt: at('2026-10-13T00:00:00.000Z'),
         doDate: at('2026-10-14T00:00:00.000Z'),
         recurrenceRule: { every: { count: 1, unit: 'm' as const }, originalDayOfMonth: 31 },
-        focus: true,
         urgent: true,
         important: true,
         createdAt: at('2026-09-02T10:00:00.000Z'), modifiedAt: at('2026-09-11T09:30:00.000Z'),
@@ -117,7 +116,7 @@ function buildSeed(): Seed {
       { key: 'removeConvertedLines', value: 'true' },
       { key: 'tabBadgeDue', value: 'overdue' },
       { key: 'tabBadgeFollowup', value: '7' },
-      { key: 'priorityCues', value: JSON.stringify({ focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }) },
+      { key: 'priorityCues', value: JSON.stringify({ urgent: { semibold: true }, important: { semibold: false } }) },
       { key: 'urgentDueWithinDays', value: 'off' },
       { key: 'checkinTaskFilter', value: formatCheckinFilterSetting({ ...emptyPredicate(), expression: CHECKIN_EXPRESSION }) },
       { key: 'newListSort', value: 'deadline' },
@@ -157,7 +156,7 @@ function buildSeed(): Seed {
     ],
     listDefinitions: [{
       id: 2, name: 'Follow-ups', sortOrder: 1,
-      membership: { kind: 'custom', predicate: { ...FULL_PREDICATE, dates: { deadline: { match: 'set' }, planned: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null, not: true }, followup: { match: 'range', start: null, end: { kind: 'offset', days: 7 }, includeNoDate: true } }, markers: [{ values: ['focus'], not: true }], negate: { personIds: true, statusIds: true, tags: true } } },
+      membership: { kind: 'custom', predicate: { ...FULL_PREDICATE, dates: { deadline: { match: 'set' }, planned: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null, not: true }, followup: { match: 'range', start: null, end: { kind: 'offset', days: 7 }, includeNoDate: true } }, markers: [{ values: ['important'], not: true }], negate: { personIds: true, statusIds: true, tags: true } } },
       sort: 'followup', grouping: 'followup',
       owner: { layoutId: 2 }, showFilterLine: false, tabBadges: { due: 7, followup: 'overdue' },
     }, {

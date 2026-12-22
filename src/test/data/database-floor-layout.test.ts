@@ -94,12 +94,12 @@ afterEach(async () => {
 })
 
 describe('the floor’s store layout', () => {
-  it('the floor is v87, the current version v93', () => {
+  it('the floor is v87, the current version v94', () => {
     expect(OLDEST_SUPPORTED_DB_VERSION).toBe(87)
-    expect(CURRENT_DB_VERSION).toBe(93)
+    expect(CURRENT_DB_VERSION).toBe(94)
   })
 
-  it('a v87 database as the full version chain left it opens at v93 with its stores and rows kept and the Maps tables added: no patch', async () => {
+  it('a v87 database as the full version chain left it opens at v94 with its stores and rows kept and the Maps tables added: no patch', async () => {
     db.close()
     await db.delete()
     await createRawDb(870, V87_LAYOUT)
@@ -108,10 +108,10 @@ describe('the floor’s store layout', () => {
     expect(await db.todos.toArray()).toEqual([task])
     db.close()
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('SchemaDiff'))
-    expect(await readRawDb()).toEqual({ version: 930, layout: CURRENT_LAYOUT, todos: [task] })
+    expect(await readRawDb()).toEqual({ version: 940, layout: CURRENT_LAYOUT, todos: [task] })
   })
 
-  it('a v92 database opens at v93 with the Maps tables added and its rows untouched: no patch', async () => {
+  it('a v92 database opens at v94 with the Maps tables added and its rows untouched: no patch', async () => {
     db.close()
     await db.delete()
     await createRawDb(920, V87_LAYOUT)
@@ -122,16 +122,16 @@ describe('the floor’s store layout', () => {
     expect(await db.mapKinds.count()).toBe(0)
     db.close()
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('SchemaDiff'))
-    expect(await readRawDb()).toEqual({ version: 930, layout: CURRENT_LAYOUT, todos: [task] })
+    expect(await readRawDb()).toEqual({ version: 940, layout: CURRENT_LAYOUT, todos: [task] })
   })
 
-  it('a new database gets exactly the v87 layout and the Maps tables, at v93', async () => {
+  it('a new database gets exactly the v87 layout and the Maps tables, at v94', async () => {
     db.close()
     await db.delete()
     await db.open()
     db.close()
     const raw = await readRawDb()
-    expect(raw.version).toBe(930)
+    expect(raw.version).toBe(940)
     expect(raw.layout).toEqual(CURRENT_LAYOUT)
   })
 })

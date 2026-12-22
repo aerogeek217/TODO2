@@ -18,10 +18,10 @@ const PEOPLE = ['Alice Chen', 'Ben Ortiz', 'Carla Diaz', 'Dee King']
 const TAGS = ['planning', 'q4', 'exec']
 
 const TASKS: NonNullable<WorkspaceSeed['tasks']> = [
-  { title: 'Draft the Q4 roadmap review deck', urgent: true, important: true, focus: true, notes: 'Finance first', people: PEOPLE, tags: TAGS, dueInDays: 1, followupInDays: -2, status: 'Waiting' },
+  { title: 'Draft the Q4 roadmap review deck', urgent: true, important: true, notes: 'Finance first', people: PEOPLE, tags: TAGS, dueInDays: 1, followupInDays: -2, status: 'Waiting' },
   { title: 'Bare task' },
   { title: 'Book the venue', important: true, people: PEOPLE.slice(0, 2), dueInDays: 12, followupInDays: 4 },
-  { title: 'Fix the flaky drop test', focus: true, tags: ['q4'], notes: 'CI only' },
+  { title: 'Fix the flaky drop test', important: true, tags: ['q4'], notes: 'CI only' },
 ]
 
 /** One widget in a column `width` px wide (of 1280), a notes widget beside it. */
@@ -333,8 +333,8 @@ test('the marker gutter opens the markers menu; on a task urgent by its due date
   await expect(r.getByRole('button', { name: 'Priority: Urgent (due soon)' })).toBeVisible()
 
   await r.getByRole('button', { name: 'Priority: Urgent (due soon)' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Focus' }).click()
-  await expect(r.getByRole('button', { name: 'Priority: Focus, Urgent (due soon)' })).toBeVisible()
+  await page.getByRole('menuitemcheckbox', { name: 'Important' }).click()
+  await expect(r.getByRole('button', { name: 'Priority: Urgent (due soon), Important' })).toBeVisible()
 })
 
 test('a drag can start on a cell; a click there without moving opens its picker; a double-click opens it once', async ({ page }) => {

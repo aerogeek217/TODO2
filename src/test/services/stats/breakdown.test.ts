@@ -49,7 +49,7 @@ function opts(splitBy: BreakdownSplit, over: Partial<BreakdownOptions> = {}): Br
 
 describe('computeBreakdown — people', () => {
   const tasks = [
-    makeTodo({ id: 1, focus: true, dueDate: day(-2) }),
+    makeTodo({ id: 1, important: true, dueDate: day(-2) }),
     makeTodo({ id: 2, nextFollowupAt: day(-1) }),
     makeTodo({ id: 3 }),
     makeTodo({ id: 4, nextFollowupAt: day(1), dueDate: day(2) }),
@@ -96,7 +96,7 @@ describe('computeBreakdown — people', () => {
   })
 
   it('a completed task the filter let through counts in its row but in no overdue count', () => {
-    const done = makeTodo({ id: 9, isCompleted: true, focus: true, dueDate: day(-1) })
+    const done = makeTodo({ id: 9, isCompleted: true, important: true, dueDate: day(-1) })
     const out = computeBreakdown([done], ctx({ assignedPeopleMap: new Map([[9, [amy]]]) }), opts('people', { columns: dueColumns([done]) }))
     expect(out.rows.map((r) => [r.label, r.ids, r.columns.due, r.overdue])).toEqual([['Amy', [9], [], 0]])
   })
@@ -166,9 +166,9 @@ describe('computeBreakdown — status, priority, due and age', () => {
     expect(out.rows[0]?.color).toBe('#888')
   })
 
-  it('priority: the Priority sort\'s exclusive groups (Focus, Urgent + Important, Urgent, Important), No priority last', () => {
+  it('priority: the Priority sort\'s exclusive groups (Urgent + Important, Urgent, Important), No priority last', () => {
     const tasks = [
-      makeTodo({ id: 1, focus: true, urgent: true }),
+      makeTodo({ id: 1, urgent: true }),
       makeTodo({ id: 2, urgent: true, important: true }),
       makeTodo({ id: 3, dueDate: day(1) }), // urgent by its due date
       makeTodo({ id: 4, important: true }),
@@ -176,7 +176,7 @@ describe('computeBreakdown — status, priority, due and age', () => {
     ]
     const out = computeBreakdown(tasks, ctx(), opts('priority'))
     expect(out.rows.map((r) => [r.label, r.ids])).toEqual([
-      ['Focus', [1]], ['Urgent + Important', [2]], ['Urgent', [3]], ['Important', [4]], ['No priority', [5]],
+      ['Urgent + Important', [2]], ['Urgent', [3, 1]], ['Important', [4]], ['No priority', [5]],
     ])
   })
 

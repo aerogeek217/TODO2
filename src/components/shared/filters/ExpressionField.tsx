@@ -142,7 +142,7 @@ export function ExpressionField({ predicate, onChange, allowPeople = true, allow
           className={styles.input}
           rows={1}
           value={text}
-          placeholder={'/focus or (@Aisha and "budget")'}
+          placeholder={'/important or (@Aisha and "budget")'}
           aria-label="Filter expression"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
@@ -219,7 +219,7 @@ function atomChip(a: FilterAtom, names: ExpressionNames): { label: string; value
   }
 }
 
-/** A term as chips joined by its words: `Priority Focus or ( Priority Important and Priority Urgent )`. */
+/** A term as chips joined by its words: `Priority Important or ( Priority Urgent and Tag q4 )`. */
 function termPieces(e: FilterExpr, names: ExpressionNames, nested: boolean): ReactNode {
   switch (e.kind) {
     case 'and':

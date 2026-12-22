@@ -20,7 +20,7 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
-Data version 93. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
 backup the newer copy made.
 
 ### Added
@@ -178,6 +178,10 @@ backup the newer copy made.
     **Copy as picture** and **Save as picture** for individual or multi-selected objects on the canvas.
 - The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
   with a tick, plus, minus, warning, light bulb and arrow.
+- Planner: select several tasks with Ctrl-click (⌘-click on a Mac) or Shift-click. A bar at the foot of the Planner
+  then plans them for a day, snoozes them, sets their due date or follow-up, or completes them, all at once.
+- Planner: Today has a Review button that goes through your late tasks one by one. Late tasks you have planned for
+  today are left out.
 
 ### Changed
 
@@ -195,6 +199,19 @@ backup the newer copy made.
   rather than "Downloaded …": the browser may still ask before it saves the file.
 - The command palette (Ctrl+K) lists first the results whose name contains exactly what you typed, so Enter opens
   that task or map item instead of a command that only loosely matches the letters.
+- Planner: Today shows the tasks you planned for today first, then a separate Also today part, which you can fold, for
+  tasks that are there because they are due, need a follow-up or are late. Drag a task to Planned to plan it for today,
+  or back to Also today to clear its plan.
+- Task editor and review card: Due and Planned are joined in one block of dates at the right, and the follow-up dates
+  below them are grouped the same way. Each date has the color bar it has in a list.
+- Quick Add: the / menu starts with /plan, then the other dates and /repeat, and ends with the priorities.
+- The Planner's Unplanned holds Important tasks to begin with, where it held Focus tasks.
+
+### Removed
+
+- The Focus priority: the priorities are now Urgent and Important. Every task that was in Focus is marked Important.
+  Lists, charts, numbers and other filters that asked for Focus ask for Important instead, and /focus is gone from
+  Quick Add, notes and filters. A list you named Focus keeps its name.
 
 ### Fixed
 

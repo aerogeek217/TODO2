@@ -391,6 +391,5 @@ export function taskAsOf(task: PersistedTodoItem, fields: TaskFields): Persisted
     statusId: fields.statusId ?? undefined,
     urgent: fields.markers.urgent || undefined,
     important: fields.markers.important || undefined,
-    focus: fields.markers.focus || undefined,
   }
 }

@@ -294,6 +294,11 @@ export function HistoryIcon({ size = 16 }: { size?: number }) {
   return <Svg size={size}><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7" /><path d="M8 5.4V8l1.9 1.2" /></Svg>
 }
 
+/** A clock: Snooze. */
+export function ClockIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.3" /></Svg>
+}
+
 /** Reset: an arrow round a circle, back to its start (the Planner's Reset plan). */
 export function ResetIcon({ size = 14 }: { size?: number }) {
   return <Svg size={size}><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7" /></Svg>

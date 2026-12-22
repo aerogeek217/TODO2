@@ -4,27 +4,24 @@ import { isEffectivelyUrgent, urgentByDateReason, urgentMark, type UrgentDueWith
 
 /** Display names of the task markers. */
 export const MARKER_LABELS: Record<MarkerKey, string> = {
-  focus: 'Focus',
   urgent: 'Urgent',
   important: 'Important',
 }
 
 /** The colour token of each marker. */
 export const MARKER_COLOR: Record<MarkerKey, string> = {
-  focus: 'var(--color-marker-focus)',
   urgent: 'var(--color-marker-urgent)',
   important: 'var(--color-marker-important)',
 }
 
 /** The fields a marker check reads. */
-export type MarkerFields = Pick<TodoItem, 'urgent' | 'important' | 'focus' | 'dueDate' | 'isCompleted'>
+export type MarkerFields = Pick<TodoItem, 'urgent' | 'important' | 'dueDate' | 'isCompleted'>
 
 /** Whether `todo` has a marker (Urgent = effective urgent, flag or due date). */
 export function hasMarker(todo: MarkerFields, key: MarkerKey, today: Date, range: UrgentDueWithinDays): boolean {
   switch (key) {
     case 'urgent': return isEffectivelyUrgent(todo, today, range)
     case 'important': return todo.important === true
-    case 'focus': return todo.focus === true
   }
 }
 
@@ -33,17 +30,16 @@ export const MARKERS_LABEL = 'Priority'
 
 /** A task's markers as the row's gutter shows them. */
 export interface MarkerSummary {
-  focus: boolean
   /** `flag` = flagged, `date` = urgent only by its due date (the ring), `null` = not urgent. */
   urgent: UrgentMark
   important: boolean
-  /** `Priority: Focus, Urgent (due soon)` / `No priority`. */
+  /** `Priority: Urgent (due soon), Important` / `No priority`. */
   label: string
   /** The label, plus why the due date makes it urgent. */
   tooltip: string
 }
 
-/** What the marker gutter shows for `todo`, in marker order (Focus › Urgent › Important). */
+/** What the marker gutter shows for `todo`, in marker order (Urgent › Important). */
 export function markerSummary(
   todo: MarkerFields,
   today: Date,
@@ -51,7 +47,6 @@ export function markerSummary(
 ): MarkerSummary {
   const urgent = urgentMark(todo, today, range)
   const on: Record<MarkerKey, string | null> = {
-    focus: todo.focus === true ? MARKER_LABELS.focus : null,
     urgent: urgent === 'flag' ? MARKER_LABELS.urgent : urgent === 'date' ? `${MARKER_LABELS.urgent} (due soon)` : null,
     important: todo.important === true ? MARKER_LABELS.important : null,
   }
@@ -59,7 +54,6 @@ export function markerSummary(
   const label = names.length > 0 ? `${MARKERS_LABEL}: ${names.join(', ')}` : `No ${MARKERS_LABEL.toLowerCase()}`
   const reason = urgent === 'date' ? urgentByDateReason(todo, today, range) : ''
   return {
-    focus: on.focus !== null,
     urgent,
     important: on.important !== null,
     label,
@@ -71,55 +65,39 @@ export function markerSummary(
  * How a task's checkbox draws its priority, the same at every zoom:
  * Urgent and Important are outlines — one ring, or a split ring for both
  * (top-right urgent, bottom-left important), urgent only by its due date
- * dashed —, and Focus is never an outline but a glow around the box, with
- * a ring or without (the box keeping its plain border). A completed task
- * has neither.
+ * dashed. A completed task has none.
  */
 interface PriorityRingSpec {
   kind: 'none' | 'urgent' | 'important' | 'split'
   /** The urgent ring (or the split's urgent half) is dashed: urgent only by the due date. */
   urgentDashed: boolean
-  /** Focus: the glow around the box. */
-  focusGlow: boolean
 }
 
-const NO_RING: PriorityRingSpec = { kind: 'none', urgentDashed: false, focusGlow: false }
+const NO_RING: PriorityRingSpec = { kind: 'none', urgentDashed: false }
 
-/** The ring and glow for a task's markers (`markerSummary`); `completed` = the checked box, neither. */
-export function priorityRing(summary: Pick<MarkerSummary, 'focus' | 'urgent' | 'important'>, completed: boolean): PriorityRingSpec {
+/** The ring for a task's markers (`markerSummary`); `completed` = the checked box, none. */
+export function priorityRing(summary: Pick<MarkerSummary, 'urgent' | 'important'>, completed: boolean): PriorityRingSpec {
   if (completed) return NO_RING
   const urgent = summary.urgent !== null
   const kind = urgent && summary.important ? 'split'
     : urgent ? 'urgent'
       : summary.important ? 'important'
         : 'none'
-  return { kind, urgentDashed: summary.urgent === 'date', focusGlow: summary.focus }
+  return { kind, urgentDashed: summary.urgent === 'date' }
 }
 
 /**
- * A task's priority group, exclusive, first to last: Focus, then Urgent and
- * Important, Urgent, Important, none — the Breakdown's priority rows and the
- * review's. Urgent is effective urgent (flagged or due within `range`,
- * overdue included). The Priority sort ranks by `prioritySortRank`.
+ * A task's priority group, exclusive, first to last: Urgent and Important,
+ * Urgent, Important, none — the Priority sort's ladder (Urgent, then
+ * Important), the Breakdown's priority rows and the review's. Urgent is
+ * effective urgent (flagged or due within `range`, overdue included).
  */
 export function priorityRank(todo: MarkerFields, today: Date, range: UrgentDueWithinDays): number {
-  if (todo.focus === true) return 0
   const urgent = hasMarker(todo, 'urgent', today, range)
   const important = todo.important === true
-  if (urgent && important) return 1
-  if (urgent) return 2
-  return important ? 3 : 4
-}
-
-/**
- * A task's place in the Priority sort, 0–7: a ladder of Urgent, then
- * Important, then Focus, each rung splitting the one above it — Urgent +
- * Important + Focus, Urgent + Important, Urgent + Focus, Urgent, Important +
- * Focus, Important, Focus, none. Urgent is effective urgent, as in
- * `priorityRank`.
- */
-export function prioritySortRank(todo: MarkerFields, today: Date, range: UrgentDueWithinDays): number {
-  return (hasMarker(todo, 'urgent', today, range) ? 0 : 4) + (todo.important === true ? 0 : 2) + (todo.focus === true ? 0 : 1)
+  if (urgent && important) return 0
+  if (urgent) return 1
+  return important ? 2 : 3
 }
 
 /** The settings a Priority filter is evaluated with: the urgent range. */
@@ -130,7 +108,7 @@ export interface MarkerSettings {
 /** The name of a Priority filter's "none" choice, and of a list's trailing group. */
 export const NO_PRIORITY_LABEL = 'No priority'
 
-/** A Priority condition's values, in display order (Focus › Urgent › Important › No priority). */
+/** A Priority condition's values, in display order (Urgent › Important › No priority). */
 const MARKER_VALUES: readonly MarkerValue[] = [...MARKER_KEYS, NO_PRIORITY]
 
 /** The display name of a value a Priority condition can name. */
@@ -177,7 +155,7 @@ export function markersEqual(a: MarkersFilter | null | undefined, b: MarkersFilt
   return keys(a) === keys(b)
 }
 
-/** The conditions a Priority filter's words read as, in order: `Urgent or Important`, `not Focus`. */
+/** The conditions a Priority filter's words read as, in order: `Urgent or Important`, `not Urgent`. */
 export function markerClauseNames(c: MarkerClause): string[] {
   return c.values.map(markerValueLabel)
 }

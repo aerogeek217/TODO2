@@ -25,7 +25,7 @@ function seed(widgetNumbers = [number('num1', 'open'), number('num2', 'overdue')
         cells: [
           { id: 's', tabs: widgetNumbers },
           { id: 'a', tabs: [{ id: 'notesA', kind: 'notes' }] },
-          { id: 'n', tabs: [number('num3', 'focus')] },
+          { id: 'n', tabs: [number('num3', 'important')] },
         ],
       },
     }],
@@ -95,7 +95,7 @@ test('Move out puts the Number in a new cell to the right of its widget’s, sti
 })
 
 test('a Number dragged onto another’s place reorders the widget: one undo step, no popup, kept on reload', async ({ page }) => {
-  await seedWorkspace(page, seed([number('num1', 'open'), number('num2', 'overdue'), number('num4', 'focus')]))
+  await seedWorkspace(page, seed([number('num1', 'open'), number('num2', 'overdue'), number('num4', 'important')]))
   await drag(page, await pointIn(numbers(page).nth(2), 0.5, 0.5), await pointIn(numbers(page).first(), 0.3, 0.5))
   await expect.poll(() => order(page)).toEqual(['num4', 'num1', 'num2'])
   await expectLayoutStep(page, /Moved “[^”]+”(?! out)/)

@@ -3,9 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { PriorityRing } from '../../../components/shared/PriorityRing'
 import { priorityRing, type MarkerSummary } from '../../../utils/markers'
 
-type Marks = Pick<MarkerSummary, 'focus' | 'urgent' | 'important'>
+type Marks = Pick<MarkerSummary, 'urgent' | 'important'>
 
-const NONE: Marks = { focus: false, urgent: null, important: false }
+const NONE: Marks = { urgent: null, important: false }
 
 function ring(marks: Partial<Marks>, completed = false) {
   const { container } = render(<PriorityRing summary={{ ...NONE, ...marks }} completed={completed} size={18} />)
@@ -24,7 +24,7 @@ function ring(marks: Partial<Marks>, completed = false) {
 describe('PriorityRing (D25 B)', () => {
   it('no priority, or a completed task: nothing drawn', () => {
     expect(ring({}).svg).toBeNull()
-    expect(ring({ urgent: 'flag', important: true, focus: true }, true).svg).toBeNull()
+    expect(ring({ urgent: 'flag', important: true }, true).svg).toBeNull()
   })
 
   it('Urgent: a solid 1.5px ring in the urgent colour, nothing filled', () => {
@@ -36,11 +36,10 @@ describe('PriorityRing (D25 B)', () => {
     }])
   })
 
-  it('Important: the important colour; Focus alone draws no ring', () => {
+  it('Important: the important colour', () => {
     expect(ring({ important: true }).parts).toEqual([{
       part: 'important', tag: 'rect', stroke: 'var(--color-marker-important)', fill: 'none', dash: null, pathLength: null,
     }])
-    expect(ring({ focus: true }).parts).toEqual([])
   })
 
   it('urgent only by its due date: finely dashed (2 / 1.5), a whole number of dashes round the box, no fill', () => {
@@ -83,33 +82,9 @@ describe('PriorityRing (D25 B)', () => {
     }
   })
 
-  it('Focus is a thin solid ring just outside the box under a tight glow: with a priority ring, or alone around the plain box', () => {
-    const { container } = render(<PriorityRing summary={{ ...NONE, focus: true, urgent: 'flag' }} completed={false} size={18} />)
-    expect(container.querySelector('svg')).toHaveAttribute('data-priority-ring', 'urgent')
-    const glow = container.querySelector<HTMLElement>('[data-focus-glow]')!
-    // The 1px ring, then the glow: 4px blur, 1px spread at a row's 18px box; the box's 5px corner.
-    expect(glow.style.boxShadow).toBe('0 0 0 1px var(--color-marker-focus), 0 0 4px 1px var(--color-marker-focus-glow)')
-    expect(glow.style.borderRadius).toBe('5px')
-    cleanup()
-    // Focus alone: no priority ring (the box keeps its border), only Focus's ring and glow.
-    const alone = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={11} />)
-    expect(alone.container.querySelector('[data-priority-ring]')).toBeNull()
-    expect(alone.container.querySelector<HTMLElement>('[data-focus-glow]')!.style.boxShadow).toBe('0 0 0 1px var(--color-marker-focus), 0 0 2.5px 0.5px var(--color-marker-focus-glow)')
-    cleanup()
-    expect(ring({ urgent: 'flag' }).svg!.parentElement!.querySelector('[data-focus-glow]')).toBeNull()
-    cleanup()
-    // Without the thin ring (the List board's squares): the glow alone.
-    const board = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={10} corner={2} focusRing={false} />)
-    expect(board.container.querySelector<HTMLElement>('[data-focus-glow]')!.style.boxShadow).toBe('0 0 2px 0.5px var(--color-marker-focus-glow)')
-  })
-
-  it('named only when given a label (the phone row) — the ring, or the glow when Focus has no ring; else hidden', () => {
-    render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={20} label="Priority: Focus" />)
-    expect(screen.getByRole('img', { name: 'Priority: Focus' })).toHaveAttribute('data-focus-glow')
-    cleanup()
-    render(<PriorityRing summary={{ ...NONE, focus: true, important: true }} completed={false} size={20} label="Priority: Focus, Important" />)
-    expect(screen.getByRole('img', { name: 'Priority: Focus, Important' })).toHaveAttribute('viewBox', '0 0 20 20')
-    expect(document.querySelector('[data-focus-glow]')).toHaveAttribute('aria-hidden', 'true')
+  it('named only when given a label (the phone row); else hidden', () => {
+    render(<PriorityRing summary={{ ...NONE, important: true }} completed={false} size={20} label="Priority: Important" />)
+    expect(screen.getByRole('img', { name: 'Priority: Important' })).toHaveAttribute('viewBox', '0 0 20 20')
     cleanup()
     expect(ring({ urgent: 'flag' }).svg).toHaveAttribute('aria-hidden', 'true')
   })
@@ -118,11 +93,11 @@ describe('PriorityRing (D25 B)', () => {
     cleanup()
     render(<PriorityRing summary={NONE} completed={false} size={20} label="No priority" />)
     expect(screen.getByRole('img', { name: 'No priority' })).toBeEmptyDOMElement()
-    expect(document.querySelector('[data-priority-ring], [data-focus-glow]')).toBeNull()
+    expect(document.querySelector('[data-priority-ring]')).toBeNull()
     cleanup()
-    render(<PriorityRing summary={{ ...NONE, urgent: 'flag', focus: true }} completed size={20} label="Priority: Focus, Urgent" />)
-    expect(screen.getByRole('img', { name: 'Priority: Focus, Urgent' })).toBeEmptyDOMElement()
-    expect(document.querySelector('[data-priority-ring], [data-focus-glow]')).toBeNull()
+    render(<PriorityRing summary={{ ...NONE, urgent: 'flag' }} completed size={20} label="Priority: Urgent" />)
+    expect(screen.getByRole('img', { name: 'Priority: Urgent' })).toBeEmptyDOMElement()
+    expect(document.querySelector('[data-priority-ring]')).toBeNull()
     cleanup()
     // Unlabelled, nothing at all.
     const { container } = render(<PriorityRing summary={NONE} completed={false} size={18} />)
@@ -131,15 +106,15 @@ describe('PriorityRing (D25 B)', () => {
 })
 
 describe('priorityRing', () => {
-  it('Focus is the glow, never a ring: alone it draws no ring', () => {
-    expect(priorityRing({ focus: true, urgent: null, important: false }, false)).toEqual({ kind: 'none', urgentDashed: false, focusGlow: true })
-    expect(priorityRing({ focus: true, urgent: 'flag', important: false }, false)).toEqual({ kind: 'urgent', urgentDashed: false, focusGlow: true })
-    expect(priorityRing({ focus: true, urgent: 'date', important: true }, false)).toEqual({ kind: 'split', urgentDashed: true, focusGlow: true })
-    expect(priorityRing({ focus: false, urgent: null, important: true }, false)).toEqual({ kind: 'important', urgentDashed: false, focusGlow: false })
+  it('one ring per priority, split for both; dashed when urgent only by date', () => {
+    expect(priorityRing({ urgent: null, important: false }, false)).toEqual({ kind: 'none', urgentDashed: false })
+    expect(priorityRing({ urgent: 'flag', important: false }, false)).toEqual({ kind: 'urgent', urgentDashed: false })
+    expect(priorityRing({ urgent: 'date', important: true }, false)).toEqual({ kind: 'split', urgentDashed: true })
+    expect(priorityRing({ urgent: null, important: true }, false)).toEqual({ kind: 'important', urgentDashed: false })
   })
 
-  it('completed: neither ring nor glow', () => {
-    expect(priorityRing({ focus: true, urgent: 'flag', important: true }, true)).toEqual({ kind: 'none', urgentDashed: false, focusGlow: false })
+  it('completed: no ring', () => {
+    expect(priorityRing({ urgent: 'flag', important: true }, true)).toEqual({ kind: 'none', urgentDashed: false })
   })
 })
 
@@ -188,33 +163,5 @@ describe('PriorityRing — an often delayed task’s dog-ear', () => {
 
   it('without a ring there is nothing to fold here (the row draws the plain box’s dog-ear)', () => {
     expect(folded({}).svg).toBeNull()
-    const focus = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={18} dogEar />)
-    expect(focus.container.querySelector('[data-priority-ring]')).toBeNull()
-  })
-
-  it('Focus’s ring and glow follow the fold: drawn round the folded edge, the box’s inside masked out — no rounded box-shadow span', () => {
-    const edgeOf = (marks: Partial<Marks>) => {
-      const { container, unmount } = render(<PriorityRing summary={{ ...NONE, ...marks }} completed={false} size={18} dogEar />)
-      const glow = container.querySelector<SVGElement>('[data-focus-glow]')
-      expect(glow?.tagName.toLowerCase()).toBe('svg')
-      expect(glow).toHaveAttribute('data-folded')
-      expect(container.querySelector<HTMLElement>('span[data-focus-glow]')).toBeNull()
-      // The glow's shape and the mask's hole are the same folded edge.
-      const glowPath = glow?.querySelector('g[mask] path')?.getAttribute('d')
-      const hole = glow?.querySelector('mask path')?.getAttribute('d')
-      expect(glowPath).toBe(hole)
-      // The thin ring is the same edge, stroked 2px under the mask: 1px shows outside it.
-      const thin = glow?.querySelector<SVGElement>('g[mask] [data-focus-ring]')
-      expect(thin?.getAttribute('d')).toBe(hole)
-      expect(thin?.style.strokeWidth).toBe('2')
-      unmount()
-      return glowPath
-    }
-    // The fold's outer edge (x + y = 29.06): the plain border's and a ring's, both 1.5px.
-    expect(edgeOf({ focus: true })).toContain('H13A5 5 0 0 1 18 5V11.061L11.061 18H5')
-    expect(edgeOf({ focus: true, urgent: 'flag' })).toContain('V11.061L11.061 18')
-    // Unfolded, the glow stays the rounded box-shadow span.
-    const { container } = render(<PriorityRing summary={{ ...NONE, focus: true }} completed={false} size={18} />)
-    expect(container.querySelector<HTMLElement>('span[data-focus-glow]')?.style.boxShadow).toBe('0 0 0 1px var(--color-marker-focus), 0 0 4px 1px var(--color-marker-focus-glow)')
   })
 })

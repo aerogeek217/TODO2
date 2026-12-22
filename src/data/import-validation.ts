@@ -154,7 +154,6 @@ function checkTodo(v: unknown): CheckResult {
     ['nextFollowupAt', isOptDateLike(v.nextFollowupAt)],
     ['doDate', isOptDateLike(v.doDate)],
     ['recurrenceRule', isOptRecurrenceRule(v.recurrenceRule)],
-    ['focus', isOptTriBool(v.focus)],
     ['urgent', isOptTriBool(v.urgent)],
     ['important', isOptTriBool(v.important)],
     ['createdAt', isDateLike(v.createdAt)],
@@ -592,8 +591,7 @@ function pickTodo(v: Raw): AllFields<TodoItem> {
     // A repeat needs a due date (the UI offers it only with one; any later
     // write drops it — `withOrphanedRuleDropped`): without one it is dropped.
     recurrenceRule: v.dueDate != null ? pickRecurrenceRule(v.recurrenceRule) : undefined,
-    // Only `true` is stored; `false` / absent both mean "not in focus".
-    focus: v.focus === true ? true : undefined,
+    // Only `true` is stored; `false` / absent both mean the flag is off.
     urgent: v.urgent === true ? true : undefined,
     important: v.important === true ? true : undefined,
     statusId: optNum(v.statusId),

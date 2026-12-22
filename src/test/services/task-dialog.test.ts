@@ -241,7 +241,7 @@ describe('resolveTaskDialog — the screen filter’s tasks', () => {
     expect(screenTaskCounts(env({ screen: priya })))
       .toEqual({ shown: priyaOpen, total: SAMPLE_OPEN_COUNT, withCompleted: false, badges: NO_BADGES })
     // Another chip: shown narrows further; the total stays.
-    const hot = { ...priya, markers: [{ values: ['focus' as const] }] }
+    const hot = { ...priya, markers: [{ values: ['important' as const] }] }
     const counts = screenTaskCounts(env({ screen: hot }))
     expect(counts.total).toBe(SAMPLE_OPEN_COUNT)
     expect(counts.shown).toBe(screenTaskCount(env({ screen: hot })))

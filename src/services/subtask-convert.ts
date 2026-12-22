@@ -47,7 +47,7 @@ export function droppedFields(todoId: number): string[] {
   else if (tags.length > 1) out.push(plural(tags.length, 'tag', 'tags'))
   const status = todo.statusId != null ? useStatusStore.getState().statuses.find((s) => s.id === todo.statusId) : undefined
   if (status) out.push(`Status: ${status.name}`)
-  const markers = [todo.focus && 'Focus', todo.urgent && 'Urgent', todo.important && 'Important'].filter((m): m is string => typeof m === 'string')
+  const markers = [todo.urgent && 'Urgent', todo.important && 'Important'].filter((m): m is string => typeof m === 'string')
   out.push(...markers)
   const updates = useStatusUpdateStore.getState().byTodo.get(todoId)?.length ?? 0
   if (updates > 0) out.push(plural(updates, 'status update', 'status updates'))
@@ -162,7 +162,6 @@ export async function makeTaskFromSubtask(subtaskId: number): Promise<number | n
           ...(parent?.dueDate ? { dueDate: parent.dueDate } : {}),
           ...(parent?.urgent === true ? { urgent: true } : {}),
           ...(parent?.important === true ? { important: true } : {}),
-          ...(parent?.focus === true ? { focus: true } : {}),
         },
         personIds,
         tagIds,

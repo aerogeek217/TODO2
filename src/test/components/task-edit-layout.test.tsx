@@ -59,6 +59,9 @@ function expectLayout(root: HTMLElement, facts = FACTS) {
   expect(new Set(headers.map((h) => h.className)).size).toBe(1)
   expect(headers.map((h) => h.textContent))
     .toEqual(HEADERS.filter((_, i) => facts.includes(FACTS[i] ?? '')))
+  // Due and Planned, together in the one group of dates, last in the band.
+  const dates = within(band).getByRole('group', { name: 'Dates' })
+  expect(Array.from(dates.querySelectorAll('[data-fact]')).map((f) => f.getAttribute('data-fact'))).toEqual(['due', 'planned'])
   // The writing: Subtasks, then Notes; Status updates in its own column.
   const subtasks = writing.querySelector('[data-subtasks]')!
   const notes = writing.querySelector('[data-task-notes]')!
@@ -104,6 +107,14 @@ describe('the task layout in the editor', () => {
     expect(follows(followup, mark)).toBe(true)
     expect(follows(mark, done)).toBe(true)
     expect(dialog.querySelector('[data-task-meta]')).toHaveTextContent(/^Created .* · Modified /)
+  })
+
+  it('a press on a follow-up field’s label (inside its box) focuses the field', async () => {
+    const dialog = await openStored()
+    for (const [which, name] of [['last', 'Last follow-up'], ['next', 'Next follow-up']] as const) {
+      fireEvent.mouseDown(dialog.querySelector(`[data-followup-field="${which}"] [data-followup-label]`)!)
+      expect(within(dialog).getByRole('textbox', { name })).toHaveFocus()
+    }
   })
 
   it('the footer’s Mark followed up records a follow-up on the task', async () => {

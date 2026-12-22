@@ -12,7 +12,7 @@ import type { LayoutBody, LayoutTab } from '../../models/workspace-layout'
 import { cell, grid } from '../helpers/layout-builders'
 import { resetDb } from '../helpers'
 import { useSettingsStore } from '../../stores/settings-store'
-import { DEFAULT_PRIORITY_CUES, parsePriorityCues } from '../../utils/priority-cues'
+import { DEFAULT_PRIORITY_CUES } from '../../utils/priority-cues'
 
 /**
  * v92 — every calendar stores whether it shows plans: a calendar saved
@@ -97,6 +97,8 @@ describe('v92: a calendar stored without plans', () => {
 /** The `priorityCues` value as a v91 build wrote it: each priority's glow beside its semibold. */
 const OLD_CUES = JSON.stringify({ focus: { glow: true, semibold: false }, urgent: { glow: false, semibold: true }, important: { glow: true, semibold: true } })
 const NEW_CUES = JSON.stringify({ focus: { semibold: false }, urgent: { semibold: true }, important: { semibold: true } })
+/** Those cues at the current version (v94 drops Focus's). */
+const CURRENT_CUES = JSON.stringify({ urgent: { semibold: true }, important: { semibold: true } })
 
 describe('v92: the priority cues lose their glow', () => {
   it('the priorityCues row keeps each semibold and nothing else; the other settings rows are the same objects', () => {
@@ -104,8 +106,6 @@ describe('v92: the priority cues lose their glow', () => {
     const out = upgradeV92({ settings: [other, { key: 'priorityCues', value: OLD_CUES }] }).settings!
     expect(out[0]).toBe(other)
     expect(out[1]).toEqual({ key: 'priorityCues', value: NEW_CUES })
-    expect(parsePriorityCues(out[1]!.value)).toEqual({ focus: { semibold: false }, urgent: { semibold: true }, important: { semibold: true } })
-    expect(validateRow('settings', out[1])).toBe(true)
   })
 
   it('cues already without a glow: the same data back', () => {
@@ -201,7 +201,7 @@ describe('v92 through the pipeline', () => {
     const result = prepareImport(JSON.parse(JSON.stringify(v91File())))
     if (!result.ok) throw new Error(result.error)
     expect(result.warnings).toEqual([])
-    expect(result.data.settings.find((s) => s.key === 'priorityCues')?.value).toBe(NEW_CUES)
+    expect(result.data.settings.find((s) => s.key === 'priorityCues')?.value).toBe(CURRENT_CUES)
   })
 
   it('the registry runs it from v87 to the current version', () => {
@@ -221,7 +221,7 @@ describe('v92 export → restore', () => {
     if (!first.ok) throw new Error(first.error)
     await restoreFromImportData(first.data)
     const stored = await db.layouts.toArray()
-    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
+    expect((await db.settings.get('priorityCues'))?.value).toBe(CURRENT_CUES)
 
     const again = prepareImportText(JSON.stringify(await buildExportData()))
     if (!again.ok) throw new Error(again.error)
@@ -231,7 +231,7 @@ describe('v92 export → restore', () => {
     await resetDb()
     await restoreFromImportData(again.data)
     expect(await db.layouts.toArray()).toEqual(stored)
-    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
+    expect((await db.settings.get('priorityCues'))?.value).toBe(CURRENT_CUES)
   })
 })
 
@@ -300,7 +300,7 @@ describe('v92 in the browser database', () => {
     await db.delete()
     await createV91Db([], [{ key: 'priorityCues', value: OLD_CUES }])
     await db.open()
-    expect((await db.settings.get('priorityCues'))?.value).toBe(NEW_CUES)
+    expect((await db.settings.get('priorityCues'))?.value).toBe(CURRENT_CUES)
   })
 
   it('a v91 database opens with the backups of a retired kind made manual, the rest of each row and the other backups kept', async () => {

@@ -135,7 +135,7 @@ describe('NlpPopup — the search box’s commands (D16)', () => {
     if (!view) throw new Error('no popup')
     render(<NlpPopup view={view} selectedIndex={0} onPick={vi.fn()} />)
     expect(screen.queryByRole('option', { name: /waiting/i })).toBeNull()
-    expect(screen.getByRole('option', { name: /\/focus/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /\/important/ })).toBeInTheDocument()
   })
 })
 

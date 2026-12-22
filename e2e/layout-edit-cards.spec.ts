@@ -52,7 +52,7 @@ const strip: WsLayoutSeed = {
   table: {
     areas: ['s s', 'a e'],
     cells: [
-      { id: 's', tabs: [{ id: 'numA', kind: 'number', glance: { metric: 'open' } }, { id: 'numB', kind: 'number', glance: { metric: 'overdue' } }, { id: 'numC', kind: 'number', glance: { metric: 'focus' } }] },
+      { id: 's', tabs: [{ id: 'numA', kind: 'number', glance: { metric: 'open' } }, { id: 'numB', kind: 'number', glance: { metric: 'overdue' } }, { id: 'numC', kind: 'number', glance: { metric: 'important' } }] },
       { id: 'a', tabs: [{ id: 'notesTab', kind: 'notes' }] },
       { id: 'e', tabs: [] },
     ],

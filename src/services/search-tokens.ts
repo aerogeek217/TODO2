@@ -23,7 +23,7 @@ import { markerTint, type TintSpan, type TokenTint } from './nlp-token-tints'
  *  - `@name` → People, `#name` → Tags, `!name` → Status (several of a kind
  *    OR, as the pickers); a name matching nothing stays words (a search
  *    never creates);
- *  - `/urgent` `/important` `/focus` → Priority (several: any of them);
+ *  - `/urgent` `/important` → Priority (both: either of them);
  *  - `overdue` → Due before today;
  *  - `due ⟨phrase⟩` / `followup ⟨phrase⟩`: today · tomorrow · ⟨weekday⟩ ·
  *    MM/DD (`utils/date-phrase`) · this week · next week · this month, and
@@ -139,7 +139,6 @@ export function parseSearch(text: string, sources: SearchSources, kept: readonly
     switch (t.command) {
       case 'urgent':
       case 'important':
-      case 'focus':
         push(t, { field: 'markers', marker: t.command satisfies MarkerKey })
         break
       case 'due':

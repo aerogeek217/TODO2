@@ -130,8 +130,8 @@ export function countActiveFilters(f: FilterCriteria): number {
  *
  * - Narrowing clauses (people, status, tags, markers, search, dates) AND
  *   together — strictly, even on the same field: screen `@Alice` + list
- *   `@Bob` keeps only tasks assigned to both; screen Focus + list Urgent
- *   keeps only tasks in Focus that are urgent. Each side keeps its own "is not"
+ *   `@Bob` keeps only tasks assigned to both; screen Important + list Urgent
+ *   keeps only important tasks that are urgent. Each side keeps its own "is not"
  *   switches: screen Status is not Waiting + list Status is Waiting, Done
  *   keeps only Done.
  * - Completion ORs: completed tasks show when either side lets them through

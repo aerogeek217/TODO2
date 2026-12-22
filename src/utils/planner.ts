@@ -30,20 +30,20 @@ export const PLANNER_WINDOW_DAYS = 7
 export type PlannerDateKind = 'due' | 'followup'
 
 /** What the placement reads of a task. */
-export type PlannerTask = Pick<TodoItem, 'uid' | 'isCompleted' | 'focus' | 'doDate' | 'dueDate' | 'nextFollowupAt' | 'sortOrder'>
+export type PlannerTask = Pick<TodoItem, 'uid' | 'isCompleted' | 'important' | 'doDate' | 'dueDate' | 'nextFollowupAt' | 'sortOrder'>
 
 /**
  * Whether an open task with no plan and no day in the window **joins
  * Unplanned on its own**: it matches the Planner's Unplanned filter
  * (`PlannerTab.config.unplanned`, the hook's matcher over it). It decides
- * the Unplanned tray only, never a day. A window without one reads Focus
- * (`task.focus`): a Planner that never set a filter, and every rule read
+ * the Unplanned tray only, never a day. A window without one reads Important
+ * (`task.important`): a Planner that never set a filter, and every rule read
  * outside a Planner (Plan for day › in a task menu).
  */
 export type PlannerJoins = (task: PlannerTask) => boolean
 
-/** The Unplanned filter when none is given: Focus. */
-const IN_FOCUS: PlannerJoins = (task) => task.focus === true
+/** The Unplanned filter when none is given: Important. */
+const IS_IMPORTANT: PlannerJoins = (task) => task.important === true
 
 /** The Planner's seven days. */
 export interface PlannerWindow {
@@ -53,11 +53,11 @@ export interface PlannerWindow {
   days: readonly Date[]
   first: Date
   last: Date
-  /** The Planner's Unplanned filter; absent: Focus. */
+  /** The Planner's Unplanned filter; absent: Important. */
   joins?: PlannerJoins
 }
 
-/** What a placement is read against: today, the window's last day and the Unplanned filter (absent: Focus). */
+/** What a placement is read against: today, the window's last day and the Unplanned filter (absent: Important). */
 export type PlannerSpan = Pick<PlannerWindow, 'today' | 'last' | 'joins'>
 
 /**
@@ -66,7 +66,7 @@ export type PlannerSpan = Pick<PlannerWindow, 'today' | 'last' | 'joins'>
  * planned task is asked as it would be once cleared.
  */
 function joinsOnItsOwn(task: PlannerTask, span: PlannerSpan): boolean {
-  const joins = span.joins ?? IN_FOCUS
+  const joins = span.joins ?? IS_IMPORTANT
   return joins(plannerHasPlan(task) ? { ...task, doDate: undefined } : task)
 }
 
@@ -76,7 +76,7 @@ export function plannerOffset(offset: number): number {
   return Math.floor(offset / PLANNER_WINDOW_DAYS) * PLANNER_WINDOW_DAYS
 }
 
-/** The seven days starting at `today` + `offset` days (a multiple of 7, 0 or more), read with the Unplanned filter `joins` (absent: Focus). */
+/** The seven days starting at `today` + `offset` days (a multiple of 7, 0 or more), read with the Unplanned filter `joins` (absent: Important). */
 export function plannerWindow(today: Date, offset = 0, joins?: PlannerJoins): PlannerWindow {
   const start = startOfDay(today)
   const first = addDays(start, plannerOffset(offset))
@@ -204,7 +204,7 @@ export function plannerConflicts(task: Pick<PlannerTask, 'dueDate' | 'nextFollow
  *   in this window;
  * - no plan → its natural day (`plannerNaturalDay`);
  * - no plan and no natural day: a task matching the Unplanned filter
- *   (`span.joins`; Focus without one) → **Unplanned**. The filter decides
+ *   (`span.joins`; Important without one) → **Unplanned**. The filter decides
  *   only this row: a task with a day in the window sits on it, matching or
  *   not.
  */
@@ -315,6 +315,17 @@ export const PLANNER_DELAYED_KEY = 'delayed'
 /** The key of the Unplanned tray: the tasks matching the Unplanned filter with no plan and no natural day. */
 export const PLANNER_UNPLANNED_KEY = 'unplanned'
 
+/** The key of Today's second part, **Also today** (`PlannerTodayParts.also`); its first part, Planned, keeps Today's own. */
+export const PLANNER_ALSO_TODAY_KEY = 'also-today'
+
+/** Today's rows in the two parts it shows them in. */
+interface PlannerTodayParts<T> {
+  /** Planned for today, a late date or not. */
+  planned: T[]
+  /** There by their own dates: due or for a follow-up today, or late. */
+  also: T[]
+}
+
 /** A day's tile on the strip. */
 export interface PlannerTile {
   day: Date
@@ -337,8 +348,13 @@ export interface PlannerTile {
 /** What the Planner draws for a window. */
 export interface PlannerView<T> {
   window: PlannerWindow
-  /** Today: the tasks planned for today and those whose natural day is today (a late date among them) — also while the window is shifted. */
+  /**
+   * Today: the tasks planned for today, then those whose natural day is
+   * today (a late date among them) — also while the window is shifted.
+   */
   today: PlannerGroup<T>
+  /** Today's tasks in its two parts, each in the group's order. */
+  todayParts: PlannerTodayParts<T>
   /**
    * The days ahead, one group per day — the empty ones too — from the
    * window's first day (never before tomorrow) to its last.
@@ -362,7 +378,7 @@ interface PlannerViewOptions<T> {
   offset?: number
   /** The hand order: task `uid`s. */
   order?: readonly string[]
-  /** The Unplanned filter (`PlannerJoins`); absent: Focus. */
+  /** The Unplanned filter (`PlannerJoins`); absent: Important. */
   joins?: PlannerJoins
   /** How the Unplanned tray sorts (the tab's Unplanned sort, as a list sorts), its ties kept in the hand order; absent: the hand order. */
   unplannedCompare?: (a: T, b: T) => number
@@ -406,8 +422,10 @@ const DATE_RANK: Record<PlannerDateKind, number> = { due: 0, followup: 1 }
  * Delayed and Unplanned trays, and the window's tiles. While the window is
  * shifted, Today stays today's, the days ahead start at the window's first
  * day, and a task whose day lies between tomorrow and the window is in no
- * group — the tiles are the window's. Unplanned follows the hand order, or
- * `unplannedCompare` when the tab sorts it.
+ * group — the tiles are the window's. Today lists what is planned for it
+ * before what its own dates put there (`todayParts`), each part in the hand
+ * order. Unplanned follows the hand order, or `unplannedCompare` when the
+ * tab sorts it.
  */
 export function plannerView<T extends PlannerTask>(tasks: readonly T[], options: PlannerViewOptions<T>): PlannerView<T> {
   const window = plannerWindow(options.today, options.offset, options.joins)
@@ -453,7 +471,10 @@ export function plannerView<T extends PlannerTask>(tasks: readonly T[], options:
     placements.set(task.uid, placement)
   }
   const ordered = (list: readonly T[] | undefined): T[] => (list ? plannerOrder(list, placements, options.order) : [])
-  const todayGroup: PlannerGroup<T> = { key: todayKey, kind: 'today', day: today, tasks: ordered(byDay.get(todayKey)) }
+  const inToday = ordered(byDay.get(todayKey))
+  const isPlanned = (task: T): boolean => placements.get(task.uid)?.reason === 'plan'
+  const todayParts: PlannerTodayParts<T> = { planned: inToday.filter(isPlanned), also: inToday.filter((t) => !isPlanned(t)) }
+  const todayGroup: PlannerGroup<T> = { key: todayKey, kind: 'today', day: today, tasks: [...todayParts.planned, ...todayParts.also] }
 
   const days: PlannerGroup<T>[] = []
   for (const day of window.days) {
@@ -484,7 +505,13 @@ export function plannerView<T extends PlannerTask>(tasks: readonly T[], options:
     if (key !== todayKey) shown.push(...ordered(byDay.get(key)))
   }
   shown.push(...delayed.tasks, ...unplanned.tasks)
-  return { window, today: todayGroup, days, delayed, unplanned, tiles, tasks: shown, placements }
+  return { window, today: todayGroup, todayParts, days, delayed, unplanned, tiles, tasks: shown, placements }
+}
+
+/** Whether `task` is **late**: its due date or its next follow-up is before today. */
+export function plannerIsLate(task: Pick<PlannerTask, 'dueDate' | 'nextFollowupAt'>, today: Date): boolean {
+  const start = dayTime(today)
+  return [task.dueDate, task.nextFollowupAt].some((date) => date != null && dayTime(date) < start)
 }
 
 // ── A row's tag and late dates ──────────────────────────────────────────
@@ -580,9 +607,11 @@ export function plannerRowTagHint(tag: PlannerRowTag): string {
 /**
  * Where a row is dropped: a day (a tile, a day's group, Today), the
  * Unplanned tray, or the Delayed tray. A day `pick`ed (Plan for day ›, a
- * conflict's Plan for {day}, Snooze, Today) is planned outright, not dropped.
+ * conflict's Plan for {day}, Snooze, Today, a drop on Today's Planned part)
+ * is planned outright. `dates` is Today's Also today part: the tasks there
+ * by their own dates.
  */
-export type PlannerTarget = { kind: 'day'; day: Date; pick?: true } | { kind: 'unplanned' } | { kind: 'delayed' }
+export type PlannerTarget = { kind: 'day'; day: Date; pick?: true; dates?: true } | { kind: 'unplanned' } | { kind: 'delayed' }
 
 /** A target's key: its day's `dayKey` — Today's group and today's tile share it —, or its tray's key. */
 export function plannerTargetKey(target: PlannerTarget): string {
@@ -625,10 +654,13 @@ export type PlannerDrop =
  * - **Delayed** takes no drop.
  *
  * A day **picked** (`target.pick`: Plan for day ›, Pick a date…, a
- * conflict's Plan for {day}, Snooze, an Unplanned row's Today — every
- * move to a day but a drag) plans the task for that day outright — its
- * natural day too; nothing only when it is planned for that day already. A
- * day before today is refused there as well.
+ * conflict's Plan for {day}, Snooze, an Unplanned row's Today, and the one
+ * drag that asks for a plan by name, onto Today's Planned part) plans the
+ * task for that day outright — its natural day too; nothing only when it is
+ * planned for that day already. A day before today is refused there as well.
+ *
+ * On **Also today** (`target.dates`) a task planned for today whose own
+ * date is today too loses its plan (`own`): its date keeps it there.
  *
  * Never a due date or a follow-up.
  */
@@ -646,7 +678,7 @@ export function plannerDrop(task: PlannerTask, span: PlannerSpan, target: Planne
   if (target.pick) return plannerPlannedDay(task)?.getTime() === day.getTime() ? { kind: 'none' } : { kind: 'plan', day }
   const sits = at?.where === 'day' && at.day?.getTime() === day.getTime()
   // Planned for its natural day and sitting there: a plan like any other, kept.
-  if (sits && at?.reason === 'plan') return { kind: 'none' }
+  if (sits && at?.reason === 'plan' && !(target.dates && natural?.day.getTime() === day.getTime())) return { kind: 'none' }
   // Its own day: a plan state it holds elsewhere is cleared; with none it is there already.
   if (natural && natural.day.getTime() === day.getTime()) {
     return plannerHasPlan(task) ? { kind: 'own', day } : { kind: 'none' }

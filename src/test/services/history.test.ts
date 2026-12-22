@@ -47,7 +47,7 @@ describe('buildHistoryRows', () => {
       ev(1, 'person', null, 5, T(0)),
       ev(1, 'deadline', d1, d2, T(1)),
       ev(2, 'status', 1, 2, T(2)),
-      ev(2, 'marker', null, 'focus', T(3)),
+      ev(2, 'marker', null, 'important', T(3)),
       ev(3, 'completed', null, null, T(4)),
       ev(4, 'completed', null, null, T(4)),
       ev(1, 'tag', 7, null, T(5)),
@@ -57,7 +57,7 @@ describe('buildHistoryRows', () => {
     expect(rows.map((r) => r.name)).toEqual([
       '#docs removed · Task 1',
       'Completed 2 tasks',
-      'Focus on · Task 2',
+      'Important on · Task 2',
       'Status Waiting → Follow-up · Task 2',
       'Due 12/04 → 12/09 · Task 1',
       'Added “Task 1”',

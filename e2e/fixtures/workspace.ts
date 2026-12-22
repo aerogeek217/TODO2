@@ -299,7 +299,6 @@ export interface WorkspaceSeed {
     /** Marker flags. */
     urgent?: boolean
     important?: boolean
-    focus?: boolean
   }>
 }
 
@@ -489,7 +488,6 @@ export async function seedWorkspace(page: Page, seed: WorkspaceSeed, { url = '/#
         ...(task.status != null ? { statusId: statusIds.get(task.status) } : {}),
         ...(task.urgent ? { urgent: true } : {}),
         ...(task.important ? { important: true } : {}),
-        ...(task.focus ? { focus: true } : {}),
         ...(task.notes ? { notes: task.notes } : {}),
         // A task changed days ago was created no later than that.
         createdAt: task.modifiedInDays != null && modifiedAt < now ? modifiedAt : now,

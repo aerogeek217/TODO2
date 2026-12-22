@@ -22,7 +22,7 @@ export { BARE_MENTION_NAME, BARE_TAG_NAME, mentionToken, statusToken, tagToken }
  *  - `!name` / `!"On Hold"` — the status (an existing one only; the first
  *    `!` counts);
  *  - slash commands (`services/slash-commands`): `/urgent`, `/important`,
- *    `/focus`, `/due <date>`, `/followup <date|interval|none>`,
+ *    `/due <date>`, `/followup <date|interval|none>`,
  *    `/repeat <interval>` (`weekly`, `2w`, `every 3 days`), `/plan <date>`
  *    (the planned day; `/due`'s date forms).
  * Everything else — dates, weekday names, `every week` — is plain title
@@ -84,7 +84,6 @@ export interface ParsedInput {
   status?: string
   urgent: boolean
   important: boolean
-  focus: boolean
   /** From `/followup <date|interval>`. */
   nextFollowupAt?: Date
   /** `/followup none`: the task gets no next follow-up (not the default). */
@@ -216,7 +215,7 @@ export function parseInput(input: string, today: Date = new Date()): ParsedInput
   let repeatToken: ParsedToken | undefined
   let nextFollowupAt: Date | undefined
   let followupNone = false
-  const flags = { urgent: false, important: false, focus: false }
+  const flags = { urgent: false, important: false }
   SLASH_PATTERN.lastIndex = 0
   while ((match = SLASH_PATTERN.exec(text)) !== null) {
     const sep = match[1] ?? ''
@@ -231,7 +230,7 @@ export function parseInput(input: string, today: Date = new Date()): ParsedInput
     }
     const command = spec.name
     if (!takesArgument(command)) {
-      flags[command as 'urgent' | 'important' | 'focus'] = true
+      flags[command as 'urgent' | 'important'] = true
       tokens.push({ type: 'command', command, value: '', raw: text.slice(start, nameEnd), start, end: nameEnd })
       continue
     }

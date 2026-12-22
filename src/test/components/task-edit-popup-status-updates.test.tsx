@@ -264,7 +264,7 @@ describe('TaskEditPopup — Status updates (create mode)', () => {
     render(
       <TaskEditPopup
         mode="create"
-        seed={{ title: 'Budget', urgent: false, important: false, focus: false, personIds: [], newPeople: [], tagIds: [], newTags: [], statusUpdates: [update] }}
+        seed={{ title: 'Budget', urgent: false, important: false, personIds: [], newPeople: [], tagIds: [], newTags: [], statusUpdates: [update] }}
         assignedPeople={[]}
         allPeople={[]}
         onClose={onClose}
@@ -288,7 +288,7 @@ describe('TaskEditPopup — Status updates (create mode)', () => {
 
   it('a draft’s status updates show as pending (a converted note line’s Details)', () => {
     const update = { date: daysAgo(3), text: 'asked finance', createdAt: new Date() }
-    renderCreate({ title: 'Budget', urgent: false, important: false, focus: false, personIds: [], newPeople: [], tagIds: [], newTags: [], statusUpdates: [update] })
+    renderCreate({ title: 'Budget', urgent: false, important: false, personIds: [], newPeople: [], tagIds: [], newTags: [], statusUpdates: [update] })
     expect(shownLines()).toEqual([`${formatDateNumeric(daysAgo(3))}asked finance`])
   })
 })

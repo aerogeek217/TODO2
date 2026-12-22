@@ -15,7 +15,7 @@ const tags: Tag[] = [{ id: 11, name: 'planning', color: '#000' } as Tag]
 const ctx = { people, statuses, tags, today: TODAY }
 
 const base: TaskDraft = {
-  title: 'T', urgent: false, important: false, focus: false,
+  title: 'T', urgent: false, important: false,
   personIds: [], newPeople: [], tagIds: [], newTags: [],
 }
 
@@ -68,8 +68,8 @@ describe('draftFromText', () => {
   })
 
   it('reads markers, /followup, !status and /repeat', () => {
-    const d = draftFromText('Ask @Ben /urgent /important /focus /followup 2w !waiting', ctx)
-    expect(d).toMatchObject({ title: 'Ask', urgent: true, important: true, focus: true, statusId: 8 })
+    const d = draftFromText('Ask @Ben /urgent /important /important /followup 2w !waiting', ctx)
+    expect(d).toMatchObject({ title: 'Ask', urgent: true, important: true, statusId: 8 })
     expect(d.nextFollowupAt).toEqual(new Date(2026, 9, 24))
     expect(draftFromText('Pay rent /due fri /repeat monthly', ctx).recurrence).toEqual({ count: 1, unit: 'm' })
   })
@@ -87,9 +87,9 @@ describe('draftFromText', () => {
   })
 
   it('adds the screen filter defaults: people only when nobody is named, tags, markers', () => {
-    const defaults = { personIds: [2], tagIds: [11], statusId: 7, markers: { focus: true as const } }
+    const defaults = { personIds: [2], tagIds: [11], statusId: 7, markers: { important: true as const } }
     const plain = draftFromText('Plain', { ...ctx, defaults })
-    expect(plain).toMatchObject({ personIds: [2], tagIds: [11], focus: true, statusId: 7 })
+    expect(plain).toMatchObject({ personIds: [2], tagIds: [11], important: true, statusId: 7 })
     expect(draftFromText('With @Priya', { ...ctx, defaults }).personIds).toEqual([1])
     expect(draftFromText('With @Nobody', { ...ctx, defaults }).personIds).toEqual([])
   })

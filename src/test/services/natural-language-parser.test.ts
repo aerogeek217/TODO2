@@ -23,7 +23,7 @@ describe('parseInput — plain text', () => {
     expect(r.tokens).toHaveLength(0)
     expect(r.problems).toHaveLength(0)
     expect(r.dueDate).toBeUndefined()
-    expect(r).toMatchObject({ urgent: false, important: false, focus: false, followupNone: false })
+    expect(r).toMatchObject({ urgent: false, important: false, followupNone: false })
   })
 
   it('empty input', () => {
@@ -171,7 +171,6 @@ describe('parseInput — flag commands', () => {
   it.each([
     ['/urgent', 'urgent'],
     ['/important', 'important'],
-    ['/focus', 'focus'],
   ] as const)('%s sets %s and leaves the title', (cmd, flag) => {
     const r = parse(`Call legal ${cmd}`)
     expect(r[flag]).toBe(true)
@@ -180,8 +179,8 @@ describe('parseInput — flag commands', () => {
   })
 
   it('works at the start, any case, all together', () => {
-    const r = parse('/URGENT /Important plan /focus')
-    expect(r).toMatchObject({ urgent: true, important: true, focus: true, title: 'plan' })
+    const r = parse('/URGENT /Important plan')
+    expect(r).toMatchObject({ urgent: true, important: true, title: 'plan' })
   })
 
   it('a repeated flag is harmless', () => {

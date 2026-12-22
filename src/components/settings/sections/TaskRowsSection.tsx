@@ -33,7 +33,7 @@ function PriorityCuesSetting() {
             <span className={styles.cueName}>
               <span className={styles.cueRing} aria-hidden="true" data-cue-ring={key}>
                 <PriorityRing
-                  summary={{ focus: key === 'focus', urgent: key === 'urgent' ? 'flag' : null, important: key === 'important' }}
+                  summary={{ urgent: key === 'urgent' ? 'flag' : null, important: key === 'important' }}
                   completed={false}
                   size={CUE_RING_SIZE}
                 />

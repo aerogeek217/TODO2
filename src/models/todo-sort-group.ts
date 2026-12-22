@@ -10,7 +10,7 @@
 
 export type TodoSortBy =
   | 'manual'      // per-list manual order (ranks), else sortOrder
-  | 'priority'    // a ladder: Urgent, then Important, then Focus; then due date
+  | 'priority'    // a ladder: Urgent, then Important; then due date
   | 'name'        // alphabetical title
   | 'deadline'    // dueDate (UI label "Due")
   | 'planned'     // doDate (UI label "Planned"; earliest first, no plan last)
@@ -30,7 +30,7 @@ export type TodoGroupBy =
   | 'people'      // many-to-many
   | 'status'
   | 'tag'         // many-to-many
-  | 'priority'    // many-to-many: Focus, Urgent, Important, No priority
+  | 'priority'    // many-to-many: Urgent, Important, No priority
 
 export const TODO_SORT_BY_VALUES: readonly TodoSortBy[] = [
   'manual', 'priority', 'name', 'deadline', 'planned', 'followup', 'lastFollowup', 'completed', 'created', 'modified',
