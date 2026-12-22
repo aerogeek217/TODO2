@@ -418,6 +418,13 @@ export interface MapLink {
   toSide?: MapLinkSide
 }
 
+/** The highest number given to a node, a column and a line, where the one that had it was removed (`map-ids`). */
+export interface MapLastIds {
+  n?: number
+  c?: number
+  l?: number
+}
+
 export interface MapDoc {
   id?: number
   name: string
@@ -439,6 +446,8 @@ export interface MapDoc {
   manualOrder?: true
   /** Put away: no tab while it is closed; still found, exported and backed up. */
   archived?: true
+  /** The last ids given, so a removed one is never given again. */
+  lastIds?: MapLastIds
   nodes: MapNode[]
   links: MapLink[]
   createdAt: Date

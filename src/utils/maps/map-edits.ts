@@ -24,6 +24,7 @@ import {
   type MapTimelineSpan,
 } from '../../models/maps/map-doc'
 import { linkLook, sameLook, withLook, type LinkLook } from './link-look'
+import { idMaker } from './map-ids'
 
 /**
  * The edits of a map, each a pure function over the map document: it
@@ -63,25 +64,14 @@ function branchIds(doc: MapDoc, id: string): Set<string> {
   return ids
 }
 
-/** A fresh id for this map: `prefix` and one past the highest number that ids of that shape have. */
-function freshId(taken: readonly { id: string }[], prefix: string): string {
-  const shape = new RegExp(`^${prefix}(\\d+)$`)
-  let next = 1
-  for (const { id } of taken) {
-    const n = shape.exec(id)?.[1]
-    if (n !== undefined) next = Math.max(next, Number(n) + 1)
-  }
-  return `${prefix}${next}`
-}
-
 /** A fresh node id for `doc`. */
-function freshNodeId(doc: Pick<MapDoc, 'nodes'>): string {
-  return freshId(doc.nodes, 'n')
+function freshNodeId(doc: Pick<MapDoc, 'nodes' | 'lastIds'>): string {
+  return idMaker(doc, 'n')()
 }
 
 /** A fresh link id for `doc`. */
-function freshLinkId(doc: Pick<MapDoc, 'links'>): string {
-  return freshId(doc.links, 'l')
+function freshLinkId(doc: MapDoc): string {
+  return idMaker(doc, 'l')()
 }
 
 /** `doc` with its node `id` replaced by `fn(node)`; the same `doc` when there is no such node or `fn` returns it unchanged. */
@@ -733,6 +723,7 @@ export function duplicateMap(doc: MapDoc, name: string, now: Date, look: MapLook
   const copy: Omit<MapDoc, 'id' | 'sortOrder'> = {
     name,
     view: doc.view,
+    ...(doc.lastIds ? { lastIds: { ...doc.lastIds } } : {}),
     nodes: doc.nodes.map(untasked),
     links: doc.links.map((l) => ({ ...l })),
     createdAt: now,

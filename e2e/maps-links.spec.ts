@@ -294,7 +294,8 @@ test('pointing at an item lights its lines and their ends and quiets the rest; p
   await expect(lineOf(page, 'l2')).not.toHaveAttribute('data-lit', '')
   await expect(node(page, 'b1')).toHaveAttribute('data-link-end', '')
   await expect(node(page, 'b2')).not.toHaveAttribute('data-link-end', '')
-  expect(await lineOf(page, 'l2').evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.5)
+  // Once its fade has run.
+  await expect.poll(() => lineOf(page, 'l2').evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.5)
 
   const q = await pointIn(labelOf(page, 'l2'))
   await page.mouse.move(q.x, q.y, { steps: 3 })

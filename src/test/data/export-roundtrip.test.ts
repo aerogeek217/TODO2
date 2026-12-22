@@ -256,7 +256,7 @@ function buildSeed(): Seed {
     // an item in Unsorted, a cross-link with a label and an arrow; the map's own tab icon and color.
     maps: [
       {
-        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', manualOrder: true, archived: true, icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
+        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', manualOrder: true, archived: true, lastIds: { n: 40, c: 9, l: 7 }, icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
         nodes: [
           { id: 'p1', parentId: null, order: 0, role: 'part', text: 'What we have', color: '#7ec4bc', at: { x: 28, y: 24.5 }, steps: true, start: '2026-09-07', end: '2026-10-30' },
           { id: 'n1', parentId: 'p1', order: 0, role: 'item', text: 'Twelve neighbors signed up', kindId: 5, notes: 'From the sign-up sheet', resolved: true, folded: true, start: '2026-09-21' },

@@ -216,9 +216,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
         const r = el.getBoundingClientRect()
         return x >= r.left && x < r.right
       })
-      const lane = lanes.current[at]
-      // A card is let go on the last lane only where that means having no status or type; a cell keeps its words.
-      return !lane || (lane.unassigned && lane.value === undefined) ? null : at
+      return lanes.current[at] ? at : null
     }
     const end = () => {
       press.current = null
@@ -258,7 +256,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       const lane = over === null || over === p.from ? undefined : lanes.current[over]
       if (!lane || useMapsStore.getState().openMapId !== map.id) return
       if (lane.value === undefined) {
-        useMapsStore.getState().moveBoardCard(node.id, p.id, lane.option)
+        useMapsStore.getState().moveBoardCard(node.id, p.id, lane.unassigned ? null : lane.option)
       } else if (board.by === 'status') void setMapStatus([p.id], lane.value)
       else useMapsStore.getState().setNodeKind(p.id, lane.value)
     }

@@ -70,6 +70,8 @@ import { undoable } from '../undoable'
 import { UndoGone, UndoRefused, useUndoStore } from '../undo-store'
 import { assertNoReplaceHold, refusedByReplaceHold, registerReplaceSettle, replaceHoldActive } from '../replace-hold'
 import { useNoteStore } from '../note-store'
+import { withIdsKept, withIdsNoted } from '../../utils/maps/map-ids'
+import { UNASSIGNED_LANE } from '../../utils/maps/map-board'
 
 /**
  * The Maps store: the maps (one document each), their kinds, and which map
@@ -324,7 +326,7 @@ interface MapsState {
   /** Sets or clears board `id`'s lane total metric (Sum or Average of a numeric column): one step. */
   setBoardTotal: (id: string, total: MapBoardTotal | null) => boolean
   /** Moves item row `itemId`'s card on board `id` to the lane of `option` (the row's cell says it): one step, `Moved “…” to …`. */
-  moveBoardCard: (id: string, itemId: string, option: string) => boolean
+  moveBoardCard: (id: string, itemId: string, option: string | null) => boolean
   /** A new comparison at `at` on the canvas, named `Comparison` (or `opts.name`), comparing `opts.rows` (else every row) of `opts.reads` or the map's sole table: one quiet step; its id. */
   addComparison: (at: MapPoint, opts?: { name?: string; reads?: string; rows?: readonly string[] }) => string | null
   /** Has comparison `id` read table `tableId` (null: none), comparing every row of it: one step. */
@@ -578,7 +580,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
    */
   function commitStep(description: string, before: readonly PersistedMapDoc[], after: readonly MapDoc[], openId: number | undefined, opts: MapEditOptions = {}): void {
     const now = new Date()
-    const stamped = after.map((d, i): PersistedMapDoc => ({ ...d, id: before[i]?.id ?? 0, modifiedAt: now }))
+    const stamped = after.map((d, i): PersistedMapDoc => {
+      const was = before[i]
+      return { ...(was ? withIdsKept(was, d) : d), id: was?.id ?? 0, modifiedAt: now }
+    })
     void commit(stamped)
     // Every step gets a key, so the canvas's push that follows can join it (`settlePlaces`).
     const mergeKey = opts.mergeKey ?? `maps:step:${++stepSerial}`
@@ -863,8 +868,9 @@ export const useMapsStore = create<MapsState>((set, get) => {
     edit(description, fn, opts) {
       const doc = openMapForEdit(opts?.mapId)
       if (!doc) return false
-      const next = fn(doc)
-      if (next === doc || refusedAsFull(doc, next)) return false
+      const noted = withIdsNoted(doc)
+      const next = fn(noted)
+      if (next === noted || refusedAsFull(doc, next)) return false
       commitStep(description, [doc], [next], doc.id, opts)
       return true
     },
@@ -1027,7 +1033,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     moveBoardCard(id, itemId, option) {
-      return get().edit(`Moved ${nodeName(itemId)} to ${option.trim()}`, (doc) => moveBoardCard(doc, id, itemId, option))
+      return get().edit(`Moved ${nodeName(itemId)} to ${option?.trim() ?? UNASSIGNED_LANE}`, (doc) => moveBoardCard(doc, id, itemId, option))
     },
 
     setPartForm(id, form) {

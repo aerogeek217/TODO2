@@ -18,6 +18,7 @@ import {
   type MapNode,
 } from '../../models/maps/map-doc'
 import { formulaWithColumnRenamed, isFormula, storedFormula, tokenizeFormula } from './map-formula'
+import { idMaker } from './map-ids'
 
 /**
  * A part shown as a grid, pure: which parts are drawn as one, the rows a
@@ -156,8 +157,9 @@ export function fixedColumnName(part: Pick<MapNode, 'columnNames'> | undefined, 
  */
 export function setFixedColumnName(doc: MapDoc, id: string, key: MapFixedColumnKey, name: string): MapDoc {
   const text = name.trim().slice(0, MAP_COLUMN_NAME_MAX)
-  const next = text === '' || text === FIXED_COLUMN_NAMES[key] ? null : text
   return withNode(doc, id, (n) => {
+    const own = freeColumnName(text === '' ? FIXED_COLUMN_NAMES[key] : text, columnNames(n, key))
+    const next = own === FIXED_COLUMN_NAMES[key] ? null : own
     if (n.role !== 'part' || (n.columnNames?.[key] ?? null) === next) return n
     const names: MapGridColumnNames = { ...(n.columnNames ?? {}) }
     if (next === null) delete names[key]
@@ -387,36 +389,42 @@ function columnName(name: string): string {
   return t === '' ? DEFAULT_COLUMN_NAME : t.slice(0, MAP_COLUMN_NAME_MAX)
 }
 
-/** A column id no column of the map has: `c` and one past the highest such number. */
-function freshColumnId(doc: Pick<MapDoc, 'nodes'>): string {
-  let next = 1
-  for (const n of doc.nodes) {
-    for (const c of n.columns ?? []) {
-      const k = /^c(\d+)$/.exec(c.id)?.[1]
-      if (k !== undefined) next = Math.max(next, Number(k) + 1)
-    }
+/** `name`, or, when one of `taken` is that name (whatever its case), the first free one numbered after it: `Cost 2`. */
+export function freeColumnName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()))
+  let free = name
+  for (let i = 2; used.has(free.toLowerCase()); i++) {
+    const end = ` ${i}`
+    free = `${name.slice(0, MAP_COLUMN_NAME_MAX - end.length).trimEnd()}${end}`
   }
-  return `c${next}`
+  return free
+}
+
+/** Every name the columns of table `part` go by, but column `except`'s: its added columns', and Item's, Start's and End's where drawn. */
+function columnNames(part: MapNode, except?: string): string[] {
+  const fixed = (['item', 'start', 'end'] as const).filter((k) => k !== except && (k === 'item' || !(part.hiddenColumns ?? []).includes(k)))
+  return [...fixed.map((k) => fixedColumnName(part, k)), ...columnsOf(part).filter((c) => c.id !== except).map((c) => c.name)]
 }
 
 /** Adds a column named `name` after part `id`'s others; the map and the column's id (null: no such part, or it has `MAP_COLUMN_LIMIT`). */
 export function addColumn(doc: MapDoc, id: string, name = DEFAULT_COLUMN_NAME): { doc: MapDoc; id: string | null } {
   const part = nodeOf(doc, id)
   if (!part || part.role !== 'part' || columnsOf(part).length >= MAP_COLUMN_LIMIT) return { doc, id: null }
-  const column = { id: freshColumnId(doc), name: columnName(name) }
+  const column = { id: idMaker(doc, 'c')(), name: freeColumnName(columnName(name), columnNames(part)) }
   return { doc: withNode(doc, id, (n) => withColumns(n, [...columnsOf(n), column])), id: column.id }
 }
 
 /**
- * Renames column `columnId` of part `id` (blank: `Column`). The formulas of
+ * Renames column `columnId` of part `id` (blank: `Column`; a name another
+ * column of the table has is numbered: `Cost 2`). The formulas of
  * the part's table that name the column — its columns' and its cells' — are
  * rewritten with the new name in the same edit, so they go on meaning it
  * (one that would grow past its limit is left as it was).
  */
 export function renameColumn(doc: MapDoc, id: string, columnId: string, name: string): MapDoc {
-  const next = columnName(name)
   const part = nodeOf(doc, id)
   const cols = part ? columnsOf(part) : []
+  const next = freeColumnName(columnName(name), part ? columnNames(part, columnId) : [])
   if (!part || !cols.some((c) => c.id === columnId && c.name !== next)) return doc
   const rewritten = (formula: string, max: number) => {
     const out = formulaWithColumnRenamed(formula, cols, columnId, next)

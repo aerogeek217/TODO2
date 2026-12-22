@@ -208,7 +208,7 @@ test('a part’s + line pushes nothing; the grown part is drawn over its neighbo
 
 test.describe('date marks', () => {
   test('in a narrow note the mark drops under the words; no word is broken; a range is numeric at both ends', async ({ page }) => {
-    await openCanvas(page, [note('N', 200, 200, 0, { text: 'Could the library lend us chairs?', width: 140, start: '2027-01-05', end: '2027-01-30' })])
+    await openCanvas(page, [note('N', 200, 200, 0, { text: 'Could the library lend us chairs?', width: 140, start: `${new Date().getFullYear()}-01-05`, end: `${new Date().getFullYear()}-01-30` })])
     const mark = page.locator('[data-map-date-mark="N"]')
     await expect(mark).toHaveText('01/05 – 01/30')
     const w = await box(words(page, 'N'))

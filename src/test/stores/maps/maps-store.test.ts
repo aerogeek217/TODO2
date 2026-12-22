@@ -11,6 +11,7 @@ import { SCHEMA_VERSION_KEY } from '../../../data/file-version'
 import { MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
 import { MAP_NODE_LIMIT, type MapDoc, type PersistedMapDoc } from '../../../models/maps/map-doc'
 import { resetDb } from '../../helpers'
+import { addLink } from '../../../utils/maps/map-edits'
 
 /**
  * The Maps store: loading (and the starter kinds), the maps' lifecycle, the
@@ -573,16 +574,35 @@ describe('a part shown as a table', () => {
   const names = () => useUndoStore.getState().undoStack.map((e) => e.description)
   const nodeOf = async (id: string) => (await stored(1))?.nodes.find((n) => n.id === id)
 
+  it('never gives the id of a removed column, item or line again, even once nothing left has a higher one', () => {
+    const c1 = store().addColumn('p') ?? ''
+    const c2 = store().addColumn('p') ?? ''
+    store().removeColumn('p', c2)
+    const c3 = store().addColumn('p') ?? ''
+    expect(new Set([c1, c2, c3]).size).toBe(3)
+
+    const item = store().addNode({ parentId: 'p' }) ?? ''
+    const link = () => store().maps[0]?.links.at(-1)?.id
+    store().edit('Line', (d) => addLink(d, { from: 'p', to: item }).doc)
+    const line = link()
+    store().removeNode(item)
+    const next = store().addNode({ parentId: 'p' }) ?? ''
+    expect(next).not.toBe(item)
+    store().edit('Line', (d) => addLink(d, { from: 'p', to: next }).doc)
+    expect(line).toBeDefined()
+    expect(link()).not.toBe(line)
+  })
+
   it('Show as, a column added, renamed, moved and removed, each one named step; undo puts each back', async () => {
     expect(store().setPartForm('p', 'grid')).toBe(true)
     const c1 = store().addColumn('p') ?? ''
     const c2 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Owner')
     store().moveColumn('p', c1, 1)
-    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column' }, { id: c1, name: 'Owner' }])
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column 2' }, { id: c1, name: 'Owner' }])
     store().setCell('a', c1, 'Me')
     store().removeColumn('p', c1)
-    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column' }])
+    expect((await nodeOf('p'))?.columns).toEqual([{ id: c2, name: 'Column 2' }])
     expect((await nodeOf('a'))?.cells).toBeUndefined()
     expect(names()).toEqual([
       'Showed “Plan” as a table',
@@ -597,7 +617,7 @@ describe('a part shown as a table', () => {
     expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Me' })
     // Back to a list keeps the columns.
     store().setPartForm('p', 'list')
-    expect(await nodeOf('p')).toMatchObject({ columns: [{ id: c2, name: 'Column' }, { id: c1, name: 'Owner' }] })
+    expect(await nodeOf('p')).toMatchObject({ columns: [{ id: c2, name: 'Column 2' }, { id: c1, name: 'Owner' }] })
     expect((await nodeOf('p'))?.form).toBeUndefined()
   })
 

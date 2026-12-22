@@ -55,8 +55,19 @@ describe('a cell’s number', () => {
     expect(cellNumber('0')).toBe(0)
   })
 
+  it('with a currency sign, and a percentage as its share', () => {
+    expect(cellNumber('$500')).toBe(500)
+    expect(cellNumber('$1,200.50')).toBe(1200.5)
+    expect(cellNumber('-$3')).toBe(-3)
+    expect(cellNumber('$-3')).toBe(-3)
+    expect(cellNumber('€20')).toBe(20)
+    expect(cellNumber('20 €')).toBe(20)
+    expect(cellNumber('50%')).toBe(0.5)
+    expect(cellNumber('-2.5 %')).toBe(-0.025)
+  })
+
   it('anything else is no number', () => {
-    for (const text of ['', ' ', 'free', '2 days', '12%', '$5', '1,20', '5.', '.', '+', '1e3', '1 2', '0x10', '=5']) {
+    for (const text of ['', ' ', 'free', '2 days', '1,20', '5 kg', '$', '%', '$5%', '-$-5', '$5 $', '50% off', '5.', '.', '+', '1e3', '1 2', '0x10', '=5']) {
       expect(cellNumber(text)).toBeNull()
     }
   })

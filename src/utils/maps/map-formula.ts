@@ -121,6 +121,50 @@ function writtenBare(name: string): boolean {
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
+ * The column named in square brackets at `[` (`at`) of `text`, and where its
+ * `]` ends: the longest name that fits, so a name may hold brackets of its
+ * own (`[Cost [est]]`); of equal ones, the first column.
+ */
+function columnInBrackets(text: string, at: number, columns: readonly MapGridColumn[]): { id: string; end: number } | null {
+  let from = at + 1
+  while (SPACE.test(text.charAt(from))) from++
+  let found: { id: string; end: number; length: number } | null = null
+  for (const c of columns) {
+    const name = c.name.trim()
+    if (name.length <= (found?.length ?? 0) || !sameName(text.slice(from, from + name.length), name)) continue
+    let end = from + name.length
+    while (SPACE.test(text.charAt(end))) end++
+    if (text[end] === ']') found = { id: c.id, end: end + 1, length: name.length }
+  }
+  return found
+}
+
+/** Where the bracket opened at `at` closes, the pairs inside it passed over; its first `]` when they do not pair, -1 with none. */
+function closingBracket(text: string, at: number): number {
+  let depth = 0
+  for (let i = at; i < text.length; i++) {
+    if (text[i] === '[') depth++
+    else if (text[i] === ']' && --depth === 0) return i
+  }
+  return text.indexOf(']', at)
+}
+
+/** Where the bracket still open at the end of `text` was opened (-1: none), whole references passed over. */
+function openBracketIn(text: string, columns: readonly MapGridColumn[]): number {
+  let i = 0
+  while (i < text.length) {
+    if (text[i] !== '[') {
+      i++
+      continue
+    }
+    const end = columnInBrackets(text, i, columns)?.end ?? closingBracket(text, i) + 1
+    if (end === 0) return i
+    i = end
+  }
+  return -1
+}
+
+/**
  * The pieces of formula `text` (from after its `=`; all of it when it has
  * none), each with its place in the text. It never fails: a name no column
  * has is an `unknown` piece, anything else that does not read a `bad` one.
@@ -149,14 +193,18 @@ export function tokenizeFormula(text: string, columns: readonly MapGridColumn[])
       continue
     }
     if (ch === '[') {
-      const close = text.indexOf(']', i)
+      const held = columnInBrackets(text, i, columns)
+      if (held) {
+        tokens.push({ kind: 'column', id: held.id, start: i, end: held.end })
+        i = held.end
+        continue
+      }
+      const close = closingBracket(text, i)
       if (close < 0) {
         tokens.push({ kind: 'bad', why: 'Missing ]', start: i, end: text.length })
         break
       }
-      const name = text.slice(i + 1, close).trim()
-      const column = columns.find((c) => sameName(c.name, name))
-      tokens.push(column ? { kind: 'column', id: column.id, start: i, end: close + 1 } : { kind: 'unknown', name, start: i, end: close + 1 })
+      tokens.push({ kind: 'unknown', name: text.slice(i + 1, close).trim(), start: i, end: close + 1 })
       i = close + 1
       continue
     }
@@ -481,9 +529,8 @@ export function formulaSuggestions(
   if (pos < bodyStart) return null
 
   const before = text.slice(bodyStart, pos)
-  const openBracket = before.lastIndexOf('[')
-  const closeBracket = before.lastIndexOf(']')
-  const inBracket = openBracket > closeBracket
+  const openBracket = openBracketIn(before, columns)
+  const inBracket = openBracket >= 0
 
   let replaceStart: number
   let query: string

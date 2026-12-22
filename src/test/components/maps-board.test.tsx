@@ -198,19 +198,27 @@ describe('the board’s bar', () => {
 describe('Move to lane ›', () => {
   it('lists the lanes for a row of the board’s table, its own checked; a pick moves the card as one step', async () => {
     await seed({ lanes: 'c2' })
-    expect(labels(moveRows('a') ?? [])).toEqual(['✓ Sown', 'Sprouted', 'Picked'])
+    expect(labels(moveRows('a') ?? [])).toEqual(['✓ Sown', 'Sprouted', 'Picked', 'Unassigned'])
     select(moveRows('a') ?? [], 'Picked')
     expect(nodeNow('a').cells).toEqual({ c1: '2', c2: 'Picked', c3: 'North' })
-    expect(labels(moveRows('a') ?? [])).toEqual(['Sown', 'Sprouted', '✓ Picked'])
+    expect(labels(moveRows('a') ?? [])).toEqual(['Sown', 'Sprouted', '✓ Picked', 'Unassigned'])
     expect(steps()).toEqual(['Moved “Carrot” to Picked'])
     // The lane it is in already: nothing to do.
     select(moveRows('a') ?? [], 'Picked')
     expect(steps()).toHaveLength(1)
   })
 
-  it('offers every lane to a row that is on none, checking none', async () => {
+  it('takes a card back to Unassigned: its cell is cleared, as one step', async () => {
     await seed({ lanes: 'c2' })
-    expect(labels(moveRows('d') ?? [])).toEqual(['Sown', 'Sprouted', 'Picked'])
+    select(moveRows('a') ?? [], 'Unassigned')
+    expect(nodeNow('a').cells).toEqual({ c1: '2', c3: 'North' })
+    expect(labels(moveRows('a') ?? [])).toEqual(['Sown', 'Sprouted', 'Picked', '✓ Unassigned'])
+    expect(steps()).toEqual(['Moved “Carrot” to Unassigned'])
+  })
+
+  it('offers every lane to a row that is on none, Unassigned checked', async () => {
+    await seed({ lanes: 'c2' })
+    expect(labels(moveRows('d') ?? [])).toEqual(['Sown', 'Sprouted', 'Picked', '✓ Unassigned'])
     select(moveRows('d') ?? [], 'Sprouted')
     expect(nodeNow('d')).toMatchObject({ parentId: 'h', order: 2, cells: { c2: 'Sprouted' } })
   })
@@ -227,8 +235,8 @@ describe('Move to lane ›', () => {
 
   it('is the lanes of the board the card was opened on, when two boards read the table by different columns', async () => {
     await seed({ lanes: 'c2' }, 'p', [{ id: 'k2', parentId: null, order: 5, role: 'board', text: 'By bed', at: { x: 0, y: 900 }, reads: 'p', board: { lanes: 'c3' } }])
-    expect(labels(moveRows('a') ?? [])).toEqual(['✓ Sown', 'Sprouted', 'Picked'])
-    expect(labels(moveRows('a', 'k2') ?? [])).toEqual(['✓ North', 'South'])
+    expect(labels(moveRows('a') ?? [])).toEqual(['✓ Sown', 'Sprouted', 'Picked', 'Unassigned'])
+    expect(labels(moveRows('a', 'k2') ?? [])).toEqual(['✓ North', 'South', 'Unassigned'])
     select(moveRows('a', 'k2') ?? [], 'South')
     expect(nodeNow('a').cells).toEqual({ c1: '2', c2: 'Sown', c3: 'South' })
     expect(steps()).toEqual(['Moved “Carrot” to South'])

@@ -196,6 +196,12 @@ backup the newer copy made.
 
 ### Fixed
 
+- In a map's tables: two columns can no longer share a name (the second becomes "Cost 2"), a column whose name has
+  brackets works in formulas, and $500 and 50% count as numbers in formulas, sorting, boards and charts (50% as 0.5).
+- A map never gives a new column, item or line the name inside the file that a removed one had, so a chart or a board
+  can't quietly start reading a new column in its place.
+- A card on a map's board can be dragged, or moved from its menu, back to Unassigned.
+- A map's chart: Axes… keeps what you typed however it closes, and takes 1,200, $500 and 50%.
 - On a map's Canvas, scrolling or zooming in the middle of a drag keeps the item under the pointer, and a selection box
   keeps the corner it began from.
 - On a map's Canvas, a pinch on a trackpad zooms as far as the fingers spread, in Safari too.

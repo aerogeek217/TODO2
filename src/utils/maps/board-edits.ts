@@ -157,18 +157,21 @@ function isUnder(doc: Pick<MapDoc, 'nodes'>, node: MapNode, aboveId: string): bo
 
 /**
  * Moves the card of item row `itemId` on board `id` to the lane of
- * `option`: the row's cell in the lanes' column says that option. Nothing
+ * `option`: the row's cell in the lanes' column says that option, or (null,
+ * Unassigned) is cleared. Nothing
  * else of the row changes, its place in the table included. The same map
  * when the board draws no lanes, the row is not one of its table's item
  * rows, the option is not one of the column's, or the cell says it already.
  */
-export function moveBoardCard(doc: MapDoc, id: string, itemId: string, option: string): MapDoc {
+export function moveBoardCard(doc: MapDoc, id: string, itemId: string, option: string | null): MapDoc {
   const board = doc.nodes.find((n) => n.id === id)
   if (!board || board.role !== 'board') return doc
   const table = readTable(doc, board)
   const column = table ? lanesColumn(table, board) : null
   const item = doc.nodes.find((n) => n.id === itemId)
   if (!table || !column || item?.role !== 'item' || !isUnder(doc, item, table.id)) return doc
+  // In Unassigned already (blank, or words that are no option): its cell keeps what it says.
+  if (option === null) return optionIndex(column, item.cells?.[column.id] ?? '') < 0 ? doc : setCell(doc, itemId, column.id, '')
   const at = optionIndex(column, option)
   const to = column.options?.[at]
   if (to === undefined || optionIndex(column, item.cells?.[column.id] ?? '') === at) return doc

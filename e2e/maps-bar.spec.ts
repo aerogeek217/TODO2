@@ -30,8 +30,8 @@ function dayIn(n: number): string {
   d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-/** Day `key` as `MM/DD`. */
-const mmdd = (key: string) => `${key.slice(5, 7)}/${key.slice(8, 10)}`
+/** Day `key` as a map writes it in figures: `MM/DD`, with its year when that is not this one. */
+const mmdd = (key: string) => `${key.slice(5, 7)}/${key.slice(8, 10)}${key.startsWith(`${new Date().getFullYear()}-`) ? '' : `/${key.slice(0, 4)}`}`
 
 const part = (id: string, x: number, y: number, order: number, extra: Partial<MapNode> = {}): MapNode => ({ id, parentId: null, order, role: 'part', text: id, at: { x, y }, ...extra })
 const note = (id: string, x: number, y: number, order: number, extra: Partial<MapNode> = {}): MapNode => ({ id, parentId: null, order, role: 'item', text: id, at: { x, y }, ...extra })
@@ -322,14 +322,14 @@ test.describe('the date mark', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
     await expect(mark(page, 'N')).toBeVisible()
-    await expect(mark(page, 'N')).toHaveText(/^\d\d\/\d\d$/)
+    await expect(mark(page, 'N')).toHaveText(/^\d\d\/\d\d(\/\d{4})?$/)
     await expect(page.locator('[data-timeline-row] [data-map-date-mark]')).toHaveCount(0)
     await mark(page, 'N').click()
     await expect(dates).toBeVisible()
     await page.keyboard.press('Escape')
     // The Outline: the same mark after the words.
     await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()
-    await expect(page.locator('[data-outline-row="N"] [data-map-date-mark]')).toHaveText(/^\d\d\/\d\d$/)
+    await expect(page.locator('[data-outline-row="N"] [data-map-date-mark]')).toHaveText(/^\d\d\/\d\d(\/\d{4})?$/)
   })
 
   test('in the user’s row-date words: relative for one day, a range numeric at both ends', async ({ page }) => {
@@ -338,9 +338,14 @@ test.describe('the date mark', () => {
     await expect(mark(page, 'M')).toHaveText('Today')
   })
 
-  test('numeric row dates: MM/DD', async ({ page }) => {
+  test('numeric row dates: MM/DD, with the year when it is not this one', async ({ page }) => {
     await openMap(page, () => [note('N', 300, 300, 0, { start: dayIn(0) })], { settings: { rowDates: 'numeric' } })
     await expect(mark(page, 'N')).toHaveText(mmdd(dayIn(0)))
+    await page.evaluate(async () => {
+      const mod = (await import(/* @vite-ignore */ '/src/stores/maps/maps-store.ts' as string)) as { useMapsStore: { getState: () => { setNodeDates: (id: string, s: string, e: string | null) => void } } }
+      mod.useMapsStore.getState().setNodeDates('N', '2024-06-10', null)
+    })
+    await expect(mark(page, 'N')).toHaveText('06/10/2024')
   })
 
   test('a task item’s mark is its task’s dates, quieter; a click opens the task', async ({ page }) => {
@@ -367,12 +372,13 @@ test.describe('the date mark', () => {
       mod.useMapsStore.getState().setNodeDates('Alpha beta gamma', start, null)
     }, dayIn(30))
     await expect(mark(page, 'Alpha beta gamma')).toBeVisible()
-    await stored(async () => (await nodeOf(page, 'B'))?.at?.x).toBeGreaterThan(bx)
+    // Out of its way by the shorter side: right, or down.
+    await stored(async () => { const at = (await nodeOf(page, 'B'))?.at; return at !== undefined && (at.x > bx || at.y > 100) }).toBe(true)
     // As drawn, once B's glide to its new place has ended.
     await expect.poll(async () => {
       const a2 = await box(topEl(page, 'Alpha beta gamma'))
       const b2 = await box(topEl(page, 'B'))
-      return b2.x - (a2.x + a2.width)
+      return Math.max(b2.x - (a2.x + a2.width), b2.y - (a2.y + a2.height))
     }).toBeGreaterThanOrEqual(15)
   })
 })

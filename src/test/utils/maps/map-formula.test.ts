@@ -112,6 +112,27 @@ describe('names', () => {
     expect(reason('=2nd pass + 1')).toBe('No column named “nd”')
   })
 
+  it('a name with brackets of its own is that column', () => {
+    const cols: MapGridColumn[] = [{ id: 'a', name: 'Cost' }, { id: 'b', name: 'Cost [est]' }, { id: 'c', name: 'Odd] one' }, { id: 'd', name: '[' }]
+    const ids = (text: string) => {
+      const node = parseFormula(text, cols)
+      return isFormulaFault(node) ? node.fault : formulaColumns(node)
+    }
+    expect(ids('=[Cost [est]] * 2')).toEqual(['b'])
+    expect(ids('=[ cost [EST] ] + [Cost]')).toEqual(['b', 'a'])
+    expect(ids('=[Odd] one] + [[]')).toEqual(['c', 'd'])
+    expect(ids('=[Price [est]] * 2')).toBe('No column named “Price [est]”')
+    expect(ids('=[Cost [est]')).toBe('No column named “Cost [est”')
+    for (const c of cols) expect(ids(`=${formatColumnRef(c, cols)}`)).toEqual([c.id])
+    // Renamed to it, and away from it.
+    expect(formulaWithColumnRenamed('=Cost * 2', [{ id: 'a', name: 'Cost' }], 'a', 'Cost [est]')).toBe('=[Cost [est]] * 2')
+    expect(formulaWithColumnRenamed('=[Cost [est]] * 2', cols, 'b', 'Guess')).toBe('=Guess * 2')
+    // Typed as far as its own bracket, it is still offered; whole, nothing is open.
+    expect(formulaSuggestions('=[Cost [e', 9, cols)?.items.map((i) => i.insert)).toEqual(['[Cost [est]]'])
+    expect(formulaSuggestions('=[Cost [e', 9, cols)?.replaceStart).toBe(1)
+    expect(formulaSuggestions('=[Cost [est]]', 13, cols)).toBeNull()
+  })
+
   it('a column named as a function is that column unless a bracket follows', () => {
     expect(run('=sum + 1', { c6: 2 })).toBe(3)
     expect(run('=sum(sum)', {}, { c6: [1, 2] })).toBe(3)

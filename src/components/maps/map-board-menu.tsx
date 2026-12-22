@@ -1,7 +1,7 @@
 import type { MapBoardField, MapDoc, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { gridValues } from '../../utils/maps/map-cells'
-import { cardBoard, laneColumns, lanesColumn, restLaneName, totalColumns } from '../../utils/maps/map-board'
+import { cardBoard, laneColumns, lanesColumn, restLaneName, totalColumns, UNASSIGNED_LANE } from '../../utils/maps/map-board'
 import { columnsOf } from '../../utils/maps/map-grid'
 import { boardBoxes, mapTables, readBox, readTable, type MapKids } from '../../utils/maps/map-tables'
 import { LayoutIcon, LineIcon } from '../shared/icons'
@@ -154,7 +154,7 @@ export function boardBarItems(expanded: BoardPick | null, open: (pick: BoardPick
 /**
  * Move to lane › for item `item`, when it is a row of a table some board
  * draws in lanes (`boardId`: the board whose card was right-clicked; else
- * the map's first such board): a row per lane, the item's own checked, a
+ * the map's first such board): a row per lane and Unassigned, the item's own checked, a
  * pick one undo step as a drag of its card is. Null when no board draws it.
  */
 export function cardMoveEntry(map: Pick<MapDoc, 'nodes'>, kids: MapKids, item: MapNode, boardId?: string): MenuEntry | null {
@@ -164,11 +164,11 @@ export function cardMoveEntry(map: Pick<MapDoc, 'nodes'>, kids: MapKids, item: M
     kind: 'item',
     label: 'Move to lane',
     childrenWidth: 220,
-    children: found.lanes.map((option, i): MenuEntry => ({
+    children: [...found.lanes, null].map((option, i): MenuEntry => ({
       kind: 'item',
-      label: option,
+      label: option ?? UNASSIGNED_LANE,
       radio: true,
-      checked: i === found.lane,
+      checked: option === null ? found.lane < 0 : i === found.lane,
       onSelect: () => { useMapsStore.getState().moveBoardCard(found.board.id, item.id, option) },
     })),
   }

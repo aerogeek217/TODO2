@@ -349,6 +349,35 @@ describe('the grid’s edits', () => {
   })
 })
 
+describe('two columns of one table never share a name', () => {
+  const names = (d: MapDoc) => nodeOf(d, 'p')?.columns?.map((c) => c.name)
+  const table = doc([
+    { id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Cost' }, { id: 'c2', name: 'Share', formula: '=Cost * 2' }] },
+  ])
+
+  it('a taken name is numbered, whatever its case, for a rename and for a new column', () => {
+    const renamed = renameColumn(table, 'p', 'c2', 'cost')
+    expect(names(renamed)).toEqual(['Cost', 'cost 2'])
+    // The formula still reads the first.
+    expect(nodeOf(renamed, 'p')?.columns?.[1]?.formula).toBe('=Cost * 2')
+    expect(names(addColumn(table, 'p', 'Cost').doc)).toEqual(['Cost', 'Share', 'Cost 2'])
+    expect(names(addColumn(addColumn(table, 'p').doc, 'p').doc)).toEqual(['Cost', 'Share', 'Column', 'Column 2'])
+    expect(names(renameColumn(table, 'p', 'c1', 'COST'))).toEqual(['COST', 'Share'])
+  })
+
+  it('Item, Start and End count while they are drawn, and are held to it too', () => {
+    expect(names(renameColumn(table, 'p', 'c1', 'Item'))).toEqual(['Item 2', 'Share'])
+    expect(nodeOf(setFixedColumnName(table, 'p', 'item', 'Cost'), 'p')?.columnNames).toEqual({ item: 'Cost 2' })
+    expect(names(renameColumn(setColumnsHidden(table, 'p', ['start', 'end'], true), 'p', 'c1', 'Start'))).toEqual(['Start', 'Share'])
+  })
+
+  it('the longest name still fits', () => {
+    const long = 'x'.repeat(100)
+    const out = names(addColumn(renameColumn(table, 'p', 'c1', long), 'p', long).doc)
+    expect(out?.[2]).toBe(`${'x'.repeat(98)} 2`)
+  })
+})
+
 describe('a day in the user’s row-date words', () => {
   it('relative: today, a weekday this week, else MM/DD; numeric: MM/DD; another year’s with its year', () => {
     const today = new Date(2026, 11, 8)

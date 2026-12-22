@@ -93,9 +93,12 @@ interface BoardFacts {
 
 const NO_FACTS: BoardFacts = { statuses: [], kinds: [], statusOf: (item) => item.statusId }
 
+/** The lane of rows whose cell is blank or no option. */
+export const UNASSIGNED_LANE = 'Unassigned'
+
 /** What the lane of the cards with none is called. */
 export function restLaneName(by: MapBoardField | null | undefined): string {
-  return by === 'status' ? 'No status' : by === 'type' ? 'No type' : 'Unassigned'
+  return by === 'status' ? 'No status' : by === 'type' ? 'No type' : UNASSIGNED_LANE
 }
 
 /** The columns of `table` that can make lanes: each has options. */

@@ -64,13 +64,16 @@ const SHOWN_DECIMALS = 2
 
 /**
  * The number a cell's text is: digits with an optional sign, decimal point
- * and commas between thousands (`12`, `-3.5`, `1,200`). Null for anything
- * else.
+ * and commas between thousands (`12`, `-3.5`, `1,200`), with a currency sign
+ * or not (`$500`, `-$3.50`, `20 €`), or a percentage, read as its share
+ * (`50%` is 0.5, as a spreadsheet has it). Null for anything else.
  */
 export function cellNumber(text: string): number | null {
-  const t = text.trim().replace(/^−/, '-')
-  if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?$/.test(t) || !/\d/.test(t)) return null
-  const n = Number(t.replace(/,/g, ''))
+  const m = /^([+-]?)(\p{Sc}? ?)([+-]?)((?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?)( ?(?:%|\p{Sc}))?$/u.exec(text.trim().replace(/−/g, '-'))
+  const [, sign = '', before = '', inner = '', digits = '', after = ''] = m ?? []
+  // One sign, and one mark: before the number or after it.
+  if (!/\d/.test(digits) || (sign && inner) || (before.trim() && after)) return null
+  const n = Number(`${sign}${inner}${digits.replace(/,/g, '')}`) / (after.trim() === '%' ? 100 : 1)
   return Number.isFinite(n) ? n : null
 }
 

@@ -90,6 +90,16 @@ describe('the Maps tables in the registry', () => {
 })
 
 describe('importing a map', () => {
+  it('renames the later of two columns with one name, so formulas go on reading the first', () => {
+    const { map, warnings } = importMaps([{ ...sampleMap({
+      nodes: [{ id: 'p', parentId: null, order: 0, role: 'part', text: 'P', at: { x: 0, y: 0 }, form: 'grid', columns: [{ id: 'c1', name: 'Cost' }, { id: 'c2', name: 'cost' }, { id: 'c3', name: 'Twice', formula: '=Cost * 2' }] }],
+      links: [],
+    }), lastIds: { n: 12, c: 'x', l: -1 } }])
+    expect(map?.nodes[0]?.columns?.map((c) => c.name)).toEqual(['Cost', 'cost 2', 'Twice'])
+    expect(map?.lastIds).toEqual({ n: 12 })
+    expect(warnings.join()).toContain('column renamed')
+  })
+
   function importMaps(maps: unknown[]) {
     const prepared = prepareImport(fileWith({ maps }))
     if (!prepared.ok) throw new Error(prepared.error)

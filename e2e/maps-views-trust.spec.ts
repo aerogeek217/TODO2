@@ -138,6 +138,25 @@ test('board accounts for unassigned rows, drags them into valid lanes, and compu
   await expect(board.locator('[data-board-lane="Active"] [data-board-lane-total]')).toHaveText('12')
 })
 
+test('a card dragged back to Unassigned clears its cell, as one step', async ({ page }) => {
+  await openSeeded(page, boardNodes())
+  const board = page.locator('[data-map-board="B"]')
+  await board.locator('[data-board-unassigned-count="2"]').click()
+  const lane = board.locator('[data-board-unassigned-lane]')
+  const card = board.locator('[data-board-card="r1"]')
+  const cell = async () => (await storedMap(page)).nodes.find((n) => n.id === 'r1')?.cells?.c1
+  const was = await cell()
+  expect(was).toBeTruthy()
+  const from = await card.boundingBox()
+  const to = await lane.boundingBox()
+  if (!from || !to) throw new Error('not drawn')
+  await drag(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: to.x + to.width / 2, y: to.y + to.height / 2 })
+  await stored(cell).toBeUndefined()
+  await expect(lane).toHaveAttribute('data-count', '3')
+  await page.keyboard.press('Control+z')
+  await stored(cell).toBe(was)
+})
+
 test('chart fixes 1–5 axes with 5 centered bands, reverses X, validates bounds, and inspects/jumps to omitted items', async ({ page }) => {
   await openSeeded(page, chartNodes())
 
@@ -155,7 +174,7 @@ test('chart fixes 1–5 axes with 5 centered bands, reverses X, validates bounds
   // Invalid bounds (min >= max) show an error and do NOT mutate the chart.
   await dialog.getByLabel('Across minimum').fill('5')
   await dialog.getByLabel('Across maximum').fill('1')
-  await dialog.getByRole('button', { name: 'Apply' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Minimum must be less than maximum')
   await stored(async () => (await storedMap(page)).nodes.find((n) => n.id === 'C')?.chart?.xAxis).toBeUndefined()
 
@@ -165,7 +184,7 @@ test('chart fixes 1–5 axes with 5 centered bands, reverses X, validates bounds
   await dialog.getByLabel('Reverse Across').check()
   await dialog.getByLabel('Up minimum').fill('1')
   await dialog.getByLabel('Up maximum').fill('5')
-  await dialog.getByRole('button', { name: 'Apply' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toHaveCount(0)
 
   // Verify ticks are reversed 5..1 on X and normal 1..5 on Y, and coverage is now 3 of 6 (Extreme item excluded).
@@ -187,6 +206,38 @@ test('chart fixes 1–5 axes with 5 centered bands, reverses X, validates bounds
   await expect(page.locator('[data-map-node="i4"]')).toHaveClass(/marked/)
 })
 
+test('Axes… keeps what was typed however it closes, one step each, and reads numbers as a cell does', async ({ page }) => {
+  await openSeeded(page, chartNodes())
+  const chart = page.locator('[data-map-chart="C"]')
+  const dialog = page.locator('[data-map-chart-axes]')
+  const axis = async (which: 'xAxis' | 'yAxis') => (await storedMap(page)).nodes.find((n) => n.id === 'C')?.chart?.[which] ?? null
+  const open = async () => {
+    await chart.getByRole('button', { name: 'Chart menu' }).click()
+    await page.getByRole('menuitem', { name: /Axes…/ }).click()
+    await expect(dialog).toBeVisible()
+  }
+  // A click outside.
+  await open()
+  await dialog.getByLabel('Across maximum').fill('1,200')
+  await page.mouse.click(1000, 900)
+  await expect(dialog).toHaveCount(0)
+  await stored(() => axis('xAxis')).toEqual({ max: 1200 })
+  // Esc; a bound that does not read stays as it was, the rest is kept.
+  await open()
+  await dialog.getByLabel('Across maximum').fill('lots')
+  await dialog.getByLabel('Up minimum').fill('$2')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await stored(() => axis('yAxis')).toEqual({ min: 2 })
+  expect(await axis('xAxis')).toEqual({ max: 1200 })
+  // One undo for each.
+  await page.keyboard.press('Control+z')
+  await stored(() => axis('yAxis')).toBeNull()
+  expect(await axis('xAxis')).toEqual({ max: 1200 })
+  await page.keyboard.press('Control+z')
+  await stored(() => axis('xAxis')).toBeNull()
+})
+
 test('Axes… and the list of omitted items hold the keyboard: Tab goes round inside, Esc closes, and the focus goes back', async ({ page }) => {
   await openSeeded(page, chartNodes())
   const chart = page.locator('[data-map-chart="C"]')
@@ -199,13 +250,12 @@ test('Axes… and the list of omitted items hold the keyboard: Tab goes round in
   await page.keyboard.press('Shift+Tab')
   await expect(dialog.getByLabel('Reverse Across')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('button', { name: 'Apply' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(dialog.getByLabel('Reverse Across')).toBeFocused()
-  // Esc on a button of it closes it, writes nothing, and gives the keys back to the page.
+  // Esc on a button of it closes it, with nothing typed writes nothing, and gives the keys back to the page.
   await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Maps' })).toBeFocused()

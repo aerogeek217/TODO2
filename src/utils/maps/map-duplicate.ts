@@ -16,7 +16,8 @@ import {
 } from '../../models/maps/map-doc'
 import { setColumnColors } from './map-colors'
 import { FORMULA_CYCLE, readColumnFormula } from './map-formula'
-import { columnsOf, setColumnFormula, setColumnOptions, setColumnWidth } from './map-grid'
+import { columnsOf, setColumnFormula, setColumnOptions, setColumnWidth, freeColumnName } from './map-grid'
+import { idMaker } from './map-ids'
 
 /**
  * Duplicating canvas selections and reusing column settings, pure over `MapDoc`.
@@ -64,24 +65,6 @@ export interface CopiedColumnTemplate {
   width?: number
 }
 
-function makeIdAllocator(existing: Iterable<string>, prefix: string): () => string {
-  const shape = new RegExp(`^${prefix}(\\d+)$`)
-  const used = new Set<string>()
-  let next = 1
-  for (const id of existing) {
-    used.add(id)
-    const m = shape.exec(id)?.[1]
-    if (m !== undefined) next = Math.max(next, Number(m) + 1)
-  }
-  return () => {
-    while (used.has(`${prefix}${next}`)) next++
-    const id = `${prefix}${next}`
-    used.add(id)
-    next++
-    return id
-  }
-}
-
 function cloneColors(colors: MapColumnColors | undefined): MapColumnColors | undefined {
   if (!colors) return undefined
   if (colors.kind === 'rules') return { kind: 'rules', rules: colors.rules.map((r) => ({ ...r })) }
@@ -98,15 +81,6 @@ function cloneColumn(col: MapGridColumn, id: string, name = col.name): MapGridCo
     ...(col.width !== undefined ? { width: col.width } : {}),
     ...(col.hidden ? { hidden: true as const } : {}),
   }
-}
-
-/** Collects all existing column IDs across every node in `doc`. */
-function allColumnIds(doc: Pick<MapDoc, 'nodes'>): string[] {
-  const out: string[] = []
-  for (const n of doc.nodes) {
-    for (const c of n.columns ?? []) out.push(c.id)
-  }
-  return out
 }
 
 /** Duplicates the selected top-level canvas nodes `rootIds` in one pure edit. */
@@ -147,9 +121,9 @@ export function duplicateSelection(
     return { doc, ids: [], notice: `Can’t ${opts.from ? 'paste' : 'duplicate'}: a map can hold at most ${MAP_NODE_LIMIT} items.` }
   }
 
-  const nextNodeId = makeIdAllocator(doc.nodes.map((n) => n.id), 'n')
-  const nextColId = makeIdAllocator(allColumnIds(doc), 'c')
-  const nextLinkId = makeIdAllocator(doc.links.map((l) => l.id), 'l')
+  const nextNodeId = idMaker(doc, 'n')
+  const nextColId = idMaker(doc, 'c')
+  const nextLinkId = idMaker(doc, 'l')
 
   const nodeIdMap = new Map<string, string>()
   const colIdMap = new Map<string, string>()
@@ -339,10 +313,10 @@ function withNewColumn(
 ): { id: string; columns: MapGridColumn[] } | null {
   const existing = columnsOf(part)
   if (existing.length >= MAP_COLUMN_LIMIT) return null
-  const id = makeIdAllocator(allColumnIds(doc), 'c')()
+  const id = idMaker(doc, 'c')()
   const name = opts.makeUniqueName
     ? uniqueCopyName(template.name, existing)
-    : (template.name.trim() || DEFAULT_COLUMN_NAME).slice(0, MAP_COLUMN_NAME_MAX)
+    : freeColumnName((template.name.trim() || DEFAULT_COLUMN_NAME).slice(0, MAP_COLUMN_NAME_MAX), existing.map((c) => c.name))
   const afterIdx = opts.afterColumnId !== undefined ? existing.findIndex((c) => c.id === opts.afterColumnId) : -1
   const columns = afterIdx >= 0
     ? [...existing.slice(0, afterIdx + 1), { id, name }, ...existing.slice(afterIdx + 1)]

@@ -144,6 +144,13 @@ describe('moving a card', () => {
     expect(cellsOf(moveBoardCard(d, 'b', 'leek', 'Sprouted'), 'leek')).toEqual({ c2: 'Sprouted' })
   })
 
+  it('takes a row back to Unassigned: its cell is cleared; words that are no option stay', () => {
+    expect(cellsOf(moveBoardCard(d, 'b', 'carrot', null), 'carrot')).toEqual({ c1: '2' })
+    expect(moveBoardCard(d, 'b', 'leek', null)).toBe(d)
+    const odd = { ...d, nodes: d.nodes.map((n): MapNode => (n.id === 'carrot' ? { ...n, cells: { c2: 'Wilted' } } : n)) }
+    expect(moveBoardCard(odd, 'b', 'carrot', null)).toBe(odd)
+  })
+
   it('the same map for the lane it is in, however its cell spells it', () => {
     expect(moveBoardCard(d, 'b', 'carrot', 'Sown')).toBe(d)
     const loose = { ...d, nodes: d.nodes.map((n): MapNode => (n.id === 'carrot' ? { ...n, cells: { c2: ' sown ' } } : n)) }

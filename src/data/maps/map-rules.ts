@@ -38,6 +38,7 @@ import {
   type MapCompareBest,
   type MapChart,
   type MapChartAxis,
+  type MapLastIds,
   type MapColorRule,
   type MapColumnColors,
   type MapDoc,
@@ -72,6 +73,7 @@ import { plural } from '../../utils/text'
 import { isDayKey, normalDates, type MapDates } from '../../utils/maps/map-dates'
 import { defaultStyle, withLook } from '../../utils/maps/link-look'
 import { isStoredFormula } from '../../utils/maps/map-formula'
+import { freeColumnName } from '../../utils/maps/map-grid'
 
 /**
  * The import rules of the two Maps tables (`maps`, `mapKinds`), named in
@@ -677,6 +679,17 @@ function pickForm(v: unknown, fixes: Fixes): MapPartForm | undefined {
  * options and its colors are read by `pickOptions` and `pickColors`; a
  * column with a formula has no options.
  */
+/** A map's last ids (`map-ids`): each a whole number above 0, else as if not written. */
+function pickLastIds(v: unknown): MapLastIds | undefined {
+  if (!isRecord(v)) return undefined
+  const out: MapLastIds = {}
+  for (const kind of ['n', 'c', 'l'] as const) {
+    const last = v[kind]
+    if (typeof last === 'number' && Number.isSafeInteger(last) && last > 0) out[kind] = last
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
   if (v === undefined || v === null) return undefined
   if (!Array.isArray(v)) {
@@ -701,7 +714,10 @@ function pickColumns(v: unknown, fixes: Fixes): MapGridColumn[] | undefined {
       name = name.slice(0, MAP_COLUMN_NAME_MAX)
       fixes.add('column name shortened', 'column names shortened')
     }
-    const column: MapGridColumn = { id: c.id, name }
+    // Two columns of one table never share a name: a formula names the first, so the later one is renamed.
+    const own = freeColumnName(name, out.map((o) => o.name))
+    if (own !== name) fixes.add('column renamed', 'columns renamed')
+    const column: MapGridColumn = { id: c.id, name: own }
     if (isStoredFormula(c.formula)) column.formula = c.formula
     else if (c.formula !== undefined && c.formula !== null) fixes.add('column formula dropped', 'column formulas dropped')
     const options = pickOptions(c.options, fixes)
@@ -1055,6 +1071,7 @@ export function readMap(v: Raw): { row: AllFields<MapDoc>; fixes: string[] } {
     view: isMapView(v.view) ? v.view : DEFAULT_MAP_VIEW,
     manualOrder: v.manualOrder === true ? true : undefined,
     archived: v.archived === true ? true : undefined,
+    lastIds: pickLastIds(v.lastIds),
     nodes,
     links,
     createdAt: isDateLike(v.createdAt) ? toDate(v.createdAt) : now,
