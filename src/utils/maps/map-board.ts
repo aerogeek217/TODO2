@@ -1,9 +1,11 @@
-import { isMapObjectRole, type MapBoardTotalFn, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import type { Status } from '../../models/status'
+import { isMapObjectRole, type MapBoardField, type MapBoardTotalFn, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import type { MapKind } from '../../models/maps/map-kind'
 import { formatCellNumber, gridValues, type GridValues } from './map-cells'
 import { columnColorer } from './map-colors'
 import { roundTo } from './map-formula'
 import { columnsOf, optionIndex } from './map-grid'
-import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
+import { boardBoxes, kidsByParent, mapTables, readBox, readTable, type MapKids } from './map-tables'
 
 /**
  * What a board on the canvas draws, pure: the item rows of one table (a
@@ -15,6 +17,11 @@ import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
  * **Unassigned** lane collects item rows whose cell in that column is blank
  * or shows an unrecognized value (preserving their original cell text until
  * dragged into a valid lane).
+ *
+ * Or lanes come from the cards themselves (`board.by`): a lane per status
+ * of the app, or per type, in Settings' order, then those with none. Such a
+ * board reads any box, a list too: there an item under another item is a
+ * detail of it, and a card only when it has a status (or type) of its own.
  *
  * **Totals** optionally aggregate a selected numeric column (Sum or Average)
  * per lane across all cards in that lane (using evaluated values including
@@ -33,6 +40,8 @@ interface BoardLane {
   option: string
   color: string | null
   count: number
+  /** The status or type this lane is, on a board of either (null: the lane of those with none). */
+  value?: number | null
   /** True for the optional Unassigned lane holding blank / unrecognized rows. */
   unassigned?: true
   /** Evaluated lane total (`null` = no numeric values in this lane; omitted when no total metric is selected). */
@@ -57,7 +66,9 @@ export type BoardRead =
   | {
     state: 'drawn'
     table: MapNode
-    column: MapGridColumn
+    /** The column its lanes are the options of; null: `by` says what they are. */
+    column: MapGridColumn | null
+    by: MapBoardField | null
     lanes: BoardLane[]
     rows: BoardRow[]
     /** Whether the rows are the table's boxes (so a row with a box is named at its left). */
@@ -71,6 +82,21 @@ export type BoardRead =
     /** Non-blank unrecognized cell text for unassigned rows, keyed by item id. */
     unmatchedText: ReadonlyMap<string, string>
   }
+
+/** What the lanes of a board by status or type are, and what each card has. */
+interface BoardFacts {
+  statuses: readonly Status[]
+  kinds: readonly MapKind[]
+  /** An item's status: its own, or its task's. */
+  statusOf: (item: MapNode) => number | undefined
+}
+
+const NO_FACTS: BoardFacts = { statuses: [], kinds: [], statusOf: (item) => item.statusId }
+
+/** What the lane of the cards with none is called. */
+export function restLaneName(by: MapBoardField | null | undefined): string {
+  return by === 'status' ? 'No status' : by === 'type' ? 'No type' : 'Unassigned'
+}
 
 /** The columns of `table` that can make lanes: each has options. */
 export function laneColumns(table: Pick<MapNode, 'columns'>): MapGridColumn[] {
@@ -104,12 +130,15 @@ function formatLaneTotal(value: number, fn: MapBoardTotalFn, colDecimals: number
 
 /**
  * What a board placed on `doc` reads at first: the map's table when it has
- * exactly one, and that table's first column with options. Nothing when the
- * map has no table, or several.
+ * exactly one, and that table's first column with options. With no table and
+ * one box, that box by status. Else nothing.
  */
 export function boardDefaults(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): Pick<MapNode, 'reads' | 'board'> {
   const tables = mapTables(doc, kidsByParent(doc))
   const [only] = tables
+  const boxes = tables.length === 0 ? boardBoxes(doc) : []
+  const [box] = boxes
+  if (boxes.length === 1 && box) return { reads: box.id, board: { by: 'status', unassigned: true } }
   if (tables.length !== 1 || !only) return {}
   const [lanes] = laneColumns(only)
   return { reads: only.id, ...(lanes ? { board: { lanes: lanes.id } } : {}) }
@@ -124,16 +153,24 @@ function laneOf(column: MapGridColumn, values: GridValues, rowId: string): numbe
  * Reads board `node` of `doc` (`kids`: every node's children in order).
  * `values`: its table's values, when the caller has worked them out.
  */
-export function readBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, node: Pick<MapNode, 'reads' | 'board'>, values?: GridValues): BoardRead {
-  const table = readTable(doc, node)
+export function readBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, node: Pick<MapNode, 'reads' | 'board'>, facts: BoardFacts = NO_FACTS, values?: GridValues): BoardRead {
+  const by = node.board?.by ?? null
+  const table = by === null ? readTable(doc, node) : readBox(doc, node)
   if (!table) return { state: 'table' }
-  const column = lanesColumn(table, node)
-  if (!column) return { state: 'lanes', table }
+  const column = by === null ? lanesColumn(table, node) : null
+  if (by === null && !column) return { state: 'lanes', table }
   const cells = values ?? gridValues(kids, table)
-  const options = column.options ?? []
+  const isList = table.form !== 'grid'
+  const field = by === null ? null : (by === 'status' ? facts.statuses : facts.kinds).filter((f): f is typeof f & { id: number } => f.id !== undefined)
+  /** The place of `item`'s lane among the lanes (-1: none of them). */
+  const placeOf = (item: MapNode): number => {
+    if (column) return optionIndex(column, cells.shown(item.id, column.id).trim())
+    const has = by === 'status' ? facts.statusOf(item) : item.kindId
+    return field?.findIndex((f) => f.id === has) ?? -1
+  }
   const byBox = node.board?.rows !== 'none'
   const showUnassigned = node.board?.unassigned === true
-  const totalSpec = node.board?.total
+  const totalSpec = isList ? undefined : node.board?.total
   const metricCol = totalSpec
     ? columnsOf(table).find((c) => c.id === totalSpec.columnId && (c.options?.length ?? 0) === 0) ?? null
     : null
@@ -143,7 +180,7 @@ export function readBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, node: Pick<
   const items: { item: MapNode; box: string | null }[] = []
   const boxes: MapNode[] = []
   const seen = new Set<string>([table.id])
-  const walk = (parent: MapNode, box: string | null) => {
+  const walk = (parent: MapNode, box: string | null, underItem = false) => {
     for (const child of kids.get(parent.id) ?? []) {
       if (seen.has(child.id) || isMapObjectRole(child.role)) continue
       seen.add(child.id)
@@ -151,31 +188,32 @@ export function readBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, node: Pick<
         if (box === null) boxes.push(child)
         walk(child, box ?? child.id)
       } else {
-        items.push({ item: child, box })
-        walk(child, box)
+        if (!isList || !underItem || placeOf(child) >= 0) items.push({ item: child, box })
+        walk(child, box, true)
       }
     }
   }
   walk(table, null)
 
-  const laneCount = options.length + (showUnassigned ? 1 : 0)
-  const unassignedIdx = showUnassigned ? options.length : -1
+  const colorOf = column ? columnColorer(column, cells) : null
+  const lanes: BoardLane[] = [
+    ...(field?.map((f) => ({ option: f.name, color: f.color, count: 0, value: f.id }))
+      ?? column?.options?.map((option) => ({ option, color: colorOf?.(option) ?? null, count: 0 })) ?? []),
+    ...(showUnassigned ? [{ option: restLaneName(by), color: null, count: 0, unassigned: true as const, ...(by === null ? {} : { value: null }) }] : []),
+  ]
+  const laneCount = lanes.length
+  const unassignedIdx = showUnassigned ? laneCount - 1 : -1
   const emptyRow = (box: MapNode | null): BoardRow => ({ box, lanes: Array.from({ length: laneCount }, () => []) })
   const loose = emptyRow(null)
   const rowOf = new Map<string, BoardRow>(byBox ? boxes.map((b) => [b.id, emptyRow(b)]) : [])
-  const colorOf = columnColorer(column, cells)
-  const lanes: BoardLane[] = [
-    ...options.map((option) => ({ option, color: colorOf(option), count: 0 })),
-    ...(showUnassigned ? [{ option: 'Unassigned', color: null, count: 0, unassigned: true as const }] : []),
-  ]
   const sums = new Array<number>(laneCount).fill(0)
   const numCounts = new Array<number>(laneCount).fill(0)
   const unmatchedText = new Map<string, string>()
   let unassignedCount = 0
   let looseCards = 0
   for (const { item, box } of items) {
-    const raw = cells.shown(item.id, column.id).trim()
-    const at = optionIndex(column, raw)
+    const raw = column ? cells.shown(item.id, column.id).trim() : ''
+    const at = placeOf(item)
     if (at < 0) {
       unassignedCount += 1
       if (raw !== '') unmatchedText.set(item.id, raw)
@@ -211,7 +249,7 @@ export function readBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, node: Pick<
     })
   }
   const rows = [...(looseCards > 0 || rowOf.size === 0 ? [loose] : []), ...rowOf.values()]
-  return { state: 'drawn', table, column, lanes, rows, byBox, unassignedCount, showUnassigned, totalMetric, unmatchedText }
+  return { state: 'drawn', table, column, by, lanes, rows, byBox, unassignedCount, showUnassigned, totalMetric, unmatchedText }
 }
 
 /**
@@ -224,6 +262,8 @@ export function cardBoard(doc: Pick<MapDoc, 'nodes'>, kids: MapKids, item: MapNo
   if (item.role !== 'item') return null
   for (const board of doc.nodes) {
     if (board.role !== 'board' || (boardId !== undefined && board.id !== boardId)) continue
+    // A board by status or type moves a card by the item's own Status and Type.
+    if (board.board?.by !== undefined) continue
     const table = readTable(doc, board)
     const column = table ? lanesColumn(table, board) : null
     if (!table || !column) continue

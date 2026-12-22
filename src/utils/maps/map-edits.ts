@@ -257,6 +257,19 @@ export function setTimelineSpan(doc: MapDoc, id: string, span: MapTimelineSpan |
   })
 }
 
+/** Gives the nodes `ids` the app's status `statusId` (null: none). A task item's is its task's, so it and an object stay as they are. */
+export function setNodesStatus(doc: MapDoc, ids: readonly string[], statusId: number | null): MapDoc {
+  const takes = (n: MapNode) => ids.includes(n.id) && n.taskId === undefined && !isMapObjectRole(n.role) && (n.statusId ?? null) !== statusId
+  if (!doc.nodes.some(takes)) return doc
+  return { ...doc, nodes: doc.nodes.map((n) => (takes(n) ? { ...withoutStatus(n), ...(statusId === null ? {} : { statusId }) } : n)) }
+}
+
+function withoutStatus(node: MapNode): MapNode {
+  const { statusId: _old, ...rest } = node
+  void _old
+  return rest
+}
+
 /** `node` with kind `kindId` (null: none). */
 function withKindOf(node: MapNode, kindId: number | null): MapNode {
   const { kindId: _old, ...rest } = node
@@ -585,8 +598,8 @@ export function setNodeTask(doc: MapDoc, id: string, taskId: number | null): Map
   if (!node || (isMapObjectRole(node.role) && taskId !== null)) return doc
   if ((node.taskId ?? null) === taskId && (taskId === null || doc.nodes.every((n) => n.id === id || n.taskId !== taskId))) return doc
   const nodes = doc.nodes.map((n) => {
-    // A task item's dates are its task's: its own go.
-    if (n.id === id) return taskId === null ? untasked(n) : { ...withoutDates(untasked(n)), taskId }
+    // A task item's dates and status are its task's: its own go.
+    if (n.id === id) return taskId === null ? untasked(n) : { ...withoutStatus(withoutDates(untasked(n))), taskId }
     return taskId !== null && n.taskId === taskId ? untasked(n) : n
   })
   return { ...doc, nodes }

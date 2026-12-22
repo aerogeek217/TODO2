@@ -329,7 +329,7 @@ describe('the dev seed’s map', () => {
     const node = map.nodes.find((n) => n.role === 'board')
     if (!node) throw new Error('the seed has no board')
     expect(node.reads).toBe(table.id)
-    const board = readBoard(map, kids, node, values)
+    const board = readBoard(map, kids, node, undefined, values)
     if (board.state !== 'drawn') throw new Error(`the board is not drawn: ${board.state}`)
     expect(board.lanes.map((l) => `${l.option} ${l.count} ${l.color}`)).toEqual(['Me 3 #5b8def', 'Stall lead 1 #4fb286', 'Kitchen 1 #e9a23b', 'Street reps 1 #a78bfa', 'Committee 0 null'])
     expect(board.rows.map((r) => [r.box?.text, r.lanes.map((cards) => cards.map((c) => c.id).join(' '))])).toEqual([

@@ -125,6 +125,9 @@ export interface MapBoardTotal {
   fn: MapBoardTotalFn
 }
 
+/** What a board's lanes come from when it is no column: a card's status, or its type. */
+export type MapBoardField = 'status' | 'type'
+
 /**
  * What a board draws of its table (`MapNode.reads`): the column whose
  * options are its lanes, by its id (absent, or naming no column with
@@ -135,6 +138,8 @@ export interface MapBoardTotal {
  */
 export interface MapBoard {
   lanes?: string
+  /** Lanes by the cards' own status or type instead of a column (`lanes` is then not read); the board can then read any box. */
+  by?: MapBoardField
   rows?: 'none'
   unassigned?: true
   total?: MapBoardTotal
@@ -283,6 +288,11 @@ export interface MapNode {
   text: string
   /** Its kind (`mapKinds`); absent = none. One that names no kind is drawn as none. */
   kindId?: number
+  /**
+   * Its status, one of the app's own (`statuses`); absent = none. One that names no status is drawn as none. A task
+   * item has none: its status is its task's.
+   */
+  statusId?: number
   /** Its own color, a hex as a type's is (a part's tint, a note's); absent = its type's. */
   color?: string
   /** The notes behind it, opened on demand. */

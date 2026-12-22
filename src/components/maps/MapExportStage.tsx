@@ -32,6 +32,7 @@ const NO_API: CanvasApi = {
   onFieldBlur: () => {},
   toggleFold: () => {},
   pickKind: () => {},
+  pickStatus: () => {},
   openNotes: () => {},
   editWords: () => {},
   openItemMenu: () => {},

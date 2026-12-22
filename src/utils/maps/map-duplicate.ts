@@ -223,6 +223,7 @@ export function duplicateSelection(
         : undefined
       board = {
         ...(lanes !== undefined ? { lanes } : {}),
+        ...(n.board.by !== undefined ? { by: n.board.by } : {}),
         ...(n.board.rows !== undefined ? { rows: n.board.rows } : {}),
         ...(n.board.unassigned === true ? { unassigned: true as const } : {}),
         ...(total !== undefined ? { total } : {}),

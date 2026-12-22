@@ -23,6 +23,7 @@ import {
 import { openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass, useTaskTitleDraft } from './map-task'
 import { MapTaskSquare } from './MapTaskSquare'
 import { MapDateMark } from './MapDateMark'
+import { MapStatusMark } from './MapStatusMark'
 import { MapResolvedMark } from './MapResolvedMark'
 import { CanvasBoard } from './CanvasBoard'
 import { CanvasCompare } from './CanvasCompare'
@@ -216,14 +217,16 @@ export function NotesButton({ node }: { node: MapNode }) {
 }
 
 /**
- * A node's words with what follows them on their line (the date mark): one
+ * A node's words with what follows them on their line (the status and the date mark): one
  * run that wraps, so the date drops under the words when there is no room
  * beside them, and words break only whole.
  */
 function Run({ node, placeholder, label }: { node: MapNode; placeholder: string; label: string }) {
+  const { tasks, api } = useCanvas()
   return (
     <span className={styles.run} {...{ [RUN_ATTR]: node.id }}>
       <Words node={node} placeholder={placeholder} label={label} />
+      <MapStatusMark node={node} task={tasks.get(node.id) ?? null} onOpen={(anchor) => api.pickStatus(node, anchor)} />
       <DateMark node={node} />
       {node.resolved && <MapResolvedMark nodeId={node.id} />}
     </span>

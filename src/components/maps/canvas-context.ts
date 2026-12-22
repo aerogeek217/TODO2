@@ -12,6 +12,7 @@ export interface CanvasApi {
   onFieldBlur: (id: string, to: EventTarget | null) => void
   toggleFold: (node: MapNode) => void
   pickKind: (node: MapNode, anchor: HTMLElement) => void
+  pickStatus: (node: MapNode, anchor: HTMLElement) => void
   openNotes: (id: string) => void
   /** Puts the caret in node `id`'s words (a grid's Item cell). */
   editWords: (id: string, caret: CanvasEditing['caret']) => void

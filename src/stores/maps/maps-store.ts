@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { mapRepository } from '../../data/maps/map-repository'
-import { MAP_NAME_MAX, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapCompareBest, type MapDoc, type MapFixedColumnKey, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNode, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
+import { MAP_NAME_MAX, type MapBoardField, type MapBoardTotal, type MapChartAxis, type MapChartBands, type MapColumnColors, type MapCompareBest, type MapDoc, type MapFixedColumnKey, type MapGridColumn, type MapLink, type MapLinkEnds, type MapLinkSide, type MapLinkStyle, type MapNode, type MapNodeRole, type MapObjectRole, type MapPoint, type MapTimelineShows, type MapTimelineSpan, type MapView, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { MAP_KIND_NAME_MAX, type MapKind, type PersistedMapKind } from '../../models/maps/map-kind'
 import { sameIcon } from '../../models/icon'
 import {
@@ -21,6 +21,7 @@ import {
   setLinkStyle,
   setNodeFolded,
   setNodeKind,
+  setNodesStatus,
   setNodesColor,
   setNodeNotes,
   setNodeRole,
@@ -52,7 +53,7 @@ import { setPlaces } from '../../utils/maps/canvas-edits'
 import { mapBeside } from '../../utils/maps/map-tabs'
 import { leftReading, moveToMap } from '../../utils/maps/map-transfer'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
-import { addBoard, moveBoardCard, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
+import { addBoard, moveBoardCard, setBoardField, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
@@ -281,6 +282,8 @@ interface MapsState {
   setNodeText: (id: string, text: string) => boolean
   setNodeRole: (id: string, role: Exclude<MapNodeRole, MapObjectRole>) => boolean
   setNodeKind: (id: string, kindId: number | null) => boolean
+  /** Gives plain nodes `ids` status `statusId` (null: none): one step. A task item's status is its task's (`services/maps/map-status`). */
+  setNodesStatus: (ids: readonly string[], statusId: number | null) => boolean
   /** Sets an item's or a part's dates (`YYYY-MM-DD`; null and null clear them): one step, `Set the dates of “…”`. */
   setNodeDates: (id: string, start: string | null, end: string | null) => boolean
   /** A new timeline at `at` on the canvas, named `Timeline` (or `opts.name`), showing every part (or `opts.shows`): one step; its id. */
@@ -312,6 +315,8 @@ interface MapsState {
   setBoardTable: (id: string, tableId: string | null) => boolean
   /** Makes board `id`'s lanes from column `columnId` of its table (null: none): one step. */
   setBoardLanes: (id: string, columnId: string | null) => boolean
+  /** Makes board `id`'s lanes the cards' statuses or types: one step. */
+  setBoardField: (id: string, by: MapBoardField) => boolean
   /** Sets board `id`'s rows, the boxes inside its table or one row: one step. */
   setBoardRows: (id: string, rows: BoardRows) => boolean
   /** Shows or hides the Unassigned lane on board `id`: one step. */
@@ -881,6 +886,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Changed the type of ${nodeName(id)}`, (doc) => setNodeKind(doc, id, kindId))
     },
 
+    setNodesStatus(ids, statusId) {
+      const [only] = ids
+      const what = ids.length === 1 && only !== undefined ? nodeName(only) : `${ids.length} items`
+      return get().edit(`Changed the status of ${what}`, (doc) => setNodesStatus(doc, ids, statusId))
+    },
+
     setNodeDates(id, start, end) {
       const verb = start === null && end === null ? 'Cleared' : 'Set'
       return get().edit(`${verb} the dates of ${nodeName(id)}`, (doc) => setNodeDates(doc, id, start, end))
@@ -997,6 +1008,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     setBoardLanes(id, columnId) {
       return get().edit(`Changed the lanes of ${nodeName(id)}`, (doc) => setBoardLanes(doc, id, columnId))
+    },
+
+    setBoardField(id, by) {
+      return get().edit(`Changed the lanes of ${nodeName(id)}`, (doc) => setBoardField(doc, id, by))
     },
 
     setBoardRows(id, rows) {

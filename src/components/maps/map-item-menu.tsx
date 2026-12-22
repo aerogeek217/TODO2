@@ -9,6 +9,7 @@ import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
 import type { MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, LinkIcon, NotesIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
+import { statusEntry } from './map-status'
 import { ArrowGlyph, MapKindMark } from './MapKindGlyph'
 import styles from './MapItemMenu.module.css'
 
@@ -146,7 +147,7 @@ interface ItemMenuTasks {
 }
 
 /**
- * One node's menu: Make a task (a plain item), Open (a task item) or Add tasks… (a part), Kind,
+ * One node's menu: Make a task (a plain item), Open (a task item) or Add tasks… (a part), Type, Status,
  * Details, Connect to… / Arrow to…, Number the items, Resolved, Make it a
  * box / a note, Remove. Remove takes the item off the map; a task stays in
  * Tasks.
@@ -173,6 +174,7 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
   return [
     ...taskEntries,
     { kind: 'item', label: 'Type', children: kindEntries([node.id], node.kindId, kinds), childrenWidth: 200 },
+    statusEntry([node]),
     ...(takesColor(node) ? [{ kind: 'item', label: 'Color', children: colorEntries([node.id], node.color, openColor), childrenWidth: 200 } satisfies MenuEntry] : []),
     ...(showAs && node.role === 'part' ? [{ kind: 'item', label: 'Show as', children: formEntries(node), childrenWidth: 160 } satisfies MenuEntry] : []),
     { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Details…' : 'Add details…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },

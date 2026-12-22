@@ -10,8 +10,8 @@ import type { MapBoard, MapGridColumn, MapNode } from '../src/models/maps/map-do
  * reads the map's table and makes a lane of each option of its first column
  * that has options; a card per row whose cell names an option, under its
  * lane and beside its box; a card dragged to another lane, or sent there
- * from its menu, sets the row's cell as one undo step; its picks (Table,
- * Lanes from, Rows from) from its empty state, its menu and its bar; a
+ * from its menu, sets the row's cell as one undo step; its picks (Cards
+ * from, Lanes from, Rows from) from its empty state, its menu and its bar; a
  * task's card and its square; a card and its row lighting each other; and
  * the board as an object: no line to it, not in the Outline, drawn in Print
  * and Save picture, removed and brought back.
@@ -122,8 +122,8 @@ test.describe('placing a board', () => {
     await expect(made).toHaveCount(0)
   })
 
-  test('New board on the canvas’s menu; on a map with no table it says so', async ({ page }) => {
-    await openTableMap(page, [{ id: 'P', parentId: null, order: 0, role: 'part', text: 'A list', at: { x: 60, y: 40 } }, tableItem('one', 'P', 0)])
+  test('New board on the canvas’s menu; on a map with no box it says so', async ({ page }) => {
+    await openTableMap(page, [{ id: 'P', parentId: null, order: 0, role: 'item', text: 'A note', at: { x: 60, y: 40 } }])
     const canvas = await page.locator('[data-map-canvas]').boundingBox()
     if (!canvas) throw new Error('no canvas')
     await page.mouse.click(canvas.x + 700, canvas.y + 400, { button: 'right' })
@@ -132,7 +132,7 @@ test.describe('placing a board', () => {
     await page.keyboard.press('Escape')
     const made = page.locator('[data-map-board]')
     await expect(made).toHaveAttribute('data-board-state', 'table')
-    await expect(made.locator('[data-board-empty] > span')).toHaveText('No table on this map')
+    await expect(made.locator('[data-board-empty] > span')).toHaveText('No box on this map')
 
     // New table makes one beside the board, read by it.
     await made.locator('[data-object-new-table]').click()
@@ -341,7 +341,7 @@ test.describe('a board’s picks', () => {
     expect(await radios(page)).toEqual([TABLE, 'Bins'])
     await page.getByRole('menuitemradio', { name: 'Bins', exact: true }).click()
     await stored(async () => [(await nodeOf(page, 'B'))?.reads, await settings(page)]).toEqual(['Bins', null])
-    await expect(boardEl(page).locator('[data-board-empty="options"]')).toHaveText('No column with options in Bins')
+    await expect(boardEl(page).locator('[data-board-empty="options"] > span')).toHaveText('No column with options in Bins')
 
     // A board with no lanes is a narrow one: its menu by its title bar's button.
     await boardEl(page).hover()
@@ -353,7 +353,7 @@ test.describe('a board’s picks', () => {
     await page.keyboard.press('Escape')
 
     await boardEl(page).getByRole('button', { name: 'Board menu' }).click()
-    await page.getByRole('menuitem', { name: /^Table/ }).click()
+    await page.getByRole('menuitem', { name: /^Cards from/ }).click()
     await page.getByRole('menuitemradio', { name: TABLE, exact: true }).click()
     await stored(async () => [(await nodeOf(page, 'B'))?.reads, await settings(page)]).toEqual([TABLE, { lanes: 'c2' }])
     await expect(boardEl(page)).toHaveAttribute('data-board-state', 'drawn')
@@ -363,7 +363,7 @@ test.describe('a board’s picks', () => {
     await openBoard(page, null)
     await expect(boardEl(page)).toHaveAttribute('data-board-state', 'lanes')
     await boardEl(page).locator('[data-board-pick="lanes"]').click()
-    expect(await radios(page)).toEqual(['State', 'Shelf'])
+    expect(await radios(page)).toEqual(['Status', 'Type', 'State', 'Shelf'])
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
     await stored(() => settings(page)).toEqual({ lanes: 'c3' })
     expect(await lanes(page)).toEqual(['Top 2 -', 'Floor 1 -'])
@@ -373,9 +373,9 @@ test.describe('a board’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openBoard(page)
     await boardEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Table\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Duplicate/, /^Copy as picture/, /^Save as picture/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Cards from\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Duplicate/, /^Copy as picture/, /^Save as picture/, /^Remove/])
     await page.getByRole('menuitem', { name: /^Lanes from/ }).click()
-    expect(await radios(page)).toEqual(['State', 'Shelf'])
+    expect(await radios(page)).toEqual(['Status', 'Type', 'State', 'Shelf'])
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
     await stored(() => settings(page)).toEqual({ lanes: 'c3' })
     await expect(boardEl(page).locator('[data-board-lane]')).toHaveText([/^Top/, /^Floor/])
@@ -389,7 +389,7 @@ test.describe('a board’s picks', () => {
     // Selected, its bar holds the picks and Remove; Shift+F10 opens its menu.
     await boardEl(page).locator('> header').click({ position: { x: 200, y: 12 } })
     const bar = page.getByRole('toolbar', { name: 'Board' })
-    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Table', 'Lanes from', 'Rows from', 'Lane total', 'Remove'])
+    await expect.poll(() => bar.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Cards from', 'Lanes from', 'Rows from', 'Lane total', 'Remove'])
     await bar.getByRole('button', { name: 'Rows from' }).click()
     await expect(page.getByRole('menu', { name: 'Rows from' })).toBeVisible()
     expect(await radios(page)).toEqual(['Boxes', 'None'])

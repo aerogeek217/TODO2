@@ -4,10 +4,11 @@ How an item of a map is a task: what it reads from the task side, the sync that 
 
 ## A task item
 
-An item with `taskId` is that task, drawn by both drawings with the task's title and its open or done square, nothing more (`components/maps/map-task`). No status, people, tags or badges show on a map.
+An item with `taskId` is that task, drawn by both drawings with the task's title, its open or done square, its status mark and its dates, nothing more (`components/maps/map-task`). No people, tags or badges show on a map.
 
 - **Drawn as a task row.** The square stands at the start of the line, where a plain item has its dot: a step number first in a numbered box, then the square, then the type's icon if the item has a type, then the words; the end of the line holds only what a plain item's does (the date mark, the details glyph). This holds on the Canvas (an item in a box, a note, a table row's Item cell, a timeline row, an Unsorted line), in the Outline, in Save picture and in the print outline. The square is 18px with a 24px target, the title 5px after it; the bullet's column is 17px on every line of a box, note, strip or outline holding a task item (else 14px), so plain and task items' words start at one x and a wrapped title hangs under its first line (`MapTaskItem.module.css`, `--map-lead`). The title keeps the map's text size.
 - **Done** is a completed task row's look: the line at 40% opacity, the title in the completed color with the row's 1.5px line through it, sweeping across (a field, the Outline's, draws the browser's line through instead).
+- **Its status** is its task's ([maps](maps.md#an-items-status)): the mark shows it, and Status › and a board by status set it on the task.
 - **Its date mark** shows the task's dates, its planned day to its due date ([maps-objects](maps-objects.md#dates)), colored by the due date as a task row's is (`utils/row-date-state`): the deadline color inside Settings' "due soon" range, bold over the late tint once past. A done task's stays quiet, as a done task row's date does. A click on it opens the task.
 
 - **What is read from the task side.** `useTaskIndex` reads `todo-store`'s `todos` and `loaded`; the title and done state are the task's, read as they are drawn. Until the tasks are read, an item draws its own words with its square unchecked and still. A done task stays on the map checked and struck through.

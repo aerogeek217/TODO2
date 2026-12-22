@@ -64,9 +64,19 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 - **Dates…** (not for a task item: [maps-objects](maps-objects.md#dates)).
 - **Connect to…** and **Arrow to…** (not on a timeline), and on the Canvas the item's **Lines ›** ([maps-lines](maps-lines.md#making-a-line)).
 - **Number the items** (a box, or a node with children): its children numbered as a sequence.
+- **Status ›**: No Status, then the app's statuses ([An item's status](#an-items-status)), and **Edit statuses…**.
 - **Resolved** (an item or box Unresolved lists, or one resolved already; not a task item): a check row ([maps-outline](maps-outline.md#unresolved-and-find-in-map)).
 - **Make it a box** / **Make it a note** (a placed node that is not a task).
 - **Remove** (Ctrl+Shift+Backspace; Del for a box or note on the Canvas): the item and what is under it, with the undo bar; a task stays in Tasks.
+
+## An item's status
+
+An item, a box or a note can have one of the app's own statuses (`MapNode.statusId`, Settings › People, tags, statuses), so an idea can be open, waiting or settled as a task can. A task item stores none: its status is its task's, and becoming a task gives the task the item's status unless Quick Add's text names one.
+
+- **The mark** (`components/maps/MapStatusMark`) stands after the words on the Canvas and in the Outline, before the date mark: the status's icon in its color, its name in the tooltip. A click opens the Status list. Without a status nothing is drawn.
+- **Status ›** is in the menu of an item, a box, a note and a selection of them. A pick is one undo step (`services/maps/map-status.setMapStatus`): the map's for plain items, the tasks' for task items, both in one when the selection holds both.
+- A status deleted in Settings leaves its id on the map, drawn as no status, so undoing the delete brings it back.
+- A board shows items in lanes by status ([maps-chart-board](maps-chart-board.md#the-board)).
 
 ## Keys on the Maps side
 

@@ -390,7 +390,7 @@ test.describe('what a selection of items does', () => {
 
     await words(page, 'Plants').click({ button: 'right' })
     const menu = page.getByRole('menu', { name: 'Items' })
-    await expect(menu.getByRole('menuitem')).toHaveText(['Type', 'Dates…', /^Group into a box/, 'Move to…', /^Remove/])
+    await expect(menu.getByRole('menuitem')).toHaveText(['Type', 'Status', 'Dates…', /^Group into a box/, 'Move to…', /^Remove/])
     await page.keyboard.press('Escape')
   })
 

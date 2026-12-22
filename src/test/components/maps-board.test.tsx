@@ -86,7 +86,7 @@ describe('a board’s menu', () => {
   it('has its picks and Show Unassigned lane in order, each naming its choice', async () => {
     await seed({ lanes: 'c2', rows: 'none' })
     const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {}))
-    expect(menu.map((e) => [e.label, e.note])).toEqual([['Table', 'Beds'], ['Lanes from', 'Stage'], ['Rows from', 'None'], ['Lane total', 'None'], ['Show Unassigned lane', undefined]])
+    expect(menu.map((e) => [e.label, e.note])).toEqual([['Cards from', 'Beds'], ['Lanes from', 'Stage'], ['Rows from', 'None'], ['Lane total', 'None'], ['Show Unassigned lane', undefined]])
     expect(menu.every((e) => !e.disabled)).toBe(true)
   })
 
@@ -94,7 +94,7 @@ describe('a board’s menu', () => {
     await seed(undefined, null)
     const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {}))
     expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
-      ['Table', 'None', false],
+      ['Cards from', 'None', false],
       ['Lanes from', 'None', true],
       ['Rows from', 'Boxes', false],
       ['Lane total', 'None', true],
@@ -108,10 +108,10 @@ describe('a board’s menu', () => {
   })
 })
 
-describe('Table ›', () => {
-  it('lists the map’s boxes shown as tables, the one read checked; a pick is one step and takes the new table’s first column with options', async () => {
+describe('Cards from ›', () => {
+  it('lists the map’s tables, then its other boxes, the one read checked; a pick is one step and takes the new table’s first column with options', async () => {
     await seed({ lanes: 'c3', rows: 'none' })
-    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box', 'New table'])
+    expect(labels(rows('table'))).toEqual(['✓ Beds', 'Box', 'A list', 'New table'])
     select(rows('table'), 'Box')
     expect(boardNow()).toEqual({ id: 'k', parentId: null, order: 4, role: 'board', text: 'Board', at: { x: 0, y: 400 }, reads: 'q', board: { rows: 'none' } })
     select(rows('table'), 'Beds')
@@ -122,26 +122,47 @@ describe('Table ›', () => {
   it('says so when the map has none', async () => {
     await db.maps.add({ id: 1, name: 'Bare', sortOrder: 0, view: 'canvas', nodes: [{ id: 'k', parentId: null, order: 0, role: 'board', text: 'Board', at: { x: 0, y: 0 } }], links: [], createdAt: T0, modifiedAt: T0 })
     await useMapsStore.getState().load()
-    expect(labels(rows('table'))).toEqual(['No tables yet (off)', 'New table'])
+    expect(labels(rows('table'))).toEqual(['No boxes yet (off)', 'New table'])
   })
 })
 
 describe('Lanes from ›', () => {
   it('lists the table’s columns that have options, the one picked checked; a pick is one step', async () => {
     await seed({ lanes: 'c2' })
-    expect(labels(rows('lanes'))).toEqual(['✓ Stage', 'Bed'])
+    expect(labels(rows('lanes'))).toEqual(['Status', 'Type', '✓ Stage', 'Bed'])
     select(rows('lanes'), 'Bed')
     expect(boardNow().board).toEqual({ lanes: 'c3' })
-    expect(labels(rows('lanes'))).toEqual(['Stage', '✓ Bed'])
+    expect(labels(rows('lanes'))).toEqual(['Status', 'Type', 'Stage', '✓ Bed'])
     expect(steps()).toEqual(['Changed the lanes of “Board”'])
   })
 
   it('says so when the table has no column with options, and when no table is picked', async () => {
     await seed(undefined, 'q')
-    expect(labels(rows('lanes'))).toEqual(['No column has options (off)'])
+    expect(labels(rows('lanes'))).toEqual(['Status', 'Type', 'No column has options (off)'])
     select(rows('table'), 'Beds')
     useMapsStore.getState().setBoardTable('k', null)
-    expect(labels(rows('lanes'))).toEqual(['Pick a table first (off)'])
+    expect(labels(rows('lanes'))).toEqual(['Pick a box first (off)'])
+  })
+})
+
+describe('a board by status or type', () => {
+  it('Lanes from › Status, then a list picked: it stays by status, those with none shown', async () => {
+    await seed({ lanes: 'c2', rows: 'none' })
+    select(rows('lanes'), 'Status')
+    expect(boardNow().board).toEqual({ by: 'status', rows: 'none', unassigned: true })
+    select(rows('table'), 'A list')
+    expect(boardNow()).toMatchObject({ reads: 'l', board: { by: 'status', rows: 'none', unassigned: true } })
+    expect(labels(rows('lanes'))).toEqual(['✓ Status', 'Type'])
+    const menu = items(boardMenuEntries(mapNow(), kidsByParent(mapNow()), boardNow(), () => {}))
+    expect(menu.map((e) => [e.label, e.note, e.disabled === true])).toEqual([
+      ['Cards from', 'A list', false], ['Lanes from', 'Status', false], ['Rows from', 'None', false], ['Lane total', 'None', true], ['Show No status lane', undefined, false],
+    ])
+  })
+
+  it('back to a column: the table’s options are its lanes again', async () => {
+    await seed({ by: 'type', unassigned: true })
+    select(rows('lanes'), 'Bed')
+    expect(boardNow().board).toEqual({ lanes: 'c3', unassigned: true })
   })
 })
 
@@ -165,7 +186,7 @@ describe('the board’s bar', () => {
     const open = vi.fn()
     const bar = boardBarItems('lanes', open)
     expect(bar.map((b) => [b.id, b.label, b.popup, b.expanded])).toEqual([
-      ['board-table', 'Table', 'menu', false], ['board-lanes', 'Lanes from', 'menu', true], ['board-rows', 'Rows from', 'menu', false], ['board-total', 'Lane total', 'menu', false],
+      ['board-table', 'Cards from', 'menu', false], ['board-lanes', 'Lanes from', 'menu', true], ['board-rows', 'Rows from', 'menu', false], ['board-total', 'Lane total', 'menu', false],
     ])
     expect(bar.every((b) => b.icon !== undefined)).toBe(true)
     const button = document.createElement('button')
@@ -337,7 +358,7 @@ describe('the board as drawn', () => {
     const board = draw()
     expect(board.getAttribute('data-board-state')).toBe('table')
     const pick = board.querySelector('[data-board-empty="table"] [data-board-pick="table"]') as HTMLElement
-    expect(pick.textContent).toBe('Pick a table…')
+    expect(pick.textContent).toBe('Pick a box…')
     fireEvent.click(pick)
     expect(api.openBoardPick).toHaveBeenCalledWith('k', 'table', pick)
   })
@@ -346,7 +367,7 @@ describe('the board as drawn', () => {
     await db.maps.add({ id: 1, name: 'Bare', sortOrder: 0, view: 'canvas', nodes: [{ id: 'k', parentId: null, order: 0, role: 'board', text: '', at: { x: 0, y: 0 } }], links: [], createdAt: T0, modifiedAt: T0 })
     await useMapsStore.getState().load()
     const board = draw()
-    expect(board.querySelector('[data-board-empty="table"] > span')?.textContent).toBe('No table on this map')
+    expect(board.querySelector('[data-board-empty="table"] > span')?.textContent).toBe('No box on this map')
     const make = board.querySelector<HTMLElement>('[data-object-new-table]')
     expect(make?.textContent).toBe('New table')
     fireEvent.click(make as HTMLElement)
@@ -366,8 +387,8 @@ describe('the board as drawn', () => {
     cleanup()
     useMapsStore.getState().setBoardTable('k', 'q')
     const plain = draw()
-    expect(plain.querySelector('[data-board-empty="options"]')?.textContent).toBe('No column with options in the table')
-    expect(plain.querySelector('[data-board-pick]')).toBeNull()
+    expect(plain.querySelector('[data-board-empty="options"]')?.textContent).toBe('No column with options in the table Lanes from…')
+    expect(plain.querySelectorAll('[data-board-pick="lanes"]')).toHaveLength(1)
   })
 
   it('in a picture: no menu button, and nothing a click would do', async () => {

@@ -174,7 +174,7 @@ describe('a board with nothing to draw', () => {
 describe('a board’s lanes', () => {
   it('are the column’s options in the list’s order, each with its count; an option no row uses is an empty lane', () => {
     const out = drawn(repairs({ lanes: 'c3' }))
-    expect(out.column.name).toBe('Bench')
+    expect(out.column?.name).toBe('Bench')
     expect(out.lanes).toEqual([{ option: 'Left', color: null, count: 2 }, { option: 'Right', color: null, count: 0 }])
     expect(out.rows.every((r) => r.lanes.length === 2 && r.lanes[1]?.length === 0)).toBe(true)
   })
@@ -232,7 +232,7 @@ describe('a board’s cards', () => {
     const d = repairs()
     const kids = kidsByParent(d)
     const values = gridValues(kids, d.nodes[0] as MapNode)
-    expect(readBoard(d, kids, boardOf(d), values)).toEqual(read(d))
+    expect(readBoard(d, kids, boardOf(d), undefined, values)).toEqual(read(d))
   })
 })
 
@@ -338,5 +338,45 @@ describe('unassigned lane and lane totals', () => {
     const removed = drawn(buildBoard({ lanes: 'c1', total: { columnId: 'gone', fn: 'sum' } }))
     expect(removed.totalMetric).toBeNull()
     expect(removed.lanes.every((l) => l.total === undefined && l.totalText === undefined)).toBe(true)
+  })
+})
+
+describe('a board by status or type', () => {
+  const FACTS: NonNullable<Parameters<typeof readBoard>[3]> = {
+    statuses: [{ id: 1, name: 'Open', color: AMBER, sortOrder: 0 }, { id: 2, name: 'Settled', color: GREEN, sortOrder: 1 }],
+    kinds: [{ id: 5, name: 'Idea', icon: 'idea', color: GRAY, sortOrder: 0 }],
+    statusOf: (n) => (n.taskId === 9 ? 2 : n.statusId),
+  }
+  const list = (board: MapBoard) => doc([
+    { id: 'l', parentId: null, order: 0, role: 'part', text: 'Shed', at: { x: 0, y: 0 } },
+    item('shelf', 'l', 0, undefined, { statusId: 1, kindId: 5 }),
+    item('wood', 'shelf', 0),
+    item('hooks', 'shelf', 1, undefined, { statusId: 2 }),
+    item('paint', 'l', 1, undefined, { taskId: 9 }),
+    item('lamp', 'l', 2, undefined, { statusId: 77 }),
+    { id: 'b', parentId: null, order: 1, role: 'board', text: 'Board', at: { x: 0, y: 500 }, reads: 'l', board },
+  ])
+  const lanes = (board: MapBoard) => {
+    const d = list(board)
+    const out = readBoard(d, kidsByParent(d), boardOf(d), FACTS)
+    if (out.state !== 'drawn') throw new Error(out.state)
+    return out.lanes.map((l, i) => [l.option, l.value, out.rows.flatMap((r) => r.lanes[i] ?? []).map((c) => c.id)])
+  }
+
+  it('has a lane per status; a task’s is its task’s, a removed status is none, and a detail without one is no card', () => {
+    expect(lanes({ by: 'status', unassigned: true })).toEqual([
+      ['Open', 1, ['shelf']],
+      ['Settled', 2, ['hooks', 'paint']],
+      ['No status', null, ['lamp']],
+    ])
+  })
+
+  it('has a lane per type', () => {
+    expect(lanes({ by: 'type', unassigned: true })).toEqual([['Idea', 5, ['shelf']], ['No type', null, ['paint', 'lamp']]])
+  })
+
+  it('is what a new board is on a map with one box and no table', () => {
+    const d = list({})
+    expect(boardDefaults({ ...d, nodes: d.nodes.filter((n) => n.id !== 'b') })).toEqual({ reads: 'l', board: { by: 'status', unassigned: true } })
   })
 })

@@ -20,6 +20,8 @@ export interface MapTask {
   done: boolean
   /** The task has been read: the square works (before, it is drawn unchecked and still). */
   live: boolean
+  /** The task's status, which is the item's. */
+  statusId?: number
   /** The task's due date: its date mark is colored as a task row colors it. */
   dueDate?: Date
 }
@@ -32,8 +34,13 @@ export interface MapTask {
 export function mapTaskOf(node: MapNode, tasks: ReadonlyMap<number, PersistedTodoItem>, loaded: boolean): MapTask | null {
   if (node.taskId === undefined) return null
   const task = tasks.get(node.taskId)
-  if (task) return { id: task.id, title: task.title, done: task.isCompleted, live: true, dueDate: task.dueDate }
+  if (task) return { id: task.id, title: task.title, done: task.isCompleted, live: true, statusId: task.statusId, dueDate: task.dueDate }
   return loaded ? null : { id: node.taskId, title: node.text, done: false, live: false }
+}
+
+/** The status node `node` shows: its own, or its task's. */
+export function statusOf(node: MapNode, task: MapTask | null | undefined): number | undefined {
+  return task ? task.statusId : node.statusId
 }
 
 /** Opens task `id` in the task details popup (the Maps page hosts one). */

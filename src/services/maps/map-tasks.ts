@@ -40,11 +40,13 @@ export async function makeTaskFromItem(
   const description = `Made ${quoted(node.text)} a task`
   const undo = useUndoStore.getState()
   return undo.runGroup(description, async (token) => {
+    const { statuses } = useStatusStore.getState()
     const baseDraft = draftFromResolved(submitted.resolved, submitted.title, {
       people: usePersonStore.getState().people,
-      statuses: useStatusStore.getState().statuses,
+      statuses,
       tags: useTagStore.getState().tags,
-      defaultStatusId: useSettingsStore.getState().defaultStatusId,
+      // The item's own status goes with it, unless Quick Add's text names another.
+      defaultStatusId: statuses.some((s) => s.id === node.statusId) ? node.statusId : useSettingsStore.getState().defaultStatusId,
       today: new Date(),
     })
     const mergedDates = mergeCarriedTaskDates(submitted.resolved, carried)

@@ -15,6 +15,7 @@ import {
 import { MAP_OBJECT_NAMES, isMapObjectRole, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type MapTimelineScale, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useSettingsStore } from '../../stores/settings-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { useStatusStore } from '../../stores/status-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
 import { CANVAS_GAP, placeClear, rectsTouched, type CanvasRect } from '../../utils/maps/canvas-push'
@@ -106,7 +107,8 @@ import { useMapPalette } from '../../hooks/maps/use-map-palette'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { parentsOf } from '../../utils/maps/map-links'
-import { mapTaskOf, onTaskControl, openTask, taskItemKey, useMarkUntilInput, type MapTask } from './map-task'
+import { statusEntries, statusEntry } from './map-status'
+import { mapTaskOf, onTaskControl, openTask, taskItemKey, statusOf, useMarkUntilInput, type MapTask } from './map-task'
 import {
   ADD_LINE_ATTR,
   BOX_ATTR,
@@ -390,7 +392,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [moveIds, setMoveIds] = useState<readonly string[] | null>(null)
   const [compare, setCompare] = useState<CompareTarget | null>(null)
   /** The type picker: under a glyph button, or the selection bar's Type (`fromBar`). */
-  const [kindFor, setKindFor] = useState<{ ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
+  const [kindFor, setKindFor] = useState<{ status?: true; ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
   /** Dates…: under its thing; `back` says where the focus goes when it closes (a bar's button, the item's words), else the page. */
   const [datesFor, setDatesFor] = useState<{ id: string; others?: string[]; anchor: HTMLElement; back?: HTMLElement | { item: string } } | null>(null)
@@ -701,8 +703,11 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (id) edit(id, 'all')
   }
 
+  /** What a board by status or type reads beside the map. */
+  const boardFacts = () => ({ statuses: useStatusStore.getState().statuses, kinds, statusOf: (n: MapNode) => statusOf(n, taskByNode.get(n.id)) })
+
   /** The room a board placed now would take: its lanes' when it would read the map's one table and a column with options, else its empty line's. */
-  const newBoardSize = () => boardRoom(readBoard(map, kids, boardDefaults(map)))
+  const newBoardSize = () => boardRoom(readBoard(map, kids, boardDefaults(map), boardFacts()))
 
   /** A new board at `at`, named `Board` with its name selected, as a new chart is. */
   const newBoardAt = (at: MapPoint) => {
@@ -1599,17 +1604,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     requestAnimationFrame(() => intoView(id))
   }
 
-  /** Creates a linked board bound to `tableId` (and optional options `columnId`), placed beside it, selected and ready to rename. */
+  /** Creates a linked board bound to box `tableId` (a table by its options `columnId`, or its first; a list by status), placed beside it, selected and ready to rename. */
   const createBoardFromTable = (tableId: string, columnId?: string) => {
     const doc = docNow()
-    const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
+    const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part')
     if (!table) return
+    const isList = table.form !== 'grid'
     const optionCols = laneColumns(table)
     const chosen = columnId !== undefined ? optionCols.find((c) => c.id === columnId) : optionCols[0]
     const tableName = table.text.trim()
     const name = columnId !== undefined && chosen ? `${chosen.name} board` : tableName ? `${tableName} board` : undefined
-    const probe: MapNode = { id: '', parentId: null, role: 'board', order: 0, text: '', reads: tableId, ...(chosen ? { board: { lanes: chosen.id } } : {}) }
-    const size = boardRoom(readBoard(doc, kids, probe))
+    const probe: MapNode = { id: '', parentId: null, role: 'board', order: 0, text: '', reads: tableId, ...(isList ? { board: { by: 'status', unassigned: true } } : chosen ? { board: { lanes: chosen.id } } : {}) }
+    const size = boardRoom(readBoard(doc, kids, probe, boardFacts()))
     const id = store().addBoard(placeBeside(tableId, size.w, size.h), {
       name,
       reads: tableId,
@@ -1621,7 +1627,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     setPicks(null)
     edit(id, 'all')
     requestAnimationFrame(() => intoView(id))
-    if (optionCols.length === 0) {
+    if (!isList && optionCols.length === 0) {
       useUndoStore.getState().notify(`Add options to a column in ${quoted(tableName || 'the table')} (column menu › Options…) to create lanes.`)
     }
   }
@@ -1776,6 +1782,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       onFieldBlur,
       toggleFold,
       pickKind: (node, anchor) => setKindFor({ ids: [node.id], anchor }),
+      pickStatus: (node, anchor) => setKindFor({ status: true, ids: [node.id], anchor }),
       openNotes: (id) => openNotesRef.current(id),
       editWords: (id, caret) => edit(id, caret),
       openItemMenu: (id, x, y, restoreColId) => setMenu({ kind: 'item', id, x, y, byKey: true, ...(restoreColId !== undefined ? { restoreColId } : {}) }),
@@ -1849,6 +1856,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     onFieldBlur: (id, to) => handlers.current?.onFieldBlur(id, to),
     toggleFold: (node) => handlers.current?.toggleFold(node),
     pickKind: (node, anchor) => handlers.current?.pickKind(node, anchor),
+    pickStatus: (node, anchor) => handlers.current?.pickStatus(node, anchor),
     openNotes: (id) => handlers.current?.openNotes(id),
     editWords: (id, caret) => handlers.current?.editWords(id, caret),
     openItemMenu: (id, x, y, restoreColId) => handlers.current?.openItemMenu(id, x, y, restoreColId),
@@ -3128,6 +3136,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       ...(typed.length > 0
         ? [
           { kind: 'item', label: 'Type', children: kindEntries(typed, null, kinds), childrenWidth: 200 } satisfies MenuEntry,
+          statusEntry(map.nodes.filter((n) => typed.includes(n.id))),
           { kind: 'item', label: 'Color', children: colorEntries(typed, selectionColor(typed), openNodeColor), childrenWidth: 200 } satisfies MenuEntry,
         ]
         : []),
@@ -3390,10 +3399,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         ...(isTable
           ? [
             { kind: 'item' as const, label: 'Create chart', onSelect: () => viewCreateApi.chart(node.id) },
-            { kind: 'item' as const, label: 'Create board', onSelect: () => viewCreateApi.board(node.id) },
             { kind: 'item' as const, label: 'Create comparison', onSelect: () => viewCreateApi.compare(node.id) },
           ]
           : []),
+        { kind: 'item' as const, label: 'Create board', onSelect: () => viewCreateApi.board(node.id) },
         ...(isTopBox
           ? [{ kind: 'item' as const, label: 'Create timeline', onSelect: () => viewCreateApi.timeline(node.id) }]
           : []),
@@ -3473,6 +3482,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       move: () => setMoveIds(picks.ids),
       compare: compareRowsOf(picks.ids),
       ids: picks.ids,
+      nodes: map.nodes.filter((n) => picks.ids.includes(n.id)),
       kinds,
       kindOf: (id: string) => map.nodes.find((n) => n.id === id)?.kindId,
       dated: picks.ids.filter((id) => !taskByNode.has(id)),
@@ -4240,7 +4250,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       {kindFor && kindNodes.length > 0 && (
         <MapKindPicker
           anchor={kindFor.anchor}
-          entries={kindEntries(kindFor.ids, kindNodes.length === 1 ? kindNodes[0]?.kindId : null, kinds)}
+          label={kindFor.status ? 'Status' : 'Type'}
+          entries={kindFor.status ? statusEntries(kindNodes) : kindEntries(kindFor.ids, kindNodes.length === 1 ? kindNodes[0]?.kindId : null, kinds)}
           onClose={() => {
             const back = kindFor.back
             setKindFor(null)

@@ -45,6 +45,8 @@ import { TaskNotePopover } from '../task/TaskNotePopover'
 import { MapDatesPopover } from './MapDatesPopover'
 import { MapKindPicker } from './MapKindPicker'
 import { itemMenuEntries, kindEntries } from './map-item-menu'
+import { MapStatusMark } from './MapStatusMark'
+import { statusEntries } from './map-status'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { mapTaskOf, onTaskControl, openTask, taskItemKey, taskLineProps, taskWordsClass, useMarkUntilInput, useTaskTitleDraft, type MapTask } from './map-task'
@@ -143,7 +145,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
   const lastFocus = useRef<{ id: string; index: number } | null>(null)
   const [moveId, setMoveId] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
-  const [kindFor, setKindFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const [kindFor, setKindFor] = useState<{ id: string; anchor: HTMLElement; status?: true } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
   const [datesFor, setDatesFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const [lineMenu, setLineMenu] = useState<{ id: string; anchor: HTMLElement; x: number; y: number } | null>(null)
@@ -556,6 +558,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
         onPaste={(e) => onRowPaste(e, node)}
         onToggleFold={() => toggleFold(node)}
         onPickKind={(anchor) => setKindFor({ id: node.id, anchor })}
+        onPickStatus={(anchor) => setKindFor({ id: node.id, anchor, status: true })}
         onOpenNotes={() => openNotes(node.id)}
         onMenu={(x, y) => setMenu({ id: node.id, x, y })}
         refs={refsOf.get(node.id)}
@@ -656,7 +659,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
       {kindFor && kindNode && (
         <MapKindPicker
           anchor={kindFor.anchor}
-          entries={kindEntries([kindNode.id], kindNode.kindId, kinds)}
+          label={kindFor.status ? 'Status' : 'Type'}
+          entries={kindFor.status ? statusEntries([kindNode]) : kindEntries([kindNode.id], kindNode.kindId, kinds)}
           onClose={() => {
             setKindFor(null)
             setFocusRequest({ id: kindNode.id, caret: 'end', ifLost: true })
@@ -716,7 +720,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
 }
 
 /** One node's line: fold, number, kind, words, folded count, notes. */
-function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRow, setField, onFocus, onText, onKeyDown, onPaste, onToggleFold, onPickKind, onOpenNotes, onMenu, refs, onGoTo, onRefMenu, onLeaveRefs }: {
+function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRow, setField, onFocus, onText, onKeyDown, onPaste, onToggleFold, onPickKind, onPickStatus, onOpenNotes, onMenu, refs, onGoTo, onRefMenu, onLeaveRefs }: {
   row: OutlineRow
   /** The task the item is: its words are the task's title (typed in place; a double-click opens the task) and its square comes before them. */
   task: MapTask | null
@@ -737,6 +741,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
   onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => void
   onToggleFold: () => void
   onPickKind: (anchor: HTMLElement) => void
+  onPickStatus: (anchor: HTMLElement) => void
   onOpenNotes: () => void
   onMenu: (x: number, y: number) => void
   /** Its lines, as references after its words. */
@@ -862,6 +867,7 @@ function OutlineLine({ row, task, notes, dates, onOpenDates, marked, kind, setRo
         }}
         onPaste={onPaste}
       />
+      <MapStatusMark node={node} task={task} onOpen={onPickStatus} />
       {dates && <MapDateMark nodeId={node.id} dates={dates} task={task} onOpen={onOpenDates} />}
       {node.resolved && <MapResolvedMark nodeId={node.id} />}
       {node.folded && hasChildren && <span className={styles.count} data-outline-count="">{row.descendants}</span>}

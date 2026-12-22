@@ -43,6 +43,12 @@
   border-radius: 50%;
 }
 
+.laneMark {
+  flex: none;
+  display: inline-flex;
+  font-size: var(--font-size-meta);
+}
+
 .laneName {
   overflow: hidden;
   color: var(--color-text-primary);

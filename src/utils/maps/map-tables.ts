@@ -46,6 +46,17 @@ export function mapTables(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>, kids: MapK
   return out
 }
 
+/** The map's top-level boxes drawn as lists, in reading order: what a board can read beside the tables. */
+export function boardBoxes(doc: Pick<MapDoc, 'nodes' | 'manualOrder'>): MapNode[] {
+  const top = outlineTop(doc)
+  return [...top.placed, ...top.unsorted].filter((n) => n.role === 'part' && !isTable(n))
+}
+
+/** The box a board by status or type reads, shown as a table or a list; null when it reads none. */
+export function readBox(doc: Pick<MapDoc, 'nodes'>, node: Pick<MapNode, 'reads'>): MapNode | null {
+  return node.reads === undefined ? null : doc.nodes.find((n) => n.id === node.reads && n.role === 'part') ?? null
+}
+
 /** The table object `node` reads; null when it reads none (none picked, or what it names is no table now). */
 export function readTable(doc: Pick<MapDoc, 'nodes'>, node: Pick<MapNode, 'reads'>): MapNode | null {
   if (node.reads === undefined) return null

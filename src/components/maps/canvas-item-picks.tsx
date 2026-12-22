@@ -1,3 +1,4 @@
+import type { MapNode } from '../../models/maps/map-doc'
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import type { MenuEntry } from '../shared/MenuPopover'
 import { CloseIcon, MoreIcon, MoveIcon, TrashIcon } from '../shared/icons'
@@ -6,13 +7,14 @@ import { formatShortcut } from '../../utils/platform'
 import { MapKindMark } from './MapKindGlyph'
 import { CompareGlyph, GroupGlyph, TypeGlyph } from './MapBarGlyphs'
 import { kindEntries } from './map-item-menu'
+import { statusEntry } from './map-status'
 import type { ActionBarItem } from './MapActionBar'
 import type { AlignHow } from '../../utils/maps/canvas-snap'
 
 /**
  * What a selection across boxes, notes, tables and Unsorted offers: its bar
  * (in the tool palette's slot) and its menu (a right-click on a selected row,
- * Shift+F10, the bar's More…, the palette). Type sets the type of all of
+ * Shift+F10, the bar's More…, the palette). Type and Status set those of all of
  * them; Dates… the same dates on those that are not tasks (a task item's
  * dates are its task's); Remove takes them all, one step.
  */
@@ -25,6 +27,7 @@ function sharedKind(ids: readonly string[], kindOf: (id: string) => number | und
 
 interface PickActions {
   ids: readonly string[]
+  nodes: readonly MapNode[]
   kinds: readonly PersistedMapKind[]
   kindOf: (id: string) => number | undefined
   /** The selected items that are not tasks (the ones Dates… sets). */
@@ -83,6 +86,7 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
 export function pickMenuEntries(a: PickActions): MenuEntry[] {
   return [
     { kind: 'item', label: 'Type', children: kindEntries(a.ids, sharedKind(a.ids, a.kindOf), a.kinds), childrenWidth: 200 },
+    statusEntry(a.nodes),
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),
     { kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), icon: <GroupGlyph />, onSelect: a.group },
     { kind: 'item', label: 'Move to…', onSelect: a.move },

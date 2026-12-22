@@ -223,6 +223,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
     if (!isMapNodeRole(v.role)) fixes.add('kind of item reset')
     if (!isFiniteNum(v.order)) fixes.add('order reset')
     if (v.kindId !== undefined && v.kindId !== null && !isRef(v.kindId)) fixes.add('type dropped')
+    if (v.statusId !== undefined && v.statusId !== null && !isRef(v.statusId)) fixes.add('status dropped', 'statuses dropped')
     if (v.color !== undefined && v.color !== null && !isValidCssColor(v.color)) fixes.add('color dropped', 'colors dropped')
     if (v.taskId !== undefined && v.taskId !== null && !isRef(v.taskId)) fixes.add('task dropped')
     if (v.at !== undefined && v.at !== null && !isPoint(v.at)) fixes.add('place dropped')
@@ -235,6 +236,7 @@ function pickNodes(raw: unknown, fixes: Fixes): MapNode[] {
       role: isMapNodeRole(v.role) ? v.role : 'item',
       text,
       kindId: isRef(v.kindId) ? v.kindId : undefined,
+      statusId: isRef(v.statusId) ? v.statusId : undefined,
       color: isValidCssColor(v.color) ? v.color : undefined,
       notes: pickNotes(v.notes, fixes),
       resolved: v.resolved === true ? true : undefined,
@@ -456,6 +458,8 @@ function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
   const out: MapBoard = {}
   if (isMapId(v.lanes)) out.lanes = v.lanes
   else if (v.lanes !== undefined && v.lanes !== null) fixes.add('board’s column dropped', 'board’s columns dropped')
+  if (v.by === 'status' || v.by === 'type') out.by = v.by
+  else if (v.by !== undefined && v.by !== null) fixes.add('board’s lanes reset')
   if (v.rows === 'none') out.rows = 'none'
   else if (v.rows !== undefined && v.rows !== null) fixes.add('board’s rows reset')
   if (v.unassigned === true) out.unassigned = true
@@ -570,7 +574,7 @@ function repairObjects(nodes: MapNode[], fixes: Fixes): void {
       n.at = { x: 0, y: 0 }
       fixes.add(`${n.role} placed`)
     }
-    const extra = (['kindId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width', 'columnWidths', 'columnNames', 'hiddenColumns'] as const).filter((k) => n[k] !== undefined)
+    const extra = (['kindId', 'statusId', 'color', 'notes', 'taskId', 'steps', 'start', 'end', 'cells', 'width', 'columnWidths', 'columnNames', 'hiddenColumns'] as const).filter((k) => n[k] !== undefined)
     if (extra.length > 0) {
       for (const k of extra) delete n[k]
       fixes.add(`${n.role}’s item fields dropped`)

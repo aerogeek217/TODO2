@@ -1,16 +1,19 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import type { MapNode } from '../../models/maps/map-doc'
+import type { MapBoardField, MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { BOARD_LANE_WIDTH, laneColumns, readBoard, type BoardRead } from '../../utils/maps/map-board'
+import { useStatusStore } from '../../stores/status-store'
+import { setMapStatus } from '../../services/maps/map-status'
+import { BOARD_LANE_WIDTH, laneColumns, readBoard, restLaneName, type BoardRead } from '../../utils/maps/map-board'
 import { shownEnd } from '../../utils/maps/map-links'
-import { mapTables } from '../../utils/maps/map-tables'
+import { boardBoxes, mapTables } from '../../utils/maps/map-tables'
 import { LayoutIcon, MoreIcon } from '../shared/icons'
+import { StatusMark } from '../shared/StatusMark'
 import { Chevron, Words } from './CanvasNodes'
 import { BOARD_ATTR, BOARD_CARD_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type BoardPick } from './canvas-context'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
-import { onTaskControl, openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
+import { onTaskControl, openTask, statusOf, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
 import styles from './MapBoard.module.css'
 import canvasStyles from './MapCanvas.module.css'
 
@@ -20,10 +23,10 @@ const DRAG_START = 4
 /**
  * A board on the canvas: a titled box among the parts and notes (dragged by
  * its header or its body, pushed and settled as a part is) that reads one
- * table (`utils/maps/map-board`) and draws its item rows as cards in lanes,
- * one lane per option of a column, in rows by the boxes inside the table. A
- * card dragged onto another lane sets its row's cell to that lane's option
- * (one undo step); it stays where it is in the table. Pointing at a card
+ * box (`utils/maps/map-board`) and draws its items as cards in lanes, one
+ * per option of a table's column, per status or per type, in rows by the
+ * boxes inside it. A card dragged onto another lane gets what that lane is:
+ * its row's cell, its status (a task's: the task's) or its type (one undo step); it stays where it is in the table. Pointing at a card
  * lights its row in the table and pointing at the row lights the card; a
  * click on a card puts the caret in its item, a double-click on a task's
  * card opens the task, and a right-click opens that item's menu (the
@@ -31,8 +34,9 @@ const DRAG_START = 4
  * its header alone.
  */
 export function CanvasBoard({ node }: { node: MapNode }) {
-  const { map, kids, selection, marked, api } = useCanvas()
-  const board = useMemo(() => readBoard(map, kids, node), [map, kids, node])
+  const { map, kids, kinds, tasks, selection, marked, api } = useCanvas()
+  const statuses = useStatusStore((s) => s.statuses)
+  const board = useMemo(() => readBoard(map, kids, node, { statuses, kinds, statusOf: (n) => statusOf(n, tasks.get(n.id)) }), [map, kids, node, statuses, kinds, tasks])
   const selected = selection.has(node.id)
   const isMarked = marked === node.id
   const cls = [canvasStyles.box, canvasStyles.wide, node.folded ? canvasStyles.folded : '', selected ? canvasStyles.selected : '', isMarked ? canvasStyles.marked : ''].join(' ')
@@ -102,11 +106,11 @@ function BoardEmpty({ node, board }: { node: MapNode; board: Exclude<BoardRead, 
   if (board.state === 'table') {
     return (
       <div className={canvasStyles.objectEmpty} data-board-empty="table">
-        {mapTables(map, kids).length > 0
-          ? <Pick node={node} pick="table"><span>Pick a table…</span></Pick>
+        {mapTables(map, kids).length + boardBoxes(map).length > 0
+          ? <Pick node={node} pick="table"><span>Pick a box…</span></Pick>
           : (
             <>
-              <span>No table on this map</span>
+              <span>No box on this map</span>
               <button
                 type="button"
                 className={canvasStyles.objectPick}
@@ -127,7 +131,7 @@ function BoardEmpty({ node, board }: { node: MapNode; board: Exclude<BoardRead, 
     )
   }
   if (laneColumns(board.table).length === 0) {
-    return <div className={canvasStyles.objectEmpty} data-board-empty="options">No column with options in {board.table.text.trim() || 'the table'}</div>
+    return <div className={canvasStyles.objectEmpty} data-board-empty="options"><span>No column with options in {board.table.text.trim() || 'the table'}</span> <Pick node={node} pick="lanes"><span>Lanes from…</span></Pick></div>
   }
   return (
     <div className={canvasStyles.objectEmpty} data-board-empty="lanes">
@@ -173,8 +177,8 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
   const dragging = useRef(false)
   /** A drag just ended: the click that follows it is not a click on a card. */
   const dragged = useRef(false)
-  const options = useRef<readonly string[]>([])
-  useEffect(() => { options.current = board.lanes.filter((l) => !l.unassigned).map((l) => l.option) })
+  const lanes = useRef(board.lanes)
+  useEffect(() => { lanes.current = board.lanes })
 
   const named = board.byBox && board.rows.some((r) => r.box !== null)
   const cards = useMemo(() => new Map(board.rows.flatMap((r) => r.lanes.flat()).map((c) => [c.id, c])), [board.rows])
@@ -209,12 +213,14 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       if (!frame) return null
       const f = frame.getBoundingClientRect()
       if (x < f.left || x >= f.right || y < f.top || y >= f.bottom) return null
-      const heads = [...frame.querySelectorAll('[data-board-lane]')]
+      const heads = [...frame.querySelectorAll('[data-board-lane], [data-board-unassigned-lane]')]
       const at = heads.findIndex((el) => {
         const r = el.getBoundingClientRect()
         return x >= r.left && x < r.right
       })
-      return at < 0 ? null : at
+      const lane = lanes.current[at]
+      // A card is let go on the last lane only where that means having no status or type; a cell keeps its words.
+      return !lane || (lane.unassigned && lane.value === undefined) ? null : at
     }
     const end = () => {
       press.current = null
@@ -243,8 +249,12 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       window.setTimeout(() => { dragged.current = false }, 0)
       if (e.type !== 'pointerup') return
       const over = laneAt(e.clientX, e.clientY)
-      const option = over === null || over === p.from ? undefined : options.current[over]
-      if (option !== undefined && useMapsStore.getState().openMapId === map.id) useMapsStore.getState().moveBoardCard(node.id, p.id, option)
+      const lane = over === null || over === p.from ? undefined : lanes.current[over]
+      if (!lane || useMapsStore.getState().openMapId !== map.id) return
+      if (lane.value === undefined) {
+        useMapsStore.getState().moveBoardCard(node.id, p.id, lane.option)
+      } else if (board.by === 'status') void setMapStatus([p.id], lane.value)
+      else useMapsStore.getState().setNodeKind(p.id, lane.value)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !dragging.current) return
@@ -264,7 +274,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       window.removeEventListener('blur', end)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [pressed, map.id, node.id])
+  }, [pressed, map.id, node.id, board.by])
 
   /**
    * A press on the card of `item` in lane `lane`: the card's own, never the board's drag or a selection. With
@@ -291,6 +301,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
 
   const columns = `${named ? 'fit-content(112px) ' : ''}repeat(${board.lanes.length}, ${BOARD_LANE_WIDTH}px)`
   const first = named ? 2 : 1
+  const rest = restLaneName(board.by)
   const dragCard = drag ? cards.get(drag.id) : undefined
   return (
     <div className={styles.body} data-board-body="">
@@ -318,7 +329,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
             data-count={lane.count}
             data-color={lane.color ?? undefined}
           >
-            {lane.color !== null && <span className={styles.laneDot} style={{ background: lane.color }} aria-hidden="true" />}
+            <LaneMark lane={lane} by={board.by} />
             <span className={styles.laneName} data-tooltip={lane.option}>{lane.option}</span>
             <span className={styles.laneCount} aria-label={`${lane.count} ${lane.count === 1 ? 'card' : 'cards'}`}>{lane.count}</span>
             {board.totalMetric !== null && lane.totalText !== undefined && (
@@ -394,7 +405,7 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
                 type="button"
                 className={styles.unassignedToggle}
                 data-board-unassigned-count={board.unassignedCount}
-                aria-label={`${board.unassignedCount} unassigned: show the Unassigned lane`}
+                aria-label={`${board.unassignedCount} ${rest.toLowerCase()}: show the ${rest} lane`}
                 onMouseDown={(e) => e.preventDefault()}
                 // The press is the button's own: it neither selects nor drags the board. With the Hand tool or Space held it pans the canvas.
                 onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
@@ -406,11 +417,11 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
                   if (useMapsStore.getState().openMapId === map.id) useMapsStore.getState().setBoardUnassigned(node.id, true)
                 }}
               >
-                {board.unassignedCount} unassigned
+                {board.unassignedCount} {rest.toLowerCase()}
               </button>
             ) : (
               <span className={styles.unassignedNote} data-board-unassigned-count={board.unassignedCount}>
-                {board.unassignedCount} unassigned
+                {board.unassignedCount} {rest.toLowerCase()}
               </span>
             )
           )}
@@ -418,6 +429,18 @@ function BoardLanes({ node, board }: { node: MapNode; board: Extract<BoardRead, 
       )}
     </div>
   )
+}
+
+/** What a lane is, before its name: its status's or type's mark, or a dot in its option's color. */
+function LaneMark({ lane, by }: { lane: Extract<BoardRead, { state: 'drawn' }>['lanes'][number]; by: MapBoardField | null }) {
+  const { kinds } = useCanvas()
+  const status = useStatusStore((s) => (by === 'status' ? s.statuses.find((x) => x.id === lane.value) : undefined))
+  if (lane.color === null) return null
+  const kind = by === 'type' ? kinds.find((k) => k.id === lane.value) : undefined
+  if (status || kind) {
+    return <span className={styles.laneMark} style={{ color: lane.color }} aria-hidden="true">{status ? <StatusMark status={status} filled /> : kind && <MapKindMark kind={kind} />}</span>
+  }
+  return <span className={styles.laneDot} style={{ background: lane.color }} aria-hidden="true" />
 }
 
 /** A card's face, drawn as its item's line is in a box: a task's square, its type's glyph or a bullet, then its words (a task's: its title, with a task row's done look). */

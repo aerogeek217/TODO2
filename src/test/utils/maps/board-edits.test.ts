@@ -77,10 +77,10 @@ describe('Table ›', () => {
     expect(boardOf(setBoardTable(plain, 'b', 'Plain'))).toEqual(board({ reads: 'Plain' }))
   })
 
-  it('reads none (null); the same map for the table it reads already, for a box that is no table, for what is no board', () => {
+  it('reads none (null); the same map for the table it reads already, for no box, for what is no board', () => {
     expect(boardOf(setBoardTable(d, 'b', null))).toEqual(board({ board: { rows: 'none' } }))
     expect(setBoardTable(d, 'b', 'Beds')).toBe(d)
-    expect(setBoardTable(d, 'b', 'Herbs')).toBe(d)
+    expect(setBoardTable(d, 'b', 'carrot')).toBe(d)
     expect(setBoardTable(d, 'b', 'gone')).toBe(d)
     expect(setBoardTable(d, 'carrot', 'Sheds')).toBe(d)
     expect(setBoardTable(d, 'gone', 'Sheds')).toBe(d)

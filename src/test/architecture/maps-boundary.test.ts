@@ -46,7 +46,7 @@ const OUTBOUND_ALLOWED: Readonly<Record<string, string>> = {
   'stores/todo-store': 'task items draw their task’s title and done state from `todos` (`loaded` guards the sync); `ensureAllLoaded` on the Maps page; `toggleComplete` for the square; `update(id, { title })` when a task item’s words are typed in place (the map never writes the title itself: the sync copies it back); Add tasks lists the tasks its filter matches, and Copy as text writes a task item’s live title and state; the palette’s search finds a task item by its live title and lists the tasks on no map; Paste makes a cut task item a task again while its task is there',
   'stores/ui-store': '`openEditPopup` when a task item’s words are clicked or the palette’s search picks a task;`openSettings` on Settings › Maps for the palette’s Map Types… and the Edit types… row at the foot of every Type list',
   'stores/person-store': 'Make a task: Quick Add’s people, read for its draft (`draftFromResolved`)',
-  'stores/status-store': 'Make a task: the statuses, read for its draft',
+  'stores/status-store': 'the statuses, read only: an item’s status is one of the app’s own (its mark, its Status list, a board’s lanes); Make a task reads them for its draft',
   'stores/tag-store': 'Make a task: the tags, read for its draft',
   'stores/status-update-store': '`ensureLoaded` on the Maps page: the task details popup it hosts reads the status updates (the workspace page loads them for its own host)',
   'stores/subtask-store': '`ensureLoaded` on the Maps page: the task details popup it hosts reads the checklists (as above)',

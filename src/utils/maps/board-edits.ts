@@ -1,8 +1,8 @@
-import { DEFAULT_BOARD_NAME, type MapBoard, type MapBoardTotal, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
+import { DEFAULT_BOARD_NAME, type MapBoard, type MapBoardField, type MapBoardTotal, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { boardDefaults, laneColumns, lanesColumn } from './map-board'
 import { addNode } from './map-edits'
 import { columnsOf, optionIndex, setCell } from './map-grid'
-import { readTable } from './map-tables'
+import { readBox, readTable } from './map-tables'
 
 /**
  * A board's edits, each pure over the map document: placing one, picking
@@ -41,7 +41,7 @@ function withLanes(board: MapBoard, lanes: string | undefined, keepTotal = true)
  * Adds a board named `name` at `at` on the canvas; the map and its id. With
  * `opts.reads`, binds directly to that table, taking `opts.lanes` when it is
  * a column of that table with options (else its first options column);
- * otherwise on a map with exactly one table it reads that table
+ * a box drawn as a list is read by status. Otherwise on a map with exactly one table it reads that table
  * (`map-board.boardDefaults`), else reads nothing yet.
  */
 export function addBoard(
@@ -54,8 +54,10 @@ export function addBoard(
   if (out.id === null) return out
   let picks: Pick<MapNode, 'reads' | 'board'>
   if (opts?.reads !== undefined) {
+    const box = readBox(doc, { reads: opts.reads })
+    if (!box) return out
     const table = readTable(doc, { reads: opts.reads })
-    if (!table) return out
+    if (!table) return withPicks(out.doc, out.id, { reads: box.id, board: { by: 'status', unassigned: true } })
     const optionsCols = laneColumns(table)
     const lanes = opts.lanes !== undefined && optionsCols.some((c) => c.id === opts.lanes)
       ? opts.lanes
@@ -65,11 +67,16 @@ export function addBoard(
     picks = boardDefaults(doc)
   }
   if (picks.reads === undefined) return out
-  return { doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, ...picks } : n)) }, id: out.id }
+  return withPicks(out.doc, out.id, picks)
+}
+
+function withPicks(doc: MapDoc, id: string, picks: Pick<MapNode, 'reads' | 'board'>): { doc: MapDoc; id: string } {
+  return { doc: { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? { ...n, ...picks } : n)) }, id }
 }
 
 /**
- * Has board `id` read table `tableId` (a part shown as a grid; null: none).
+ * Has board `id` read box `tableId` (null: none). A board by status or type
+ * stays one; a list is read by status, having no columns.
  * Its lanes' column and lane total column were the old table's, so they go,
  * and the new table's first column with options makes the lanes. Its rows
  * and Unassigned toggle stay as they were.
@@ -77,12 +84,15 @@ export function addBoard(
 export function setBoardTable(doc: MapDoc, id: string, tableId: string | null): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
   if (!node || node.role !== 'board' || (node.reads ?? null) === tableId) return doc
-  const table = tableId === null ? null : readTable(doc, { reads: tableId })
+  const table = tableId === null ? null : readBox(doc, { reads: tableId })
   if (tableId !== null && !table) return doc
   const { reads: _reads, board: _board, ...rest } = node
   void _reads
   void _board
-  const board = withLanes(node.board ?? {}, table ? laneColumns(table)[0]?.id : undefined, false)
+  const by = node.board?.by ?? (table && table.form !== 'grid' ? 'status' as const : undefined)
+  const board: MapBoard = by !== undefined
+    ? { ...withLanes(node.board ?? {}, undefined, false), by, ...(node.board?.by === undefined ? { unassigned: true as const } : {}) }
+    : withLanes(node.board ?? {}, table ? laneColumns(table)[0]?.id : undefined, false)
   const next: MapNode = { ...rest, ...(table ? { reads: table.id } : {}), ...(Object.keys(board).length > 0 ? { board } : {}) }
   return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? next : n)) }
 }
@@ -96,10 +106,16 @@ export function setBoardLanes(doc: MapDoc, id: string, columnId: string | null):
   })
 }
 
+/** Makes board `id`'s lanes the cards' own statuses or types, the lane of those with none shown. */
+export function setBoardField(doc: MapDoc, id: string, by: MapBoardField): MapDoc {
+  return withBoard(doc, id, (board) => (board.by === by ? board : { ...withLanes(board, undefined), by, unassigned: true }))
+}
+
 /** Sets board `id`'s rows: the boxes inside its table, or one row. */
 export function setBoardRows(doc: MapDoc, id: string, rows: BoardRows): MapDoc {
   return withBoard(doc, id, (board) => ({
     ...(board.lanes !== undefined ? { lanes: board.lanes } : {}),
+    ...(board.by !== undefined ? { by: board.by } : {}),
     ...(rows === 'none' ? { rows } : {}),
     ...(board.unassigned === true ? { unassigned: true as const } : {}),
     ...(board.total !== undefined ? { total: board.total } : {}),

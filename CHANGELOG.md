@@ -36,6 +36,10 @@ backup the newer copy made.
     indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
     new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
     of another list box to nest the whole branch.
+  - **Status** on an idea: give an item, a box or a note one of your statuses from its menu. Its icon shows after the
+    words; a task on a map shows its task's.
+  - **A board of any box**: Create board in a box's menu lays its items out in lanes by status. Lanes from › switches
+    to type or to a table's column. Drag a card to a lane to give it that status or type.
   - **Compare options…** (a box's menu, the palette) lays a box's options side by side. Add option adds one and its ×
     removes one; point at an option for buttons that add a For, Against, Risk or Question item under it.
   - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
