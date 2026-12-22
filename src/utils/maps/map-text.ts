@@ -2,6 +2,7 @@ import type { MapDoc, MapNode } from '../../models/maps/map-doc'
 import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
 import { linkRefs } from './map-links'
 import { outlineTop } from './outline'
+import { escapeWords, refText, type WrittenNode } from './outline-words'
 
 /**
  * A map as a plain text outline (Copy as text, board 5), for an email or a
@@ -20,6 +21,8 @@ import { outlineTop } from './outline'
  * - A cross-link is a `see also:` line under each of its items, an arrow a
  *   `then:` line under the item it starts from, each with the other item's
  *   words and the line's label in brackets.
+ * - Words a paste would read as something else are marked as words, and an
+ *   end whose words others share says which it is (`outline-words`).
  */
 
 /** One level of the outline. */
@@ -59,6 +62,23 @@ export function mapAsText(doc: Pick<MapDoc, 'nodes' | 'links'>, { kinds, taskOf 
     return words === '' ? (n.role === 'part' ? 'Box' : 'Item') : words
   }
 
+  const { placed, unsorted } = outlineTop(doc)
+  // Every node in the order it is written, Unsorted's heading among them: a paste makes a box of it.
+  const order: WrittenNode[] = []
+  const seen = new Set<string>()
+  const list = (node: MapNode) => {
+    if (seen.has(node.id)) return
+    seen.add(node.id)
+    order.push({ id: node.id, words: wordsOf(node) })
+    for (const c of kids.get(node.id) ?? []) list(c)
+  }
+  placed.forEach(list)
+  if (unsorted.length > 0) order.push({ id: '', words: UNSORTED_HEADING })
+  unsorted.forEach(list)
+  // A paste reads one line as it is.
+  const single = order.length === 1
+  const kindNames = kinds.map((k) => k.name)
+
   const lines: string[] = []
   const written = new Set<string>()
   const write = (node: MapNode, depth: number, step?: number) => {
@@ -76,16 +96,16 @@ export function mapAsText(doc: Pick<MapDoc, 'nodes' | 'links'>, { kinds, taskOf 
     const task = taskOf(node)
     const box = task ? (task.done ? '[x] ' : '[ ] ') : ''
     const pad = INDENT.repeat(depth)
-    lines.push(`${pad}${mark}${box}${kindWord}${wordsOf(node)}`)
+    const words = wordsOf(node)
+    const asWords = single || kindWord !== '' ? words : escapeWords(words, { marked: mark !== '' && box === '', kindNames })
+    lines.push(`${pad}${mark}${box}${kindWord}${asWords}`)
     for (const { link, other } of linkRefs(doc, node.id)) {
-      const label = link.label?.trim() ? ` (${link.label.trim()})` : ''
-      lines.push(`${pad}${INDENT}${INDENT}${link.arrow ? 'then' : 'see also'}: ${wordsOf(other)}${label}`)
+      lines.push(`${pad}${INDENT}${INDENT}${link.arrow ? 'then' : 'see also'}: ${refText({ id: other.id, words: wordsOf(other) }, link.label?.replace(/\s+/g, ' ').trim(), order)}`)
     }
     const children = kids.get(node.id) ?? []
     children.forEach((c, i) => write(c, depth + 1, node.steps ? i + 1 : undefined))
   }
 
-  const { placed, unsorted } = outlineTop(doc)
   for (const node of placed) {
     if (lines.length > 0) lines.push('')
     write(node, 0)

@@ -171,6 +171,15 @@ describe('outdentNode', () => {
     expect(outlineTopOrder(out).map((n) => n.id)).toEqual(['P', 'Q', 'U2', 'U1'])
   })
 
+  it('a task comes out as a note, never a box', () => {
+    const under = outdentNode(doc([part('P', { x: 0, y: 0 }, 0), item('T', 'P', 0, { taskId: 5 })]), 'T')
+    expect(node(under, 'T')).toMatchObject({ parentId: null, role: 'item', taskId: 5 })
+    expect(node(under, 'T')?.at).toBeDefined()
+    const unsorted = outdentNode(doc([part('P', { x: 0, y: 0 }, 0), item('T', null, 1, { taskId: 5 })]), 'T')
+    expect(node(unsorted, 'T')).toMatchObject({ parentId: null, role: 'item', taskId: 5 })
+    expect(node(unsorted, 'T')?.at).toBeDefined()
+  })
+
   it('does nothing for a placed node', () => {
     const m = sample()
     expect(outdentNode(m, 'P')).toBe(m)

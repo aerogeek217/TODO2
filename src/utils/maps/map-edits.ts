@@ -152,9 +152,9 @@ export function setNodeText(doc: MapDoc, id: string, text: string): MapDoc {
   return withNode(doc, id, (n) => (n.text === next ? n : { ...n, text: next }))
 }
 
-/** Makes a node a part or an item (an object stays one; nothing becomes one). An item has no grid: its form, columns and their cells go. */
+/** Makes a node a part or an item (an object stays one; nothing becomes one; a task is always an item). An item has no grid: its form, columns and their cells go. */
 export function setNodeRole(doc: MapDoc, id: string, role: Exclude<MapNodeRole, MapObjectRole>): MapDoc {
-  const next = withNode(doc, id, (n) => (n.role === role || isMapObjectRole(n.role) ? n : { ...n, role }))
+  const next = withNode(doc, id, (n) => (n.role === role || isMapObjectRole(n.role) || (role === 'part' && n.taskId !== undefined) ? n : { ...n, role }))
   return next !== doc && role === 'item' ? withoutGrid(next, id) : next
 }
 
@@ -723,6 +723,7 @@ export function duplicateMap(doc: MapDoc, name: string, now: Date, look: MapLook
   const copy: Omit<MapDoc, 'id' | 'sortOrder'> = {
     name,
     view: doc.view,
+    ...(doc.manualOrder ? { manualOrder: true } : {}),
     ...(doc.lastIds ? { lastIds: { ...doc.lastIds } } : {}),
     nodes: doc.nodes.map(untasked),
     links: doc.links.map((l) => ({ ...l })),

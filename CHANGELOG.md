@@ -196,6 +196,11 @@ backup the newer copy made.
 
 ### Fixed
 
+- A map copied as text and pasted back keeps numbers in box titles ("1. Discovery"), words before a colon
+  ("Decision: paint it"), brackets in a line's label, and the right end of a line where several items share the same
+  words.
+- In a map, Shift+Tab on a task takes it out as a note, never as a box.
+- A duplicated map keeps the order you gave its Outline.
 - In a map's tables: two columns can no longer share a name (the second becomes "Cost 2"), a column whose name has
   brackets works in formulas, and $500 and 50% count as numbers in formulas, sorting, boards and charts (50% as 0.5).
 - A map never gives a new column, item or line the name inside the file that a removed one had, so a chart or a board

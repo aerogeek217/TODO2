@@ -32,6 +32,7 @@ import {
   addTaskItems,
 } from '../../../utils/maps/map-edits'
 import { MAP_LINK_LABEL_MAX, MAP_TEXT_MAX, type MapDoc, type MapNode } from '../../../models/maps/map-doc'
+import { outlineTop } from '../../../utils/maps/outline'
 
 const NOW = new Date('2026-12-07T10:00:00.000Z')
 
@@ -379,3 +380,18 @@ describe('task items', () => {
     expect(addTaskItems(sample(), [{ id: 8, title: 'E' }], { parentId: 'nope' }).ids).toEqual([])
   })
 })
+
+describe('duplicating a map whose Outline has its own order', () => {
+  it('keeps the order, apart from where the boxes sit', () => {
+    let doc = addNode(blankOrder(), { role: 'part', text: 'Low', at: { x: 0, y: 500 } }).doc
+    doc = addNode(doc, { role: 'part', text: 'High', at: { x: 0, y: 0 } }).doc
+    const manual: MapDoc = { ...doc, manualOrder: true }
+    expect(outlineTop(manual).placed.map((n) => n.text)).toEqual(['Low', 'High'])
+    expect(outlineTop(duplicateMap(manual, 'Copy', new Date(1))).placed.map((n) => n.text)).toEqual(['Low', 'High'])
+    expect('manualOrder' in duplicateMap(doc, 'Copy', new Date(1))).toBe(false)
+  })
+})
+
+function blankOrder(): MapDoc {
+  return { name: 'Fair', sortOrder: 0, view: 'outline', nodes: [], links: [], createdAt: new Date(0), modifiedAt: new Date(0) }
+}

@@ -4,6 +4,7 @@ import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, set
 import { checkLink } from './map-links'
 import { childrenOf, outlineSiblings, outlineTop, placeAfter } from './outline'
 import type { OutlineBranch, OutlineRef } from './outline-paste'
+import { readRef, refReadings, unescapeWords } from './outline-words'
 
 /**
  * The outline's edits: what Enter, Tab, Shift+Tab, Backspace, a move and a
@@ -89,8 +90,8 @@ export function indentNode(doc: MapDoc, id: string): MapDoc {
  * Shift+Tab: node `id` comes out of its parent to sit right after it. Out
  * to the top level beside a placed parent it becomes a part, placed after
  * it; beside an Unsorted one it stays in Unsorted. An Unsorted item comes
- * out onto the canvas: a part, placed after the last placed node. A placed
- * node: no change.
+ * out onto the canvas: a part, placed after the last placed node. A task is
+ * placed as a note, never a part. A placed node: no change.
  */
 export function outdentNode(doc: MapDoc, id: string): MapDoc {
   const node = nodeOf(doc, id)
@@ -209,6 +210,8 @@ interface PasteReading {
   marked: boolean
   /** References waiting for every line to be in: from node, to the words written. */
   refs: { from: string; ref: OutlineRef }[]
+  /** The nodes the lines went into, down the text. */
+  made: string[]
 }
 
 function anyMarked(branches: readonly OutlineBranch[]): boolean {
@@ -218,15 +221,16 @@ function anyMarked(branches: readonly OutlineBranch[]): boolean {
 /** A branch's words and kind: a `+` / `–` mark names For / Against; a leading `Name: ` names the kind of that name. */
 function wordsAndKind(b: OutlineBranch, kinds: readonly PasteKind[]): { text: string; kindId?: number } {
   const byMeaning = b.mark === 'for' || b.mark === 'against' ? kinds.find((k) => mapKindMeaning(k) === b.mark) : undefined
-  if (byMeaning?.id !== undefined) return { text: b.text, kindId: byMeaning.id }
+  if (byMeaning?.id !== undefined) return { text: unescapeWords(b.text), kindId: byMeaning.id }
   const m = /^([^:]{1,100}):\s+(\S.*)$/.exec(b.text)
   const named = m ? kinds.find((k) => k.name.trim().toLowerCase() === (m[1] ?? '').trim().toLowerCase()) : undefined
-  return named?.id !== undefined && m ? { text: m[2] ?? b.text, kindId: named.id } : { text: b.text }
+  return named?.id !== undefined && m ? { text: m[2] ?? b.text, kindId: named.id } : { text: unescapeWords(b.text) }
 }
 
 /** Node `id` given what branch `b` says beyond its words: its kind, a sequence when its lines are all numbered, its references. */
 function readBranchInto(doc: MapDoc, id: string, b: OutlineBranch, reading: PasteReading): MapDoc {
   let next = doc
+  reading.made.push(id)
   const { kindId } = wordsAndKind(b, reading.kinds)
   if (kindId !== undefined) next = setNodeKind(next, id, kindId)
   if (b.notes !== undefined) next = setNodeNotes(next, id, b.notes)
@@ -255,25 +259,24 @@ function addBranches(doc: MapDoc, parentId: string, index: number, branches: rea
 
 /**
  * The item a reference names, by its words: one this paste made first, then
- * any other; the words may end in the line's label in brackets.
+ * any other (never an object); the words may end in which of several it is,
+ * and in the line's label in brackets.
  */
-function resolveRef(doc: MapDoc, made: ReadonlySet<string>, text: string): { to: string; label?: string } | null {
-  const find = (words: string) => {
-    // An item first, then a part (a line may end on either), never an object.
-    const all = doc.nodes.filter((n) => !isMapObjectRole(n.role) && n.text === words)
-    const items = all.filter((n) => n.role === 'item')
-    const matches = items.length > 0 ? items : all
-    return (matches.find((n) => made.has(n.id)) ?? matches[0])?.id
+function resolveRef(doc: MapDoc, made: readonly string[], text: string): { to: string; label?: string } | null {
+  const ofMap = doc.nodes.filter((n) => !isMapObjectRole(n.role))
+  const byId = new Map(ofMap.map((n) => [n.id, n]))
+  const readings = refReadings(text)
+  for (const nodes of [made.flatMap((id) => byId.get(id) ?? []), ofMap]) {
+    for (const r of readings) {
+      const to = readRef(r, nodes)
+      if (to) return { to: to.id, ...(r.label ? { label: r.label } : {}) }
+    }
   }
-  const whole = find(text)
-  if (whole !== undefined) return { to: whole }
-  const m = /^(.*\S)\s+\(([^()]*)\)$/.exec(text)
-  const to = m ? find(m[1] ?? '') : undefined
-  return to !== undefined && m ? { to, label: m[2] } : null
+  return null
 }
 
 /** The references read from a paste, made into lines where both ends are items and not yet joined. */
-function addRefs(doc: MapDoc, made: ReadonlySet<string>, refs: PasteReading['refs']): MapDoc {
+function addRefs(doc: MapDoc, { refs, made }: Pick<PasteReading, 'refs' | 'made'>): MapDoc {
   let next = doc
   for (const { from, ref } of refs) {
     const found = resolveRef(next, made, ref.text)
@@ -299,7 +302,7 @@ function addRefs(doc: MapDoc, made: ReadonlySet<string>, refs: PasteReading['ref
 export function pasteBranches(doc: MapDoc, id: string, branches: readonly OutlineBranch[], kinds: readonly PasteKind[] = []): OutlineEdit {
   const node = nodeOf(doc, id)
   if (!node || branches.length === 0) return { doc }
-  const reading: PasteReading = { kinds, marked: anyMarked(branches), refs: [] }
+  const reading: PasteReading = { kinds, marked: anyMarked(branches), refs: [], made: [] }
   // At the top, headings mixed with bulleted lines: the bulleted ones are loose notes.
   const heads = (b: OutlineBranch) => b.mark === undefined || b.mark === 'heading'
   const notesAmongHeadings = branches.some(heads) && branches.some((b) => !heads(b) && b.mark !== 'number')
@@ -341,8 +344,7 @@ export function pasteBranches(doc: MapDoc, id: string, branches: readonly Outlin
     last = inner.last ?? out.id
   }
   if (next === doc || last === null) return { doc }
-  const before = new Set(doc.nodes.map((n) => n.id))
-  next = addRefs(next, new Set(next.nodes.filter((n) => !before.has(n.id)).map((n) => n.id)), reading.refs)
+  next = addRefs(next, reading)
   const lastNode = nodeOf(next, last)
   return { doc: next, focus: { id: last, caret: lastNode?.text.length ?? 0 } }
 }

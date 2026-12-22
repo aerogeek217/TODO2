@@ -156,4 +156,71 @@ describe('Copy as text pasted back', () => {
     const pasted = pasteBranches(fresh, 'first', parseOutlinePaste('Top\n  Middle\n    Leaf\nNext') ?? [], kinds).doc
     expect(pasted.nodes.map((x) => [x.text, x.role])).toEqual([['Top', 'part'], ['Middle', 'item'], ['Leaf', 'item'], ['Next', 'part']])
   })
+
+  /** `nodes` and `links` copied as text, pasted into an empty map: that map. */
+  const roundTrip = (nodes: MapNode[], links: MapDoc['links'] = []) => {
+    const doc: MapDoc = { ...sample(), nodes, links }
+    const fresh: MapDoc = { ...sample(), nodes: [n('first', null, 0, '', { role: 'part', at: { x: 40, y: 40 } })], links: [] }
+    const text = mapAsText(doc, { kinds })
+    return { text, doc, pasted: pasteBranches(fresh, 'first', parseOutlinePaste(text) ?? [], kinds).doc }
+  }
+  const box = (id: string, order: number, text: string, over: Partial<MapNode> = {}) => n(id, null, order, text, { role: 'part', at: { x: 40, y: 40 + order * 200 }, ...over })
+
+  it('a box’s title keeps its number', () => {
+    const { text, doc, pasted } = roundTrip([box('A', 0, '1. Discovery'), n('A1', 'A', 0, 'Talk to the neighbors'), box('B', 1, '2) Build'), box('C', 2, '2027. A year')])
+    expect(text).toContain('1\\. Discovery\n')
+    expect(text).toContain('2027. A year')
+    expect(shape(pasted)).toEqual(shape(doc))
+  })
+
+  it('plain words before a colon stay words, though a type has that name', () => {
+    const { text, doc, pasted } = roundTrip([box('A', 0, 'Decision: paint it'), n('A1', 'A', 0, 'question: which color?'), n('A2', 'A', 1, 'Note: two coats', { kindId: kindId('Risk') }), n('A3', 'A', 2, 'Paint: green'), box('B', 1, 'Then: rest')])
+    expect(text).toContain('- Paint: green\n')
+    expect(shape(pasted)).toEqual(shape(doc))
+  })
+
+  it('a line’s label keeps its brackets', () => {
+    for (const label of ['cost (est)', '(est)', 'a) or (b', 'open (']) {
+      const { doc, pasted } = roundTrip([box('A', 0, 'Fence'), box('B', 1, 'Paint (green)')], [{ id: 'l1', from: 'A', to: 'B', arrow: true, label }])
+      expect(shape(pasted), label).toEqual(shape(doc))
+      expect(pasted.links).toHaveLength(1)
+    }
+  })
+
+  /** Where each line ends, by place in the text rather than words. */
+  const ends = (doc: MapDoc) => {
+    const order: string[] = []
+    const walk = (node: MapNode) => { order.push(node.id); childrenOf(doc, node.id).forEach(walk) }
+    outlineTop(doc).placed.forEach(walk)
+    return doc.links.map((l) => ({ from: order.indexOf(l.from), to: order.indexOf(l.to), label: l.label }))
+  }
+
+  it('a line ends on the same one of several with the same words', () => {
+    const nodes = [box('A', 0, 'Hall'), n('A1', 'A', 0, 'Chairs'), box('B', 1, 'Garden'), n('B1', 'B', 0, 'Chairs'), box('C', 2, 'Chairs')]
+    for (const to of ['A1', 'B1', 'C']) {
+      const { text, doc, pasted } = roundTrip([...nodes, box('D', 3, 'Order them')], [{ id: 'l1', from: 'D', to, arrow: true, label: 'soon' }])
+      expect(text).toContain(`then: Chairs [${['A1', 'B1', 'C'].indexOf(to) + 1} of 3] (soon)\n`)
+      expect(ends(pasted), to).toEqual(ends(doc))
+    }
+    // Two of the same words joined to each other.
+    const pair = roundTrip(nodes, [{ id: 'l1', from: 'A1', to: 'B1' }])
+    expect(ends(pair.pasted)).toEqual(ends(pair.doc))
+  })
+
+  it('a label that reads as part of another item’s words does not move the line to it', () => {
+    const { doc, pasted } = roundTrip([box('A', 0, 'Start'), box('B', 1, 'Plan'), box('C', 2, 'Plan (draft)')], [{ id: 'l1', from: 'A', to: 'B', arrow: true, label: 'draft' }])
+    expect(ends(pasted)).toEqual(ends(doc))
+  })
+
+  it('words that look like a mark, or hold a backslash, come back as they were', () => {
+    const odd = ['- dash', '+ plus', '-', '---', '# hash', '3.', '1\\. one', '1\\\\. one', '\\- dash', '\\\\- dash', '[ ] box', '[x] done', '\\[ ] box', 'Risk\\: x', 'other\\: x', '\\\\server\\share', 'see also: this', 'Then: that', '1.5 meters', 'C:\\temp', '1. Risk: x']
+    for (const words of odd) {
+      const { doc, pasted } = roundTrip([box('A', 0, words), n('A1', 'A', 0, words), n('A2', 'A', 1, words, { kindId: kindId('Risk') }), n('A3', 'A', 2, words, { kindId: kindId('For') }), box('B', 1, words, { kindId: kindId('Risk') })])
+      expect(shape(pasted), words).toEqual(shape(doc))
+    }
+  })
+
+  it('a map of one line is written plain: a paste takes one line as it is', () => {
+    expect(mapAsText({ nodes: [box('A', 0, '1. Discovery')], links: [] }, { kinds })).toBe('1. Discovery\n')
+  })
 })
