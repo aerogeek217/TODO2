@@ -260,6 +260,8 @@ test.describe('desktop', () => {
         : page.getByRole('group', { name: 'Priority', exact: true })
       await expect(picker).toBeVisible()
       expect(await onTop(picker)).toBe(true)
+      // The focus in it: Esc is its own from then on.
+      await expect.poll(() => picker.evaluate((el) => el.contains(document.activeElement))).toBe(true)
       await page.keyboard.press('Escape')
       await expect(row).toHaveAttribute('aria-expanded', 'false')
       await expect(panel(page)).toBeVisible()

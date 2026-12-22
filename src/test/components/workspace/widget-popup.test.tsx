@@ -9,7 +9,7 @@ import { emptyPredicate } from '../../../models'
 import { createTab, type LayoutBody, type LayoutCell, type NumbersTab, type PersistedWorkspaceLayout } from '../../../models/workspace-layout'
 import type { NumberItem } from '../../../models/glance-widgets'
 import { replaceData } from '../../../services/replace-data'
-import { openNumberList, openReviewPopup, openWidgetLarger } from '../../../services/widget-popup'
+import { closeWidgetPopup, openNumberList, openReviewPopup, openWidgetLarger } from '../../../services/widget-popup'
 import { listTabZoom } from '../../../services/list-zoom'
 import { registerOpenEditor } from '../../../stores/editor-leave'
 import { useListDefinitionStore } from '../../../stores/list-definition-store'
@@ -103,6 +103,29 @@ describe('the widget popup', () => {
     act(() => { open(grid([[cell('z', [createTab('notes', 'other')])]])) })
     expect(popup()).toBeNull()
   })
+})
+
+it('closed, opened again and closed before the first close’s focus return has run: the focus is back on what opened it last', async () => {
+  vi.useFakeTimers()
+  try {
+    stubSize(400, 60)
+    const k = cell('k', [listTab])
+    open(single(k))
+    renderCell(k)
+    const opener = () => screen.getByRole('button', { name: 'Open Team' })
+    const close = () => act(async () => { closeWidgetPopup() })
+    // Opened with nothing focused (a click on the face), and closed.
+    await act(async () => { await openWidgetLarger('l') })
+    await close()
+    opener().focus()
+    await act(async () => { fireEvent.click(opener()) })
+    expect(popup()).not.toBeNull()
+    await close()
+    act(() => { vi.runAllTimers() })
+    expect(document.activeElement).toBe(opener())
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 // ── One live widget per tab (cr34 H1 / T1) ──

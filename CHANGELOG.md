@@ -215,6 +215,8 @@ backup the newer copy made.
 
 ### Fixed
 
+- A widget opened larger from the keyboard gives the focus back to its own button when it closes, also right after it
+  was opened and closed once before.
 - A map copied as text and pasted back keeps numbers in box titles ("1. Discovery"), words before a colon
   ("Decision: paint it"), brackets in a line's label, and the right end of a line where several items share the same
   words.
