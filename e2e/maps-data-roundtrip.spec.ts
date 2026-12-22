@@ -71,7 +71,7 @@ test('a map and its kinds leave in an export and come back whole through an impo
   ])
   const exported = readFileSync((await download.path())!, 'utf8')
   const file = JSON.parse(exported) as { __schemaVersion: number; maps: unknown[]; mapKinds: unknown[] }
-  expect(file.__schemaVersion).toBe(93)
+  expect(file.__schemaVersion).toBe(94)
   expect(file.maps).toHaveLength(1)
   expect(file.mapKinds).toHaveLength(2)
 
