@@ -741,6 +741,17 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (text === '') return
     prepareCapture()
     const branches = parseOutlinePaste(text)
+    // Notes under headings are boxes, not lines waiting to be sorted.
+    if (branches?.some((b) => b.mark === 'heading')) {
+      const at = freePlaceInView(300, 160)
+      run('Pasted notes', (doc) => {
+        const first = addNode(doc, { parentId: null, role: 'part', at })
+        if (!first.id) return { doc }
+        const pasted = pasteBranches(first.doc, first.id, branches, kinds)
+        return pasted.notice ? { doc, notice: pasted.notice } : { doc: pasted.doc, focus: { id: first.id, caret: 0 } }
+      }, true)
+      return
+    }
     run(branches ? 'Pasted items' : 'Added item', (doc) => {
       const out = addTopNode(doc, 'unsorted', branches ? '' : oneLine(text))
       if (!out.id) return { doc }

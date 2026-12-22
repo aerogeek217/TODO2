@@ -30,6 +30,8 @@ The drawing switch keeps the place (`hooks/maps/use-drawing-position`): the care
 
 Text of two lines or more with words becomes branches (`outline-paste.parseOutlinePaste`, `outline-edits.pasteBranches`): a line nests under the nearest line above it indented less (tabs or any number of spaces), list marks (`-`, `*`, `•`, `1.`, `+`, `–`) are taken off, and a task box after a list mark. One line is pasted as it is (`oneLine`). What Copy as text writes comes back with it:
 
+- a Markdown heading (`## Stalls`) as a box holding what follows it, down to the next heading of its level or above. Pasted on the Canvas with nothing being typed in, such notes are boxes in free room in view, not lines in Unsorted;
+- Markdown's bold marks are taken off, a rule (`---`) is skipped, and a link is its words, its address in the item's details (the app opens no address: [build-and-csp](build-and-csp.md));
 - a type named before the words (`Risk: …`, the name matched ignoring case), or `+` / `–` for the first type whose meaning is For / Against;
 - numbered lines as a sequence (Number the items);
 - among marked lines, an unmarked line holding others as a box, and at the top level beside placed nodes, marked lines among unmarked headings as notes;

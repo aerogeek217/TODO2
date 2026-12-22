@@ -56,6 +56,8 @@ backup the newer copy made.
     Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
     (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows
     it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **Paste your notes.** Markdown headings come in as boxes, with the bullets under them kept as they were nested. A
+    link comes in as its words, with its address in the details.
   - **Move to…** can move boxes, notes and items to another map, in one step; tasks stay tasks. Ctrl+X (Cmd+X) cuts, to
     paste on this map or another.
   - **All maps** (the arrow after +) lists every map and finds one by name. A map you are done with can be **archived**:

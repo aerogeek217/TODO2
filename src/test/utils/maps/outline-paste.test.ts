@@ -76,6 +76,26 @@ describe('parseOutlinePaste', () => {
   })
 })
 
+describe('Markdown notes', () => {
+  it('a heading holds what follows, down to the next of its level or above', () => {
+    const out = parseOutlinePaste('Before\n# Fair\nIn the park\n## Stalls ##\n- Cakes\n  - Lemon\n\n---\n## Music\n1. Band\n# After\n- Tidy')
+    expect(shape(out)).toEqual(['Before', ['Fair', ['In the park', ['Stalls', [['Cakes', ['Lemon']]]], ['Music', ['Band']]]], ['After', ['Tidy']]])
+    expect(out?.map((b) => b.mark ?? null)).toEqual([null, 'heading', 'heading'])
+  })
+
+  it('a # that is no heading stays: no space, or in a list', () => {
+    expect(shape(parseOutlinePaste('#garden\n- # 4 pots'))).toEqual(['#garden', '# 4 pots'])
+  })
+
+  it('takes bold marks off, and puts a link’s address in the details', () => {
+    const out = parseOutlinePaste('- **Hall** is booked, see [the form](https://example.com/form)\n- 2 ** 3 ** 4')
+    expect(out).toEqual([
+      { text: 'Hall is booked, see the form', children: [], mark: 'bullet', notes: 'https://example.com/form' },
+      { text: '2 ** 3 ** 4', children: [], mark: 'bullet' },
+    ])
+  })
+})
+
 describe('oneLine', () => {
   it('drops the line breaks at the ends, turns those inside into spaces, and keeps the spaces', () => {
     expect(oneLine('\n and one\r\ntwo\n')).toBe(' and one two')

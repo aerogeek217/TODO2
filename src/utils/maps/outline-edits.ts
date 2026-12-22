@@ -1,6 +1,6 @@
 import { MAP_NODE_LIMIT, MAP_NOTES_MAX, MAP_TEXT_MAX, isMapObjectRole, type MapDoc, type MapNode, type MapNodeRole } from '../../models/maps/map-doc'
 import { mapKindMeaning, type MapKind } from '../../models/maps/map-kind'
-import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, setNodeRole, setNodeSteps, setNodeText } from './map-edits'
+import { addLink, addNode, moveNode, removeNode, setNodeFolded, setNodeKind, setNodeNotes, setNodeRole, setNodeSteps, setNodeText } from './map-edits'
 import { checkLink } from './map-links'
 import { childrenOf, outlineSiblings, outlineTop, placeAfter } from './outline'
 import type { OutlineBranch, OutlineRef } from './outline-paste'
@@ -209,7 +209,7 @@ interface PasteReading {
 }
 
 function anyMarked(branches: readonly OutlineBranch[]): boolean {
-  return branches.some((b) => b.mark !== undefined || anyMarked(b.children))
+  return branches.some((b) => (b.mark !== undefined && b.mark !== 'heading') || anyMarked(b.children))
 }
 
 /** A branch's words and kind: a `+` / `–` mark names For / Against; a leading `Name: ` names the kind of that name. */
@@ -226,6 +226,7 @@ function readBranchInto(doc: MapDoc, id: string, b: OutlineBranch, reading: Past
   let next = doc
   const { kindId } = wordsAndKind(b, reading.kinds)
   if (kindId !== undefined) next = setNodeKind(next, id, kindId)
+  if (b.notes !== undefined) next = setNodeNotes(next, id, b.notes)
   if (b.children.length > 0 && b.children.every((c) => c.mark === 'number')) next = setNodeSteps(next, id, true)
   for (const ref of b.refs ?? []) reading.refs.push({ from: id, ref })
   return next
@@ -236,8 +237,8 @@ function addBranches(doc: MapDoc, parentId: string, index: number, branches: rea
   let next = doc
   let last: string | null = null
   branches.forEach((b, i) => {
-    // A heading inside (no mark, holding lines, in a paste that marks its items) is a part, as Copy as text writes one.
-    const role: MapNodeRole = reading.marked && b.mark === undefined && b.children.length > 0 ? 'part' : 'item'
+    // A Markdown heading inside is a part. So is a heading of an outline (no mark, holding lines, in a paste that marks its items) is a part, as Copy as text writes one.
+    const role: MapNodeRole = b.mark === 'heading' || reading.marked && b.mark === undefined && b.children.length > 0 ? 'part' : 'item'
     const out = addNode(next, { parentId, index: index + i, role, text: wordsAndKind(b, reading.kinds).text })
     if (!out.id) return
     next = readBranchInto(out.doc, out.id, b, reading)
@@ -297,7 +298,8 @@ export function pasteBranches(doc: MapDoc, id: string, branches: readonly Outlin
   if (!node || branches.length === 0) return { doc }
   const reading: PasteReading = { kinds, marked: anyMarked(branches), refs: [] }
   // At the top, headings mixed with bulleted lines: the bulleted ones are loose notes.
-  const notesAmongHeadings = branches.some((b) => b.mark === undefined) && branches.some((b) => b.mark !== undefined && b.mark !== 'number')
+  const heads = (b: OutlineBranch) => b.mark === undefined || b.mark === 'heading'
+  const notesAmongHeadings = branches.some(heads) && branches.some((b) => !heads(b) && b.mark !== 'number')
   let next = doc
   let last: string | null = null
   let rest = branches
@@ -323,7 +325,7 @@ export function pasteBranches(doc: MapDoc, id: string, branches: readonly Outlin
     const current = nodeOf(next, after.id) ?? after
     const spec = siblingSpec(next, current, true)
     const role: MapNodeRole = spec.at !== undefined && notesAmongHeadings
-      ? (b.mark !== undefined && b.mark !== 'number' ? 'item' : 'part')
+      ? (!heads(b) && b.mark !== 'number' ? 'item' : 'part')
       : spec.role
     const out = addNode(next, { ...spec, role, text: wordsAndKind(b, kinds).text })
     if (!out.id) break

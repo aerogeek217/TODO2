@@ -1,12 +1,13 @@
-import { MAP_TEXT_MAX } from '../../models/maps/map-doc'
+import { MAP_NOTES_MAX, MAP_TEXT_MAX } from '../../models/maps/map-doc'
+import { replaceMarkdownLinks } from '../markdown-links'
 
 /**
  * Pasted text read as an outline: one item per line, nested by indent.
  * Pure; the outline drawing turns the branches into nodes.
  */
 
-/** A pasted line's list mark: a bullet, a number, or `+` / `–` (For and Against in Copy as text). */
-type OutlineMark = 'bullet' | 'number' | 'for' | 'against'
+/** A pasted line's list mark: a bullet, a number, or `+` / `–` (For and Against in Copy as text); or it is a Markdown heading (`## `). */
+type OutlineMark = 'bullet' | 'number' | 'for' | 'against' | 'heading'
 
 /** A reference written under a line: `see also: …` (a cross-link) or `then: …` (an arrow from the line). */
 export interface OutlineRef {
@@ -21,6 +22,8 @@ export interface OutlineBranch {
   children: OutlineBranch[]
   /** Its list mark, if it had one. */
   mark?: OutlineMark
+  /** The addresses its Markdown links went to, a line each: its details. */
+  notes?: string
   /** The references written under it. */
   refs?: OutlineRef[]
 }
@@ -36,6 +39,13 @@ const LONE_MARKER = /^(?:[-–*•+‣◦]|\d{1,3}[.)])$/
 const REF = /^(see also|then):\s+(.+)$/i
 /** A task-list box after the marker: `[ ]`, `[x]`. */
 const CHECKBOX = /^\[[ xX]\][ \t\u00a0]+/
+
+/** A Markdown heading: one to six `#`, then a space (and any closing `#`s). */
+const HEADING = /^(#{1,6})[ \t\u00a0]+(\S.*)$/
+/** A Markdown rule (`---`, `***`), alone on its line. */
+const RULE = /^(?:-{3,}|\*{3,}|_{3,})$/
+/** Every line under a heading is indented more than any heading. */
+const UNDER_HEADINGS = 10
 
 /** How far a line is indented, in columns (a tab to the next stop, a no-break space as a space). */
 function indentOf(line: string): { width: number; rest: string } {
@@ -56,17 +66,26 @@ function markOf(marker: string): OutlineMark {
   return ch === '+' ? 'for' : ch === '–' ? 'against' : /\d/.test(ch) ? 'number' : 'bullet'
 }
 
+/** `text` without Markdown's bold marks, a link as its words and its address as `notes`; cut to an item's longest. */
+function plainWords(text: string): { words: string; notes?: string } {
+  const addresses: string[] = []
+  const words = replaceMarkdownLinks(text, (name, href) => {
+    addresses.push(href.trim())
+    return name
+  }).replace(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*/g, '$1').trim().slice(0, MAP_TEXT_MAX)
+  const notes = addresses.join('\n')
+  return notes !== '' && notes.length <= MAP_NOTES_MAX ? { words, notes } : { words }
+}
+
 /** A line's words (its list marker and task box taken off, trimmed, cut to an item's longest) and its mark. */
-function wordsOf(rest: string): { words: string; mark?: OutlineMark } {
-  if (LONE_MARKER.test(rest.trim())) return { words: '' }
+function wordsOf(rest: string): { words: string; mark?: OutlineMark; notes?: string } {
+  if (LONE_MARKER.test(rest.trim()) || RULE.test(rest.trim())) return { words: '' }
   let text = rest
   const bullet = BULLET.exec(text)
   if (bullet) text = text.slice(bullet[0].length)
   const box = CHECKBOX.exec(text)
   if (bullet && box) text = text.slice(box[0].length)
-  text = text.trim()
-  const words = text.length > MAP_TEXT_MAX ? text.slice(0, MAP_TEXT_MAX) : text
-  return bullet ? { words, mark: markOf(bullet[0]) } : { words }
+  return { ...plainWords(text), ...(bullet ? { mark: markOf(bullet[0]) } : {}) }
 }
 
 /**
@@ -76,7 +95,8 @@ function wordsOf(rest: string): { words: string; mark?: OutlineMark } {
  * are siblings. List markers (`-`, `*`, `•`, `1.`) and task boxes are taken
  * off; a line keeps which mark it had. A `see also: …` / `then: …` line
  * indented under a line (as Copy as text writes them) is that line's
- * reference, not an item. Blank lines are skipped. Null when fewer than two
+ * reference, not an item. A Markdown heading holds what follows it, down to
+ * the next heading of its level or above. Blank lines and rules are skipped. Null when fewer than two
  * lines are items: that is ordinary text, pasted as it is.
  */
 export function parseOutlinePaste(text: string): OutlineBranch[] | null {
@@ -85,7 +105,9 @@ export function parseOutlinePaste(text: string): OutlineBranch[] | null {
   const stack: { width: number; branch: OutlineBranch }[] = []
   let count = 0
   for (const line of lines) {
-    const { width, rest } = indentOf(line)
+    const { width: indent, rest } = indentOf(line)
+    const heading = indent < TAB_WIDTH ? HEADING.exec(rest) : null
+    const width = heading ? (heading[1] ?? '').length : UNDER_HEADINGS + indent
     const ref = REF.exec(rest.trim())
     const owner = ref ? [...stack].reverse().find((s) => s.width < width) : undefined
     if (ref && owner) {
@@ -93,10 +115,12 @@ export function parseOutlinePaste(text: string): OutlineBranch[] | null {
       refs.push({ arrow: ref[1]?.toLowerCase() === 'then', text: (ref[2] ?? '').trim() })
       continue
     }
-    const { words, mark } = wordsOf(rest)
+    const { words, mark, notes } = heading
+      ? { ...plainWords((heading[2] ?? '').replace(/[ \t]+#+[ \t]*$/, '')), mark: 'heading' as const }
+      : wordsOf(rest)
     if (words === '') continue
     count++
-    const branch: OutlineBranch = { text: words, children: [], ...(mark ? { mark } : {}) }
+    const branch: OutlineBranch = { text: words, children: [], ...(mark ? { mark } : {}), ...(notes ? { notes } : {}) }
     while (stack.length > 0 && (stack.at(-1)?.width ?? 0) >= width) stack.pop()
     const parent = stack.at(-1)
     if (parent) parent.branch.children.push(branch)

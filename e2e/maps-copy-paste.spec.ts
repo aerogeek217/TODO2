@@ -114,3 +114,24 @@ test('a box moved to another map, and one cut and pasted there, keep their tasks
   await listed(page, 2).toEqual([' › Beds', 'Beds › Anything', 'Beds › Straw'])
   await taskOn(2).toEqual([taskId])
 })
+
+test('notes with headings are pasted as boxes in view, nested as written, clear of what is there; one undo step', async ({ page }) => {
+  await openCanvas(page)
+  await page.locator('[data-map-canvas]').focus()
+  await page.evaluate(() => navigator.clipboard.writeText('# Fair\nIn the park\n## Stalls\n- **Cakes**\n  - [Lemon](https://example.com/lemon)\n# After\n- Tidy\n'))
+  await page.keyboard.press('ControlOrMeta+v')
+  const seeded = [' › Beds', 'Beds › Mulch', 'Beds › Straw', ' › Paths']
+  await listed(page, 1).toEqual([...seeded, ' › Fair', 'Fair › In the park', 'Fair › Stalls', 'Stalls › Cakes', 'Cakes › Lemon', ' › After', 'After › Tidy'])
+  const { nodes } = (await readStores(page, ['maps'])).maps?.find((m) => m.id === 1) as unknown as MapDoc
+  expect(nodes.filter((n) => n.role === 'part').map((n) => n.text)).toEqual(['Beds', 'Paths', 'Fair', 'Stalls', 'After'])
+  expect(nodes.find((n) => n.text === 'Lemon')?.notes).toBe('https://example.com/lemon')
+  await expect.poll(() => page.locator('[data-canvas-box]').evaluateAll((els) => {
+    const tops = els.filter((el) => !el.parentElement?.closest('[data-canvas-box]')).map((el) => el.getBoundingClientRect())
+    return tops.some((a, i) => tops.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
+  })).toBe(false)
+  await expect(page.getByText('In the park')).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+z')
+  await listed(page, 1).toEqual(seeded)
+})
