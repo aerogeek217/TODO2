@@ -239,6 +239,20 @@ describe('editing the open map', () => {
     expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'a', to: 'b', label: 'blocks' }])
   })
 
+  it('makes a labeled line an arrow, either way, with its label as one step; the newest line’s own step takes it in', async () => {
+    store().linkItems({ from: 'a', to: 'b' })
+    expect(store().pointLink('l1', 'b', 'depends on')).toBe(true)
+    // The field writes what was typed again as it closes: no change, no step.
+    store().setLinkLabel('l1', 'depends on')
+    expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual(['Connected “Alpha” to “Beta”'])
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'b', to: 'a', label: 'depends on', arrow: true, style: 'dashed' }])
+    store().setLinkEnds('l1', 'none')
+    expect(store().pointLink('l1', 'a', 'needs')).toBe(true)
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Made an arrow from “Alpha” to “Beta”')
+    await undo()
+    expect((await stored(1))?.links).toEqual([{ id: 'l1', from: 'b', to: 'a', label: 'depends on' }])
+  })
+
   it('changes a line’s look and removes it, each one step named in words', async () => {
     store().linkItems({ from: 'a', to: 'b' })
     expect(store().setLinkEnds('l1', 'end')).toBe(true)

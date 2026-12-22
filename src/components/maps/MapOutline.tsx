@@ -645,6 +645,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
           key={labelFor.id}
           mapId={map.id}
           linkId={labelFor.id}
+          from={labelFor.at}
           findAnchor={labelFor.find}
           onClose={() => {
             setLabelFor(null)

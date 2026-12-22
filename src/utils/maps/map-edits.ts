@@ -507,6 +507,13 @@ export function moveLinkEnd(doc: MapDoc, id: string, end: 'from' | 'to', nodeId:
   })
 }
 
+/** Makes line `id` an arrow that starts at `from` (one of its two ends; its sides go with them). Its stroke stays as `setLinkEnds` keeps it. */
+export function pointLink(doc: MapDoc, id: string, from: string): MapDoc {
+  const link = doc.links.find((l) => l.id === id)
+  if (!link || (link.from !== from && link.to !== from)) return doc
+  return setLinkEnds(link.from === from ? doc : reverseLink(doc, id), id, 'end')
+}
+
 /** Sets a link's label; blank = none. */
 export function setLinkLabel(doc: MapDoc, id: string, label: string): MapDoc {
   const link = doc.links.find((l) => l.id === id)

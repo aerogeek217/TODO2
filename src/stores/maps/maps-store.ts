@@ -13,6 +13,7 @@ import {
   removeLink,
   removeNode,
   moveLinkEnd,
+  pointLink,
   reverseLink,
   setLinkColor,
   setLinkEnds,
@@ -376,6 +377,8 @@ interface MapsState {
   setLinkColor: (id: string, color: string | null, mergeKey?: string) => boolean
   /** Swaps a line's ends: one step. */
   reverseLink: (id: string) => boolean
+  /** Makes a line an arrow that starts at `from`, one of its ends, labeled `label`: one step, the line's own when it is the newest. */
+  pointLink: (id: string, from: string, label: string) => boolean
   /**
    * Puts end `end` of a line on node `nodeId`, keeping to side `side` (null:
    * chosen): one step. Whether it moved, or why not (as `linkItems` refuses).
@@ -1115,6 +1118,13 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const link = openLink(id)
       if (!link) return false
       return get().edit(`Reversed ${lineName(link)}`, (doc) => reverseLink(doc, id))
+    },
+
+    pointLink(id, from, label) {
+      const link = openLink(id)
+      if (!link) return false
+      const to = link.from === from ? link.to : link.from
+      return get().edit(`Made an arrow from ${nodeName(from)} to ${nodeName(to)}`, (doc) => setLinkLabel(pointLink(doc, id, from), id, label), { mergeKey: linkStepKey(get().openMapId, id), quiet: true })
     },
 
     moveLinkEnd(id, end, nodeId, side) {

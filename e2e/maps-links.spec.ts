@@ -409,6 +409,47 @@ test('the outline shows lines as references; Enter or a click goes to the other 
   await expect(ref('l1', 'b1')).toHaveCount(0)
 })
 
+test('a label on a line with no head offers the arrow, either way: on the canvas and from an outline line’s own end; one step', async ({ page }) => {
+  await openMap(page, twoParts(), [{ id: 'l1', from: 'a1', to: 'b1' }, { id: 'l2', from: 'a2', to: 'b2', arrow: true, label: 'then' }])
+  const field = page.getByRole('textbox', { name: 'Label' })
+  const offers = page.locator('[data-line-arrow-from]')
+  const p = await lineMiddle(page, 'l1')
+  await page.mouse.dblclick(p.x, p.y)
+  await expect(field).toBeFocused()
+  // Nothing to say while it has no label.
+  await expect(offers).toHaveCount(0)
+  await page.keyboard.type('depends on')
+  await expect(offers).toHaveCount(2)
+  await expect(offers.first()).toHaveAccessibleName('Arrow from a1 to b1')
+  await expect(offers.last()).toHaveAccessibleName('Arrow from b1 to a1')
+  // By keyboard: Tab to the second, Enter.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(offers.last()).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveCount(0)
+  await stored(async () => (await storedLinks(page))[0]).toEqual({ id: 'l1', from: 'b1', to: 'a1', label: 'depends on', arrow: true, style: 'dashed' })
+  expect(await newestUndoStep(page)).toBe('Made an arrow from “b1” to “a1”')
+  await page.keyboard.press('Control+z')
+  await stored(async () => (await storedLinks(page))[0]).toEqual({ id: 'l1', from: 'a1', to: 'b1' })
+
+  // An arrow is one way already.
+  await labelOf(page, 'l2').click()
+  await expect(field).toHaveValue('then')
+  await expect(offers).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // In the outline, from the line at its far end: the arrow that starts there comes first.
+  await page.getByRole('group', { name: 'Drawing' }).getByRole('button', { name: 'Outline' }).click()
+  await page.locator('[data-outline-ref="l1"][data-ref-at="b1"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /label…$/ }).click()
+  await page.keyboard.type('depends on')
+  await expect(offers.first()).toHaveAccessibleName('Arrow from b1 to a1')
+  await offers.first().click()
+  await stored(async () => (await storedLinks(page))[0]).toEqual({ id: 'l1', from: 'b1', to: 'a1', label: 'depends on', arrow: true, style: 'dashed' })
+  await expect(page.locator('[data-outline-ref="l1"]')).toHaveCount(1)
+})
+
 test('Link to… in the outline: picked by name, the label typed, one undo step; typing in the line still works', async ({ page }) => {
   await openMap(page, [part('A', 40, 40, 0), item('a1', 'A', 0), item('a2', 'A', 1), part('B', 600, 40, 1), item('b1', 'B', 0)], [], { view: 'outline' })
   await page.locator('[data-outline-field="a1"]').click({ button: 'right' })

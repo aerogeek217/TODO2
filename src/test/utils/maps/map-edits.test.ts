@@ -12,6 +12,7 @@ import {
   moveLinkEnd,
   reverseLink,
   setLinkColor,
+  pointLink,
   setLinkEnds,
   setLinkLabel,
   setLinkStyle,
@@ -210,6 +211,15 @@ describe('links', () => {
   it('adds a line kept to the sides it was started from and dropped on', () => {
     const { doc } = addLink(sample(), { from: 'P', to: 'C', fromSide: 'bottom', toSide: 'left' })
     expect(doc.links.at(-1)).toEqual({ id: 'l2', from: 'P', to: 'C', fromSide: 'bottom', toSide: 'left' })
+  })
+
+  it('makes a line an arrow from either of its ends, its sides going with them', () => {
+    const { doc } = addLink(sample(), { from: 'P', to: 'C', fromSide: 'bottom', toSide: 'left' })
+    expect(pointLink(doc, 'l2', 'P').links.at(-1)).toEqual({ id: 'l2', from: 'P', to: 'C', fromSide: 'bottom', toSide: 'left', arrow: true, style: 'dashed' })
+    expect(pointLink(doc, 'l2', 'C').links.at(-1)).toEqual({ id: 'l2', from: 'C', to: 'P', fromSide: 'left', toSide: 'bottom', arrow: true, style: 'dashed' })
+    // Neither of its ends, or no such line: nothing changes.
+    expect(pointLink(doc, 'l2', 'A')).toBe(doc)
+    expect(pointLink(doc, 'nope', 'P')).toBe(doc)
   })
 
   it('gives a line heads, none, one or both: its stroke stays as drawn, stored only where it is not the heads’ own', () => {

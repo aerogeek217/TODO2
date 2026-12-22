@@ -38,3 +38,50 @@
   box-shadow: none;
   border-color: var(--color-accent);
 }
+
+/* A line with no head: the two arrows its label could be read along. */
+.arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px -6px -4px;
+}
+
+.ways {
+  padding: 0 6px 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+/* The two ends share the width: a short one is never cut to make room for a long one. */
+.arrow {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.arrow > svg {
+  color: var(--color-text-muted);
+}
+
+.arrow:hover {
+  background: var(--color-surface-high);
+  color: var(--color-text-primary);
+}
+
+.end {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

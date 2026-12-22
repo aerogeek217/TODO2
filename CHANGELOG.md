@@ -80,7 +80,8 @@ backup the newer copy made.
     an item lights its lines. Click a line to select it: its bar sets its style (solid, dashed, dotted), its
     arrowheads (none, one, both), its color and its label, and has Reverse and Remove, as its right-click menu does.
     Double-click a line to label it, press Delete to remove it, and drag a selected line's end onto another side or
-    another item.
+    another item. A label on a line without an arrowhead reads both ways, so its field offers to make the line an
+    arrow, in either direction.
   - **Dates and the timeline.** Dates… in a menu gives an item or a box a Start and an End, typed as in the task
     details (`1/18`, `fri`, `2w`) or picked from the calendar; one date alone is a single day. A dated thing shows a
     small calendar and its dates after its words, written as your task rows write dates; a click opens Dates…. A
