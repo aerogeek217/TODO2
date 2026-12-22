@@ -23,7 +23,7 @@ const SEED: WorkspaceSeed = {
   tasks: [
     { title: 'Aisha late', people: ['Aisha Rahman'], dueInDays: -2 },
     { title: 'Aisha soon', people: ['Aisha Rahman'], dueInDays: 1 },
-    { title: 'Aisha later', people: ['Aisha Rahman'], dueInDays: 20, focus: true },
+    { title: 'Aisha later', people: ['Aisha Rahman'], dueInDays: 20, important: true },
     { title: 'Ben chase', people: ['Ben Ortiz'], followupInDays: -1, status: 'Waiting', lastFollowupInDays: -12 },
     { title: 'Ben waits', people: ['Ben Ortiz'], status: 'Waiting', lastFollowupInDays: -3 },
     { title: 'Ben open one', people: ['Ben Ortiz'] },

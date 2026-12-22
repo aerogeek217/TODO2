@@ -33,7 +33,6 @@ const TASKS: NonNullable<WorkspaceSeed['tasks']> = Array.from({ length: ROWS }, 
   notes: i % 4 === 0 ? 'Notes' : undefined,
   urgent: i % 2 === 0,
   important: i % 3 !== 0,
-  focus: i % 7 === 0,
 }))
 
 const WATCHED = ['TaskRow', 'PeopleCell', 'TagsCell', 'DatesCell', 'ListWidget']

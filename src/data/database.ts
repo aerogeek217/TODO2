@@ -23,7 +23,7 @@ export interface SettingRow {
  * `db.verno === CURRENT_DB_VERSION` after open, so a `this.version(N+1)`
  * without raising this constant fails the suite.
  */
-export const CURRENT_DB_VERSION = 92
+export const CURRENT_DB_VERSION = 94
 
 /**
  * Lowest database version this build reads. A browser database whose
@@ -274,6 +274,10 @@ export class Todo2Database extends Dexie {
       await applySchemaUpgradeInTx(tx, 92)
       await retagRetiredBackups(tx)
     })
+
+    // v94: Focus goes — a task in Focus becomes Important, and every stored filter, the history log and the settings with it (no store changes).
+    // There is no v93 here: that number belongs to another branch's tables.
+    this.version(94).stores({}).upgrade((tx) => applySchemaUpgradeInTx(tx, 94))
 
     // The next schema step N goes here, after the last:
     //

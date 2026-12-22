@@ -92,11 +92,10 @@ describe('search-tokens: the D16 spec table', () => {
     }
   })
 
-  it('/urgent /important /focus → Priority; /hot is words', () => {
-    expect(clausesOf('/urgent /important /focus ')).toEqual([
+  it('/urgent /important → Priority; /hot is words', () => {
+    expect(clausesOf('/urgent /important ')).toEqual([
       { field: 'markers', marker: 'urgent' },
       { field: 'markers', marker: 'important' },
-      { field: 'markers', marker: 'focus' },
     ])
   })
 
@@ -249,7 +248,7 @@ describe('search-tokens: the popup', () => {
   it('/ lists the commands without /repeat — no status', () => {
     const view = searchAutocomplete('/', 1, ac)
     const labels = view?.rows.map((r) => (r.kind === 'command' ? `/${r.command.name}` : r.kind === 'value' ? r.label : r.kind))
-    expect(labels).toEqual(['/due', '/followup', '/important', '/urgent', '/focus'])
+    expect(labels).toEqual(['/due', '/followup', '/important', '/urgent'])
     expect(searchAutocomplete('/wa', 3, ac)).toBeNull()
   })
 

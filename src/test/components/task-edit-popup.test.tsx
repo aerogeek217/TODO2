@@ -43,7 +43,7 @@ function clickCreate() {
   fireEvent.click(screen.getByText('Create task'))
 }
 
-const priorityBtn = (name: 'Focus' | 'Urgent' | 'Important') =>
+const priorityBtn = (name: 'Urgent' | 'Important') =>
   document.querySelector<HTMLButtonElement>(`[data-fact="priority"] button[aria-label="${name}"]`)!
 const statusMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="Status"]')
 const statusOption = (label: string) => statusMenu()!.querySelector<HTMLElement>(`[role="menuitemradio"][data-menu-label="${label}"]`)!
@@ -571,52 +571,51 @@ describe('TaskEditPopup', () => {
     })
   })
 
-  describe('Focus toggle', () => {
+  describe('Priority toggles, as created', () => {
     beforeEach(async () => {
       await resetDb()
       resetStores()
     })
 
-    it('edit mode: clicking Focus puts the task in focus, and again takes it out', async () => {
-      const todo = makeTodo({ id: 42, title: 'Focus target' })
+    it('edit mode: clicking Important marks the task, and again clears it', async () => {
+      const todo = makeTodo({ id: 42, title: 'Target' })
       useTodoStore.setState({ todos: [todo] })
       const { rerender, props } = renderEditMode(todo)
 
-      const toggle = priorityBtn('Focus')
+      const toggle = priorityBtn('Important')
       expect(toggle).toHaveAttribute('aria-pressed', 'false')
       expect(screen.queryByText('Add to Taskboard')).not.toBeInTheDocument()
 
       await act(async () => { fireEvent.click(toggle) })
-      await waitFor(() => expect(useTodoStore.getState().todos[0]!.focus).toBe(true))
+      await waitFor(() => expect(useTodoStore.getState().todos[0]!.important).toBe(true))
 
       rerender(<TaskEditPopup {...props} todo={useTodoStore.getState().todos[0]!} />)
-      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'true')
+      expect(priorityBtn('Important')).toHaveAttribute('aria-pressed', 'true')
 
-      await act(async () => { fireEvent.click(priorityBtn('Focus')) })
-      await waitFor(() => expect(useTodoStore.getState().todos[0]!.focus).toBeUndefined())
+      await act(async () => { fireEvent.click(priorityBtn('Important')) })
+      await waitFor(() => expect(useTodoStore.getState().todos[0]!.important).toBeUndefined())
     })
 
-    it('create mode: the Focus toggle is passed to onCreate', async () => {
+    it('create mode: the Important toggle is passed to onCreate', async () => {
       const { onCreate } = renderCreateMode()
-      typeTitle('New focused task')
-      fireEvent.click(priorityBtn('Focus'))
+      typeTitle('New important task')
+      fireEvent.click(priorityBtn('Important'))
       await act(async () => { fireEvent.click(screen.getByText('Create task')) })
-      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'New focused task', focus: true }), expect.anything())
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'New important task', important: true }), expect.anything())
     })
 
     it('create mode: a Markers screen filter starts those toggles on', () => {
-      patchScreenFilter({ markers: [{ values: ['focus'] }, { values: ['important'] }] })
+      patchScreenFilter({ markers: [{ values: ['important'] }] })
       renderCreateMode()
-      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'true')
       expect(priorityBtn('Important')).toHaveAttribute('aria-pressed', 'true')
       expect(priorityBtn('Urgent')).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('create mode: a paused screen filter seeds nothing', () => {
-      patchScreenFilter({ markers: [{ values: ['focus'] }] })
+      patchScreenFilter({ markers: [{ values: ['important'] }] })
       useFilterStore.setState({ paused: true })
       renderCreateMode()
-      expect(priorityBtn('Focus')).toHaveAttribute('aria-pressed', 'false')
+      expect(priorityBtn('Important')).toHaveAttribute('aria-pressed', 'false')
       useFilterStore.setState({ paused: false })
     })
   })
@@ -638,20 +637,20 @@ describe('TaskEditPopup', () => {
       vi.useRealTimers()
     })
 
-    it('the marker toggles read Focus › Urgent › Important: each its mark alone, named, with its tooltip', async () => {
+    it('the marker toggles read Urgent › Important: each its mark alone, named, with its tooltip', async () => {
       const todo = makeTodo({ id: 41, title: 'Order' })
       useTodoStore.setState({ todos: [todo] })
       renderEditMode(todo)
       const cell = document.querySelector('[data-fact="priority"]') as HTMLElement
       const toggles = Array.from(cell.querySelectorAll('button'))
-      expect(toggles.map((b) => b.getAttribute('aria-label'))).toEqual(['Focus', 'Urgent', 'Important'])
+      expect(toggles.map((b) => b.getAttribute('aria-label'))).toEqual(['Urgent', 'Important'])
       // The mark alone: no text, one svg each; Important's star outlined while off.
       for (const b of toggles) {
         expect(b.textContent).toBe('')
         expect(b.querySelectorAll('svg')).toHaveLength(1)
       }
-      expect(toggles[2]!.querySelector('path')).toHaveAttribute('fill', 'none')
-      for (const [name, tip] of [['Focus', 'Add to Focus'], ['Urgent', 'Mark urgent'], ['Important', 'Mark important']] as const) {
+      expect(toggles[1]!.querySelector('path')).toHaveAttribute('fill', 'none')
+      for (const [name, tip] of [['Urgent', 'Mark urgent'], ['Important', 'Mark important']] as const) {
         const b = priorityBtn(name)
         fireEvent.pointerEnter(b)
         await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(tip), { timeout: 1500 })
@@ -660,10 +659,10 @@ describe('TaskEditPopup', () => {
     })
 
     it('pressed, each toggle says so and its tooltip offers to undo it; Important’s star fills', async () => {
-      const todo = makeTodo({ id: 43, title: 'All three', focus: true, urgent: true, important: true })
+      const todo = makeTodo({ id: 43, title: 'Both', urgent: true, important: true })
       useTodoStore.setState({ todos: [todo] })
       renderEditMode(todo)
-      for (const [name, tip] of [['Focus', 'Remove from Focus'], ['Urgent', 'Remove urgent'], ['Important', 'Remove important']] as const) {
+      for (const [name, tip] of [['Urgent', 'Remove urgent'], ['Important', 'Remove important']] as const) {
         const b = priorityBtn(name)
         expect(b).toHaveAttribute('aria-pressed', 'true')
         fireEvent.pointerEnter(b)
@@ -989,13 +988,12 @@ describe('TaskEditPopup', () => {
 
     it('a Quick Add handoff fills the fields and drops the commands and the people and tags that exist from the title', async () => {
       useUIStore.setState({
-        quickAddDraft: { rawTitle: 'Call legal @Alice #urgent /urgent /important /focus /due fri /repeat weekly /followup 2w !waiting' },
+        quickAddDraft: { rawTitle: 'Call legal @Alice #urgent /urgent /important /due fri /repeat weekly /followup 2w !waiting' },
       })
       const { onCreate } = renderCreateMode()
       expect(screen.getByPlaceholderText(TITLE_PLACEHOLDER)).toHaveValue('Call legal')
       expect(screen.getByRole('button', { name: /Urgent/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: /Important/ })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByRole('button', { name: /Focus/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByText(/Waiting/)).toBeInTheDocument()
       clickCreate()
       await waitFor(() => expect(onCreate).toHaveBeenCalled())
@@ -1004,7 +1002,6 @@ describe('TaskEditPopup', () => {
         title: 'Call legal',
         urgent: true,
         important: true,
-        focus: true,
         statusId: 5,
         dueDate: new Date(2026, 9, 16),
         nextFollowupAt: new Date(2026, 9, 24),

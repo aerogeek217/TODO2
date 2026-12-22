@@ -23,7 +23,6 @@ export interface ResolvedInput {
   unmatchedStatuses: string[]
   urgent?: boolean
   important?: boolean
-  focus?: boolean
   /** From `/followup <date|interval>`. */
   nextFollowupAt?: Date
   /** `/followup none`: no next follow-up instead of the default. */
@@ -323,7 +322,6 @@ export function resolveInput(
     unmatchedStatuses: unknownStatus && parsed.status !== undefined ? [parsed.status] : [],
     ...(parsed.urgent ? { urgent: true } : {}),
     ...(parsed.important ? { important: true } : {}),
-    ...(parsed.focus ? { focus: true } : {}),
     ...(parsed.nextFollowupAt ? { nextFollowupAt: parsed.nextFollowupAt } : {}),
     ...(parsed.followupNone ? { followupNone: true } : {}),
     problems,

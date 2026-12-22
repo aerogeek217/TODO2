@@ -20,6 +20,9 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
 ### Added
 
 - Planner: select several tasks with Ctrl-click (⌘-click on a Mac) or Shift-click. A bar at the foot of the Planner
@@ -34,8 +37,14 @@ History before 2026-11-19 is in the git log.
   or back to Also today to clear its plan.
 - Task editor and review card: Due and Planned are joined in one block of dates at the right, and the follow-up dates
   below them are grouped the same way. Each date has the color bar it has in a list.
-- Quick Add: the / menu starts with /plan, then the other dates and /repeat, and ends with the priorities. Typing /f
-  now offers /followup before /focus.
+- Quick Add: the / menu starts with /plan, then the other dates and /repeat, and ends with the priorities.
+- The Planner's Unplanned holds Important tasks to begin with, where it held Focus tasks.
+
+### Removed
+
+- The Focus priority: the priorities are now Urgent and Important. Every task that was in Focus is marked Important.
+  Lists, charts, numbers and other filters that asked for Focus ask for Important instead, and /focus is gone from
+  Quick Add, notes and filters. A list you named Focus keeps its name.
 
 ## 2026-12-19
 

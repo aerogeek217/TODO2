@@ -34,7 +34,6 @@ const SECTIONS: NlpSyntaxSection[] = [
       { syntax: '/repeat <interval>', description: 'Repeat from the due date: daily, weekly, biweekly, monthly, quarterly, yearly, or any interval — 2w, every 3 days, every 6 months' },
       { syntax: '/important', description: 'Priority: mark important' },
       { syntax: '/urgent', description: 'Priority: mark urgent' },
-      { syntax: '/focus', description: 'Priority: add to Focus' },
     ],
   },
   {
@@ -60,7 +59,7 @@ const SECTIONS: NlpSyntaxSection[] = [
     label: 'Search — the top bar’s search box',
     rows: [
       { syntax: '@name, #tag, !status', description: 'The People / Tags / Status filter (several OR); a search never creates — an unknown name stays words' },
-      { syntax: '/urgent /important /focus', description: 'The Priority filter (several: any of them)' },
+      { syntax: '/urgent /important', description: 'The Priority filter (both: either of them)' },
       { syntax: 'overdue', description: 'Due before today' },
       { syntax: 'due today / tomorrow / fri / 11/03', description: 'Due that day' },
       { syntax: 'due this week / next week / this month', description: 'Due in that range (from today)' },

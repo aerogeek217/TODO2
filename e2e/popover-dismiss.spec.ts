@@ -45,7 +45,7 @@ test.describe('task-row context menu — portalized dismissal contract', () => {
       /^Open/, /^Mark complete/, /^Copy/, /^Plan for day/, /^Set due date…/, /^Follow-up/, /^Mark followed up/, /^Assign people…/, /^Add tag…/,
       /^Add subtask…/, /^Make subtask of…/, /^Delete/,
     ])
-    await expect(menu.getByRole('menuitemcheckbox')).toHaveText(['Focus', 'Urgent', 'Important'])
+    await expect(menu.getByRole('menuitemcheckbox')).toHaveText(['Urgent', 'Important'])
     // Portalization invariant: the menu lives at body level, not inside the
     // task row's DOM subtree.
     expect(await menu.evaluate((el) => el.parentElement === document.body)).toBe(true)

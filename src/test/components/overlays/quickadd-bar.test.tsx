@@ -122,10 +122,10 @@ describe('QuickAddBar', () => {
     expect(chips[4]).toMatch(/· default$/)
   })
 
-  it('marker chips read Focus › Urgent › Important', () => {
+  it('marker chips read Urgent › Important', () => {
     render(<QuickAddBar open onClose={noop} onSubmit={noop} />)
-    changeInput('Fix the build /important /urgent /focus')
-    expect(chipTexts().slice(0, 3)).toEqual(['Focus', 'Urgent', 'Important'])
+    changeInput('Fix the build /important /urgent')
+    expect(chipTexts().slice(0, 2)).toEqual(['Urgent', 'Important'])
   })
 
   it('a plain date word is title text: no due chip', () => {
@@ -607,18 +607,18 @@ describe('QuickAddBar', () => {
       typeAtCaret('Call legal /')
       expect(screen.getByRole('listbox', { name: 'Commands' })).toBeInTheDocument()
       expect(options().map((t) => t.split(/[A-Z]/)[0])).toEqual([
-        '/plan', '/due', '/followup', '/repeat', '/important', '/urgent', '/focus',
+        '/plan', '/due', '/followup', '/repeat', '/important', '/urgent',
       ])
       typeAtCaret('Call legal /fo')
-      expect(options()).toEqual(['/followupNext follow-up…', '/focusAdd to Focus'])
+      expect(options()).toEqual(['/followupNext follow-up…'])
     })
 
     it('after ↑ / ↓, ⏎ picks a command (no submit)', async () => {
       const onSubmit = vi.fn()
       render(<QuickAddBar open onClose={noop} onSubmit={onSubmit} />)
-      typeAtCaret('Call legal /fo')
-      await act(async () => { fireEvent.keyDown(getInput(), { key: 'ArrowDown' }) })
-      expect(screen.getByRole('option', { name: /focus/ })).toHaveAttribute('aria-selected', 'true')
+      typeAtCaret('Call legal /')
+      for (let i = 0; i < 3; i++) await act(async () => { fireEvent.keyDown(getInput(), { key: 'ArrowDown' }) })
+      expect(screen.getByRole('option', { name: /repeat/ })).toHaveAttribute('aria-selected', 'true')
       await act(async () => { fireEvent.keyDown(getInput(), { key: 'ArrowUp' }) })
       expect(screen.getByRole('option', { name: /followup/ })).toHaveAttribute('aria-selected', 'true')
       await act(async () => { fireEvent.keyDown(getInput(), { key: 'Enter' }) })
@@ -719,11 +719,11 @@ describe('QuickAddBar', () => {
     it('Tab hands the parsed commands to the editor draft', () => {
       const onOpenFullEditor = vi.fn()
       render(<QuickAddBar open onClose={noop} onSubmit={noop} onOpenFullEditor={onOpenFullEditor} />)
-      changeInput('Call legal /urgent /focus /due fri /followup none ')
+      changeInput('Call legal /urgent /important /due fri /followup none ')
       fireEvent.keyDown(getInput(), { key: 'Tab' })
       const draft = onOpenFullEditor.mock.calls[0]![0] as QuickAddDraft
-      expect(draft.rawTitle).toBe('Call legal /urgent /focus /due fri /followup none ')
-      expect(draft.resolved).toMatchObject({ urgent: true, focus: true, followupNone: true, title: 'Call legal' })
+      expect(draft.rawTitle).toBe('Call legal /urgent /important /due fri /followup none ')
+      expect(draft.resolved).toMatchObject({ urgent: true, important: true, followupNone: true, title: 'Call legal' })
       expect(draft.resolved.dueDate).toBeInstanceOf(Date)
     })
   })
@@ -1097,12 +1097,12 @@ describe('QuickAddBar — chip ×', () => {
   }
 
   it('every chip has a × that is not a Tab stop; the caption has none', () => {
-    render(<QuickAddBar open onClose={noop} onSubmit={noop} preset={{ focus: true, caption: 'With 2 subtasks' }} />)
+    render(<QuickAddBar open onClose={noop} onSubmit={noop} preset={{ important: true, caption: 'With 2 subtasks' }} />)
     typeAt('Fix @Anna @Zed #x /due tomorrow /repeat daily !Doing /urgent')
     const group = screen.getByRole('group', { name: 'What the task gets' })
     const buttons = Array.from(group.querySelectorAll('button'))
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Remove Focus', 'Remove Urgent', 'Remove #x', 'Remove @Anna', 'Remove @Zed',
+      'Remove Urgent', 'Remove Important', 'Remove #x', 'Remove @Anna', 'Remove @Zed',
       'Remove due date', 'No follow-up', 'Remove repeat', 'Remove status',
     ])
     for (const b of buttons) expect(b.tabIndex).toBe(-1)

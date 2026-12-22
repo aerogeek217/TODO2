@@ -18,7 +18,6 @@ const colorLabels: Record<keyof ThemeColors, string> = {
   warning: 'Warning accent',
   star: 'Follow up',
   deadline: 'Due date',
-  focus: 'Focus priority',
   urgent: 'Urgent priority',
   important: 'Important priority',
 }

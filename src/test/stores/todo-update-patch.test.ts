@@ -107,19 +107,19 @@ describe('useTodoStore.update(id, changes) writes only the changed fields', () =
     await useTodoStore.getState().loadAll()
 
     await useTodoStore.getState().update(id, { title: 'New title' })
-    await useTodoStore.getState().bulkSetFocus([id], true)
+    await useTodoStore.getState().bulkSetImportant([id], true)
     // Undo the title edit while the later focus change stays: take the focus
     // entry off the stack so the title edit is on top.
     const stack = useUndoStore.getState().undoStack
     useUndoStore.setState({ undoStack: stack.slice(0, 1) })
     await useUndoStore.getState().undo()
 
-    expect(inStore(id)).toMatchObject({ title: 'Old title', focus: true })
-    expect(await inDb(id)).toMatchObject({ title: 'Old title', focus: true })
+    expect(inStore(id)).toMatchObject({ title: 'Old title', important: true })
+    expect(await inDb(id)).toMatchObject({ title: 'Old title', important: true })
 
     await useUndoStore.getState().redo()
-    expect(inStore(id)).toMatchObject({ title: 'New title', focus: true })
-    expect(await inDb(id)).toMatchObject({ title: 'New title', focus: true })
+    expect(inStore(id)).toMatchObject({ title: 'New title', important: true })
+    expect(await inDb(id)).toMatchObject({ title: 'New title', important: true })
   })
 
   it('a failed write rolls back only its own fields', async () => {
@@ -132,12 +132,12 @@ describe('useTodoStore.update(id, changes) writes only the changed fields', () =
     })
 
     const edit = useTodoStore.getState().update(id, { title: 'New title' })
-    await useTodoStore.getState().bulkSetFocus([id], true)
+    await useTodoStore.getState().bulkSetImportant([id], true)
     fail.resolve()
     expect(await edit).toBe(false)
 
-    expect(inStore(id)).toMatchObject({ title: 'Old title', focus: true })
-    expect(await inDb(id)).toMatchObject({ title: 'Old title', focus: true })
+    expect(inStore(id)).toMatchObject({ title: 'Old title', important: true })
+    expect(await inDb(id)).toMatchObject({ title: 'Old title', important: true })
   })
 
   it('a failed write never rejects: it rolls back, says so and adds no undo step', async () => {

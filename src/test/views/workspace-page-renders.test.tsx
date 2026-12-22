@@ -49,7 +49,7 @@ describe('WorkspacePage renders', () => {
 
     await act(async () => { await useTodoStore.getState().update(todoId, { title: 'Second title' }) })
     expect(await screen.findByText('Second title')).toBeInTheDocument()
-    await act(async () => { await useTodoStore.getState().update(todoId, { focus: true }) })
+    await act(async () => { await useTodoStore.getState().update(todoId, { important: true }) })
 
     expect(renders.count).toBe(before)
   })

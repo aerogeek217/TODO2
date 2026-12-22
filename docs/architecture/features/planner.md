@@ -74,13 +74,13 @@ The row shows them in its [tag](planner-widget.md#four-planner-only-things); wha
 
 **What joins Unplanned** is the tab's filter, `PlannerTab.config.unplanned` (a `TodoPredicate`, layout config):
 
-- Absent, it is Focus (`plannerUnplannedFilter`: `/focus`), the default of every Planner.
+- Absent, it is Important (`plannerUnplannedFilter`: `/important`), the default of every Planner.
 - Empty, nothing joins: Unplanned stays empty.
 - It decides **Unplanned only**. A task with a date in the window sits on its day, matching or not.
 - The hook evaluates it with a list's matcher (`matchesFilterWithLookups`) over the tasks the screen filter already narrowed, and hands it to the rules in the window (`PlannerJoins`, `window.joins`). Every rule that asks whether a task joins Unplanned reads it: the placement and whether clearing a plan takes a task out of the Planner (`plannerClearLeaves`: Clear vs Remove, Unplan, Clear Delayed plans).
 - It is asked of the task as it would be with no plan state.
-- Outside a Planner (Plan for day › in a task menu, the task layout's Planned cell) there is no tab: the rules read Focus.
-- The layout repair reads it as a list's predicate. One that is no predicate is dropped (Focus again), a fix.
+- Outside a Planner (Plan for day › in a task menu, the task layout's Planned cell) there is no tab: the rules read Important.
+- The layout repair reads it as a list's predicate. One that is no predicate is dropped (Important again), a fix.
 
 How it is shown and edited is in [The Unplanned filter's editor](planner-widget.md#the-unplanned-filters-editor).
 

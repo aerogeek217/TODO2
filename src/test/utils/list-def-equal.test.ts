@@ -67,7 +67,7 @@ describe('list definition equality — filter line and Priority grouping', () =>
 describe('list definition equality — expressions', () => {
   const withExpression = (expression?: TodoPredicate['expression']) =>
     def({ membership: { kind: 'custom', predicate: { ...emptyPredicate(), ...(expression ? { expression } : {}) } } })
-  const focus = { kind: 'priority' as const, value: 'focus' as const }
+  const focus = { kind: 'priority' as const, value: 'important' as const }
   const mine = { kind: 'or' as const, items: [{ kind: 'person' as const, id: 1 }, { kind: 'person' as const, id: 2 }] }
 
   it('an expression is part of the filters', () => {
@@ -81,6 +81,6 @@ describe('list definition equality — expressions', () => {
   })
 
   it('a term in an expression is not the same chip outside it', () => {
-    expect(defsEqual(withExpression(focus), def({ membership: { kind: 'custom', predicate: { ...emptyPredicate(), markers: [{ values: ['focus'] }] } } }))).toBe(false)
+    expect(defsEqual(withExpression(focus), def({ membership: { kind: 'custom', predicate: { ...emptyPredicate(), markers: [{ values: ['important'] }] } } }))).toBe(false)
   })
 })

@@ -31,15 +31,15 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const STAMP = '2026-10-10T15:30'
 
-/** Today: a late deadline, a follow-up, a plan. Ahead: a deadline and a follow-up in two days. Focus: one planned, one not. */
+/** Today: a late deadline, a follow-up, a plan. Ahead: a deadline and a follow-up in two days. Important: one planned, one not. */
 const TASKS: NonNullable<WorkspaceSeed['tasks']> = [
   { title: 'Renew the domain', dueInDays: -2, modifiedAt: STAMP },
   { title: 'Chase the invoice', followupInDays: 0, modifiedAt: STAMP },
   { title: 'Write the brief', doInDays: 0, dueInDays: 5, modifiedAt: STAMP },
   { title: 'Book the venue', dueInDays: 2, modifiedAt: STAMP },
   { title: 'Call the caterer', followupInDays: 2, modifiedAt: STAMP },
-  { title: 'Someday focus', focus: true, modifiedAt: STAMP },
-  { title: 'Planned focus', focus: true, doInDays: 1, modifiedAt: STAMP },
+  { title: 'Someday focus', important: true, modifiedAt: STAMP },
+  { title: 'Planned focus', important: true, doInDays: 1, modifiedAt: STAMP },
   { title: 'Not planned', modifiedAt: STAMP },
 ]
 
@@ -251,7 +251,7 @@ test('a row with no plan dropped on Unplanned is refused; a planned row dropped 
   await expect(titles(unplannedGroup(page))).toHaveText(['Someday focus'])
 })
 
-test('a Focus row dropped on a day is planned there; dropped back on Unplanned it just loses its plan', async ({ page }) => {
+test('an Important row dropped on a day is planned there; dropped back on Unplanned it just loses its plan', async ({ page }) => {
   await seedWorkspace(page, WIDE)
   const inThree = await dayKeyIn(page, 3)
   const unplanned = unplannedGroup(page)
@@ -272,7 +272,7 @@ test('a Focus row dropped on a day is planned there; dropped back on Unplanned i
   await expect(titles(unplanned)).toHaveText(['Someday focus'])
   await expect(titles(group(page, inThree))).toHaveCount(0)
   await expect.poll(async () => (await stored(page, 'Someday focus')).doDate).toBeNull()
-  // Without a plan; Focus — the Unplanned filter — keeps it there.
+  // Without a plan; Important — the Unplanned filter — keeps it there.
   expect(await stored(page, 'Someday focus')).toEqual({ doDate: null, dueDate: null, followup: null, modifiedAt: STAMP_MS })
 })
 
@@ -772,12 +772,12 @@ const WEEK: NonNullable<WorkspaceSeed['tasks']> = [
   { title: 'Book the venue', dueInDays: 2, modifiedAt: STAMP },
   // Due in two days, planned for the day after: one day after due.
   { title: 'Migrate the invoices', dueInDays: 2, doInDays: 3, modifiedAt: STAMP },
-  // From a list: planned, with no date, not in Focus.
+  // From a list: planned, with no date, not Important.
   { title: 'From a list', doInDays: 4, modifiedAt: STAMP },
   { title: 'Missed review', doInDays: -1, dueInDays: 9, modifiedAt: STAMP },
   { title: 'Old plan', doInDays: -3, modifiedAt: STAMP },
   { title: 'Call back', followupInDays: 3, modifiedAt: STAMP },
-  { title: 'Someday focus', focus: true, modifiedAt: STAMP },
+  { title: 'Someday focus', important: true, modifiedAt: STAMP },
 ]
 
 const ALONE: WorkspaceSeed = {
@@ -851,7 +851,7 @@ test.describe('a short Planner', () => {
   /** Three deadlines on each day ahead: the day list scrolls. */
   const filler: NonNullable<WorkspaceSeed['tasks']> = [1, 2, 3, 4, 5, 6].flatMap((n) => [1, 2, 3].map((i) => ({ title: `Day ${n} task ${i}`, dueInDays: n })))
   const SHORT: WorkspaceSeed = {
-    tasks: [{ title: 'Planned focus', focus: true, doInDays: 1, modifiedAt: STAMP }, { title: 'Someday focus', focus: true, modifiedAt: STAMP }, ...filler],
+    tasks: [{ title: 'Planned focus', important: true, doInDays: 1, modifiedAt: STAMP }, { title: 'Someday focus', important: true, modifiedAt: STAMP }, ...filler],
     layouts: [{ name: 'Week', columns: [{ id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 'plan', kind: 'planner' }] })] }] }],
   }
 
@@ -1006,7 +1006,7 @@ test('hover Snooze moves a Today row to tomorrow; hover Unplan sends it back to 
   expect(await stored(page, 'Someday focus')).toEqual({ doDate: [0, 0, 0], dueDate: null, followup: null, modifiedAt: STAMP_MS })
 })
 
-test('Unplan of a planned task with no date, not in Focus, reads Remove: it leaves the Planner, the snackbar says so, and Undo brings it back', async ({ page }) => {
+test('Unplan of a planned task with no date, not Important, reads Remove: it leaves the Planner, the snackbar says so, and Undo brings it back', async ({ page }) => {
   await seedWorkspace(page, ALONE)
   const inFour = await dayKeyIn(page, 4)
   const row = rowOf(group(page, inFour), 'From a list')
@@ -1096,7 +1096,7 @@ test('Reset plan › This week clears every plan the Planner shows; Undo puts th
   await expect(leaving.getByRole('listitem').filter({ hasText: 'From a list' })).toContainText(`Planned ${await dayWords(page, 4)}`)
   await expect(ask).not.toContainText('Held in Unplanned')
   await confirmReset(page)
-  // No flag left; a planned task with no date and no Focus leaves the widget (Reset may remove it), the dated ones sit by their dates.
+  // No flag left; a planned task with no date and no Important leaves the widget (Reset may remove it), the dated ones sit by their dates.
   await expect(planner(page).locator('[data-planner-flag]')).toHaveCount(0)
   await expect(delayedGroup(page)).toHaveCount(0)
   await expect(titles(unplannedGroup(page))).toHaveText(['Someday focus'])
@@ -1197,7 +1197,7 @@ test('the Unplanned filter: its words open the Planner settings, and what it hol
   })
   const line = unplannedGroup(page).locator('[data-planner-filter-line]')
   const words = line.getByRole('button', { name: /^Unplanned filter/ })
-  await expect(words).toHaveText('Focus')
+  await expect(words).toHaveText('Important')
   await expect(titles(unplannedGroup(page))).toHaveText(['Someday focus'])
 
   await words.click()
@@ -1207,7 +1207,7 @@ test('the Unplanned filter: its words open the Planner settings, and what it hol
   await dialog.getByRole('radio', { name: 'Expression' }).click()
   await dialog.getByRole('textbox', { name: 'Filter expression' }).fill('#errands')
   await dialog.getByRole('textbox', { name: 'Filter expression' }).press('Tab')
-  // Drawn as edited: the errand with no day joins Unplanned, the dated one stays on its day, Focus no longer joins.
+  // Drawn as edited: the errand with no day joins Unplanned, the dated one stays on its day, Important no longer joins.
   await expect(titles(unplannedGroup(page))).toHaveText(['Pick up dry cleaning'])
   await expect(titles(group(page, await dayKeyIn(page, 2)))).toContainText(['Dated errand'])
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -1233,9 +1233,9 @@ test('the Unplanned sort: a pick sorts the tray at once; a row moved within it s
   await seedWorkspace(page, {
     ...WIDE,
     tasks: [
-      { title: 'Book flights', focus: true, modifiedAt: STAMP },
-      { title: 'Answer Sam', focus: true, modifiedAt: STAMP },
-      { title: 'Call the bank', focus: true, modifiedAt: STAMP },
+      { title: 'Book flights', important: true, modifiedAt: STAMP },
+      { title: 'Answer Sam', important: true, modifiedAt: STAMP },
+      { title: 'Call the bank', important: true, modifiedAt: STAMP },
     ],
   })
   const unplanned = unplannedGroup(page)
@@ -1816,7 +1816,7 @@ test.describe('the portrait layout', () => {
     expect(await newestUndoStep(page)).toBe(steps)
     await expect(bar(page)).toHaveAccessibleName('Show the trays: Unplanned 1')
 
-    // A planned row dropped on the bar: its plan cleared — in Focus, so Unplanned's filter takes it.
+    // A planned row dropped on the bar: its plan cleared — Important, so Unplanned's filter takes it.
     const inOne = await dayKeyIn(page, 1)
     await rowOf(group(page, inOne), 'Planned focus').scrollIntoViewIfNeeded()
     await drag(page, await grip(rowOf(group(page, inOne), 'Planned focus')), await pointIn(bar(page)), {

@@ -11,7 +11,6 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `completedAt?: Date` is set on completion and cleared on reopen. It is the retention purge clock.
 - `lastFollowupAt?: Date` is the exact moment from "Mark followed up", or a day when edited. It is never in the future.
 - `nextFollowupAt?: Date` is a day at local midnight. New tasks get today + `settings.followupDefaultInterval`, or none while Settings' automatic next follow-up is off ([Settings](settings.md#the-automatic-next-follow-up)). It has no index: it is filtered in memory.
-- `focus?: boolean` means in focus. Only `true` is stored, and taking a task out deletes the key. It has no index. The Focus marker and the Priority (markers) filter read it ([Filters](filters.md#priority-filters)).
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
@@ -56,7 +55,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 
 - `bulkSetStatus`, `bulkSetDeadline`, `bulkSetFollowup` and `bulkSetLastFollowup` set one field on every task given.
 - `bulkSetFocus`: on writes `focus: true`, off removes the key, as one undo step. `bulkSetUrgent` / `bulkSetImportant` have the same shape on `urgent` / `important`.
-- `setMarkerFlags(changes, description)` makes per-task Urgent / Important / Focus writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
+- `setMarkerFlags(changes, description)` makes per-task Urgent / Important writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
 
 ### Mark followed up
 

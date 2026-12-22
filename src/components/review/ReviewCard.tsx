@@ -155,12 +155,10 @@ export function ReviewCard({ todo, focusOnOpen }: { todo: PersistedTodoItem; foc
           facts={(
             <>
               <PriorityFacts
-                focusOn={todo.focus === true}
                 urgentOn={todo.urgent === true}
                 importantOn={todo.important === true}
                 urgentState={urgentState}
                 urgentHint={urgentHint}
-                onToggleFocus={() => afterNotes(() => useTodoStore.getState().bulkSetFocus([todoId], todo.focus !== true))}
                 onToggleUrgent={() => afterNotes(() => useTodoStore.getState().bulkSetUrgent([todoId], todo.urgent !== true))}
                 onToggleImportant={() => afterNotes(() => useTodoStore.getState().bulkSetImportant([todoId], todo.important !== true))}
               />
@@ -579,7 +577,7 @@ export function ReviewCompactCard({ todo, focusOnOpen }: { todo: PersistedTodoIt
   const facts: { key: string; text: string; tone?: string; bar?: boolean }[] = []
   if (todo.dueDate) facts.push({ key: 'due', text: `Due ${formatRowDate(todo.dueDate, today, rowDates)}`, tone: dues.past || dues.soon ? 'due' : undefined })
   if (status) facts.push({ key: 'status', text: status.name })
-  const markers = (['focus', 'urgent', 'important'] as const).filter((k) => summary[k])
+  const markers = (['urgent', 'important'] as const).filter((k) => summary[k])
   if (markers.length > 0) facts.push({ key: 'priority', text: markers.map((k) => MARKER_LABELS[k]).join(' + ') })
   // The planned day, after the priority: in the deadline color while it falls after a real date (the Planned cell's conflict).
   const planned = plannerPlannedDay(todo)

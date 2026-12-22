@@ -28,7 +28,7 @@ vi.mock('../../services/stats/filter-history', async (importOriginal) => {
   return { ...actual, replayTasks: vi.fn(actual.replayTasks), countReplayed: vi.fn(actual.countReplayed) }
 })
 
-const TABS: NumbersTab[] = [numberTab('a', 'open'), numberTab('b', 'overdue'), numberTab('c', 'focus'), numberTab('d', 'urgent')]
+const TABS: NumbersTab[] = [numberTab('a', 'open'), numberTab('b', 'overdue'), numberTab('c', 'important'), numberTab('d', 'urgent')]
 
 function show(tabs: readonly GlanceTab[]) {
   return render(<DndContext>{tabs.map((t) => <GlanceWidget key={t.id} tab={t} />)}</DndContext>)

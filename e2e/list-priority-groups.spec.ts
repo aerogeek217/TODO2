@@ -4,7 +4,7 @@ import { readStore } from './fixtures/db'
 import { box } from './fixtures/geometry'
 
 /**
- * A list grouped by Priority (Focus, Urgent, Important, No priority — a
+ * A list grouped by Priority (Urgent, Important, No priority — a
  * task in each of its groups): dragging a row between the groups writes the
  * flags, or is refused with why; and a list set to hide its filter line.
  */
@@ -13,7 +13,7 @@ function seed(list: Partial<NonNullable<WorkspaceSeed['listDefinitions']>[number
   return {
     listDefinitions: [{ name: 'Priorities', grouping: 'priority', ...list }],
     tasks: [
-      { title: 'Launch', focus: true, urgent: true },
+      { title: 'Launch', important: true, urgent: true },
       { title: 'Report', urgent: true },
       { title: 'Ideas', important: true },
       { title: 'Renewal', dueInDays: 1 },
@@ -45,30 +45,29 @@ async function above(target: Locator): Promise<number> {
   return (await box(target)).y + 4
 }
 
-interface StoredTodo { title: string; urgent?: boolean; important?: boolean; focus?: boolean }
+interface StoredTodo { title: string; urgent?: boolean; important?: boolean }
 
 async function stored(page: Page, title: string): Promise<StoredTodo | undefined> {
   return (await readStore<StoredTodo>(page, 'todos')).find((t) => t.title === title)
 }
 
-test('a Focus + Urgent task shows under Focus and Urgent; due soon counts as Urgent', async ({ page }) => {
+test('an Urgent + Important task shows under both; due soon counts as Urgent', async ({ page }) => {
   await seedWorkspace(page, seed())
-  await expect(widget(page).getByTestId('list-group-name')).toHaveText(['Focus', 'Urgent', 'Important', 'No priority'])
-  await expect.poll(() => titlesIn(page, 'priority-focus')).toEqual(['Launch'])
+  await expect(widget(page).getByTestId('list-group-name')).toHaveText(['Urgent', 'Important', 'No priority'])
   await expect.poll(() => titlesIn(page, 'priority-urgent')).toEqual(['Launch', 'Report', 'Renewal'])
-  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Ideas'])
+  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Launch', 'Ideas'])
   await expect.poll(() => titlesIn(page, 'no-priority')).toEqual(['Someday'])
   await expect(widget(page).getByTestId('list-summary')).toHaveText('Priority · Manual')
 })
 
 test('dragging Urgent → Important sets Important and clears Urgent, as one undo step', async ({ page }) => {
   await seedWorkspace(page, seed())
-  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Ideas'])
+  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Launch', 'Ideas'])
   await dragRow(page, row(page, 'Report', 'priority-urgent'), await above(row(page, 'Ideas', 'priority-important')), async () => {
     await expect(page.getByTestId('cross-group-preview')).toHaveText('Urgent → Important')
   })
   // Dropped above Ideas: a manual list keeps the landing spot.
-  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Report', 'Ideas'])
+  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Launch', 'Report', 'Ideas'])
   await expect.poll(() => titlesIn(page, 'priority-urgent')).toEqual(['Launch', 'Renewal'])
   await expect.poll(async () => {
     const t = await stored(page, 'Report')
@@ -99,7 +98,7 @@ test('dragging a task urgent by its due date out of Urgent is refused, saying wh
   })
   await expect(page.getByTestId('list-drop-refusal')).toHaveCount(0)
   await expect.poll(() => titlesIn(page, 'priority-urgent')).toEqual(['Launch', 'Report', 'Renewal'])
-  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Ideas'])
+  await expect.poll(() => titlesIn(page, 'priority-important')).toEqual(['Launch', 'Ideas'])
   expect((await stored(page, 'Renewal'))?.important).toBeUndefined()
 })
 

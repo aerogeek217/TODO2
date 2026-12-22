@@ -29,7 +29,7 @@ const TODOS = (): PersistedTodoItem[] => [
   makeTodo({ id: 4, uid: 'mon-due', title: 'Monday deadline', dueDate: day(3), sortOrder: 4 }),
   makeTodo({ id: 5, uid: 'mon-do', title: 'Monday plan', doDate: day(3), sortOrder: 5 }),
   makeTodo({ id: 6, uid: 'thu', title: 'Thursday call', nextFollowupAt: day(6), dueDate: day(20), sortOrder: 6 }),
-  makeTodo({ id: 7, uid: 'focus', title: 'Someday focus', focus: true, sortOrder: 7 }),
+  makeTodo({ id: 7, uid: 'focus', title: 'Someday focus', important: true, sortOrder: 7 }),
   makeTodo({ id: 8, uid: 'next', title: 'Next week deadline', dueDate: day(8), sortOrder: 8 }),
   makeTodo({ id: 9, uid: 'plain', title: 'Not in the planner', sortOrder: 9 }),
   makeTodo({ id: 10, uid: 'done', title: 'Shipped the report', isCompleted: true, completedAt: day(0, 9), dueDate: day(0), sortOrder: 10 }),
@@ -165,8 +165,8 @@ describe('the Planner — the trays', () => {
     ...TODOS(),
     makeTodo({ id: 40, uid: 'missed', title: 'Missed plan', doDate: day(-1), dueDate: day(0), sortOrder: 40 }),
     makeTodo({ id: 41, uid: 'missed-old', title: 'Older missed plan', doDate: day(-6), sortOrder: 41 }),
-    // In Focus, with a follow-up on Sunday: on its day, not in Unplanned.
-    makeTodo({ id: 42, uid: 'focus-call', title: 'Focus call', focus: true, nextFollowupAt: day(2), sortOrder: 42 }),
+    // Important, with a follow-up on Sunday: on its day, not in Unplanned.
+    makeTodo({ id: 42, uid: 'focus-call', title: 'Important call', important: true, nextFollowupAt: day(2), sortOrder: 42 }),
   ]
 
   it('a plan whose day has passed is in Delayed, above Unplanned — never in Today', () => {
@@ -191,11 +191,11 @@ describe('the Planner — the trays', () => {
     expect(tile('2026-11-20')).toHaveAccessibleName('Today, Nov 20: 3 tasks, 2 due, 1 follow-up, 1 planned')
   })
 
-  it('Unplanned holds the tasks with no plan and no day that match its filter: a dated Focus task sits on its day', () => {
+  it('Unplanned holds the tasks with no plan and no day that match its filter: a dated Important task sits on its day', () => {
     useTodoStore.setState({ todos: withTrays() })
     show()
     expect(titlesIn(group('Unplanned'))).toEqual(['Someday focus'])
-    expect(titlesIn(group('Sun, Nov 22'))).toEqual(['Focus call'])
+    expect(titlesIn(group('Sun, Nov 22'))).toEqual(['Important call'])
     expect(group('Unplanned')).toHaveAttribute('data-planner-group-kind', 'unplanned')
     expect(tile('2026-11-22')).toHaveAccessibleName('Sun, Nov 22: 1 task, 1 follow-up')
   })
@@ -713,7 +713,7 @@ describe('the Planner — on the phone', () => {
   })
 
   it('has no Unplanned group with nothing in it', () => {
-    useTodoStore.setState({ todos: TODOS().filter((t) => !t.focus) })
+    useTodoStore.setState({ todos: TODOS().filter((t) => !t.important) })
     show({ heightFree: true })
     expect(groupNames()).toEqual(['Today', 'Mon, Nov 23', 'Thu, Nov 26'])
   })

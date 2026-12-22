@@ -21,7 +21,7 @@ describe('glance drills: every glance click’s task dialog, built in one place'
     })
     expect(breakdownDrill('Open', 'status', { key: 'none', label: 'No status', ids: [1] }).description).toBe('Open: the ones with no status.')
     expect(breakdownDrill('Open', 'priority', { key: 'priority-urgent', label: 'Urgent', ids: [5] })).toEqual({
-      title: 'Open · Urgent', glyph: 'focus', description: 'Open: the ones with the priority Urgent.', source: { kind: 'todos', todoIds: [5] },
+      title: 'Open · Urgent', glyph: 'priority', description: 'Open: the ones with the priority Urgent.', source: { kind: 'todos', todoIds: [5] },
     })
     expect(breakdownDrill('Open', 'priority', { key: 'none', label: 'No priority', ids: [1] }).description).toBe('Open: the ones with no priority.')
   })

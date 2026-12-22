@@ -10,7 +10,7 @@ import { MAX_INTERVAL_COUNT, parseInterval, unitOfWord } from '../utils/interval
  * space. A status is named with `!`, not a command (`natural-language-parser`).
  */
 
-export type SlashCommandName = 'urgent' | 'important' | 'focus' | 'due' | 'followup' | 'repeat' | 'plan'
+export type SlashCommandName = 'urgent' | 'important' | 'due' | 'followup' | 'repeat' | 'plan'
 
 /** The commands that take a date: the same forms, read by `parseCommandDate`. */
 export type DateCommandName = 'due' | 'followup' | 'plan'
@@ -33,7 +33,6 @@ export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
   { name: 'repeat', aliases: [], description: 'Repeat…', argumentLabel: 'Repeat' },
   { name: 'important', aliases: [], description: 'Mark important' },
   { name: 'urgent', aliases: [], description: 'Mark urgent' },
-  { name: 'focus', aliases: [], description: 'Add to Focus' },
 ]
 
 /** Whether the command takes an argument. */

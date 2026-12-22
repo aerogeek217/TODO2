@@ -39,7 +39,7 @@ const SECTIONS: SyntaxSection[] = [
       { syntax: '@Aisha  @"Aisha Rahman"', meaning: 'Person — type @ to pick' },
       { syntax: '#q4  #"R&D"', meaning: 'Tag — type # to pick' },
       { syntax: '!Waiting  !"On Hold"', meaning: 'Status — type ! to pick' },
-      { syntax: '/urgent  /important  /focus', meaning: 'Priority; /urgent includes tasks urgent by their due date' },
+      { syntax: '/urgent  /important', meaning: 'Priority; /urgent includes tasks urgent by their due date' },
       { syntax: '@Aisha or @Ben', meaning: 'Either person (several of a kind: write them out)' },
     ],
   },

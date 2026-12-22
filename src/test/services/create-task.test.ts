@@ -107,7 +107,7 @@ describe('create a task — plain text', () => {
       expect(todo).toMatchObject({ title: 'Plain', isCompleted: false })
       expect(todo.statusId).toBeUndefined()
       expect(todo.nextFollowupAt).toEqual(defaultFollowup())
-      expect([todo.urgent, todo.important, todo.focus, todo.recurrenceRule, todo.dueDate]).toEqual([undefined, undefined, undefined, undefined, undefined])
+      expect([todo.urgent, todo.important, todo.important, todo.recurrenceRule, todo.dueDate]).toEqual([undefined, undefined, undefined, undefined, undefined])
       expect([people, tags]).toEqual([[], []])
     }
   })
@@ -240,13 +240,13 @@ describe('create a task — due date and repeat', () => {
 
 describe('create a task — markers, people, tags', () => {
   it('typed markers and a filter’s markers both apply', async () => {
-    const fd: FilterDefaults = { ...NO_DEFAULTS, markers: { focus: true } }
+    const fd: FilterDefaults = { ...NO_DEFAULTS, markers: { important: true } }
     for (const make of [viaQuickAdd, viaDrafts]) {
       const { todo } = await make('A /urgent', fd)
-      expect([todo.urgent, todo.important, todo.focus]).toEqual([true, undefined, true])
+      expect([todo.urgent, todo.important]).toEqual([true, true])
     }
     const { todo } = await viaEditor({ title: 'B /important', urgent: true })
-    expect([todo.urgent, todo.important, todo.focus]).toEqual([true, true, undefined])
+    expect([todo.urgent, todo.important]).toEqual([true, true])
   })
 
   it('a filter’s people apply only when the text names nobody; a new @name is created', async () => {
@@ -312,7 +312,7 @@ describe('create a task — undo', () => {
   }
 
   for (const [name, make] of [
-    ['Quick Add', () => viaQuickAdd('Plan offsite @Bob @Zed #home #fresh /urgent /focus /due tomorrow /repeat monthly /followup 2w', { ...NO_DEFAULTS, tagIds: [ids.work] })],
+    ['Quick Add', () => viaQuickAdd('Plan offsite @Bob @Zed #home #fresh /urgent /important /due tomorrow /repeat monthly /followup 2w', { ...NO_DEFAULTS, tagIds: [ids.work] })],
     ['the editor', () => viaEditor(
       { title: 'Plan offsite @Zed #fresh /important', dueDate: day(11, 3), recurrenceRule: makeRecurrenceRule({ count: 1, unit: 'm' }, day(11, 3)), urgent: true, notes: 'n', statusUpdates: [{ date: startOfToday(), text: 'p', createdAt: new Date() }] },
       { personIds: [ids.ann], tagIds: [ids.work] },

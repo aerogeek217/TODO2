@@ -355,15 +355,10 @@
      Each follows a theme colour until Settings › Theme colors gives it its own (`models/theme-colors`). */
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
-  --color-marker-focus: var(--color-accent);
-  /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
-  --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
-  /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
-     they follow; a priority given its own colour gets these from it (`settings-store`). */
+  /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill. The colours
+     they follow; a priority given its own colour gets its fill from it (`settings-store`). */
   --color-marker-urgent-bg: var(--color-danger-bg);
   --color-marker-important-bg: var(--color-followup-bg);
-  --color-marker-focus-bg: var(--color-accent-bg-medium);
-  --color-marker-focus-text: var(--color-accent-text);
 
   /* Layout hues (a layout's `hue`): its active tab, cell headers and
      focus ring. Each ≥ 3:1 on every surface. */
@@ -656,15 +651,10 @@
   /* Task markers: a task row's priority ring on its checkbox, the editor's toggles, the menus. */
   --color-marker-urgent: var(--color-danger);
   --color-marker-important: var(--color-followup);
-  --color-marker-focus: var(--color-accent);
-  /* Focus's glow around a task's checkbox (`PriorityRing`): the Focus colour at 80 %. */
-  --color-marker-focus-glow: color-mix(in srgb, var(--color-marker-focus) 80%, transparent);
-  /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill, and Focus's text. The colours
-     they follow; a priority given its own colour gets these from it (`settings-store`). */
+  /* A priority's typed token (`/urgent`, Quick Add's chip): its tint's fill. The colours
+     they follow; a priority given its own colour gets its fill from it (`settings-store`). */
   --color-marker-urgent-bg: var(--color-danger-bg);
   --color-marker-important-bg: var(--color-followup-bg);
-  --color-marker-focus-bg: var(--color-accent-bg-medium);
-  --color-marker-focus-text: var(--color-accent-text);
 
   /* Layout hues: the light twins, each ≥ 3:1 on every light surface. */
   --hue-teal: #2f9a8f;

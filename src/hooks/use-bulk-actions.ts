@@ -54,11 +54,6 @@ export function useBulkActions() {
     }
   }, [])
 
-  /** Puts the task (or the selection it's part of) in focus, or takes it out. */
-  const setFocus = useCallback((todoId: number, on: boolean) => {
-    void useTodoStore.getState().bulkSetFocus(getTargetIds(todoId), on)
-  }, [])
-
   /** Flags the task (or the selection it's part of) urgent, or clears the flag (a due date may still make it urgent). */
   const setUrgent = useCallback((todoId: number, on: boolean) => {
     void useTodoStore.getState().bulkSetUrgent(getTargetIds(todoId), on)
@@ -126,7 +121,6 @@ export function useBulkActions() {
   return {
     toggleComplete,
     remove,
-    setFocus,
     setUrgent,
     setImportant,
     setStatus,

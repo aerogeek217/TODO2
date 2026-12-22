@@ -26,8 +26,8 @@ const waiting: Status = { id: 2, name: 'Waiting', color: '#aa0', sortOrder: 1 }
  */
 const todos: PersistedTodoItem[] = [
   makeTodo({ id: 1, title: 'Alice only', statusId: 1, dueDate: day(10, 10) }),
-  makeTodo({ id: 2, title: 'Bob only', statusId: 2, dueDate: day(10, 20), nextFollowupAt: day(10, 16), focus: true, urgent: true }),
-  makeTodo({ id: 3, title: 'Alice and Bob', statusId: 1, dueDate: day(10, 15), focus: true }),
+  makeTodo({ id: 2, title: 'Bob only', statusId: 2, dueDate: day(10, 20), nextFollowupAt: day(10, 16), important: true, urgent: true }),
+  makeTodo({ id: 3, title: 'Alice and Bob', statusId: 1, dueDate: day(10, 15), important: true }),
   makeTodo({ id: 4, title: 'Nobody', nextFollowupAt: day(10, 30), important: true }),
   makeTodo({ id: 5, title: 'Alice done', isCompleted: true, statusId: 1, dueDate: day(10, 12) }),
   makeTodo({ id: 6, title: 'Nobody done', isCompleted: true }),
@@ -92,16 +92,16 @@ const fields: Array<{ name: string; a: Partial<FilterCriteria>; b: Partial<Filte
   },
   { name: 'has due date', a: { dates: { deadline: { match: 'set' } } }, b: { dates: { deadline: { match: 'unset' } } }, onlyA: [1, 2, 3], onlyB: [4], both: [] },
   { name: 'has follow-up', a: { dates: { followup: { match: 'set' } } }, b: { dates: { deadline: { match: 'set' } } }, onlyA: [2, 4], onlyB: [1, 2, 3], both: [2] },
-  { name: 'markers', a: { markers: [{ values: ['focus'] }] }, b: { markers: [{ values: ['important'] }] }, onlyA: [2, 3], onlyB: [4], both: [] },
+  { name: 'markers', a: { markers: [{ values: ['important'] }] }, b: { markers: [{ values: ['important'], not: true }] }, onlyA: [2, 3, 4], onlyB: [1], both: [] },
   // Urgent = flagged (2) or due within 3 days, overdue included (1, 3).
-  { name: 'urgent marker with focus', a: { markers: [{ values: ['urgent'] }] }, b: { markers: [{ values: ['focus'] }] }, onlyA: [1, 2, 3], onlyB: [2, 3], both: [2, 3] },
-  { name: 'markers with people', a: { markers: [{ values: ['focus'] }] }, b: { personIds: new Set([1]) }, onlyA: [2, 3], onlyB: [1, 3], both: [3] },
+  { name: 'urgent marker with important', a: { markers: [{ values: ['urgent'] }] }, b: { markers: [{ values: ['important'] }] }, onlyA: [1, 2, 3], onlyB: [2, 3, 4], both: [2, 3] },
+  { name: 'markers with people', a: { markers: [{ values: ['important'] }] }, b: { personIds: new Set([1]) }, onlyA: [2, 3, 4], onlyB: [1, 3], both: [3] },
   // Several values: any of them.
-  { name: 'focus or important with urgent', a: { markers: [{ values: ['focus', 'important'] }] }, b: { markers: [{ values: ['urgent'] }] }, onlyA: [2, 3, 4], onlyB: [1, 2, 3], both: [2, 3] },
+  { name: 'urgent or important with important no', a: { markers: [{ values: ['urgent', 'important'] }] }, b: { markers: [{ values: ['important'], not: true }] }, onlyA: [1, 2, 3, 4], onlyB: [1], both: [1] },
   // A No: Urgent No = neither flagged nor due within the range (4 only).
   { name: 'urgent yes with urgent no', a: { markers: [{ values: ['urgent'] }] }, b: { markers: [{ values: ['urgent'], not: true }] }, onlyA: [1, 2, 3], onlyB: [4], both: [] },
-  { name: 'urgent no with important yes', a: { markers: [{ values: ['urgent'], not: true }] }, b: { markers: [{ values: ['important'] }] }, onlyA: [4], onlyB: [4], both: [4] },
-  { name: 'focus no with people', a: { markers: [{ values: ['focus'], not: true }] }, b: { personIds: new Set([1]) }, onlyA: [1, 4], onlyB: [1, 3], both: [1] },
+  { name: 'urgent no with important yes', a: { markers: [{ values: ['urgent'], not: true }] }, b: { markers: [{ values: ['important'] }] }, onlyA: [4], onlyB: [2, 3, 4], both: [4] },
+  { name: 'important no with people', a: { markers: [{ values: ['important'], not: true }] }, b: { personIds: new Set([1]) }, onlyA: [1], onlyB: [1, 3], both: [1] },
 ]
 
 describe('composeScreenFilter', () => {

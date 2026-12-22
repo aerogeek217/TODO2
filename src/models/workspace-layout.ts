@@ -200,10 +200,9 @@ export interface ReviewTabViewState {
 
 /**
  * A Planner's settings (layout config): `unplanned`, the filter an open task
- * with no day and no plan matches to join the Unplanned tray. Absent: Focus
- * (`plannerUnplannedFilter`), so a Planner that never set one holds what it
- * always did; an empty predicate: nothing joins, Unplanned stays empty. It
- * decides Unplanned only, never which days a task sits on.
+ * with no day and no plan matches to join the Unplanned tray. Absent: Important
+ * (`plannerUnplannedFilter`), which a new Planner starts with; an empty
+ * predicate: nothing joins, Unplanned stays empty. It decides Unplanned only, never which days a task sits on.
  * `unplannedSort` is how the Unplanned tray sorts, as a list sorts: absent
  * or `manual`, the hand order.
  */
@@ -221,9 +220,9 @@ export interface PlannerUnplannedSort {
 /** The sorts Unplanned offers: a list's, but Planned and Completed (it holds open tasks with no plan only). */
 export const PLANNER_UNPLANNED_SORTS: readonly TodoSortBy[] = ['manual', 'priority', 'deadline', 'followup', 'lastFollowup', 'name', 'people', 'status', 'created', 'modified']
 
-/** The Unplanned filter a Planner reads: its own, else Focus (`/focus`). */
+/** The Unplanned filter a Planner reads: its own, else Important (`/important`). */
 export function plannerUnplannedFilter(config: PlannerTabConfig): TodoPredicate {
-  return config.unplanned ?? { ...emptyPredicate(), markers: [{ values: ['focus'] }] }
+  return config.unplanned ?? { ...emptyPredicate(), markers: [{ values: ['important'] }] }
 }
 
 /**
@@ -612,7 +611,7 @@ export const WIDGET_KIND_SPECS: { readonly [K in WidgetKind]: WidgetKindSpec<K> 
   },
   // Item 12: a review in a cell, nothing to review yet (its field takes a filter).
   review: { label: 'Review', showsList: false, group: 'tasks', glance: false, fitHeight: false, newTab: (id) => ({ id, kind: 'review', config: {} }) },
-  // The Planner (2026-11-20): its Unplanned filter (absent: Focus); its hand order is view state.
+  // The Planner (2026-11-20): its Unplanned filter (absent: Important); its hand order is view state.
   planner: { label: 'Planner', showsList: false, group: 'tasks', glance: false, fitHeight: false, newTab: (id) => ({ id, kind: 'planner', config: {} }) },
   notes: { label: 'Notes', showsList: false, group: 'tasks', glance: false, fitHeight: false, newTab: (id) => ({ id, kind: 'notes', config: {} }) },
   // The List board: the lists picked, none yet.

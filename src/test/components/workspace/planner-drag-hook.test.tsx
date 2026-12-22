@@ -31,12 +31,12 @@ const WINDOW = { today: TODAY, last: day(6) }
 const TODAY_KEY = '2026-11-20'
 const MON_KEY = '2026-11-23'
 
-/** The Planner's tasks: Today holds a late deadline, a follow-up and a plan; Monday a deadline; Delayed a missed plan; Unplanned a Focus task. */
+/** The Planner's tasks: Today holds a late deadline, a follow-up and a plan; Monday a deadline; Delayed a missed plan; Unplanned an Important task. */
 const late = makeTodo({ id: 1, uid: 'late', dueDate: day(-2) })
 const chase = makeTodo({ id: 2, uid: 'chase', nextFollowupAt: day(0) })
 const plan = makeTodo({ id: 3, uid: 'plan', doDate: day(0) })
 const monday = makeTodo({ id: 4, uid: 'mon', dueDate: day(3) })
-const focus = makeTodo({ id: 5, uid: 'focus', focus: true })
+const focus = makeTodo({ id: 5, uid: 'focus', important: true })
 const missed = makeTodo({ id: 7, uid: 'missed', doDate: day(-2) })
 const SHOWN = ['late', 'chase', 'plan', 'mon', 'missed', 'focus']
 
@@ -235,7 +235,7 @@ describe('over a group', () => {
     move(470)
     expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'refuse' }, index: null })
     end()
-    // A list's row with no plan and no date, not in Focus: refused too.
+    // A list's row with no plan and no date, not Important: refused too.
     start(makeTodo({ id: 9, uid: 'plain' }), null, { listTabId: 'a-list', sectionKey: 'all', rowKey: 'all|9' })
     over(group('unplanned'))
     move(470)
@@ -249,8 +249,8 @@ describe('over a group', () => {
 
   it('unplans a planned row on Unplanned, with a place there only when the cleared task would sit there', () => {
     render(<Harness />)
-    // Planned, in Focus with no date: the Unplanned filter keeps it there once cleared.
-    start(makeTodo({ id: 6, uid: 'planned', focus: true, doDate: day(1) }), null)
+    // Planned, Important with no date: the Unplanned filter keeps it there once cleared.
+    start(makeTodo({ id: 6, uid: 'planned', important: true, doDate: day(1) }), null)
     over(group('unplanned'))
     // Above the middle of the tray's one row (475).
     move(465)
@@ -265,7 +265,7 @@ describe('over a group', () => {
     move(470)
     expect(preview()).toEqual({ tabId: 'plan', over: 'group', key: 'unplanned', group: 'unplanned', drop: { kind: 'unplan' }, index: null })
     end()
-    // Planned, no date, not in Focus: cleared, it leaves the Planner — no place either.
+    // Planned, no date, not Important: cleared, it leaves the Planner — no place either.
     start(makeTodo({ id: 11, uid: 'bare', doDate: day(1) }), null)
     over(group('unplanned'))
     move(470)

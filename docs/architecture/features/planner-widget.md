@@ -155,7 +155,7 @@ Alone in its cell, the top line holds the **week load meter** (`planner/WeekLoad
 
 **The filter line** (`planner/PlannerFilterLine`, `[data-planner-filter-line]`) sits under the Unplanned heading wherever the tray shows: the large face, the medium column, the portrait dock and its folded bar where it fits.
 
-- It is a button on a faint plate: the funnel, then the [filter](planner.md#the-unplanned-filter) read back in words as a list's filter line reads it (`wholeExpression` → `ExpressionWords`: `Focus`, `Focus, or errands`), fading with `+N more`, the exact text in its tooltip. Its name is `Unplanned filter: …`.
+- It is a button on a faint plate: the funnel, then the [filter](planner.md#the-unplanned-filter) read back in words as a list's filter line reads it (`wholeExpression` → `ExpressionWords`: `Important`, `Important, or errands`), fading with `+N more`, the exact text in its tooltip. Its name is `Unplanned filter: …`.
 - An empty filter reads `Nothing joins`.
 - **Unplanned's sort** ends the line (`planner/PlannerSortControl`, `[data-planner-sort]`), as a list's line ends with its sort: the sort in words (`Manual ▾`, `Due ↓ ▾`, named `Unplanned sort: …`). It opens a popover (`Sort Unplanned`) holding Edit list's Sort by row with its ↑ / ↓ (`shared/ListEditorBody.SortFields`). A pick is written at once as one layout config update and one undo step (`Sorted Unplanned by Name`). The folded bar shows the filter without it. What a sort does is in [Hand order](planner.md#hand-order).
 

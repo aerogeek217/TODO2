@@ -164,7 +164,7 @@ The grammar is in `utils/filter-expression` (parse, print, convert, tree). Terms
 | Term | Forms |
 |------|-------|
 | Person, tag, status | `@person`, `#tag`, `!status` |
-| Priority | `/urgent` · `/important` · `/focus` |
+| Priority | `/urgent` · `/important` |
 | None or any | `no` / `any` person · tag · status · priority |
 | Text contains | a quoted phrase (bare words are quoted when the field settles) |
 | Date | a date word (`due`, `planned`, `followup`, `followed`, `created`, `modified`, `completed`) with what follows it, below |

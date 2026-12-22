@@ -188,14 +188,14 @@ test.describe('desktop', () => {
   })
 })
 
-/** The Planner's tasks: two late or due today, one planned for today, two ahead, a Focus task with no day, one it doesn't hold. */
+/** The Planner's tasks: two late or due today, one planned for today, two ahead, an Important task with no day, one it doesn't hold. */
 const PLAN_TASKS: WorkspaceSeed['tasks'] = [
   { title: 'Renew the domain', dueInDays: -2 },
   { title: 'Chase the invoice', followupInDays: 0 },
   { title: 'Write the brief', doInDays: 0, dueInDays: 5 },
   { title: 'Book the venue', dueInDays: 2 },
   { title: 'Call the caterer', followupInDays: 2 },
-  { title: 'Someday focus', focus: true },
+  { title: 'Someday focus', important: true },
   { title: 'Not planned' },
   { title: 'Sent the invites', completedInDays: 0 },
 ]
@@ -260,7 +260,7 @@ test.describe('the Planner', () => {
     expect(Math.abs(left.y - right.y)).toBeLessThan(2)
     await expect(planner(page).locator('[data-planner-pane="days"] [data-planner-group]')).toHaveCount(7)
     await expect(planner(page).locator('[data-planner-pane="trays"] [data-planner-group]')).toHaveCount(1)
-    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Renew the domain', 'Chase the invoice', 'Write the brief'])
+    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
     await expect(planner(page).locator(`[data-planner-group="${inTwo}"] [data-task-title]`)).toHaveText(['Book the venue', 'Call the caterer'])
     await expect(planner(page).locator('[data-planner-group="unplanned"] [data-task-title]')).toHaveText(['Someday focus'])
     await expect(planner(page)).not.toContainText('Not planned')
@@ -284,7 +284,7 @@ test.describe('the Planner', () => {
       lifted: async () => { await expect(page.locator('[data-drag-overlay]')).toBeVisible() },
     })
     await expect(page.locator('[data-drag-overlay]')).toHaveCount(0)
-    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Renew the domain', 'Write the brief'])
+    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Write the brief', 'Renew the domain'])
     // Planned two days after its follow-up: its title carries that tag.
     await expect(planner(page).locator(`[data-planner-group="${inTwo}"] [data-title-text]`)).toHaveText(['Book the venue', 'Call the caterer', 'Chase the invoice'])
     await expect(planner(page).locator(`[data-planner-group="${inTwo}"] [data-planner-tag]`)).toHaveText('2 days after follow-up')
@@ -413,7 +413,7 @@ test.describe('phone', () => {
     await expect(tiles.first().locator('[data-mark]').first()).toBeVisible()
     // Today, then only the days with tasks, then Unplanned — the phone's rows, nothing draggable.
     await expect(plannerGroups(page)).toHaveCount(3)
-    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Renew the domain', 'Chase the invoice', 'Write the brief'])
+    await expect(todayGroup(page).locator('[data-task-title]')).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
     await expect(planner(page).locator('[data-row-key]')).toHaveCount(0)
   })
 

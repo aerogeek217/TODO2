@@ -32,12 +32,11 @@ interface NewTaskWithAssignments {
   tagIds: readonly number[]
 }
 
-/** One task's Urgent / Important / Focus writes (`setMarkerFlags`): only the flags that change. */
+/** One task's Urgent / Important writes (`setMarkerFlags`): only the flags that change. */
 interface MarkerFlagChange {
   todoId: number
   urgent?: boolean
   important?: boolean
-  focus?: boolean
 }
 
 /** `markFollowedUp`'s options. */
@@ -197,14 +196,12 @@ interface TodoState {
    * “Title”.` / `… of 3 tasks.`), and it resolves `false`; `true` otherwise.
    */
   setPlans: (plans: readonly TaskPlanChange[], description?: string, snackbar?: boolean) => Promise<boolean>
-  /** Puts every task in `ids` in focus (`on`) or takes it out. One undo step. */
-  bulkSetFocus: (ids: number[], on: boolean) => Promise<void>
   /** Flags every task in `ids` urgent (`on`) or clears the flag. One undo step. */
   bulkSetUrgent: (ids: number[], on: boolean) => Promise<void>
   /** Flags every task in `ids` important (`on`) or clears the flag. One undo step. */
   bulkSetImportant: (ids: number[], on: boolean) => Promise<void>
   /**
-   * Writes per-task Urgent / Important / Focus changes (e.g. a Priority drop) as
+   * Writes per-task Urgent / Important changes (e.g. a Priority drop) as
    * one undo step with the undo snackbar (`description`).
    */
   setMarkerFlags: (changes: readonly MarkerFlagChange[], description: string) => Promise<void>
@@ -566,15 +563,14 @@ export const useTodoStore = create<TodoState>((set, get) => {
     const byId = new Map(changes.map((c) => [c.todoId, c]))
     const targets = get().todos.filter((t) => byId.has(t.id))
     if (targets.length === 0) return Promise.resolve()
-    const prev = new Map(targets.map((t) => [t.id, { urgent: t.urgent, important: t.important, focus: t.focus, modifiedAt: t.modifiedAt }]))
+    const prev = new Map(targets.map((t) => [t.id, { urgent: t.urgent, important: t.important, modifiedAt: t.modifiedAt }]))
     const patch = (c: MarkerFlagChange): Partial<PersistedTodoItem> => ({
       ...(c.urgent !== undefined ? { urgent: flagValue(c.urgent) } : {}),
       ...(c.important !== undefined ? { important: flagValue(c.important) } : {}),
-      ...(c.focus !== undefined ? { focus: flagValue(c.focus) } : {}),
     })
-    const FLAGS = ['urgent', 'important', 'focus'] as const
+    const FLAGS = ['urgent', 'important'] as const
     /** The flags change `c` writes, at the values the task had before it. */
-    const before = (c: MarkerFlagChange, p: Pick<PersistedTodoItem, 'urgent' | 'important' | 'focus'>): Partial<PersistedTodoItem> =>
+    const before = (c: MarkerFlagChange, p: Pick<PersistedTodoItem, 'urgent' | 'important'>): Partial<PersistedTodoItem> =>
       Object.fromEntries(FLAGS.filter((k) => c[k] !== undefined).map((k) => [k, p[k]]))
     const write: Stamp = stamp ?? new Date()
     const stampOf = new Map(targets.map((t) => [t.id, stampAfter(write, t.id, t.modifiedAt)]))
@@ -911,13 +907,6 @@ export const useTodoStore = create<TodoState>((set, get) => {
       useUndoStore.getState().notify(`Couldn't save the plan of ${only ? `“${shortTitle(only.title)}”` : `${plans.length} tasks`}.`)
       return false
     }
-  },
-
-  async bulkSetFocus(ids: number[], on: boolean) {
-    if (ids.length === 0) return
-    const what = ids.length === 1 ? 'task' : `${ids.length} tasks`
-    const label = on ? `Add ${what} to Focus` : `Remove ${what} from Focus`
-    await bulkUpdateField(ids, 'focus', on ? true : undefined, label, get, set)
   },
 
   async bulkSetUrgent(ids: number[], on: boolean) {

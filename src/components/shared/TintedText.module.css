@@ -33,12 +33,6 @@
   color: var(--color-marker-important);
 }
 
-.tint[data-tint="focus"] {
-  background: var(--color-marker-focus-bg);
-  box-shadow: 0 0 0 2px var(--color-marker-focus-bg);
-  color: var(--color-marker-focus-text);
-}
-
 .tint[data-tint="followup"] {
   background: var(--color-followup-bg);
   box-shadow: 0 0 0 2px var(--color-followup-bg);

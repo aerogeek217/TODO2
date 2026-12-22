@@ -63,8 +63,8 @@ describe('glance copy', () => {
     const names = { people: [{ id: 1, name: 'Aisha', initials: 'AI' }], tags: [], statuses: [] }
     const items = predicateLineItems({
       ...emptyPredicate(),
-      expression: { kind: 'and', items: [{ kind: 'status', id: 0 }, { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'person', id: 1 }] }] },
+      expression: { kind: 'and', items: [{ kind: 'status', id: 0 }, { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'person', id: 1 }] }] },
     }, names)
-    expect(listFilterHint(items)).toBe('No status · (Focus or Aisha)')
+    expect(listFilterHint(items)).toBe('No status · (Important or Aisha)')
   })
 })

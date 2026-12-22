@@ -21,14 +21,14 @@ const SEED: WorkspaceSeed = {
   listDefinitions: [{ name: 'Team' }],
   tasks: [
     { title: 'Fix checkout outage', urgent: true, important: true, dueInDays: 0, people: ['Alice Chen', 'Ben Ortiz'] },
-    { title: 'Plan the offsite', focus: true, dueInDays: 3, people: ['Alice Chen'] },
+    { title: 'Plan the offsite', important: true, dueInDays: 3, people: ['Alice Chen'] },
     { title: 'Call the plumber', dueInDays: -2, people: ['Ben Ortiz'] },
   ],
   layouts: [{
     name: 'Main',
     columns: [
       { id: 'c1', rows: [wsRow({ id: 'k1', tabs: [{ id: 'list', kind: 'lens', listDefIdx: 0 }] })] },
-      { id: 'c2', rows: [wsRow({ id: 'k2', tabs: [{ id: 'dash', kind: 'number', glance: { metric: 'focus' } }] })] },
+      { id: 'c2', rows: [wsRow({ id: 'k2', tabs: [{ id: 'dash', kind: 'number', glance: { metric: 'important' } }] })] },
       { id: 'c3', rows: [wsRow({ id: 'k3', tabs: [{ id: 'rv', kind: 'review' }] })] },
     ],
   }],

@@ -93,7 +93,7 @@ describe('dev seed generator', () => {
     const last = seed.todos.map((t) => ms(t.lastFollowupAt)).filter((v) => v !== undefined)
     expect(last.length).toBeGreaterThan(0)
     for (const v of last) expect(v).toBeLessThanOrEqual(exportedMs)
-    for (const flag of ['focus', 'urgent', 'important'] as const) {
+    for (const flag of ['urgent', 'important'] as const) {
       expect(open.some((t) => t[flag] === true), flag).toBe(true)
     }
     // A recurring task advances from its due date.
@@ -175,7 +175,7 @@ describe('dev seed generator', () => {
     const planner = tabs.find((t) => t.kind === 'planner')
     expect(planner?.kind === 'planner' ? planner.config.unplanned?.expression : undefined).toEqual({
       kind: 'or',
-      items: [{ kind: 'priority', value: 'focus' }, { kind: 'tag', id: DEV_SEED_IDS.tags['quick-win'] }],
+      items: [{ kind: 'priority', value: 'important' }, { kind: 'tag', id: DEV_SEED_IDS.tags['quick-win'] }],
     })
     const list = seed.listDefinitions.find((d) => d.id === DEV_SEED_IDS.lists.planned)
     expect(list && { sort: list.sort, grouping: list.grouping }).toEqual({ sort: 'planned', grouping: 'planned' })
@@ -253,13 +253,13 @@ describe('dev seed → prepareImport → restore', () => {
     expect(countOf(OFTEN_DELAYED_TITLES.control)).toBeUndefined()
   })
 
-  it('keeps the Focus list in its manual order', async () => {
+  it('ranks the Important list’s first tasks by hand', async () => {
     const seed = seedFor()
     await importSeed(seed)
-    const focusIds = (await db.todos.toArray()).filter((t) => t.focus).map((t) => t.id)
-    const ranks = (await db.listOrders.where('listDefinitionId').equals(DEV_SEED_IDS.lists.focus).toArray())
+    const importantIds = (await db.todos.toArray()).filter((t) => t.important).map((t) => t.id)
+    const ranks = (await db.listOrders.where('listDefinitionId').equals(DEV_SEED_IDS.lists.important).toArray())
       .sort((a, b) => a.rank - b.rank)
-    expect(ranks.map((r) => r.todoId).sort((a, b) => a - b)).toEqual([...focusIds].sort((a, b) => (a ?? 0) - (b ?? 0)))
+    for (const { todoId } of ranks) expect(importantIds).toContain(todoId)
     expect(ranks).toHaveLength(6)
   })
 })

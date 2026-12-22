@@ -9,12 +9,12 @@ import { makeTodo } from '../../helpers'
 afterEach(() => { cleanup() })
 
 describe('RecentTaskPill', () => {
-  it('shows the new task with a dismiss button and no Focus button (/focus covers it)', () => {
+  it('shows the new task with a dismiss button and no other button', () => {
     useTodoStore.setState({ todos: [makeTodo({ id: 7, title: 'Just added' })] })
     useUIStore.getState().showRecentlyCreated(7)
     render(<RecentTaskPill />)
     expect(screen.getByRole('status')).toHaveTextContent('Just added')
-    expect(screen.queryByRole('button', { name: /focus/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /important/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(useUIStore.getState().recentlyCreated).toBeNull()
   })

@@ -136,7 +136,7 @@ describe('glance widgets share their data', () => {
     vi.mocked(computeBreakdown).mockClear()
     const tabs: GlanceTab[] = [
       ...WIDGET_KINDS.filter(isGlanceKind).map((k) => createTab(k, `w-${k}`) as GlanceTab),
-      numberTab('n2', 'focus'),
+      numberTab('n2', 'important'),
       numberTab('n3', 'dueToday'),
       numberTab('n4', 'overdue'),
       createTab('breakdown', 'b-tags', { breakdown: { splitBy: 'tags' } }) as GlanceTab,

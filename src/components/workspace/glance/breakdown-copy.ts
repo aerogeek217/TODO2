@@ -42,7 +42,7 @@ export const SPLIT_GLYPHS: Record<BreakdownSplit, GlanceGlyphName> = {
   people: 'people',
   tags: 'tag',
   status: 'status',
-  priority: 'focus',
+  priority: 'priority',
   due: 'calendar',
   age: 'stale',
 }

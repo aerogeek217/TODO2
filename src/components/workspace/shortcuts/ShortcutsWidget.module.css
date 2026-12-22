@@ -306,7 +306,7 @@
   pointer-events: auto;
 }
 
-/* Its fill the task's state; its priority a ring over it and Focus's glow (`PriorityRing`, which fills the square: it is `position: relative`). */
+/* Its fill the task's state; its priority a ring over it (`PriorityRing`, which fills the square: it is `position: relative`). */
 .square {
   position: relative;
   display: block;

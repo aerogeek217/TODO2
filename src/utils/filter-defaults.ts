@@ -48,7 +48,7 @@ export function getFilterDefaults(filters: FilterCriteria): FilterDefaults {
 }
 
 /** The task flags a filter's markers seed (`{}` when none; a No marker is `false`): spread into a new task. */
-export function markerFlags(fd: Pick<FilterDefaults, 'markers'> | null | undefined): Pick<TodoItem, 'urgent' | 'important' | 'focus'> {
+export function markerFlags(fd: Pick<FilterDefaults, 'markers'> | null | undefined): Pick<TodoItem, 'urgent' | 'important'> {
   return { ...fd?.markers }
 }
 

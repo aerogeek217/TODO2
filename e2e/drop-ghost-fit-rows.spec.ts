@@ -24,7 +24,7 @@ const NUMBERS_OVER_CELLS: WsLayoutSeed = {
     cells: [
       { id: 'n1', tabs: [number('num1', 'open')] },
       { id: 'n2', tabs: [number('num2', 'overdue')] },
-      { id: 'n3', tabs: [number('num3', 'focus')] },
+      { id: 'n3', tabs: [number('num3', 'important')] },
       { id: 'a', tabs: [{ id: 'notesA', kind: 'notes' }] },
       { id: 'b', tabs: [{ id: 'notesB', kind: 'notes' }] },
       { id: 'c', tabs: [{ id: 'calTab', kind: 'calendar' }] },
@@ -106,7 +106,7 @@ test('a Numbers widget of two dragged as a card onto a cell’s right: the ghost
   // In the layout edit mode a Numbers widget drags whole, as any card: its Numbers take no presses.
   await seedWorkspace(page, { layouts: [{ name: 'Main', table: { areas: ['nn n2', 'a c'], cells: [
     { id: 'nn', tabs: [number('numA', 'open'), number('numB', 'overdue')] },
-    { id: 'n2', tabs: [number('num2', 'focus')] },
+    { id: 'n2', tabs: [number('num2', 'important')] },
     { id: 'a', tabs: [{ id: 'notesA', kind: 'notes' }] },
     { id: 'c', tabs: [{ id: 'calTab', kind: 'calendar' }] },
   ] } }] })

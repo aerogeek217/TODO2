@@ -33,9 +33,9 @@ const TODOS = (): PersistedTodoItem[] => [
   makeTodo({ id: 4, uid: 'mon-due', title: 'Monday deadline', dueDate: day(3), sortOrder: 4 }),
   makeTodo({ id: 5, uid: 'mon-do', title: 'Monday plan', doDate: day(3), sortOrder: 5 }),
   makeTodo({ id: 6, uid: 'missed', title: 'Missed plan', doDate: day(-1), sortOrder: 6 }),
-  makeTodo({ id: 7, uid: 'focus', title: 'Someday focus', focus: true, sortOrder: 7 }),
+  makeTodo({ id: 7, uid: 'focus', title: 'Someday focus', important: true, sortOrder: 7 }),
   makeTodo({ id: 8, uid: 'sun-call', title: 'Sunday call', nextFollowupAt: day(2), sortOrder: 8 }),
-  makeTodo({ id: 9, uid: 'idea', title: 'Focus idea', focus: true, sortOrder: 9 }),
+  makeTodo({ id: 9, uid: 'idea', title: 'Important idea', important: true, sortOrder: 9 }),
 ]
 
 function show(tab: PlannerTab = PLANNER) {
@@ -155,9 +155,9 @@ describe('the drop slot', () => {
 
   it('shows in a tray too: among Unplanned’s rows, and in Delayed for a reorder of its own', () => {
     show()
-    expect(sequence('unplanned')).toEqual(['Someday focus', 'Focus idea'])
+    expect(sequence('unplanned')).toEqual(['Someday focus', 'Important idea'])
     hover(preview('group', 'unplanned', { kind: 'unplan' }, 1))
-    expect(sequence('unplanned')).toEqual(['Someday focus', '(slot)', 'Focus idea'])
+    expect(sequence('unplanned')).toEqual(['Someday focus', '(slot)', 'Important idea'])
     hover(preview('group', 'delayed', { kind: 'none' }, 1))
     expect(sequence('delayed')).toEqual(['Missed plan', '(slot)'])
   })
@@ -332,18 +332,18 @@ describe('Plan for day ›, Snooze and Unplan in a row’s task menu', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('Unplan reads Unplan when the task stays: back to its own day, or kept in Unplanned by Focus', async () => {
+  it('Unplan reads Unplan when the task stays: back to its own day, or kept in Unplanned by Important', async () => {
     const { setPlan } = watch()
     useTodoStore.setState({ todos: [
       ...TODOS(),
       makeTodo({ id: 10, uid: 'dated-plan', title: 'Dated plan', doDate: day(1), dueDate: day(4), sortOrder: 10 }),
-      makeTodo({ id: 11, uid: 'focus-plan', title: 'Focus plan', focus: true, doDate: day(1), sortOrder: 11 }),
+      makeTodo({ id: 11, uid: 'focus-plan', title: 'Important plan', important: true, doDate: day(1), sortOrder: 11 }),
     ] })
     show()
     fireEvent.click(within(openMenu('Dated plan')).getByRole('menuitem', { name: /^Unplan/ }))
     await act(async () => { await Promise.resolve() })
     expect(setPlan).toHaveBeenLastCalledWith([10], null)
-    fireEvent.click(within(openMenu('Focus plan')).getByRole('menuitem', { name: /^Unplan/ }))
+    fireEvent.click(within(openMenu('Important plan')).getByRole('menuitem', { name: /^Unplan/ }))
     await act(async () => { await Promise.resolve() })
     expect(setPlan).toHaveBeenLastCalledWith([11], null)
   })

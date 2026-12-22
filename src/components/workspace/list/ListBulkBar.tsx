@@ -37,7 +37,7 @@ function sharedIds(map: Map<number, Array<{ id?: number }>>, todoIds: readonly n
  * with 2+ rows selected — a flex child after its scroll, so it covers no row,
  * wrapping in a narrow cell: set due date,
  * set follow-up, assign people, add tag, complete, ⋯ More, delete, clear.
- * ⋯ More holds Mark followed up and the Markers (Focus / Urgent / Important) as
+ * ⋯ More holds Mark followed up and the Markers (Urgent / Important) as
  * tri-state checkbox items by flag: when only some tasks have one, a click
  * gives it to all of them; when all have it, a click takes it off all (Urgent
  * too: a due date that keeps a task urgent is left alone). Each goes through the existing bulk paths
@@ -204,8 +204,7 @@ export function ListBulkBar({ ids, onOpenList }: { ids: readonly number[]; onOpe
             ...markerMenuEntries(selectedTodos, today, urgentRange, (marker, on) => {
               const store = useTodoStore.getState()
               if (marker === 'urgent') void store.bulkSetUrgent(list, on)
-              else if (marker === 'important') void store.bulkSetImportant(list, on)
-              else void store.bulkSetFocus(list, on)
+              else void store.bulkSetImportant(list, on)
             }),
           ]}
           onClose={close}

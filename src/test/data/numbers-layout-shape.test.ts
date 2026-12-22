@@ -24,7 +24,7 @@ describe('a stored Numbers widget', () => {
     const widget = numbersTab('w', [
       numberItem('a', 'overdue', { icon: { kind: 'emoji', emoji: '⏰' } }),
       numberItem('b', 'open', { icon: { kind: 'none' } }),
-      numberItem('c', 'focus'),
+      numberItem('c', 'important'),
     ], { name: 'Today', icon: { kind: 'line', key: 'number' } })
     const row = layoutRow([widget])
     expect(validateRow('layouts', row)).toBe(true)

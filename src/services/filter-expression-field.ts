@@ -61,7 +61,7 @@ export function expressionResolver(
 }
 
 /** The slash commands an expression takes: the priorities. */
-const PRIORITY_COMMANDS = new Set(['urgent', 'important', 'focus'])
+const PRIORITY_COMMANDS = new Set(['urgent', 'important'])
 
 /**
  * Quick Add's popup for an expression: people, tags and statuses with no
@@ -101,7 +101,6 @@ const SPAN_TINT: Partial<Record<ExpressionSpanKind, TokenTint>> = {
   date: 'chip',
   urgent: markerTint('urgent'),
   important: markerTint('important'),
-  focus: markerTint('focus'),
   due: 'due',
   followup: 'followup',
 }

@@ -294,14 +294,12 @@ function daysRange(field: 'deadline' | 'created', start: number | null, end: num
 
 const URGENT: FilterExpr = { kind: 'priority', value: 'urgent' }
 const IMPORTANT: FilterExpr = { kind: 'priority', value: 'important' }
-const FOCUS: FilterExpr = { kind: 'priority', value: 'focus' }
 
 /** Each priority row: the exclusive priority groups (`utils/markers.priorityRank`). */
 const PRIORITY_TERMS: Record<PriorityGroupKey, FilterExpr> = {
-  focus: FOCUS,
-  urgentImportant: { kind: 'and', items: [URGENT, IMPORTANT, not(FOCUS)] },
-  urgent: { kind: 'and', items: [URGENT, not(IMPORTANT), not(FOCUS)] },
-  important: { kind: 'and', items: [IMPORTANT, not(URGENT), not(FOCUS)] },
+  urgentImportant: { kind: 'and', items: [URGENT, IMPORTANT] },
+  urgent: { kind: 'and', items: [URGENT, not(IMPORTANT)] },
+  important: { kind: 'and', items: [IMPORTANT, not(URGENT)] },
 }
 
 /** Each due row (`services/stats/breakdown` `dueBucketOf`: days until due). */

@@ -17,8 +17,6 @@ const TASKS = [
   { title: 'Due soon', dueInDays: 1 },
   { title: 'Important', important: true },
   { title: 'Urgent and important', urgent: true, important: true },
-  { title: 'Focus', focus: true },
-  { title: 'Focus and urgent', focus: true, urgent: true },
 ]
 
 const row = (widget: Locator, title: string) => widget.locator('[data-todo-id]', { has: widget.page().locator(`span[data-task-title="${title}"]`) })
@@ -64,13 +62,12 @@ async function ringContrasts(widget: Locator): Promise<Record<string, number>> {
 test.describe('the priority ring and the row spine (D25 B)', () => {
   test.use({ viewport: { width: 1100, height: 800 } })
 
-  test('Urgent and Important are rings on the checkbox — solid, dashed for urgent by date, split for both —, Focus a thin ring outside the box under a tight glow', async ({ page }) => {
+  test('Urgent and Important are rings on the checkbox — solid, dashed for urgent by date, split for both', async ({ page }) => {
     const widget = await seedTaskList(page, { tasks: TASKS })
     await expect(row(widget, 'Plain')).toBeVisible()
     await expect(ringOf(widget, 'Plain')).toHaveCount(0)
     await expect(ringOf(widget, 'Urgent')).toHaveAttribute('data-priority-ring', 'urgent')
     await expect(ringOf(widget, 'Important')).toHaveAttribute('data-priority-ring', 'important')
-    await expect(ringOf(widget, 'Focus')).toHaveCount(0)
     await expect(ringOf(widget, 'Urgent and important')).toHaveAttribute('data-priority-ring', 'split')
     await expect(row(widget, 'Urgent and important').locator('[data-ring-part]')).toHaveCount(2)
 
@@ -92,21 +89,6 @@ test.describe('the priority ring and the row spine (D25 B)', () => {
     expect(fit.dx).toBeLessThan(0.5)
     expect(fit.dw).toBeLessThan(0.5)
     expect(fit.border).toBe('rgba(0, 0, 0, 0)')
-
-    // Focus: a 1px ring the box's shape just outside it and a glow, with a priority ring or alone (the box keeping its own border), tight: 4px blur.
-    for (const title of ['Focus', 'Focus and urgent']) {
-      const glow = await row(widget, title).locator('[data-row-cell="checkbox"]').evaluate((box) => {
-        const g = box.parentElement!.querySelector<HTMLElement>('[data-focus-glow]')!
-        const gb = g.getBoundingClientRect()
-        const b = box.getBoundingClientRect()
-        return { dx: Math.abs(gb.x - b.x), dw: Math.abs(gb.width - b.width), shadow: getComputedStyle(g).boxShadow, border: getComputedStyle(box).borderTopColor }
-      })
-      expect(glow.dx).toBeLessThan(0.5)
-      expect(glow.dw).toBeLessThan(0.5)
-      expect(glow.shadow).toMatch(/ 0px 0px 0px 1px, .* 0px 0px 4px 1px$/)
-      if (title === 'Focus') expect(glow.border).not.toBe('rgba(0, 0, 0, 0)')
-    }
-    await expect(row(widget, 'Urgent').locator('[data-focus-glow]')).toHaveCount(0)
   })
 
   test('the gutter: empty at rest, a flag on row hover, and a click opens the priority menu', async ({ page }) => {

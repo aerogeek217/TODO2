@@ -17,7 +17,6 @@ interface StoredTodo {
   title: string
   urgent?: boolean
   important?: boolean
-  focus?: boolean
   statusId?: number
   dueDate?: string
   doDate?: string
@@ -35,7 +34,6 @@ async function readTodo(page: Page, title: string): Promise<StoredTodo | null> {
     title: t.title as string,
     urgent: t.urgent as boolean | undefined,
     important: t.important as boolean | undefined,
-    focus: t.focus as boolean | undefined,
     statusId: t.statusId as number | undefined,
     dueDate: day(t.dueDate),
     doDate: day(t.doDate),
@@ -74,7 +72,7 @@ test.describe('Quick Add slash commands', () => {
 
     const menu = page.getByRole('listbox', { name: 'Commands' })
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole('option')).toHaveCount(7)
+    await expect(menu.getByRole('option')).toHaveCount(6)
     await expect(menu.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
     await expect(menu.getByRole('option').first()).toContainText('/plan')
     await expect(menu).toContainText('or type the whole command')
@@ -86,11 +84,13 @@ test.describe('Quick Add slash commands', () => {
     expect(menuBox.x).toBeGreaterThan(inputBox.x + 100)
 
     // Typing filters by prefix; ↓ / ↑ move; ⏎ after them picks (no submit).
-    await page.keyboard.type('fo')
-    await expect(menu.getByRole('option')).toHaveCount(2)
     await page.keyboard.press('ArrowDown')
-    await expect(menu.getByRole('option', { name: /focus/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(menu.getByRole('option', { name: /due/ })).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('ArrowUp')
+    await expect(menu.getByRole('option', { name: /plan/ })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('fo')
+    await expect(menu.getByRole('option')).toHaveCount(1)
     await expect(menu.getByRole('option', { name: /followup/ })).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
     await expect(dialog).toBeVisible()
@@ -235,13 +235,12 @@ test.describe('Quick Add slash commands', () => {
 
   test('Details ⇥ carries the parsed commands into the editor', async ({ page }) => {
     const { input } = await openQuickAdd(page)
-    await input.pressSequentially('Call legal /important /focus /due 2w /followup 1w ')
+    await input.pressSequentially('Call legal /important /due 2w /followup 1w ')
     await page.keyboard.press('Tab')
 
     const title = page.getByPlaceholder('New task… (@person #tag !status /command)')
     await expect(title).toHaveValue('Call legal')
     await expect(page.getByRole('button', { name: /Important/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: /Focus/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: /Urgent/ })).toHaveAttribute('aria-pressed', 'false')
 
     await page.getByRole('button', { name: 'Create task' }).click()
@@ -249,7 +248,6 @@ test.describe('Quick Add slash commands', () => {
     const todo = await readTodo(page, 'Call legal')
     expect(todo).toMatchObject({
       important: true,
-      focus: true,
       dueDate: await dayFromToday(page, 14),
       nextFollowupAt: await dayFromToday(page, 7),
     })

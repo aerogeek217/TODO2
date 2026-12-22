@@ -10,7 +10,7 @@ import type { TaskDraft } from '../../services/task-draft'
 import { addTask } from '../add-task'
 
 const base: TaskDraft = {
-  title: 'T', urgent: false, important: false, focus: false,
+  title: 'T', urgent: false, important: false,
   personIds: [], newPeople: [], tagIds: [], newTags: [],
 }
 

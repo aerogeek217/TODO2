@@ -24,18 +24,18 @@ const assigned: Status = { id: 1, name: 'Assigned', color: '#0a0', sortOrder: 0 
 const waiting: Status = { id: 2, name: 'Waiting', color: '#aa0', sortOrder: 1 }
 
 /**
- * 1 focus · Ann · Assigned · next follow-up · "budget"
+ * 1 no priority · Ann · Assigned · next follow-up · "budget"
  * 2 important + urgent · Bob · work
- * 3 focus · Assigned (no follow-up)
+ * 3 no priority · Assigned (no follow-up)
  * 4 important only · Waiting
- * 5 completed focus, completed 10/13
+ * 5 completed, no priority, completed 10/13
  */
 const todos: PersistedTodoItem[] = [
-  makeTodo({ id: 1, title: 'budget plan', focus: true, statusId: 1, nextFollowupAt: new Date(2026, 9, 20) }),
+  makeTodo({ id: 1, title: 'budget plan', statusId: 1, nextFollowupAt: new Date(2026, 9, 20) }),
   makeTodo({ id: 2, title: 'two', important: true, urgent: true }),
-  makeTodo({ id: 3, title: 'three', focus: true, statusId: 1 }),
+  makeTodo({ id: 3, title: 'three', statusId: 1 }),
   makeTodo({ id: 4, title: 'four', important: true, statusId: 2 }),
-  makeTodo({ id: 5, title: 'five', focus: true, isCompleted: true, completedAt: new Date(2026, 9, 13) }),
+  makeTodo({ id: 5, title: 'five', isCompleted: true, completedAt: new Date(2026, 9, 13) }),
 ]
 const lookups: TodoNameLookups = lookupsFor({
   assignedPeopleMap: new Map([[1, [ann]], [2, [bob]]]),
@@ -47,11 +47,11 @@ const names = { people: [ann, bob], tags: [work], statuses: [assigned, waiting] 
 const expr = (e: FilterExpr, patch: Partial<TodoPredicate> = {}): TodoPredicate => ({ ...emptyPredicate(), expression: e, ...patch })
 const ids = (p: TodoPredicate) => applyFilter(predicateToCriteria(p), todos, lookups, today, currentFilterSettings()).map((t) => t.id)
 
-/** (Focus OR (Important AND Urgent)) AND NOT (Assigned AND has a next follow-up). */
+/** (No priority OR (Important AND Urgent)) AND NOT (Assigned AND has a next follow-up). */
 const RULE: FilterExpr = {
   kind: 'and',
   items: [
-    { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'and', items: [{ kind: 'priority', value: 'important' }, { kind: 'priority', value: 'urgent' }] }] },
+    { kind: 'or', items: [{ kind: 'priority', value: 'none' }, { kind: 'and', items: [{ kind: 'priority', value: 'important' }, { kind: 'priority', value: 'urgent' }] }] },
     { kind: 'not', item: { kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'date', field: 'followup', match: { match: 'set' } }] } },
   ],
 }
@@ -59,10 +59,10 @@ const RULE: FilterExpr = {
 describe('matching an expression', () => {
   it('keeps what the user’s rule says, as its hand-written rewrite does', () => {
     expect(ids(expr(RULE))).toEqual([2, 3])
-    // Its hand-written rewrite, distributed and by De Morgan: (F or I) and (F or U) and (not Assigned or no followup).
+    // Its hand-written rewrite, distributed and by De Morgan: (N or I) and (N or U) and (not Assigned or no followup).
     const rewritten: FilterExpr = { kind: 'and', items: [
-      { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'priority', value: 'important' }] },
-      { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'priority', value: 'urgent' }] },
+      { kind: 'or', items: [{ kind: 'priority', value: 'none' }, { kind: 'priority', value: 'important' }] },
+      { kind: 'or', items: [{ kind: 'priority', value: 'none' }, { kind: 'priority', value: 'urgent' }] },
       { kind: 'or', items: [{ kind: 'not', item: { kind: 'status', id: 1 } }, { kind: 'date', field: 'followup', match: { match: 'unset' } }] },
     ] }
     expect(ids(expr(rewritten))).toEqual([2, 3])
@@ -73,20 +73,20 @@ describe('matching an expression', () => {
     expect(ids(expr({ kind: 'person', id: 0 }))).toEqual([3, 4])
     expect(ids(expr({ kind: 'not', item: { kind: 'tag', id: 0 } }))).toEqual([2])
     expect(ids(expr({ kind: 'status', id: 0 }))).toEqual([2])
-    expect(ids(expr({ kind: 'priority', value: 'none' }))).toEqual([])
+    expect(ids(expr({ kind: 'priority', value: 'none' }))).toEqual([1, 3])
     expect(ids(expr({ kind: 'text', text: 'BUDGET' }))).toEqual([1])
     expect(ids(expr({ kind: 'date', field: 'followup', match: { match: 'set' } }))).toEqual([1])
   })
 
   it('keeps open tasks unless done, or a top-level Completed range, lets completed ones through', () => {
-    const focus: FilterExpr = { kind: 'priority', value: 'focus' }
-    expect(ids(expr(focus))).toEqual([1, 3])
-    expect(ids(expr(focus, { showCompleted: true }))).toEqual([1, 3, 5])
+    const none: FilterExpr = { kind: 'priority', value: 'none' }
+    expect(ids(expr(none))).toEqual([1, 3])
+    expect(ids(expr(none, { showCompleted: true }))).toEqual([1, 3, 5])
     const doneYesterday: FilterExpr = { kind: 'date', field: 'completed', match: { match: 'range', start: { kind: 'relative', token: 'yesterday' }, end: { kind: 'relative', token: 'yesterday' } } }
-    expect(ids(expr({ kind: 'and', items: [focus, doneYesterday] }))).toEqual([5])
+    expect(ids(expr({ kind: 'and', items: [none, doneYesterday] }))).toEqual([5])
     expect(admitsCompleted(predicateToCriteria(expr(doneYesterday)))).toBe(true)
     // Inside an or it doesn't open the gate (as in an or group with other alternatives).
-    expect(admitsCompleted(predicateToCriteria(expr({ kind: 'or', items: [focus, doneYesterday] })))).toBe(false)
+    expect(admitsCompleted(predicateToCriteria(expr({ kind: 'or', items: [none, doneYesterday] })))).toBe(false)
   })
 
   it('composes under a stored list evaluator', () => {
@@ -118,12 +118,12 @@ describe('reading a stored expression', () => {
     const { predicate } = pickPredicate({
       ...emptyPredicate(),
       personIds: [1],
-      expression: { kind: 'priority', value: 'focus' },
+      expression: { kind: 'priority', value: 'none' },
     })
     expect(predicate.personIds).toBeNull()
     expect(predicate.expression).toEqual({
       kind: 'and',
-      items: [{ kind: 'person', id: 1 }, { kind: 'priority', value: 'focus' }],
+      items: [{ kind: 'person', id: 1 }, { kind: 'priority', value: 'none' }],
     })
   })
 })
@@ -137,13 +137,13 @@ describe('the readers of the top level', () => {
   })
 
   it('a Prompt for pick joins as one more term', () => {
-    const picked = applyRuntimeFilter(expr({ kind: 'priority', value: 'focus' }), { field: 'person' }, [1, 2])
-    expect(picked.expression).toEqual({ kind: 'and', items: [{ kind: 'priority', value: 'focus' }, { kind: 'or', items: [{ kind: 'person', id: 1 }, { kind: 'person', id: 2 }] }] })
+    const picked = applyRuntimeFilter(expr({ kind: 'priority', value: 'none' }), { field: 'person' }, [1, 2])
+    expect(picked.expression).toEqual({ kind: 'and', items: [{ kind: 'priority', value: 'none' }, { kind: 'or', items: [{ kind: 'person', id: 1 }, { kind: 'person', id: 2 }] }] })
   })
 
   it('narrow People groups by the top-level person pick, its own and the screen filter’s', () => {
     expect(groupRestrictions('personIds', mixed, undefined)).toEqual([[1]])
-    const screen = predicateToCriteria(expr({ kind: 'and', items: [{ kind: 'person', id: 2 }, { kind: 'priority', value: 'focus' }] }))
+    const screen = predicateToCriteria(expr({ kind: 'and', items: [{ kind: 'person', id: 2 }, { kind: 'priority', value: 'none' }] }))
     expect(groupRestrictions('personIds', undefined, screen)).toEqual([[2]])
   })
 
@@ -178,10 +178,10 @@ describe('an expression elsewhere', () => {
     const items = predicateLineItems(expr(RULE), names)
     expect(items).toEqual([{
       kind: 'expression',
-      text: '(/focus or (/important and /urgent)) and not (!Assigned and followup any)',
-      words: '(Focus or Important and Urgent) · not (Assigned and has a next follow-up)',
+      text: '(no priority or (/important and /urgent)) and not (!Assigned and followup any)',
+      words: '(no priority or Important and Urgent) · not (Assigned and has a next follow-up)',
     }])
-    expect(describeFilters(items)).toBe('(Focus or Important and Urgent) · not (Assigned and has a next follow-up)')
+    expect(describeFilters(items)).toBe('(no priority or Important and Urgent) · not (Assigned and has a next follow-up)')
     expect(hasNarrowingFilters(expr(RULE))).toBe(true)
   })
 
@@ -198,11 +198,11 @@ describe('an expression elsewhere', () => {
 
   it('a check-in drops its terms that name a person, and folds a Completed date away where the term allows', () => {
     const filter = expr({ kind: 'and', items: [
-      { kind: 'priority', value: 'focus' },
+      { kind: 'priority', value: 'none' },
       { kind: 'or', items: [{ kind: 'person', id: 1 }, { kind: 'tag', id: 1 }] },
       { kind: 'or', items: [{ kind: 'tag', id: 2 }, { kind: 'date', field: 'completed', match: { match: 'range', start: null, end: { kind: 'relative', token: 'today' } } }] },
     ] }, { showCompleted: true })
-    expect(checkinFilterOf(filter)).toEqual(expr({ kind: 'and', items: [{ kind: 'priority', value: 'focus' }, { kind: 'tag', id: 2 }] }))
+    expect(checkinFilterOf(filter)).toEqual(expr({ kind: 'and', items: [{ kind: 'priority', value: 'none' }, { kind: 'tag', id: 2 }] }))
   })
 
   it('switches Graphical ↔ Expression', () => {

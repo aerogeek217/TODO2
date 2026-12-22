@@ -466,7 +466,7 @@
 
 /* ── Priority ── */
 
-/* The three toggles on one line, 4px apart. */
+/* The two toggles on one line, 4px apart. */
 .markerRow {
   display: flex;
   gap: 4px;
@@ -513,12 +513,6 @@
 
 /* On: the priority's own color on its own tint (the marker tokens: a priority
    given its own color in Settings › Theme colors takes it here too). */
-.markerToggle[data-marker='focus'][aria-pressed='true'] {
-  background: var(--color-marker-focus-bg);
-  box-shadow: none;
-  color: var(--color-marker-focus);
-}
-
 .markerToggle[data-marker='urgent'][aria-pressed='true'] {
   background: var(--color-marker-urgent-bg);
   box-shadow: none;

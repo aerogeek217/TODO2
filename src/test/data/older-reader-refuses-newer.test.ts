@@ -73,6 +73,18 @@ const CASES = [
       settings: [],
     },
   },
+  {
+    readerVersion: 92,
+    newerVersion: 94,
+    what: 'v92 (Focus a priority) reading v94 (Urgent and Important)',
+    filePayload: {
+      todos: [{
+        id: 1, uid: 'u1', title: 'Call', isCompleted: false, sortOrder: 0, important: true,
+        createdAt: '2026-12-20T09:00:00.000Z', modifiedAt: '2026-12-20T09:00:00.000Z',
+      }],
+      settings: [],
+    },
+  },
 ] as const
 
 async function loadAtVersion(readerVersion: number) {

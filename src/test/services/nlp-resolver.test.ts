@@ -83,14 +83,13 @@ describe('nlp-resolver', () => {
   })
 
   it('passes the commands through', () => {
-    const parsed = parseInput('Buy groceries /due tomorrow /urgent /important /focus /followup 2w @John', new Date(2026, 9, 10))
+    const parsed = parseInput('Buy groceries /due tomorrow /urgent /important /important /followup 2w @John', new Date(2026, 9, 10))
     const result = resolveInput(parsed, people)
     expect(result).toMatchObject({
       title: 'Buy groceries',
       dueDate: new Date(2026, 9, 11),
       urgent: true,
       important: true,
-      focus: true,
       nextFollowupAt: new Date(2026, 9, 24),
       personIds: [1],
       problems: [],

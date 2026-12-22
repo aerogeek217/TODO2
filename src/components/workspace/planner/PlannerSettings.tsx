@@ -38,7 +38,7 @@ const findPlanner = tabFinder(isPlannerTab)
  * the filter as edited, Save writes it as one layout config update — one
  * undo step —, Cancel drops it; Esc, × or a press elsewhere close it at once
  * while nothing changed, else ask Save / Discard / Keep editing. A Planner
- * that never set a filter shows Focus (`plannerUnplannedFilter`); an empty
+ * that never set a filter shows Important (`plannerUnplannedFilter`); an empty
  * one means nothing joins.
  */
 function PlannerSettings({ tab, anchorRef, onClose }: {

@@ -155,7 +155,7 @@ async function expectStillThroughChanges(page: Page, host: Locator, header: Reco
   }
 
   // The priority toggles.
-  for (const name of ['Focus', 'Urgent', 'Important']) {
+  for (const name of ['Urgent', 'Important']) {
     await priority(name).click()
     await expect(priority(name)).toHaveAttribute('aria-pressed', 'true')
     await check(`${name} on`)

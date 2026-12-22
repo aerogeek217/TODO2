@@ -122,10 +122,10 @@ export const NEGATABLE_DATE_FIELDS: readonly DateField[] = ['deadline', 'planned
 export const PREDICATE_SEARCH_TEXT_MAX = 500
 
 /** A task marker the Markers filter can require. */
-export type MarkerKey = 'urgent' | 'important' | 'focus'
+export type MarkerKey = 'urgent' | 'important'
 
-/** Markers in display order (Focus › Urgent › Important). */
-export const MARKER_KEYS: readonly MarkerKey[] = ['focus', 'urgent', 'important']
+/** Markers in display order (Urgent › Important). */
+export const MARKER_KEYS: readonly MarkerKey[] = ['urgent', 'important']
 
 /**
  * What a Priority filter asks of each marker: `true` = the task must have it

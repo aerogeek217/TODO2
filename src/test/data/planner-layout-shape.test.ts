@@ -122,12 +122,12 @@ describe('the Planner’s trays dock in its stored tab', () => {
   })
 })
 
-/** Its Unplanned filter (`config.unplanned`): absent is Focus; a predicate read as a list's. */
+/** Its Unplanned filter (`config.unplanned`): absent is Important; a predicate read as a list's. */
 describe('the Planner’s Unplanned filter', () => {
-  const focus = { ...emptyPredicate(), markers: [{ values: ['focus'] }] }
+  const focus = { ...emptyPredicate(), markers: [{ values: ['important'] }] }
   const errands = { ...emptyPredicate(), tags: [4] }
 
-  it('absent stays absent (Focus); the default it reads is /focus', () => {
+  it('absent stays absent (Important); the default it reads is /important', () => {
     expect(plannerUnplannedFilter({})).toEqual(focus)
     const row = planner(undefined, {})
     expect(checkLayoutBody(row)).toBe(true)
@@ -150,8 +150,8 @@ describe('the Planner’s Unplanned filter', () => {
     expect(tabOf(row)).toEqual({ id: 'p', kind: 'planner', config: { unplanned: errands } })
   })
 
-  it('drops one that is no predicate at all — Focus again —, a fix', () => {
-    for (const unplanned of ['/focus', 3, null, { tags: [4] }]) {
+  it('drops one that is no predicate at all — Important again —, a fix', () => {
+    for (const unplanned of ['/important', 3, null, { tags: [4] }]) {
       const row = planner({ order: ['a'] }, { unplanned })
       expect(checkLayoutBody(row)).not.toBe(true)
       expect(rowFixes('layouts', row)).toEqual(['tab or cell settings reset'])

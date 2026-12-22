@@ -18,10 +18,10 @@ describe('sameFieldValue', () => {
 describe('todoChanges', () => {
   it('lists changed and removed fields, never id or modifiedAt', () => {
     const prev = { id: 1, title: 'a', notes: 'n', dueDate: new Date(2026, 0, 1), modifiedAt: new Date(1) }
-    const next = { id: 1, title: 'b', dueDate: new Date(2026, 0, 1), focus: true, modifiedAt: new Date(2) }
+    const next = { id: 1, title: 'b', dueDate: new Date(2026, 0, 1), important: true, modifiedAt: new Date(2) }
     const changes = todoChanges(prev, next)
-    expect(changes).toEqual({ title: 'b', notes: undefined, focus: true })
+    expect(changes).toEqual({ title: 'b', notes: undefined, important: true })
     expect('notes' in changes).toBe(true)
-    expect(fieldsOf(prev, changes)).toEqual({ title: 'a', notes: 'n', focus: undefined })
+    expect(fieldsOf(prev, changes)).toEqual({ title: 'a', notes: 'n', important: undefined })
   })
 })

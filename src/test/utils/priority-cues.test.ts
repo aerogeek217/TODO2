@@ -7,9 +7,8 @@ const open = { isCompleted: false }
 describe('rowSemibold with the default cues', () => {
   const semibold = (todo: Parameters<typeof rowSemibold>[0]) => rowSemibold(todo, DEFAULT_PRIORITY_CUES, today, 3)
 
-  it('a task with no priority, Focus and Urgent: regular', () => {
+  it('a task with no priority, and Urgent: regular', () => {
     expect(semibold(open)).toBe(false)
-    expect(semibold({ ...open, focus: true })).toBe(false)
     expect(semibold({ ...open, urgent: true })).toBe(false)
   })
 
@@ -24,7 +23,7 @@ describe('rowSemibold with the default cues', () => {
 })
 
 describe('rowSemibold with other cues', () => {
-  const urgentOnly = { focus: { semibold: false }, urgent: { semibold: true }, important: { semibold: false } }
+  const urgentOnly = { urgent: { semibold: true }, important: { semibold: false } }
 
   it('follows what is switched', () => {
     expect(rowSemibold({ ...open, important: true }, urgentOnly, today, 3)).toBe(false)
@@ -48,7 +47,7 @@ describe('parsePriorityCues', () => {
     'null',
     '{}',
     42,
-    JSON.stringify({ ...DEFAULT_PRIORITY_CUES, focus: { semibold: 'yes' } }),
+    JSON.stringify({ ...DEFAULT_PRIORITY_CUES, urgent: { semibold: 'yes' } }),
     // The shape before v92: each priority's glow beside its semibold.
     JSON.stringify({ focus: { glow: false, semibold: false }, urgent: { glow: true, semibold: false }, important: { glow: true, semibold: true } }),
   ])('refuses %s', (value) => {

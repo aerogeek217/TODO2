@@ -491,7 +491,7 @@ describe('validateImportData', () => {
   })
 
   describe('check-in settings', () => {
-    const FILTER = JSON.stringify({ ...emptyPredicate(), markers: [{ values: ['focus'] }], tags: [2] })
+    const FILTER = JSON.stringify({ ...emptyPredicate(), markers: [{ values: ['important'] }], tags: [2] })
 
     it('accepts a check-in filter', () => {
       for (const [key, value] of [['checkinTaskFilter', FILTER]]) {
@@ -662,7 +662,7 @@ describe('validateImportData', () => {
   it('a todo’s Do day (schema v85): a date passes and is kept with every other field, a non-date fails, an absent or null one is no Do day', () => {
     const full = makeTodo({
       notes: 'n', dueDate: now, lastFollowupAt: now, nextFollowupAt: now, doDate: '2026-11-20T06:00:00.000Z',
-      recurrenceRule: { every: { count: 1, unit: 'w' } }, focus: true, urgent: true, important: true, statusId: 2,
+      recurrenceRule: { every: { count: 1, unit: 'w' } }, urgent: true, important: true, statusId: 2,
     })
     const result = validateImportData(validData({ todos: [full] }))
     expect(result).toMatchObject({ ok: true, warnings: [] })
@@ -911,7 +911,7 @@ describe('validateImportData', () => {
       }
     }
 
-    it.each([['one condition', [{ values: ['urgent', 'focus'] }]], ['two, one "is not"', [{ values: ['urgent'] }, { values: ['none'], not: true }]], ['none', null]])(
+    it.each([['one condition', [{ values: ['urgent', 'important'] }]], ['two, one "is not"', [{ values: ['urgent'] }, { values: ['none'], not: true }]], ['none', null]])(
       'accepts a list Markers filter: %s',
       (_name, markers) => {
         const result = validateImportData(validData({ listDefinitions: [listWithMarkers(markers)] }))
@@ -958,7 +958,7 @@ describe('validateImportData', () => {
     })
 
     it('keeps only the known predicate keys', () => {
-      const result = validateImportData(validData({ listDefinitions: [list(1, 'L', { focus: true, legacy: 'x' })] }))
+      const result = validateImportData(validData({ listDefinitions: [list(1, 'L', { important: true, legacy: 'x' })] }))
       if (!result.ok) throw new Error(result.error)
       const predicate = result.data.listDefinitions[0]!.membership.predicate
       expect(Object.keys(predicate).sort()).toEqual(['dates', 'personIds', 'searchText', 'showCompleted', 'statusIds'])

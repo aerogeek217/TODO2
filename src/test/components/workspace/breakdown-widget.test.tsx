@@ -231,8 +231,8 @@ describe('clicks: a row and a count open their tasks as a list, handing it the r
     expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'status', id: 3 })
     cleanup()
     setup(breakdown({ name: 'Priority', splitBy: 'priority' }), { onDrill })
-    fireEvent.click(rowOf('priority-focus'))
-    expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'priority', value: 'focus' })
+    fireEvent.click(rowOf('priority-important'))
+    expect(lastDrill(onDrill).review?.expression).toEqual({ kind: 'and', items: [{ kind: 'priority', value: 'important' }, { kind: 'not', item: { kind: 'priority', value: 'urgent' } }] })
   })
 
   it('a Breakdown that counts completed tasks hands no filter: its lists review the open tasks they list (G2)', () => {
@@ -399,8 +399,8 @@ describe('the table’s columns', () => {
 
   it('a priority split keeps its rings on the row names', () => {
     setup(breakdown({ name: 'Priority', splitBy: 'priority' }))
-    expect(keys()).toContain('priority-focus')
-    expect(rowOf('priority-focus').querySelector('[data-focus-glow], [data-priority-ring]')).not.toBeNull()
+    expect(keys()).toContain('priority-important')
+    expect(rowOf('priority-important').querySelector('[data-priority-ring]')).not.toBeNull()
     expect(document.querySelector('[data-sort-key="priority"]')).toBeNull()
   })
 })

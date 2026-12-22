@@ -30,20 +30,20 @@ export const PLANNER_WINDOW_DAYS = 7
 export type PlannerDateKind = 'due' | 'followup'
 
 /** What the placement reads of a task. */
-export type PlannerTask = Pick<TodoItem, 'uid' | 'isCompleted' | 'focus' | 'doDate' | 'dueDate' | 'nextFollowupAt' | 'sortOrder'>
+export type PlannerTask = Pick<TodoItem, 'uid' | 'isCompleted' | 'important' | 'doDate' | 'dueDate' | 'nextFollowupAt' | 'sortOrder'>
 
 /**
  * Whether an open task with no plan and no day in the window **joins
  * Unplanned on its own**: it matches the Planner's Unplanned filter
  * (`PlannerTab.config.unplanned`, the hook's matcher over it). It decides
- * the Unplanned tray only, never a day. A window without one reads Focus
- * (`task.focus`): a Planner that never set a filter, and every rule read
+ * the Unplanned tray only, never a day. A window without one reads Important
+ * (`task.important`): a Planner that never set a filter, and every rule read
  * outside a Planner (Plan for day › in a task menu).
  */
 export type PlannerJoins = (task: PlannerTask) => boolean
 
-/** The Unplanned filter when none is given: Focus. */
-const IN_FOCUS: PlannerJoins = (task) => task.focus === true
+/** The Unplanned filter when none is given: Important. */
+const IS_IMPORTANT: PlannerJoins = (task) => task.important === true
 
 /** The Planner's seven days. */
 export interface PlannerWindow {
@@ -53,11 +53,11 @@ export interface PlannerWindow {
   days: readonly Date[]
   first: Date
   last: Date
-  /** The Planner's Unplanned filter; absent: Focus. */
+  /** The Planner's Unplanned filter; absent: Important. */
   joins?: PlannerJoins
 }
 
-/** What a placement is read against: today, the window's last day and the Unplanned filter (absent: Focus). */
+/** What a placement is read against: today, the window's last day and the Unplanned filter (absent: Important). */
 export type PlannerSpan = Pick<PlannerWindow, 'today' | 'last' | 'joins'>
 
 /**
@@ -66,7 +66,7 @@ export type PlannerSpan = Pick<PlannerWindow, 'today' | 'last' | 'joins'>
  * planned task is asked as it would be once cleared.
  */
 function joinsOnItsOwn(task: PlannerTask, span: PlannerSpan): boolean {
-  const joins = span.joins ?? IN_FOCUS
+  const joins = span.joins ?? IS_IMPORTANT
   return joins(plannerHasPlan(task) ? { ...task, doDate: undefined } : task)
 }
 
@@ -76,7 +76,7 @@ export function plannerOffset(offset: number): number {
   return Math.floor(offset / PLANNER_WINDOW_DAYS) * PLANNER_WINDOW_DAYS
 }
 
-/** The seven days starting at `today` + `offset` days (a multiple of 7, 0 or more), read with the Unplanned filter `joins` (absent: Focus). */
+/** The seven days starting at `today` + `offset` days (a multiple of 7, 0 or more), read with the Unplanned filter `joins` (absent: Important). */
 export function plannerWindow(today: Date, offset = 0, joins?: PlannerJoins): PlannerWindow {
   const start = startOfDay(today)
   const first = addDays(start, plannerOffset(offset))
@@ -204,7 +204,7 @@ export function plannerConflicts(task: Pick<PlannerTask, 'dueDate' | 'nextFollow
  *   in this window;
  * - no plan → its natural day (`plannerNaturalDay`);
  * - no plan and no natural day: a task matching the Unplanned filter
- *   (`span.joins`; Focus without one) → **Unplanned**. The filter decides
+ *   (`span.joins`; Important without one) → **Unplanned**. The filter decides
  *   only this row: a task with a day in the window sits on it, matching or
  *   not.
  */
@@ -378,7 +378,7 @@ interface PlannerViewOptions<T> {
   offset?: number
   /** The hand order: task `uid`s. */
   order?: readonly string[]
-  /** The Unplanned filter (`PlannerJoins`); absent: Focus. */
+  /** The Unplanned filter (`PlannerJoins`); absent: Important. */
   joins?: PlannerJoins
   /** How the Unplanned tray sorts (the tab's Unplanned sort, as a list sorts), its ties kept in the hand order; absent: the hand order. */
   unplannedCompare?: (a: T, b: T) => number

@@ -24,7 +24,6 @@ export interface TaskDraft {
   statusId?: number
   urgent: boolean
   important: boolean
-  focus: boolean
   /** `undefined` = the Settings default (none while new tasks get no follow-up); `null` = no next follow-up. */
   nextFollowupAt?: Date | null
   /** Only the task editor's create mode sets it. */
@@ -157,7 +156,6 @@ export function draftFromResolved(resolved: ResolvedInput, fallbackTitle: string
     )),
     urgent: resolved.urgent === true || fd?.markers?.urgent === true,
     important: resolved.important === true || fd?.markers?.important === true,
-    focus: resolved.focus === true || fd?.markers?.focus === true,
     ...(resolved.followupNone ? { nextFollowupAt: null } : resolved.nextFollowupAt ? { nextFollowupAt: resolved.nextFollowupAt } : {}),
     personIds: ctx.defaultPeople === 'also'
       ? union(resolved.personIds, existing(fd?.personIds ?? [], ctx.people))
@@ -202,7 +200,6 @@ export function draftFromEditor(
     ...withStatus(resolved.statusId ?? existingId(partial.statusId, ctx.statuses)),
     urgent: partial.urgent === true || resolved.urgent === true,
     important: partial.important === true || resolved.important === true,
-    focus: partial.focus === true || resolved.focus === true,
     ...(nextFollowupAt !== undefined ? { nextFollowupAt } : {}),
     personIds: union(existing(assignments.personIds, ctx.people), resolved.personIds),
     newPeople: resolved.unmatchedPersons,
@@ -255,7 +252,6 @@ function draftFields(draft: TaskDraft): Omit<TodoChanges, 'nextFollowupAt' | 'ti
     ...withStatus(draft.statusId),
     ...(draft.urgent ? { urgent: true as const } : {}),
     ...(draft.important ? { important: true as const } : {}),
-    ...(draft.focus ? { focus: true as const } : {}),
     ...(draft.lastFollowupAt ? { lastFollowupAt: draft.lastFollowupAt } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
   }

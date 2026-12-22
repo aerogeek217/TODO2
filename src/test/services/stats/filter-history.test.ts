@@ -53,7 +53,7 @@ describe('taskFieldReplay', () => {
   // One task through a mixed sequence: every field changes at least once.
   const t = task({
     id: 1, dueDate: hd(20, 0), nextFollowupAt: hd(16, 0), lastFollowupAt: hd(9, 15),
-    statusId: 3, urgent: true, focus: true,
+    statusId: 3, urgent: true, important: true,
   })
   const events = [
     ev(1, 'deadline', hd(4), iso(hd(2, 0)), iso(hd(20, 0))),
@@ -74,13 +74,13 @@ describe('taskFieldReplay', () => {
   it('reads each field back to the day’s end', () => {
     expect(at(3)).toMatchObject({
       state: 'open', dueDate: hd(2, 0), nextFollowupAt: null, lastFollowupAt: null, statusId: 2,
-      markers: { urgent: true, important: false, focus: false },
+      markers: { urgent: true, important: false },
     })
     expect([...at(3)!.personIds].sort()).toEqual([BEN])
     expect(at(3)!.tagIds).toEqual([])
     expect(at(6)).toMatchObject({ dueDate: hd(20, 0), nextFollowupAt: hd(12, 0), statusId: 2 })
     expect([...at(6)!.personIds].sort()).toEqual([ANN, BEN])
-    expect(at(9)).toMatchObject({ statusId: 3, lastFollowupAt: hd(9, 15), nextFollowupAt: hd(16, 0), markers: { urgent: true, focus: true } })
+    expect(at(9)).toMatchObject({ statusId: 3, lastFollowupAt: hd(9, 15), nextFollowupAt: hd(16, 0), markers: { urgent: true, important: true } })
     expect(at(10)!.tagIds).toEqual([OPS])
     expect(at(11)).toMatchObject({ state: 'done', completed: hd(11) })
     expect(at(11)!.personIds).toEqual([ANN])
@@ -89,7 +89,7 @@ describe('taskFieldReplay', () => {
   it('the last day reads the task as it is now', () => {
     expect(at(13)).toEqual({
       state: 'open', completed: null, dueDate: hd(20, 0), nextFollowupAt: hd(16, 0), lastFollowupAt: hd(9, 15), doDate: null,
-      statusId: 3, markers: { urgent: true, important: false, focus: true }, personIds: [ANN], tagIds: [OPS],
+      statusId: 3, markers: { urgent: true, important: true }, personIds: [ANN], tagIds: [OPS],
     })
   })
 
@@ -110,7 +110,7 @@ describe('taskFieldReplay', () => {
   it('taskAsOf: the row a filter reads that day, the unlogged fields as now', () => {
     const row = taskAsOf(t, at(3)!)
     expect(row).toMatchObject({ id: 1, title: t.title, isCompleted: false, dueDate: hd(2, 0), statusId: 2, urgent: true })
-    expect(row.focus).toBeUndefined()
+    expect(row.important).toBeUndefined()
     expect(row.nextFollowupAt).toBeUndefined()
     expect(taskAsOf(t, at(11)!)).toMatchObject({ isCompleted: true, completedAt: hd(11) })
   })
@@ -131,15 +131,15 @@ describe('filterHistory', () => {
   })
 
   it('a follow-up, a marker and a tag filter follow their events', () => {
-    const tasks = [task({ id: 1, nextFollowupAt: hd(30, 0), focus: true })]
+    const tasks = [task({ id: 1, nextFollowupAt: hd(30, 0), important: true })]
     const events = [
       ev(1, 'followup', hd(4), null, iso(hd(30, 0))),
-      ev(1, 'marker', hd(6), null, 'focus'),
+      ev(1, 'marker', hd(6), null, 'important'),
       ev(1, 'tag', hd(9), null, OPS),
     ]
     const o = options({}, { 1: [OPS] })
     expect(filterHistory(criteria({ dates: { followup: { match: 'set' } } }), tasks, events, DAYS, o)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-    expect(filterHistory(criteria({ markers: [{ values: ['focus'] }] }), tasks, events, DAYS, o)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1])
+    expect(filterHistory(criteria({ markers: [{ values: ['important'] }] }), tasks, events, DAYS, o)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1])
     expect(filterHistory(criteria({ expression: { kind: 'tag', id: OPS } }), tasks, events, DAYS, o)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1])
   })
 
@@ -154,7 +154,7 @@ describe('filterHistory', () => {
   it('one replay serves every filter: counting over it is what each filter’s own history says', () => {
     const tasks = [
       task({ id: 1 }),
-      task({ id: 2, focus: true }),
+      task({ id: 2, important: true }),
       task({ id: 3, createdAt: hd(5), modifiedAt: hd(5) }),
       task({ id: 4, isCompleted: true, completedAt: hd(9) }),
     ]
@@ -220,7 +220,7 @@ describe('historyExactness', () => {
     const f = criteria({
       statusIds: new Set([1]),
       searchText: 'call',
-      expression: { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'date', field: 'lastFollowup', match: { match: 'set' } }] },
+      expression: { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'date', field: 'lastFollowup', match: { match: 'set' } }] },
     })
     expect([...filterHistoryFields(f)].sort()).toEqual(['due', 'lastFollowup', 'markers', 'state', 'status', 'text'])
   })

@@ -60,7 +60,7 @@ const type = (text: string) => fireEvent.change(field(), { target: { value: text
 const mode = (name: 'Graphical' | 'Expression') => screen.getByRole('radio', { name })
 const RULE: FilterExpr = {
   kind: 'or',
-  items: [{ kind: 'priority', value: 'focus' }, { kind: 'and', items: [{ kind: 'person', id: 1 }, { kind: 'status', id: 2 }] }],
+  items: [{ kind: 'priority', value: 'important' }, { kind: 'and', items: [{ kind: 'person', id: 1 }, { kind: 'status', id: 2 }] }],
 }
 
 describe('Graphical | Expression', () => {
@@ -89,7 +89,7 @@ describe('Graphical | Expression', () => {
     render(<Harness initial={{ ...emptyPredicate(), expression: RULE }} log={log} />)
     fireEvent.click(mode('Graphical'))
     expect(log).toEqual([])
-    expect(screen.getByTestId('expression-locked')).toHaveTextContent('This filter is an expression/focus or (@Alice and !Waiting)')
+    expect(screen.getByTestId('expression-locked')).toHaveTextContent('This filter is an expression/important or (@Alice and !Waiting)')
     fireEvent.click(screen.getByRole('button', { name: 'Clear and use Graphical' }))
     expect(log.at(-1)?.expression).toBeUndefined()
     expect(screen.queryByTestId('expression-locked')).toBeNull()
@@ -146,7 +146,7 @@ describe('Graphical | Expression', () => {
     const chips = { ...emptyPredicate(), personIds: [1] }
     const show = (predicate: TodoPredicate) => <PredicateChips predicate={predicate} layout="stack" onChange={() => {}} />
     const { rerender } = render(show({ ...emptyPredicate(), expression: RULE }))
-    expect(field().value).toBe('/focus or (@Alice and !Waiting)')
+    expect(field().value).toBe('/important or (@Alice and !Waiting)')
     rerender(show(chips))
     expect(screen.queryByRole('textbox', { name: 'Filter expression' })).toBeNull()
     expect(mode('Graphical')).toHaveAttribute('aria-checked', 'true')
@@ -163,12 +163,12 @@ describe('the expression field', () => {
   // re-reads its text whenever that changes: an open popup re-rendered the
   // field forever (a hung test worker; a busy loop in a browser). The
   // Profiler turns the loop into a failure instead of a hang.
-  it.each(['#wo', '#work and /fo', '@al'])('settles with the popup open on %s', (text) => {
+  it.each(['#wo', '#work and /im', '@al'])('settles with the popup open on %s', (text) => {
     let commits = 0
     const log: TodoPredicate[] = []
     render(
       <Profiler id="field" onRender={() => { if (++commits > 50) throw new Error(`still rendering after ${commits} commits`) }}>
-        <Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />
+        <Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />
       </Profiler>,
     )
     commits = 0
@@ -176,7 +176,7 @@ describe('the expression field', () => {
     expect(commits).toBeLessThan(10)
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     fireEvent.keyDown(field(), { key: 'Tab' })
-    expect(field().value).toBe({ '#wo': '#work ', '#work and /fo': '#work and /focus ', '@al': '@Alice ' }[text])
+    expect(field().value).toBe({ '#wo': '#work ', '#work and /im': '#work and /important ', '@al': '@Alice ' }[text])
   }, 5000)
 
   it('two people of one name: a popup pick of the second names the second (cr34 F10)', () => {
@@ -185,7 +185,7 @@ describe('the expression field', () => {
       assignedPeopleMap: new Map(),
     })
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
     type('@Al')
     const alexes = screen.getAllByRole('option', { name: /Alex/ })
     expect(alexes).toHaveLength(2)
@@ -203,20 +203,20 @@ describe('the expression field', () => {
   it('writes a text that reads once typing rests, and shows how it reads', () => {
     vi.useFakeTimers()
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
-    type('/focus or (@alice and !waiting)')
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
+    type('/important or (@alice and !waiting)')
     expect(log).toEqual([])
     act(() => { vi.advanceTimersByTime(EXPRESSION_WRITE_MS) })
     expect(log.at(-1)?.expression).toEqual(RULE)
     const reads = screen.getByTestId('expression-reads-as')
-    expect(reads).toHaveTextContent('KeepPriority Focusor(People AliceandStatus Waiting)')
+    expect(reads).toHaveTextContent('KeepPriority Importantor(People AliceandStatus Waiting)')
   })
 
   it('never writes a text that doesn’t read; says why', () => {
     vi.useFakeTimers()
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
-    type('(/focus or @Zed')
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
+    type('(/important or @Zed')
     act(() => { vi.advanceTimersByTime(EXPRESSION_WRITE_MS * 2) })
     fireEvent.blur(field())
     expect(log).toEqual([])
@@ -226,11 +226,11 @@ describe('the expression field', () => {
 
   it('announces the error from a live region that is always there, once typing rests (cr33 U10)', () => {
     vi.useFakeTimers()
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={[]} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={[]} />)
     const region = screen.getByTestId('expression-announce')
     expect(region).toHaveAttribute('aria-live', 'polite')
     expect(region.textContent).toBe('')
-    type('(/focus or')
+    type('(/important or')
     expect(region.textContent).toBe('')
     act(() => { vi.advanceTimersByTime(EXPRESSION_WRITE_MS) })
     expect(screen.getByTestId('expression-announce')).toBe(region)
@@ -242,7 +242,7 @@ describe('the expression field', () => {
     const closed = vi.fn()
     render(
       <>
-        <Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />
+        <Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />
         <button type="button" onClick={closed}>Close</button>
       </>,
     )
@@ -253,10 +253,10 @@ describe('the expression field', () => {
       fireEvent.click(close)
     }
     // A text that reads holds nothing.
-    type('(/focus or #work)')
+    type('(/important or #work)')
     press()
     expect(closed).toHaveBeenCalledTimes(1)
-    type('(/focus or')
+    type('(/important or')
     press()
     expect(closed).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('expression-error')).toHaveTextContent(CLOSE_HELD)
@@ -265,7 +265,7 @@ describe('the expression field', () => {
     press()
     expect(closed).toHaveBeenCalledTimes(2)
     // A press inside the field is never held.
-    type('(/focus or (')
+    type('(/important or (')
     fireEvent.mouseDown(field())
     fireEvent.click(field())
     expect(screen.getByTestId('expression-error')).not.toHaveTextContent(CLOSE_HELD)
@@ -273,7 +273,7 @@ describe('the expression field', () => {
 
   it('on blur writes at once and shows the text in its canonical form', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
     type('budget review and @"ann lee" and done')
     fireEvent.blur(field())
     expect(log.at(-1)).toMatchObject({ showCompleted: true, expression: { kind: 'and', items: [{ kind: 'text', text: 'budget review' }, { kind: 'person', id: 2 }] } })
@@ -282,7 +282,7 @@ describe('the expression field', () => {
 
   it('settles a date typed in the older words as a comparison', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
     type('followup from in 7 days or created before 30 days ago')
     fireEvent.blur(field())
     expect(log.at(-1)?.expression).toEqual({ kind: 'or', items: [
@@ -296,8 +296,8 @@ describe('the expression field', () => {
     vi.useFakeTimers()
     const log: TodoPredicate[] = []
     const show = (predicate: TodoPredicate) => <PredicateChips predicate={predicate} layout="stack" onChange={(n) => log.push(n)} />
-    const { rerender } = render(show({ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }))
-    type('(/focus or #work)')
+    const { rerender } = render(show({ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }))
+    type('(/important or #work)')
     // An undo lands before the pause is over.
     rerender(show({ ...emptyPredicate(), expression: { kind: 'tag', id: 10 } }))
     expect(field().value).toBe('#work')
@@ -347,7 +347,7 @@ describe('the expression field', () => {
 
   it('a range that ends before it starts is reported as text that doesn’t read, and never written (cr34 F9)', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
     type('due +7d..-3d')
     fireEvent.blur(field())
     expect(log).toEqual([])
@@ -374,26 +374,26 @@ describe('the expression field', () => {
 
   it('Esc puts back the filter’s text, writing nothing', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
-    type('/focus or (')
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
+    type('/important or (')
     const esc = fireEvent.keyDown(field(), { key: 'Escape' })
     expect(esc).toBe(false)
-    expect(field().value).toBe('/focus')
+    expect(field().value).toBe('/important')
     expect(log).toEqual([])
   })
 
   it('refuses done where the host never shows completed tasks by it, and a Completed date where it has none (cr33 F9, F11)', () => {
     const log: TodoPredicate[] = []
-    const initial = { ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } as FilterExpr }
+    const initial = { ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } as FilterExpr }
     const { unmount } = render(<PredicateChips predicate={initial} layout="stack" allowDone={false} onChange={(n) => log.push(n)} />)
-    type('(/focus and done)')
+    type('(/important and done)')
     fireEvent.blur(field())
     expect(log).toEqual([])
     expect(field()).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByTestId('expression-field')).toHaveTextContent('done has no say here')
     unmount()
     render(<PredicateChips predicate={initial} layout="stack" dateHost={{ omit: ['completed'] }} onChange={(n) => log.push(n)} />)
-    type('(/focus or completed this week)')
+    type('(/important or completed this week)')
     fireEvent.blur(field())
     expect(log).toEqual([])
     expect(screen.getByTestId('expression-field')).toHaveTextContent('Leave completed out')
@@ -401,7 +401,7 @@ describe('the expression field', () => {
 
   it('says why Completed dates inside an or keep nothing without “and done” (cr33 F10)', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} />)
     type('(completed this week or completed last week)')
     expect(screen.getByTestId('expression-completed-hint')).toHaveTextContent(COMPLETED_HINT_DONE)
     type('(completed this week or completed last week) and done')
@@ -412,7 +412,7 @@ describe('the expression field', () => {
 
   it('refuses people where the filter can’t name them (the check-in)', () => {
     const log: TodoPredicate[] = []
-    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'focus' } }} log={log} omitPeople />)
+    render(<Harness initial={{ ...emptyPredicate(), expression: { kind: 'priority', value: 'important' } }} log={log} omitPeople />)
     type('@Alice')
     fireEvent.blur(field())
     expect(log).toEqual([])
@@ -426,13 +426,13 @@ describe('the filter line', () => {
     const onOpen = vi.fn()
     render(<Harness initial={{ ...emptyPredicate(), expression: RULE }} log={log} layout="line" onOpen={onOpen} />)
     const chip = screen.getByTestId('list-filter-expression')
-    expect(chip).toHaveTextContent('Focus, or Alice and Waiting')
-    expect([...chip.querySelectorAll('[data-piece="name"]')].map((el) => el.textContent)).toEqual(['Focus', 'Alice', 'Waiting'])
+    expect(chip).toHaveTextContent('Important, or Alice and Waiting')
+    expect([...chip.querySelectorAll('[data-piece="name"]')].map((el) => el.textContent)).toEqual(['Important', 'Alice', 'Waiting'])
     expect([...chip.querySelectorAll('[data-piece="joiner"]')].map((el) => el.textContent)).toEqual([',', 'or', 'and'])
     vi.useFakeTimers()
     fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
     act(() => { vi.advanceTimersByTime(TOOLTIP_DELAY_MS) })
-    expect(screen.getByRole('tooltip')).toHaveTextContent('/focus or (@Alice and !Waiting)')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('/important or (@Alice and !Waiting)')
     vi.useRealTimers()
     fireEvent.click(chip)
     expect(onOpen).toHaveBeenCalledTimes(1)

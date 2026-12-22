@@ -18,9 +18,9 @@
  * some followed up before; a handful of open tasks planned for a day (the
  * Planner's: days past — Delayed —, today and the next few days; some on
  * their own due day, some after their due date or follow-up); a Planner with an Unplanned filter of its own
- * (`/focus or #quick-win`), a list sorted and grouped by Planned and a Number
+ * (`/important or #quick-win`), a list sorted and grouped by Planned and a Number
  * filtered by it; recurring tasks (one
- * monthly on the month's last day); Focus / Urgent / Important flags; completed tasks old and recent
+ * monthly on the month's last day); Urgent / Important flags; completed tasks old and recent
  * with `completed` events, one with no event, one reopened (with the 30-day
  * retention setting the old ones trigger the purge prompt); notes and
  * status updates (a few per task, one added with a follow-up); 8 weeks of
@@ -65,7 +65,7 @@ import type { GridTrack, LayoutCell, LayoutTab, ListZoom, WorkspaceLayout } from
 import type { SettingKey } from '../src/data/setting-keys'
 
 /** The schema the seed is written in (`CURRENT_DB_VERSION`; the test keeps them equal). */
-export const DEV_SEED_SCHEMA_VERSION = 92
+export const DEV_SEED_SCHEMA_VERSION = 94
 
 // ── Deterministic randomness ────────────────────────────────────────────
 
@@ -520,8 +520,8 @@ const LOOSE_TASKS: TaskDef[] = [
   ['Draft blog post on the migration lessons', { notes: 'Angle: what we would do differently.\n\n- dry runs\n- comms\n- rollback drills' }],
 ]
 
-/** Titles in Focus, in the Focus list's manual order. */
-const FOCUS_TITLES = [
+/** Titles flagged important, in the Important list's manual order (its first ones). */
+const IMPORTANT_TITLES = [
   'Submit Q4 budget draft to Finance',
   "Review Marcus's PR for the auth token refresh",
   'Follow up on the unpaid Northwind invoice',
@@ -575,7 +575,7 @@ export const DEV_SEED_IDS = {
   lists: {
     thisWeek: 1, nextWeek: 2, restOfMonth: 3, later: 4, someday: 5,
     dueSoon: 6, followupsThisWeek: 7, northwind: 8, tasksFor: 9, byPerson: 10,
-    focus: 11, hot: 12, recentlyAdded: 13,
+    important: 11, hot: 12, recentlyAdded: 13,
     doneThisWeek: 15, notFollowedUp: 16, followupsToChase: 17, planned: 18,
   },
   layouts: { default: 1, planning: 2 },
@@ -770,19 +770,18 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
         ? { every: { ...RECUR_EVERY.monthly }, originalDayOfMonth: due.getDate() }
         : { every: { ...RECUR_EVERY[o.recur] } }
     }
-    if (FOCUS_TITLES.includes(spec.title)) todo.focus = true
     if (o.urgent) todo.urgent = true
-    if (o.important) todo.important = true
+    if (o.important || IMPORTANT_TITLES.includes(spec.title)) todo.important = true
     if (o.status) todo.statusId = IDS.statuses[o.status]
     // The history log H3 (D26): the flags and the follow-ups as set when the
     // task was made, and the follow-up when it was marked.
-    const flags = [todo.urgent && 'urgent', todo.important && 'important', todo.focus && 'focus'].filter(Boolean)
+    const flags = [todo.urgent && 'urgent', todo.important && 'important'].filter(Boolean)
     if (flags.length > 0) ev('marker', created, null, flags.join(','))
     if (todo.nextFollowupAt) ev('followup', created, null, todo.nextFollowupAt)
     if (todo.lastFollowupAt) ev('followedUp', lastFollowupMs ?? created, null, todo.lastFollowupAt)
     // Field order of the model (cosmetic — keeps diffs against real exports readable).
     todos.push(reorder(todo, ['id', 'uid', 'title', 'notes', 'isCompleted', 'completedAt', 'dueDate',
-      'lastFollowupAt', 'nextFollowupAt', 'doDate', 'recurrenceRule', 'focus', 'urgent', 'important', 'createdAt', 'modifiedAt',
+      'lastFollowupAt', 'nextFollowupAt', 'doDate', 'recurrenceRule', 'urgent', 'important', 'createdAt', 'modifiedAt',
       'statusId', 'sortOrder']))
 
     const personIds = new Set([...(o.people ?? []).map((p) => IDS.people[p]), ...(o.orgs ?? []).map((g) => IDS.orgs[g])])
@@ -1042,8 +1041,8 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
     list(L.byPerson, 'By person', filter({
       personIds: [IDS.people.elena, IDS.people.david, 0], tags: [IDS.tags.customer, IDS.tags.urgent],
     }), 'people', 'people', def, { runtimeFilter: { field: 'person' } }),
-    list(L.focus, 'Focus', filter({ markers: [{ values: ['focus'] }] }), 'manual', 'none', def),
-    list(L.hot, 'Top priority', filter({ markers: [{ values: ['urgent', 'focus'] }, { values: ['important', 'focus'] }] }), 'priority', 'none', plan),
+    list(L.important, 'Important', filter({ markers: [{ values: ['important'] }] }), 'manual', 'none', def),
+    list(L.hot, 'Top priority', filter({ markers: [{ values: ['urgent'] }, { values: ['important'] }] }), 'priority', 'none', plan),
     list(L.recentlyAdded, 'Recently added', filter({
       statusIds: [IDS.statuses.parked], negate: { statusIds: true },
       dates: { created: range({ kind: 'offset', days: -14 }, null) },
@@ -1141,18 +1140,18 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
         'X T E',
       ], {
         // The Planner as a tab: today and the week ahead, over the tasks' planned days, follow-ups and due dates.
-        // Its Unplanned filter is `/focus or #quick-win`: Focus tasks and quick wins with no date join Unplanned.
+        // Its Unplanned filter is `/important or #quick-win`: important tasks and quick wins with no date join Unplanned.
         F: cell('cell-focus', [lens('tab-who', L.tasksFor), lens('tab-week', L.thisWeek), {
           id: 'tab-planner',
           kind: 'planner',
           config: {
             unplanned: filter({
-              expression: { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'tag', id: IDS.tags['quick-win'] }] },
+              expression: { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'tag', id: IDS.tags['quick-win'] }] },
             }),
           },
         }, notes('tab-notes')]),
         P: cell('cell-person', [lens('tab-person', L.byPerson)]),
-        B: cell('cell-board', [lens('tab-board', L.focus)]),
+        B: cell('cell-board', [lens('tab-board', L.important)]),
         C: cell('cell-cal', [calendar('tab-cal', 'week', 0)]),
         S: cell('cell-soon', [lens('tab-soon', L.dueSoon)]),
         // A Numbers widget (v90): four Numbers side by side, evenly divided.
@@ -1229,7 +1228,7 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
           // Lists of both layouts, in reach from this one.
           id: 'tab-shortcuts',
           kind: 'shortcuts',
-          config: { lists: [L.focus, L.dueSoon, L.someday, L.followupsThisWeek] },
+          config: { lists: [L.important, L.dueSoon, L.someday, L.followupsThisWeek] },
         }]),
         R: cell('cell-g-trend', [{ id: 'tab-g-trend', kind: 'trend', config: { range: '14d' } }]),
         S: cell('cell-someday', [lens('tab-someday', L.someday)]),
@@ -1247,7 +1246,7 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
 
   // ── Manual orders ──
   const listOrders: ListOrder[] = withIds([
-    ...FOCUS_TITLES.map((t, i) => ({ listDefinitionId: L.focus, todoId: idOf(t), rank: i + 1 })),
+    ...IMPORTANT_TITLES.map((t, i) => ({ listDefinitionId: L.important, todoId: idOf(t), rank: i + 1 })),
     ...SOMEDAY_ORDER.map((t, i) => ({ listDefinitionId: L.someday, todoId: idOf(t), rank: i + 1 })),
   ])
 

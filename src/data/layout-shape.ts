@@ -323,8 +323,8 @@ function pickReviewView(view: Obj | undefined): { view: ReviewTabViewState; fixe
 /**
  * A Planner's settings as read: its Unplanned filter read as a list's
  * predicate (`pickPredicate`, its fixes a fix); one that isn't a predicate
- * at all (`checkPredicateShape`) is dropped — Focus again, a fix —, as is a
- * key it doesn't have. Absent stays absent: Focus.
+ * at all (`checkPredicateShape`) is dropped — Important again, a fix —, as is a
+ * key it doesn't have. Absent stays absent: Important.
  */
 function pickPlannerConfig(config: Obj): { config: PlannerTabConfig; fixed: boolean } {
   let fixed = Object.keys(config).some((k) => k !== 'unplanned' && k !== 'unplannedSort')

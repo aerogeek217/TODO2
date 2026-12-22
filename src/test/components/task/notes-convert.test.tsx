@@ -178,9 +178,9 @@ describe('Alt+T: one line through Quick Add', () => {
   })
 
   it('a Convert scope of exactly one line opens Quick Add too', async () => {
-    setup('Plain\n- Only bullet /focus\nPlain')
+    setup('Plain\n- Only bullet /important\nPlain')
     fireEvent.click(screen.getByRole('button', { name: 'Convert 1 bullet line to tasks' }))
-    expect(await screen.findByDisplayValue('Only bullet /focus')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('Only bullet /important')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Convert to tasks' })).toBeNull()
   })
 })

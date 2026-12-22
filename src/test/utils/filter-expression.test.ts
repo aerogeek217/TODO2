@@ -66,19 +66,19 @@ const fixed = (y: number, m: number, d: number) => ({ kind: 'fixed', iso: new Da
 
 describe('filter expressions — parse', () => {
   it('reads the user’s rule', () => {
-    expect(tree('(/focus or (/important and /urgent)) and not (!Assigned and followup any)')).toEqual({
+    expect(tree('(/important or (/important and /urgent)) and not (!Assigned and followup any)')).toEqual({
       kind: 'and',
       items: [
-        { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'and', items: [{ kind: 'priority', value: 'important' }, { kind: 'priority', value: 'urgent' }] }] },
+        { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'and', items: [{ kind: 'priority', value: 'important' }, { kind: 'priority', value: 'urgent' }] }] },
         { kind: 'not', item: { kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'date', field: 'followup', match: { match: 'set' } }] } },
       ],
     })
   })
 
   it('binds not, then and, then or', () => {
-    expect(tree('/focus or /urgent and @Aisha')).toEqual({
+    expect(tree('/important or /urgent and @Aisha')).toEqual({
       kind: 'or',
-      items: [{ kind: 'priority', value: 'focus' }, { kind: 'and', items: [{ kind: 'priority', value: 'urgent' }, { kind: 'person', id: 1 }] }],
+      items: [{ kind: 'priority', value: 'important' }, { kind: 'and', items: [{ kind: 'priority', value: 'urgent' }, { kind: 'person', id: 1 }] }],
     })
     expect(tree('not @Aisha and @Ben')).toEqual({ kind: 'and', items: [{ kind: 'not', item: { kind: 'person', id: 1 } }, { kind: 'person', id: 2 }] })
   })
@@ -178,14 +178,14 @@ describe('filter expressions — parse', () => {
   })
 
   it('says what is wrong, and where', () => {
-    expect(errorOf('(/focus or /important')).toBe('Missing )')
+    expect(errorOf('(/important or /important')).toBe('Missing )')
     expect(errorOf('@Zed or #q4')).toBe('No person named Zed')
     expect(errorOf('due frday and not !Waiting')).toBe("Can't read “frday”")
     expect(errorOf('@Aisha @Ben')).toBe('Add and / or before “@Ben”')
     expect(errorOf('@Aisha budget')).toBe('Add and / or before “budget”')
-    expect(errorOf('/focus or')).toBe('“or” needs something after it')
+    expect(errorOf('/important or')).toBe('“or” needs something after it')
     expect(errorOf('/hot')).toBe('Unknown /hot')
-    expect(errorOf('/focus or done')).toBe('done goes at the top level')
+    expect(errorOf('/important or done')).toBe('done goes at the top level')
     expect(errorOf('"open')).toBe('Missing closing "')
     expect(errorOf('created any')).toBe('Every task has a created date')
     expect(errorOf('no')).toBe('no what?')
@@ -224,15 +224,15 @@ describe('filter expressions — parse', () => {
   })
 
   it('tints what it read', () => {
-    const r = parse('/focus and @Ben and due today')
-    expect(r.spans.map((s) => s.kind)).toEqual(['focus', 'operator', 'person', 'operator', 'due'])
+    const r = parse('/important and @Ben and due today')
+    expect(r.spans.map((s) => s.kind)).toEqual(['important', 'operator', 'person', 'operator', 'due'])
   })
 })
 
 describe('filter expressions — print', () => {
   it('writes the canonical form, which reads back the same', () => {
     for (const text of [
-      '(/focus or (/important and /urgent)) and not (!Assigned and followup any)',
+      '(/important or (/important and /urgent)) and not (!Assigned and followup any)',
       '@Aisha or @"Ann Lee"',
       '#q4 and #"R&D"',
       '"budget review" and not "draft"',
@@ -297,7 +297,7 @@ describe('filter expressions — print', () => {
 
 describe('filter expressions — pieces and removing a term', () => {
   const CASES = [
-    '(/focus or (/important and /urgent)) and not (!Assigned and followup any)',
+    '(/important or (/important and /urgent)) and not (!Assigned and followup any)',
     '@Aisha or @"Ann Lee"',
     '"budget review" and not "draft"',
     'no person or any tag',
@@ -355,7 +355,7 @@ describe('filter expressions — Graphical ↔ expression', () => {
 
   it('turns chips into the expression that filters the same', () => {
     const e = clausesToExpression(clauses({
-      markers: [{ values: ['focus', 'important'] }],
+      markers: [{ values: ['urgent', 'important'] }],
       statusIds: [2, 3],
       negate: { statusIds: true },
       personIds: [1],
@@ -366,7 +366,7 @@ describe('filter expressions — Graphical ↔ expression', () => {
       },
     }))
     expect(printExpression(e, false, names)).toBe(
-      '(/focus or /important) and @Aisha and (due this week or no due) and not followed within last 7 days and not (!Waiting or !"On Hold") and "budget"',
+      '(/urgent or /important) and @Aisha and (due this week or no due) and not followed within last 7 days and not (!Waiting or !"On Hold") and "budget"',
     )
   })
 
@@ -381,7 +381,7 @@ describe('filter expressions — Graphical ↔ expression', () => {
   })
 
   it('keeps or / not across fields out of the chips', () => {
-    const e = tree('(/focus or (/important and /urgent)) and not (!Assigned and followup any) and #q4 and not @Ben')
+    const e = tree('(/important or (/important and /urgent)) and not (!Assigned and followup any) and #q4 and not @Ben')
     expect(expressionToClauses(e)).toBeNull()
     const split = splitTopLevel(e)
     expect(split.clauses.tags).toEqual([1])
@@ -422,7 +422,7 @@ describe('filter expressions — the search box forms (`searchForms`, the top ba
 
   it('joins side-by-side names of one kind with or, as the box made one chip of them', () => {
     expect(loose('@Aisha @Ben #q4')).toBe('(@Aisha or @Ben) and #q4')
-    expect(loose('/urgent /focus')).toBe('/urgent or /focus')
+    expect(loose('/urgent /important')).toBe('/urgent or /important')
     expect(loose('!Assigned !Waiting @Ben')).toBe('(!Assigned or !Waiting) and @Ben')
     // An explicit and stays an and; a typed group isn't joined to.
     expect(loose('@Aisha and @Ben')).toBe('@Aisha and @Ben')

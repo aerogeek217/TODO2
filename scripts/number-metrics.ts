@@ -1,5 +1,5 @@
 /**
- * Ready-made Number configs by the metric names Numbers once had — its
+ * Ready-made Number configs by short metric names — its
  * name, color (a hex, the dark theme's token value then), filter, lighting
  * and comparison. The dev seed (`scripts/dev-seed`), the e2e seeds
  * (`e2e/fixtures/workspace`) and the tests build Numbers with it. No imports,
@@ -8,9 +8,9 @@
 
 type Obj = Record<string, unknown>
 
-/** The v77 Number metrics. */
+/** The metrics (v77's, with Important for its Focus). */
 export const V77_NUMBER_METRICS = [
-  'open', 'focus', 'urgent', 'overdue', 'followupDue', 'dueToday', 'dueNext7', 'noFollowup', 'closedThisWeek',
+  'open', 'important', 'urgent', 'overdue', 'followupDue', 'dueToday', 'dueNext7', 'noFollowup', 'closedThisWeek',
 ] as const
 export type V77NumberMetric = (typeof V77_NUMBER_METRICS)[number]
 
@@ -46,7 +46,7 @@ interface MetricNumber {
 /** What each metric becomes. */
 const METRIC_NUMBERS: Record<V77NumberMetric, MetricNumber> = {
   open: { name: 'Open', filter: predicate(), lit: false, compare: 'yesterday' },
-  focus: { name: 'Focus', filter: predicate({ markers: [{ values: ['focus'] }] }), lit: false, compare: 'yesterday' },
+  important: { name: 'Important', filter: predicate({ markers: [{ values: ['important'] }] }), lit: false, compare: 'yesterday' },
   urgent: { name: 'Urgent', color: DARK.danger, filter: predicate({ markers: [{ values: ['urgent'] }] }), lit: true, compare: 'yesterday' },
   overdue: { name: 'Overdue', color: DARK.overdue, filter: predicate({ dates: { deadline: range(null, rel('yesterday')) } }), lit: true, compare: 'yesterday' },
   followupDue: { name: 'Follow-up due', color: DARK.followup, filter: predicate({ dates: { followup: range(null, rel('today')) } }), lit: true, compare: 'yesterday' },

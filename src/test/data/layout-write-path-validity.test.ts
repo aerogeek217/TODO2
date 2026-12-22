@@ -121,7 +121,7 @@ const LONGEST = 'N'.repeat(NUMBER_NAME_MAX)
 /** A filter with a chip of every sort, as the Graphical editor writes it. */
 const CHIPS: TodoPredicate = {
   ...emptyPredicate(), personIds: [1, 0], statusIds: [2], tags: [3], searchText: 'invoice',
-  markers: [{ values: ['urgent'] }, { values: ['focus'], not: true }],
+  markers: [{ values: ['urgent'] }, { values: ['important'], not: true }],
   dates: { deadline: { match: 'range', start: null, end: { kind: 'offset', days: 7 }, includeNoDate: true }, modified: { match: 'range', start: { kind: 'offset', days: -30 }, end: null, not: true } },
   negate: { tags: true },
 }

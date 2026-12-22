@@ -91,14 +91,14 @@ describe('command list', () => {
   it('lists every command, in order, with the footer', () => {
     const view = at('Call legal /')
     expect(view?.header).toBe('Commands')
-    expect(labels(view)).toEqual(['/plan', '/due', '/followup', '/repeat', '/important', '/urgent', '/focus'])
+    expect(labels(view)).toEqual(['/plan', '/due', '/followup', '/repeat', '/important', '/urgent'])
     expect(view?.footer).toBe(true)
     expect(view?.anchor).toBe(11)
   })
 
   it('filters by prefix, any case, marking the typed part; no footer', () => {
     const view = at('Draft agenda #q4 /FO')
-    expect(labels(view)).toEqual(['/followup', '/focus'])
+    expect(labels(view)).toEqual(['/followup'])
     expect(view?.rows[0]).toMatchObject({ kind: 'command', matchLength: 2 })
     expect(view?.footer).toBe(false)
   })
@@ -473,10 +473,10 @@ describe('tokenTints', () => {
   }
 
   it('tints each recognised token in its colour', () => {
-    expect(tintsOf('Call #contracts @Priya @Marco /due fri /urgent /important /focus /followup 2w /repeat weekly !waiting'))
+    expect(tintsOf('Call #contracts @Priya @Marco /due fri /urgent /important /followup 2w /repeat weekly !waiting'))
       .toEqual([
         '#contracts:chip', '@Priya:chip', '@Marco:new', '/due fri:due', '/urgent:urgent', '/important:important',
-        '/focus:focus', '/followup 2w:followup', '/repeat weekly:accent', '!waiting:chip',
+        '/followup 2w:followup', '/repeat weekly:accent', '!waiting:chip',
       ])
   })
 
@@ -500,12 +500,12 @@ describe('carrySelection', () => {
     const a = at('x /')
     const b = at('x /f')
     if (!a || !b) throw new Error('no popup')
-    // /focus: last in the full list, 2nd under /f.
-    const focusAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'focus')
-    expect(focusAt).toBe(6)
-    expect(carrySelection(a, focusAt, b)).toBe(1)
-    const kept = b.rows[1]
-    expect(kept?.kind === 'command' && kept.command.name).toBe('focus')
+    // /followup: third in the full list, the only one under /f.
+    const followupAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'followup')
+    expect(followupAt).toBe(2)
+    expect(carrySelection(a, followupAt, b)).toBe(0)
+    const kept = b.rows[0]
+    expect(kept?.kind === 'command' && kept.command.name).toBe('followup')
     // Highlighted a command the narrower list drops: the best match.
     const dueAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'due')
     expect(carrySelection(a, dueAt, b)).toBe(0)
