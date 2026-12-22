@@ -299,7 +299,7 @@ function CanvasBox({ node, nested = false, step, option = false }: { node: MapNo
   // Shown as a grid (a part in a list part only: inside a grid a part is a heading row, never a box).
   const grid = node.form === 'grid'
   const row = !grid && sideBySide(node, children, kinds)
-  // Its boxes are options side by side (a Question box, a box of Options, one Compare options… made, with no option left too): Add option, and each a ×.
+  // Its boxes are options side by side (a Question box, a box of Options, one shown as a comparison, with no option left too): Add option, and each a ×.
   const comparison = row || (!grid && node.form === 'comparison')
   const tint = colorOf(kinds, node)
   const cls = [

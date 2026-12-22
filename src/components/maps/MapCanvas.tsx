@@ -1645,7 +1645,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   /**
    * Creates a comparison reading table `tableId`, comparing rows `rows` of it (absent: every row), placed beside it
-   * or at the clear spot nearest `at`, and selected. Named `name` (Compare options' question), or `<table> comparison`
+   * or at the clear spot nearest `at`, and selected. Named `name` (New comparison's question), or `<table> comparison`
    * with its name ready to rename.
    */
   const createCompareFromTable = (tableId: string, rows?: readonly string[], name?: string, at?: MapPoint) => {

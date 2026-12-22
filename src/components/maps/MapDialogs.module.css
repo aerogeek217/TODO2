@@ -51,7 +51,7 @@
   resize: vertical;
 }
 
-/* Compare options: New options or Rows of a table, under the question. */
+/* New comparison: New options or Rows of a table, under the question. */
 .source {
   align-self: flex-start;
   margin-top: 14px;
