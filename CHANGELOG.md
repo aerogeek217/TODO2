@@ -125,7 +125,8 @@ backup the newer copy made.
     table, or **Rows of a table** in Compare options…. It stays linked to the table: a row renamed, a cell typed or
     a row added there shows at once, and a value typed in the comparison is typed in the table, with the same keys,
     option lists and calendar. A click on an option takes you to its row, and its reason buttons add a For, Against,
-    Risk or Question row under it in the table. Its menu picks the table, the rows and the columns.
+    Risk or Question row under it in the table. Click a column's name to star its best value: the highest or lowest
+    number, or the latest or earliest date. Its menu picks the table, the rows, the columns and the best values.
   - **Charts, boards and timelines from your data.** Tables and boxes offer **Create chart**, **Create board** (and
     **Create board from this column** on options columns), and **Create timeline**, binding directly to the chosen
     source and placing beside it. Named charts, boards, comparisons and timelines are searchable in **Find in map** and

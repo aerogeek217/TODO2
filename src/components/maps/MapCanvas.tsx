@@ -256,7 +256,7 @@ type MenuState =
   | { kind: 'scale'; id: string; x: number; y: number }
   | { kind: 'chart'; id: string; pick: ChartPick; x: number; y: number }
   | { kind: 'board'; id: string; pick: BoardPick; x: number; y: number }
-  | { kind: 'compare'; id: string; pick: ComparePick; x: number; y: number }
+  | { kind: 'compare'; id: string; pick: ComparePick; column?: string; x: number; y: number }
 
 /** What the overlay draws while dragging: the ghost (canvas units) and the drop marker. */
 interface DragUi {
@@ -1726,9 +1726,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         const r = rectOf(anchor)
         setMenu({ kind: 'board', id, pick, x: r.left, y: r.bottom + 4 })
       },
-      openComparePick: (id, pick, anchor) => {
+      openComparePick: (id, pick, anchor, column) => {
         const r = rectOf(anchor)
-        setMenu({ kind: 'compare', id, pick, x: r.left, y: r.bottom + 4 })
+        setMenu({ kind: 'compare', id, pick, ...(column !== undefined ? { column } : {}), x: r.left, y: r.bottom + 4 })
       },
       newTableFor,
       createBoardFromColumn: (partId, columnId) => createBoardFromTable(partId, columnId),
@@ -1760,7 +1760,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     resetWidth: (id) => handlers.current?.resetWidth(id),
     openChartPick: (id, pick, anchor) => handlers.current?.openChartPick(id, pick, anchor),
     openBoardPick: (id, pick, anchor) => handlers.current?.openBoardPick(id, pick, anchor),
-    openComparePick: (id, pick, anchor) => handlers.current?.openComparePick(id, pick, anchor),
+    openComparePick: (id, pick, anchor, column) => handlers.current?.openComparePick(id, pick, anchor, column),
     newTableFor: (objectId) => handlers.current?.newTableFor(objectId),
     createBoardFromColumn: (partId, columnId) => handlers.current?.createBoardFromColumn(partId, columnId),
     getZoom: () => handlers.current?.getZoom() ?? 1,
@@ -3148,10 +3148,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   const compareNode = (id: string): MapNode | undefined => map.nodes.find((n) => n.id === id && n.role === 'comparison')
 
-  /** The rows of one pick of comparison `id` (its bar's menus, and a pick named in its empty state). */
-  const comparePickRows = (id: string, pick: ComparePick): MenuEntry[] => {
+  /** The rows of one pick of comparison `id` (its bar's menus, a pick named in its empty state, and a column's name: its best value). */
+  const comparePickRows = (id: string, pick: ComparePick, column?: string): MenuEntry[] => {
     const node = compareNode(id)
-    return node ? comparePickEntries(map, kids, node, pick, () => viewCreateApi.table(id)) : []
+    return node ? comparePickEntries(map, kids, node, pick, () => viewCreateApi.table(id), column) : []
   }
 
   /** The rows of one pick of board `id` (its bar's menus, and a pick named in its empty state). */
@@ -4086,7 +4086,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           point={{ x: menu.x, y: menu.y }}
           width={230}
           label={COMPARE_PICKS.find((p) => p.pick === menu.pick)?.label ?? 'Comparison'}
-          entries={comparePickRows(menu.id, menu.pick)}
+          entries={comparePickRows(menu.id, menu.pick, menu.column)}
           focusChecked
           restoreFocus
           closeOnScroll

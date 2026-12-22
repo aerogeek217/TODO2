@@ -61,7 +61,7 @@ describe('duplicateSelection', () => {
     const doc = sampleDoc()
     doc.nodes.push({
       id: 'K1', parentId: null, order: 5, role: 'comparison', text: 'Which one', at: { x: 1000, y: 460 }, reads: 'T1',
-      compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'] },
+      compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'], best: { c4: 'low' }, bestDates: { start: 'high' } },
     })
     const copied = (out: ReturnType<typeof duplicateSelection>) => ({
       table: out.doc.nodes.find((n) => n.id === out.ids[0]),
@@ -71,14 +71,16 @@ describe('duplicateSelection', () => {
 
     const both = copied(duplicateSelection(doc, ['T1', 'K1']))
     expect(both.comparison?.reads).toBe(both.table?.id)
-    expect(both.comparison?.compare).toEqual({ rows: [both.beta?.id], omit: [both.table?.columns?.at(3)?.id], omitDates: ['end'] })
+    const c4 = both.table?.columns?.at(3)?.id ?? ''
+    expect(both.comparison?.compare).toEqual({ rows: [both.beta?.id], omit: [c4], omitDates: ['end'], best: { [c4]: 'low' }, bestDates: { start: 'high' } })
     expect(both.comparison?.compare?.omit).not.toEqual(['c4'])
 
     const alone = copied(duplicateSelection(doc, ['K1']))
-    expect(alone.comparison).toMatchObject({ reads: 'T1', compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'] } })
+    expect(alone.comparison).toMatchObject({ reads: 'T1', compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'], best: { c4: 'low' }, bestDates: { start: 'high' } } })
 
     const columnsOnly = copied(duplicateSelection(doc, ['T1', 'K1'], { structureOnly: true }))
-    expect(columnsOnly.comparison?.compare).toEqual({ omit: [columnsOnly.table?.columns?.at(3)?.id], omitDates: ['end'] })
+    const c4Alone = columnsOnly.table?.columns?.at(3)?.id ?? ''
+    expect(columnsOnly.comparison?.compare).toEqual({ omit: [c4Alone], omitDates: ['end'], best: { [c4Alone]: 'low' }, bestDates: { start: 'high' } })
   })
 
   it('duplicates a table + chart + board + timeline together with fresh IDs, remapped references, internal links only, and stripped taskIds', () => {

@@ -220,17 +220,20 @@ export function duplicateSelection(
 
     let compare: MapCompare | undefined
     if (n.compare) {
-      const { rows, omit } = n.compare
+      const { rows, omit, best } = n.compare
       // The rows of a table copied by its columns alone are not copied: the copy compares every row it is given.
       const copiedRows = copiedSource ? rows?.flatMap((rid) => nodeIdMap.get(rid) ?? []) : rows
       const keptRows = rows !== undefined && rows.length > 0 && copiedRows?.length === 0 ? undefined : copiedRows
-      const { rows: _rows, omit: _omit, ...others } = n.compare
+      const { rows: _rows, omit: _omit, best: _best, ...others } = n.compare
       void _rows
       void _omit
+      void _best
+      const columnNow = (cid: string) => (copiedSource ? colIdMap.get(cid) ?? cid : cid)
       compare = {
         ...others,
         ...(keptRows !== undefined ? { rows: [...keptRows] } : {}),
-        ...(omit !== undefined ? { omit: omit.map((cid) => (copiedSource ? colIdMap.get(cid) ?? cid : cid)) } : {}),
+        ...(omit !== undefined ? { omit: omit.map(columnNow) } : {}),
+        ...(best !== undefined ? { best: Object.fromEntries(Object.entries(best).map(([cid, end]) => [columnNow(cid), end])) } : {}),
       }
     }
 

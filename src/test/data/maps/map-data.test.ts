@@ -685,8 +685,8 @@ describe('importing a comparison of a table’s rows', () => {
     sampleMap({ nodes: [TABLE, ...ROWS, ...others, { ...COMPARE, ...compare }] as never, links: [] })
   const compareOf = (map: MapDoc | undefined) => map?.nodes.find((n) => n.id === 'k')
 
-  it('takes a comparison as it is: its table, its rows and the columns it leaves out; and one with nothing picked', () => {
-    const full = compareMap({ reads: 'p', folded: true, compare: { rows: ['b', 'a'], omit: ['c2'], omitDates: ['end'] } })
+  it('takes a comparison as it is: its table, its rows, the columns it leaves out and the best values it marks; and one with nothing picked', () => {
+    const full = compareMap({ reads: 'p', folded: true, compare: { rows: ['b', 'a'], omit: ['c2'], omitDates: ['end'], best: { c1: 'low' }, bestDates: { start: 'high' } } })
     expect(importMaps([full])).toEqual({ map: full, warnings: [] })
     const bare = compareMap({})
     expect(importMaps([bare])).toEqual({ map: bare, warnings: [] })
@@ -739,8 +739,19 @@ describe('importing a comparison of a table’s rows', () => {
     expect(onTable.warnings[0]).toContain('comparison’s settings dropped')
   })
 
+  it('repairs best values that do not read, or that name no column of its table', () => {
+    const odd = importMaps([compareMap({ reads: 'p', compare: { best: { c1: 'low', c2: 'most', zz: 'high' }, bestDates: { end: 'high', item: 'low' } } })])
+    expect(compareOf(odd.map)?.compare).toEqual({ best: { c1: 'low' }, bestDates: { end: 'high' } })
+    expect(odd.warnings[0]).toContain('comparison’s best values repaired')
+    const list = importMaps([compareMap({ reads: 'p', compare: { best: ['c1'], bestDates: 'end' } })])
+    expect(compareOf(list.map)?.compare).toBeUndefined()
+    expect(list.warnings[0]).toContain('comparison’s best values re')
+    const gone = importMaps([compareMap({ reads: 'gone', compare: { best: { c1: 'low' }, bestDates: { end: 'high' } } })])
+    expect(compareOf(gone.map)).toEqual(COMPARE)
+  })
+
   it('round-trips through an export and an import', async () => {
-    const doc = compareMap({ reads: 'p', compare: { rows: ['a'], omit: ['c2'], omitDates: ['start'] } })
+    const doc = compareMap({ reads: 'p', compare: { rows: ['a'], omit: ['c2'], omitDates: ['start'], best: { c1: 'high' }, bestDates: { end: 'low' } } })
     await db.maps.add(doc)
     const file = JSON.parse(JSON.stringify(await buildExportData()))
     const prepared = prepareImport(file)

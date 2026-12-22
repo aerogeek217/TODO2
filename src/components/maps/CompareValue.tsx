@@ -59,7 +59,7 @@ interface ValueEdit {
  * what was typed, then goes back to the canvas. A task's dates are its
  * task's: read-only.
  */
-export function CompareValue({ table, option, column, values, style, first, lit, onPoint, onMove }: {
+export function CompareValue({ table, option, column, values, style, first, lit, best, onPoint, onMove }: {
   table: MapNode
   option: MapNode
   column: CompareColumn
@@ -69,6 +69,8 @@ export function CompareValue({ table, option, column, values, style, first, lit,
   style: CSSProperties
   first: boolean
   lit: boolean
+  /** The best value of its line (`Lowest`: why): a star beside it; null when it is not. */
+  best: string | null
   /** Pointed at (or left): its row lights where it sits in the table. */
   onPoint: (el: Element, on: boolean) => void
   /** Selects the value `lines` down and `options` along from this one; whether there is one. */
@@ -234,6 +236,7 @@ export function CompareValue({ table, option, column, values, style, first, lit,
       className={[
         styles.value,
         tint ? styles.tinted : '',
+        best !== null ? styles.best : '',
         date ? `${styles.dated} ${gridStyles.dateCell}` : '',
         locked ? styles.locked : '',
         edit ? styles.typing : '',
@@ -241,11 +244,12 @@ export function CompareValue({ table, option, column, values, style, first, lit,
       ].join(' ')}
       style={{ ...style, ...(tint ? { '--cell-tint': tint } : {}) } as CSSProperties}
       tabIndex={api.interactive ? -1 : undefined}
-      aria-label={api.interactive ? `${what}: ${fault ?? (text || 'blank')}` : undefined}
+      aria-label={api.interactive ? `${what}: ${fault ?? (text || 'blank')}${best !== null ? `, the ${best.toLowerCase()}` : ''}` : undefined}
       role="group"
       data-first={first ? '' : undefined}
       {...{ [COMPARE_OPTION_ATTR]: option.id, [COMPARE_VALUE_ATTR]: column.key }}
       data-compare-lit={lit ? '' : undefined}
+      data-compare-best={best !== null ? '' : undefined}
       data-tooltip={edit ? hint : locked ? 'The task’s dates' : fault ?? (text === '' ? undefined : text)}
       onPointerEnter={(e) => onPoint(e.currentTarget, true)}
       onPointerLeave={(e) => onPoint(e.currentTarget, false)}
@@ -288,7 +292,12 @@ export function CompareValue({ table, option, column, values, style, first, lit,
         <span className={styles.fault} role="img" aria-label={`Formula error: ${fault}`}><WarningIcon size={12} /></span>
       ) : text === '' ? (
         <span className={styles.blank} aria-label="Blank">—</span>
-      ) : <span>{text}</span>}
+      ) : (
+        <>
+          <span>{text}</span>
+          {best !== null && <span className={styles.star} role="img" aria-label={`The ${best.toLowerCase()} ${column.name}`} data-tooltip={`The ${best.toLowerCase()} ${column.name}`}><StatusIcon icon="star" filled /></span>}
+        </>
+      )}
       {date && edit && (
         <span className={styles.datePicker}>
           <FollowupDateButton

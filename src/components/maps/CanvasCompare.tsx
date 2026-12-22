@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
-import { COMPARE_NAMES_WIDTH, COMPARE_OPTION_WIDTH, readCompare, type CompareRead } from '../../utils/maps/map-compare'
+import { bestColumns, bestOf, bestOptions, COMPARE_NAMES_WIDTH, COMPARE_OPTION_WIDTH, readCompare, type CompareRead } from '../../utils/maps/map-compare'
 import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { MoreIcon } from '../shared/icons'
@@ -11,6 +11,7 @@ import { CompareValue } from './CompareValue'
 import { CompareGlyph } from './MapBarGlyphs'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
+import { bestWord, compareColumnId } from './map-compare-menu'
 import { onTaskControl, openTask, TASK_TEXT_CLASS, taskLineProps, taskWordsClass } from './map-task'
 import styles from './MapCompare.module.css'
 import canvasStyles from './MapCanvas.module.css'
@@ -68,7 +69,7 @@ export function CanvasCompare({ node }: { node: MapNode }) {
           </button>
         )}
       </header>
-      {!node.folded && (read.state === 'drawn' ? <CompareOptions read={read} /> : <CompareEmpty node={node} read={read} />)}
+      {!node.folded && (read.state === 'drawn' ? <CompareOptions node={node} read={read} /> : <CompareEmpty node={node} read={read} />)}
     </section>
   )
 }
@@ -136,8 +137,8 @@ function CompareEmpty({ node, read }: { node: MapNode; read: Exclude<CompareRead
 }
 
 /** The options side by side: a head per option, a line per column with each option's value, then each option's points. */
-function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' }> }) {
-  const { map, kids, api } = useCanvas()
+function CompareOptions({ node, read }: { node: MapNode; read: Extract<CompareRead, { state: 'drawn' }> }) {
+  const { map, kids, dates, api } = useCanvas()
   const frameRef = useRef<HTMLDivElement>(null)
   const [lit, setLit] = useState<string | null>(null)
   const drawn = useMemo(() => new Set(read.options.flatMap((o) => [o.id, ...(kids.get(o.id) ?? []).map((p) => p.id)])), [read.options, kids])
@@ -192,6 +193,15 @@ function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' 
     return cell != null
   }
 
+  // Which value each line marks as its best, and the lines that could mark one: those names open the choice.
+  const lines = useMemo(() => {
+    const can = new Set(bestColumns(read.table, node, read.values).map(compareColumnId))
+    return read.columns.map((column) => {
+      const best = bestOf(node, column)
+      return { column, end: best === null ? null : bestWord(column, best), can: can.has(compareColumnId(column)), best: bestOptions(column, best, read.options, read.values, dates) }
+    })
+  }, [read, node, dates])
+
   const named = read.columns.length > 0
   const first = named ? 2 : 1
   const columns = `${named ? `fit-content(${COMPARE_NAMES_WIDTH}px) ` : ''}repeat(${read.options.length}, ${COMPARE_OPTION_WIDTH}px)`
@@ -212,11 +222,34 @@ function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' 
             <RowFace row={option} strong />
           </div>
         ))}
-        {read.columns.map((column, r) => (
+        {lines.map(({ column, end, can, best }, r) => (
           <Fragment key={`${column.kind}:${column.key}`}>
             {named && (
               <div className={styles.name} style={{ gridColumn: 1, gridRow: r + 2 }} data-compare-column={column.key}>
-                <span data-tooltip={column.name}>{column.name}</span>
+                {can && api.interactive ? (
+                  <button
+                    type="button"
+                    className={styles.nameButton}
+                    tabIndex={-1}
+                    aria-label={`${column.name}: ${end === null ? 'mark the best value' : `best is ${end.toLowerCase()}`}`}
+                    aria-haspopup="menu"
+                    data-map-control=""
+                    data-tooltip={end === null ? `${column.name}: mark the best value` : `${column.name}: ${end.toLowerCase()} is best`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      api.openComparePick(node.id, 'best', e.currentTarget, compareColumnId(column))
+                    }}
+                  >
+                    <span className={styles.nameWords}>{column.name}</span>
+                    {end !== null && <span className={styles.nameEnd}>{end.toLowerCase()}</span>}
+                  </button>
+                ) : (
+                  <span className={styles.nameLine}>
+                    <span className={styles.nameWords} data-tooltip={column.name}>{column.name}</span>
+                    {end !== null && <span className={styles.nameEnd}>{end.toLowerCase()}</span>}
+                  </span>
+                )}
               </div>
             )}
             {read.options.map((option, i) => (
@@ -229,6 +262,7 @@ function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' 
                 style={{ gridColumn: first + i, gridRow: r + 2 }}
                 first={i === 0}
                 lit={lit === option.id}
+                best={end !== null && best.has(option.id) ? end : null}
                 onPoint={(el, on) => point(el, on ? option.id : null)}
                 onMove={(lines, along) => selectValue(r + lines, i + along)}
               />

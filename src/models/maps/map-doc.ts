@@ -91,13 +91,19 @@ export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timel
  * compares, by id (absent: every row of the table that is under no other
  * row), drawn in the table's order whatever order they are stored in; and
  * the columns it leaves out, the added ones by id and Start and End by key
- * (absent: none, so it draws every column the table draws).
+ * (absent: none, so it draws every column the table draws); and the columns
+ * whose best value it marks, by the same two names, with which end is best.
  */
 export interface MapCompare {
   rows?: string[]
   omit?: string[]
   omitDates?: MapDateColumnKey[]
+  best?: Record<string, MapCompareBest>
+  bestDates?: Partial<Record<MapDateColumnKey, MapCompareBest>>
 }
+
+/** Which of a column's values is its best in a comparison: the highest number (the latest day), or the lowest (the earliest). */
+export type MapCompareBest = 'high' | 'low'
 
 /** How many bands a chart is cut into, across and up. */
 export interface MapChartBands {

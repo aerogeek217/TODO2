@@ -35,6 +35,7 @@ import {
   isMapView,
   type MapBoard,
   type MapCompare,
+  type MapCompareBest,
   type MapChart,
   type MapChartAxis,
   type MapColorRule,
@@ -472,8 +473,9 @@ function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
 /**
  * What a comparison draws as stored: its rows and the columns it leaves out,
  * each a list of ids (`repairReaders` checks them against its table), every
- * id once, Start and End by key in a list of their own. A list that does not read is dropped, and an id in it that does
- * not; nothing left is no settings.
+ * id once, Start and End by key in a list of their own, and which value of a
+ * column is its best, by the same names. A list that does not read is
+ * dropped, and an id in it that does not; nothing left is no settings.
  */
 function pickCompare(v: unknown, fixes: Fixes): MapCompare | undefined {
   if (v === undefined || v === null) return undefined
@@ -503,6 +505,18 @@ function pickCompare(v: unknown, fixes: Fixes): MapCompare | undefined {
     else if (dates.length !== given.length) fixes.add('comparison’s columns repaired')
     if (dates.length > 0) out.omitDates = dates
   }
+  const best = <K extends string>(given: unknown, isKey: (k: string) => k is K): Partial<Record<K, MapCompareBest>> | undefined => {
+    if (given === undefined || given === null) return undefined
+    const entries = isRecord(given) ? Object.entries(given) : []
+    const kept = entries.filter((e): e is [K, MapCompareBest] => isKey(e[0]) && (e[1] === 'high' || e[1] === 'low'))
+    if (!isRecord(given)) fixes.add('comparison’s best values reset')
+    else if (kept.length !== entries.length) fixes.add('comparison’s best values repaired')
+    return kept.length > 0 ? Object.fromEntries(kept) as Partial<Record<K, MapCompareBest>> : undefined
+  }
+  const marks = best(v.best, isMapId)
+  if (marks !== undefined) out.best = marks as Record<string, MapCompareBest>
+  const dateMarks = best(v.bestDates, (k): k is MapDateColumnKey => k === 'start' || k === 'end')
+  if (dateMarks !== undefined) out.bestDates = dateMarks
   return Object.keys(out).length > 0 ? out : undefined
 }
 
@@ -625,6 +639,17 @@ function repairReaders(nodes: MapNode[], fixes: Fixes): void {
       if (n.compare.omitDates !== undefined && n.reads === undefined) {
         delete n.compare.omitDates
         fixes.add('comparison’s column dropped', 'comparison’s columns dropped')
+      }
+      if (n.compare.best !== undefined) {
+        const marks = Object.entries(n.compare.best)
+        const kept = marks.filter(([id]) => columns.has(id))
+        if (kept.length !== marks.length) fixes.add('comparison’s best values repaired')
+        if (kept.length > 0) n.compare.best = Object.fromEntries(kept)
+        else delete n.compare.best
+      }
+      if (n.compare.bestDates !== undefined && n.reads === undefined) {
+        delete n.compare.bestDates
+        fixes.add('comparison’s best values repaired')
       }
       if (Object.keys(n.compare).length === 0) delete n.compare
     }

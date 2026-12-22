@@ -41,11 +41,46 @@
   line-height: 18px;
 }
 
-.name > span {
-  display: block;
-  overflow: hidden;
+.nameLine,
+.nameButton {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
   white-space: nowrap;
+}
+
+/* The name of a column that can mark its best value: the choice opens under it. Its padding is outside the name's
+ * line (the margins), so its width is the line's and those. */
+.nameButton {
+  max-width: calc(100% + 8px);
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.nameButton:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.nameWords {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Which end of the line is its best (`lowest`). */
+.nameEnd {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
 }
 
 /* An option's value in one column: the table's cell, its words on one line, cut with an ellipsis, tinted as its
@@ -74,6 +109,23 @@
 /* Room for a date's calendar at the right, so the day's words are never under it. */
 .value.dated {
   padding-right: 26px;
+}
+
+/* The best value of its line: heavier, with a star. */
+.value.best {
+  font-weight: var(--font-weight-semibold);
+}
+
+.star {
+  display: inline-flex;
+  margin-left: 5px;
+  color: var(--color-accent-text);
+  vertical-align: baseline;
+}
+
+.star svg {
+  width: 10px;
+  height: 10px;
 }
 
 .value.locked {

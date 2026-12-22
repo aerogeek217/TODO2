@@ -1,5 +1,6 @@
-import { isMapObjectRole, type MapDateColumnKey, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
-import { gridValues, type GridValues } from './map-cells'
+import { isMapObjectRole, type MapCompareBest, type MapDateColumnKey, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import { cellNumber, gridValues, type GridValues } from './map-cells'
+import type { MapDates } from './map-dates'
 import { dateColumnsOf, fixedColumnName, shownColumnsOf } from './map-grid'
 import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
 
@@ -63,6 +64,52 @@ export function offeredColumns(table: Pick<MapNode, 'columns' | 'columnNames' | 
 export function compareColumns(table: Pick<MapNode, 'columns' | 'columnNames' | 'hiddenColumns'>, node: Pick<MapNode, 'compare'>): CompareColumn[] {
   const { omit, omitDates } = node.compare ?? {}
   return offeredColumns(table).filter((c) => !(c.kind === 'date' ? omitDates?.includes(c.key) : omit?.includes(c.key)))
+}
+
+/** Which value of column `column` comparison `node` marks as its best; null: none. */
+export function bestOf(node: Pick<MapNode, 'compare'>, column: Pick<CompareColumn, 'kind' | 'key'>): MapCompareBest | null {
+  const { best, bestDates } = node.compare ?? {}
+  const given = column.kind === 'date' ? bestDates : best
+  return (given && Object.hasOwn(given, column.key) ? given[column.key as MapDateColumnKey] : undefined) ?? null
+}
+
+/**
+ * The columns comparison `node` draws of `table` that can have a best value:
+ * Start and End, and each added column that holds a number (typed, worked
+ * out, or among its options), has a formula, or already has its best picked.
+ */
+export function bestColumns(table: Pick<MapNode, 'columns' | 'columnNames' | 'hiddenColumns'>, node: Pick<MapNode, 'compare'>, values: GridValues): CompareColumn[] {
+  return compareColumns(table, node).filter((c) => c.kind === 'date'
+    || c.column.formula !== undefined
+    || bestOf(node, c) !== null
+    || (c.column.options ?? []).some((option) => cellNumber(option) !== null)
+    || values.items.some((id) => values.number(id, c.key) !== null))
+}
+
+/**
+ * The options whose value in column `column` is the best of them (`best`):
+ * the highest or lowest number as the cells show it, the latest or earliest
+ * day. Every one that ties for it; none when fewer than two options have a
+ * value to compare, or when all of those are the same.
+ */
+export function bestOptions(
+  column: CompareColumn,
+  best: MapCompareBest | null,
+  options: readonly Pick<MapNode, 'id'>[],
+  values: GridValues,
+  dates: ReadonlyMap<string, MapDates>,
+): ReadonlySet<string> {
+  const none = new Set<string>()
+  if (best === null) return none
+  const held = options.flatMap(({ id }) => {
+    // A day as a number that sorts as it does (`2027-03-04` → 20270304).
+    const value = column.kind === 'date' ? Number(dates.get(id)?.[column.key]?.replaceAll('-', '') ?? NaN) : cellNumber(values.shown(id, column.key))
+    return value === null || Number.isNaN(value) ? [] : [{ id, value }]
+  })
+  const all = held.map((h) => h.value)
+  const top = best === 'high' ? Math.max(...all) : Math.min(...all)
+  if (held.length < 2 || all.every((v) => v === top)) return none
+  return new Set(held.filter((h) => h.value === top).map((h) => h.id))
 }
 
 /** The rows comparison `node` compares, of `table`'s option rows (`all`), in the table's order: those it picked, or every one. */

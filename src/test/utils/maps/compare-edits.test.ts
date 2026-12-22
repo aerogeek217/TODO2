@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { MAP_OBJECT_NAMES, isMapObjectRole, isMapReaderRole, type MapDoc, type MapGridColumn, type MapNode } from '../../../models/maps/map-doc'
-import { addComparison, setCompareColumn, setCompareRows, setCompareTable } from '../../../utils/maps/compare-edits'
-import { compareRoom, optionRows, readCompare } from '../../../utils/maps/map-compare'
+import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../../utils/maps/compare-edits'
+import { bestColumns, bestOf, bestOptions, compareRoom, optionRows, readCompare } from '../../../utils/maps/map-compare'
 import { addNode, duplicateMap, moveNode, removeNode } from '../../../utils/maps/map-edits'
 import { kidsByParent } from '../../../utils/maps/map-tables'
 import { canUnfoldAll, foldAll } from '../../../utils/maps/fold-all'
@@ -113,6 +113,73 @@ describe('a comparison’s date columns', () => {
     expect(compareOf(setCompareColumn(both, 'k', { columnId: 'c1' }, false)).compare).toEqual({ omit: ['c1'], omitDates: ['start', 'end'] })
     expect(compareOf(setCompareColumn(one, 'k', 'end', true)).compare).toBeUndefined()
     // Another table draws every column again.
+    expect(compareOf(setCompareTable({ ...both, nodes: [...both.nodes, table('Sheds', 1)] }, 'k', 'Sheds')).compare).toBeUndefined()
+  })
+})
+
+describe('the best value of each line', () => {
+  const COLS: MapGridColumn[] = [
+    { id: 'c1', name: 'Cost' },
+    { id: 'c2', name: 'Stage', options: ['Asked', 'Booked'] },
+    { id: 'c3', name: 'Stars', options: ['1', '2', '3'] },
+    { id: 'c4', name: 'Each', formula: '=[Cost] / 3' },
+    { id: 'c5', name: 'Says' },
+  ]
+  const row = (id: string, order: number, cells?: Record<string, string>, extra: Partial<MapNode> = {}) => item(id, 'T', order, { ...(cells ? { cells } : {}), ...extra })
+  const read = (rows: MapNode[], picks: MapNode['compare'], hiddenColumns: MapNode['hiddenColumns'] = []) => {
+    const d = doc([{ ...table('T', 0, COLS), hiddenColumns }, ...rows, compare({ reads: 'T', ...(picks ? { compare: picks } : {}) })])
+    const node = compareOf(d)
+    const out = readCompare(d, kidsByParent(d), node)
+    if (out.state !== 'drawn') throw new Error(out.state)
+    const dates = new Map(rows.flatMap((n) => (n.start ? [[n.id, { start: n.start, ...(n.end ? { end: n.end } : {}) }] as const] : [])))
+    const best = (key: string) => {
+      const column = out.columns.find((c) => c.key === key)
+      if (!column) throw new Error(key)
+      return [...bestOptions(column, bestOf(node, column), out.options, out.values, dates)]
+    }
+    return { best, offered: () => keys(bestColumns(out.table, node, out.values)) }
+  }
+
+  it('is the highest or the lowest number, whichever is picked; nothing until one is', () => {
+    const rows = [row('a', 0, { c1: '1,200' }), row('b', 1, { c1: '90' }), row('c', 2, { c1: 'ask' })]
+    expect(read(rows, undefined).best('c1')).toEqual([])
+    expect(read(rows, { best: { c1: 'low' } }).best('c1')).toEqual(['b'])
+    expect(read(rows, { best: { c1: 'high' } }).best('c1')).toEqual(['a'])
+  })
+
+  it('is every one that ties for it, as the cells show them; none when all are the same or fewer than two have one', () => {
+    // 10 / 3 and 10.001 / 3 both show 3.33.
+    const rows = [row('a', 0, { c1: '10' }), row('b', 1, { c1: '10.001' }), row('c', 2, { c1: '30' })]
+    expect(read(rows, { best: { c4: 'low' } }).best('c4')).toEqual(['a', 'b'])
+    expect(read(rows.slice(0, 2), { best: { c4: 'low' } }).best('c4')).toEqual([])
+    expect(read([row('a', 0, { c1: '10' }), row('b', 1)], { best: { c1: 'low' } }).best('c1')).toEqual([])
+    expect(read([row('a', 0), row('b', 1)], { best: { c1: 'high' } }).best('c1')).toEqual([])
+  })
+
+  it('is the latest or the earliest day of Start or End', () => {
+    const rows = [row('a', 0, undefined, { start: '2027-03-04', end: '2027-03-20' }), row('b', 1, undefined, { start: '2026-12-30', end: '2027-04-01' }), row('c', 2)]
+    expect(read(rows, { bestDates: { start: 'low', end: 'high' } }).best('start')).toEqual(['b'])
+    expect(read(rows, { bestDates: { start: 'high' } }).best('start')).toEqual(['a'])
+    expect(read(rows, { bestDates: { end: 'low' } }).best('end')).toEqual(['a'])
+  })
+
+  it('is offered for dates, numbers, formulas and options that are numbers, not for words; a pick stays offered', () => {
+    const rows = [row('a', 0, { c1: '10', c5: 'nice' })]
+    expect(read(rows, undefined).offered()).toEqual(['start', 'end', 'c1', 'c3', 'c4'])
+    expect(read(rows, undefined, ['start', 'end']).offered()).toEqual(['c1', 'c3', 'c4'])
+    expect(read(rows, { omit: ['c1'], best: { c5: 'high' } }, ['start', 'end']).offered()).toEqual(['c3', 'c4', 'c5'])
+  })
+
+  it('is picked per column; None takes it off, and another table starts with none', () => {
+    const d = stalls([compare({ reads: 'Stalls' })])
+    const cost = setCompareBest(d, 'k', { columnId: 'c1' }, 'low')
+    expect(compareOf(cost).compare).toEqual({ best: { c1: 'low' } })
+    expect(setCompareBest(cost, 'k', { columnId: 'c1' }, 'low')).toBe(cost)
+    expect(setCompareBest(cost, 'k', { columnId: 'nope' }, 'low')).toBe(cost)
+    const both = setCompareBest(setCompareBest(cost, 'k', 'end', 'low'), 'k', 'start', 'high')
+    expect(compareOf(both).compare).toEqual({ best: { c1: 'low' }, bestDates: { start: 'high', end: 'low' } })
+    expect(compareOf(setCompareBest(both, 'k', { columnId: 'c1' }, null)).compare).toEqual({ bestDates: { start: 'high', end: 'low' } })
+    expect(compareOf(setCompareBest(cost, 'k', { columnId: 'c1' }, null)).compare).toBeUndefined()
     expect(compareOf(setCompareTable({ ...both, nodes: [...both.nodes, table('Sheds', 1)] }, 'k', 'Sheds')).compare).toBeUndefined()
   })
 })

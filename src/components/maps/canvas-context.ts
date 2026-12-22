@@ -35,7 +35,7 @@ export interface CanvasApi {
   /** Opens one of board `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
   openBoardPick: (id: string, pick: BoardPick, anchor: HTMLElement) => void
   /** Opens one of comparison `id`'s picks as a menu under `anchor` (a pick named in its empty state). */
-  openComparePick: (id: string, pick: ComparePick, anchor: HTMLElement) => void
+  openComparePick: (id: string, pick: ComparePick, anchor: HTMLElement, column?: string) => void
   /** Makes a table beside chart, board or comparison `objectId`, which reads it, its name taking the caret. */
   newTableFor: (objectId: string) => void
   /** Creates a linked board reading `partId` with lanes from options column `columnId`. */
@@ -55,7 +55,7 @@ export type ChartPick = 'table' | 'x' | 'y' | 'colorBy' | 'bands' | 'shadeBy'
 export type BoardPick = 'table' | 'lanes' | 'rows' | 'total'
 
 /** What a comparison's menu picks: its table, the rows it compares, the columns it draws. */
-export type ComparePick = 'table' | 'rows' | 'columns'
+export type ComparePick = 'table' | 'rows' | 'columns' | 'best'
 
 /** Marks a task item's node (its task's id). */
 export const TASK_ATTR = 'data-map-task'

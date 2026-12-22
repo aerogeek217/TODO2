@@ -10,7 +10,8 @@ import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-
  * or from Compare options' Rows of a table (the rows left ticked); its
  * options side by side with their values (dates included) and points, read
  * from the table as it is, so a rename or a typed cell there shows at once;
- * a value edited in place as its cell is in the table; its picks (Table,
+ * a value edited in place as its cell is in the table; a column's best
+ * value starred, picked from its name or the menu; its picks (Table,
  * Rows, Columns) from its menu; a click on an option puts the caret in its
  * row; a reason button adds a row under the option's row in the table; with
  * no table, New table; a right-click on an option opens its item's menu.
@@ -225,6 +226,7 @@ test.describe('a comparison of a table’s rows', () => {
     await page.keyboard.press('ControlOrMeta+z')
     await stored(() => cellsOf(page, 'Cakes')).toEqual({ c1: '15', c2: 'Booked' })
     await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => cellsOf(page, 'Pies')).toEqual({ c1: '=2 * 4', c2: 'Asked' })
     await page.keyboard.press('ControlOrMeta+z')
     await stored(() => cellsOf(page, 'Pies')).toEqual({ c2: 'Asked' })
     await page.keyboard.press('ControlOrMeta+z')
@@ -260,6 +262,49 @@ test.describe('a comparison of a table’s rows', () => {
     await expect(value('Order cups', 'end').getByRole('textbox')).toHaveCount(0)
     await value('Order cups', 'end').hover()
     await expect(value('Order cups', 'end').getByRole('button')).toHaveCount(0)
+  })
+
+  test('a column’s name picks its best value: the highest or the lowest is starred in its line, and follows what is typed; Best value › has every column', async ({ page }) => {
+    await openTableMap(page, [
+      ...tableNodes(COLUMNS, [
+        tableItem('Cakes', TABLE, 0, { c1: '12', c2: 'Booked' }, { start: dayIn(3) }),
+        tableItem('Hoops', TABLE, 1, { c1: '4' }, { start: dayIn(30) }),
+        tableItem('Pies', TABLE, 2, { c1: '30' }),
+      ]),
+      compareNode(null),
+    ])
+    const best = () => compareEl(page).locator('[data-compare-best]').evaluateAll((els) => els.map((el) => `${el.getAttribute('data-compare-option')} ${el.getAttribute('data-compare-value')}`))
+    const line = (column: string) => compareEl(page).locator(`[data-compare-column="${column}"]`)
+    expect(await best()).toEqual([])
+    await line('c1').getByRole('button', { name: 'Cost: mark the best value' }).click()
+    await expect(page.getByRole('menuitemradio')).toHaveText(['None', 'Highest', 'Lowest'])
+    await page.getByRole('menuitemradio', { name: 'Lowest' }).click()
+    await expect.poll(best).toEqual(['Hoops c1'])
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toEqual({ best: { c1: 'low' } })
+    expect(await newestUndoStep(page)).toBe('Changed the best values of “Which stall”')
+    await expect(line('c1')).toHaveText('Costlowest')
+    // The name has room beside it.
+    expect(await line('c1').getByText('Cost', { exact: true }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    await expect(compareEl(page).getByRole('img', { name: 'The lowest Cost' })).toHaveCount(1)
+    // Words have no best: their column's name is only a name.
+    await expect(line('c2').getByRole('button')).toHaveCount(0)
+    // It follows the table: a tie marks both.
+    await compareEl(page).locator('[data-compare-option="Pies"][data-compare-value="c1"]').click()
+    await page.keyboard.type('4')
+    await page.keyboard.press('Enter')
+    await expect.poll(best).toEqual(['Hoops c1', 'Pies c1'])
+
+    // The menu lists every column that can mark one, a date by its day; the bar has the same.
+    await compareEl(page).getByRole('button', { name: 'Comparison menu' }).click()
+    await expect(page.getByRole('menuitem', { name: /^Best value/ })).toContainText('Lowest · Cost')
+    await page.getByRole('menuitem', { name: /^Best value/ }).click()
+    await page.getByRole('menuitem', { name: /^Start/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Earliest' }).click()
+    await expect.poll(best).toEqual(['Cakes start', 'Hoops c1', 'Pies c1'])
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toEqual({ best: { c1: 'low' }, bestDates: { start: 'low' } })
+    await line('c1').getByRole('button', { name: 'Cost: best is lowest' }).click()
+    await page.getByRole('menuitemradio', { name: 'None' }).click()
+    await expect.poll(best).toEqual(['Cakes start'])
   })
 
   test('Compare options… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {

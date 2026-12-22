@@ -4,9 +4,9 @@ A **comparison** is an object placed on the Canvas that reads a table and draws 
 
 ## As a node
 
-A comparison is a node with the role `comparison`: an object as a chart is, and what [the chart](maps-chart-board.md#the-chart) says of a chart as a node holds for it. It has `text`, `folded`, `reads` (the box whose table it draws, as a chart's) and `compare` (`MapCompare`): `rows`, the ids of the rows it compares (absent: every row, those added later too), `omit`, the ids of the added columns it leaves out, and `omitDates`, Start and End left out by key (`start`, `end`); all optional. It copies nothing: an option, its value and its points are the table's, so a row renamed, a cell typed, a row added, removed or sorted there is drawn here at once.
+A comparison is a node with the role `comparison`: an object as a chart is, and what [the chart](maps-chart-board.md#the-chart) says of a chart as a node holds for it. It has `text`, `folded`, `reads` (the box whose table it draws, as a chart's) and `compare` (`MapCompare`): `rows`, the ids of the rows it compares (absent: every row, those added later too), `omit`, the ids of the added columns it leaves out, `omitDates`, Start and End left out by key (`start`, `end`), and `best` and `bestDates`, which value of a column is its best (`high` or `low`), by column id and by key; all optional. It copies nothing: an option, its value and its points are the table's, so a row renamed, a cell typed, a row added, removed or sorted there is drawn here at once.
 
-**What the read keeps** (`map-rules.repairReaders`, `pickCompare`): a `reads` that names no box is dropped (`comparison’s table dropped`), a row id that names no item and a column id that names no column of that box are dropped, one fix each (`comparison’s row dropped`, `comparison’s column dropped`), a `rows`, an `omit` or an `omitDates` that is no list is reset (`comparison’s rows reset`, `… columns reset`) and one holding what is no id, or an id twice, is repaired (`… rows repaired`), and `compare` on a node that is no comparison is dropped (`comparison’s settings dropped`).
+**What the read keeps** (`map-rules.repairReaders`, `pickCompare`): a `reads` that names no box is dropped (`comparison’s table dropped`), a row id that names no item and a column id that names no column of that box are dropped, one fix each (`comparison’s row dropped`, `comparison’s column dropped`), a `rows`, an `omit` or an `omitDates` that is no list is reset (`comparison’s rows reset`, `… columns reset`) and one holding what is no id, or an id twice, is repaired (`… rows repaired`), a best value that does not read or names no column goes (`comparison’s best values repaired`), and `compare` on a node that is no comparison is dropped (`comparison’s settings dropped`).
 
 ## Making one and its picks
 
@@ -17,7 +17,8 @@ A comparison is a node with the role `comparison`: an object as a chart is, and 
   - **Table ›** as a chart's, **New table** included. Picking another table compares every row and every column of it (`compare-edits.setCompareTable`).
   - **Rows ›**: **All rows**, then a check per row it can compare: the table's item rows under no other row, in its order, a box inside it walked into (`map-compare.optionRows`). A check keeps the menu open for the next. Every row ticked is stored as none picked, so rows added later join it (`setCompareRows`).
   - **Columns ›**: a check per column the table draws but Item, in its order, Start and End under the table's own names for them (`map-compare.offeredColumns`), kept open as Rows' (`setCompareColumn`).
-- Each pick is one step (`Changed the table of “…”`, `Changed the rows of “…”`, `Changed the columns of “…”`; `maps-store.setCompareTable`, `setCompareRows`, `setCompareColumn` over `utils/maps/compare-edits`). A pick of what is already picked is no step.
+  - **Best value ›**: per column drawn that has numbers or dates (`map-compare.bestColumns`: Start, End, an added column with a number in it or among its options, or a formula), **None**, **Highest** or **Lowest** (a date: **Latest** or **Earliest**). A click on the column's name in the comparison opens the same three (`setCompareBest`). None until picked.
+- Each pick is one step (`Changed the table of “…”`, `Changed the rows of “…”`, `Changed the columns of “…”`, `Changed the best values of “…”`; `maps-store.setCompareTable`, `setCompareRows`, `setCompareColumn`, `setCompareBest` over `utils/maps/compare-edits`). A pick of what is already picked is no step.
 
 ## What it draws
 
@@ -25,6 +26,7 @@ A comparison is a node with the role `comparison`: an object as a chart is, and 
 
 - **A head** per option: its line as a box draws it (a type's glyph or a bullet; a task's square first, which works, its title and its done look).
 - **A line per column** it draws: the column's name at the left, then each option's value as its cell shows it (`gridValues`: a formula's result; a date in the user's row-date words, a task item's its task's, `map-dates.dateCellText`), tinted as the cell is (`map-colors.cellColor`); a blank is `—`. A column the table leaves out is left out here.
+- **The best value** of a line that marks one (`map-compare.bestOptions`): heavier, with a star, and the line's name says which end it is (`lowest`). Numbers are compared as the cells show them, dates by their day; every option that ties for it is marked, and none when all are the same or fewer than two have a value.
 - **The points**: each option's rows under it, as lines, then a button per reason type (For, Against, a risk, a question: the starter types' meanings, those the map has), shown while the comparison is pointed at or holds the focus, that adds a row of that type under the option in the table, the caret in it.
 - **With no option**, one quiet line: `Pick a table…` (or `No table on this map` with **New table**), `No row picked: pick rows…` (opens Rows ›) or `No rows in …`.
 
