@@ -316,6 +316,21 @@ test.describe('the built-in columns', () => {
     // A mark where they were, on Cost's left edge, names them; any header's menu offers them too.
     const mark = grid(page).locator('th[data-grid-column="c2"] [data-grid-hidden]')
     await expect(mark).toHaveAttribute('aria-label', 'Show Start, End, Owner')
+    // Under the table, how many are hidden: by keyboard too, it opens the list of them.
+    const count = page.locator('[data-grid-hidden-count]').first()
+    await expect(count).toHaveText('3 hidden')
+    await expect(count).toHaveAccessibleName('3 hidden columns: Start, End, Owner')
+    await page.locator('[data-grid-add-row="Plan"]').focus()
+    await page.keyboard.press('Tab')
+    await expect(count).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menu', { name: 'Hidden columns' }).getByRole('menuitem')).toHaveText(['Start', 'End', 'Owner', 'Show all 3'])
+    await page.getByRole('menuitem', { name: 'Show Owner' }).click()
+    await expect(heads).toHaveText(['Item', 'Owner', 'Cost', ''])
+    await expect(count).toHaveText('2 hidden')
+    expect(await newestUndoStep(page)).toBe('Showed column “Owner” of “Plan”')
+    await page.keyboard.press('Control+z')
+    await expect(count).toHaveText('3 hidden')
     await head('item').click()
     await page.getByRole('menuitem', { name: 'Show hidden column' }).click()
     await expect(page.getByRole('menuitem', { name: 'Owner', exact: true })).toBeVisible()
@@ -348,6 +363,7 @@ test.describe('the built-in columns', () => {
     await page.getByRole('menuitem', { name: 'Show “Cost”' }).click()
     await expect(heads).toHaveText(['Item', 'Start', 'End', 'Owner', 'Cost', ''])
     await expect(grid(page).locator('[data-grid-hidden]')).toHaveCount(0)
+    await expect(count).toHaveCount(0)
 
     // A double-click, or Rename, names a built-in column for this table; blank gives it its own name back.
     await head('start').dblclick()
@@ -370,6 +386,8 @@ test.describe('the built-in columns', () => {
     await menu(page, header(page, 'Other'), 'Show as', 'Table')
     await expect(grid(page, 'Other').locator('thead th')).toHaveText(['Item', ''])
     await stored(async () => (await nodeOf(page, 'Other'))?.hiddenColumns).toEqual(['start', 'end'])
+    // Nothing is kept from view, so nothing is said of them.
+    await expect(page.locator('[data-grid-hidden-count]')).toHaveCount(0)
   })
 })
 

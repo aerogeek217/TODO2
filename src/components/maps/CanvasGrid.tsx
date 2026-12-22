@@ -60,6 +60,7 @@ import {
   type VisibleGridRow,
 } from '../../utils/maps/map-grid-bulk'
 import type { GridSortBy } from '../../utils/maps/map-sort'
+import { plural } from '../../utils/text'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { usePopoverFocus } from '../shared/use-popover-focus'
 import { Dialog, DialogActions } from '../shared/Dialog'
@@ -202,6 +203,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** A column being named in its header: an added column's id, or Item, Start or End's key (`token` changes with each request, so its name is selected again). */
   const [naming, setNaming] = useState<{ id: string; draft: string; token: number } | null>(null)
   /** A column's menu, open under its header (`head`): `key` is Item, Start, End or an added column's cell key. */
+  const [hiddenMenu, setHiddenMenu] = useState<ReturnType<typeof pointBelow> | null>(null)
   const [colMenu, setColMenu] = useState<{ key: string; head: HTMLElement; x: number; y: number } | null>(null)
   /** The column whose formula, options or color rules are open in a popover under its header. */
   const [popover, setPopover] = useState<{ kind: 'formula' | 'options' | 'colors'; id: string; anchor: HTMLElement } | null>(null)
@@ -381,7 +383,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
 
   // A press outside an open menu closes it. The canvas holds back a press's default, so the `mousedown` the
   // menu's own outside-click listens for may never come: the press itself is heard.
-  const menuOpen = colMenu !== null || optionMenu !== null || rangeMenu !== null || bulkOptionMenu !== null
+  const menuOpen = colMenu !== null || hiddenMenu !== null || optionMenu !== null || rangeMenu !== null || bulkOptionMenu !== null
   useEffect(() => {
     if (!menuOpen) return
     const onPress = (e: PointerEvent) => {
@@ -908,6 +910,23 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     ]
   }
 
+  /**
+   * The columns left out, for `N hidden` under the table: each by its name, then Show all; empty while there is
+   * nothing to say. Start and End alone say nothing until a row has such a date: a table with no dates starts
+   * without them.
+   */
+  const hiddenEntries = (): MenuEntry[] => {
+    const holds = hiddenKeys.some((k) => typeof k !== 'string' || values.items.some((id) => dates.get(id)?.[k] !== undefined))
+    if (!holds) return []
+    const show = (keys: HideableColumnKey[]) => () => { store().setColumnsHidden(part.id, keys, false) }
+    return [
+      { kind: 'label', text: 'Show' },
+      ...hiddenKeys.map((k): MenuEntry => ({ kind: 'item', label: hideableColumnName(part, k), ariaLabel: `Show ${hideableColumnName(part, k)}`, onSelect: show([k]) })),
+      ...(hiddenKeys.length > 1 ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: `Show all ${hiddenKeys.length}`, onSelect: show(hiddenKeys) }] : []),
+    ]
+  }
+  const saysHidden = api.interactive && hiddenEntries().length > 0
+
   /** `entries` with a separator before them (or after), none when there are none. */
   const withSeparator = (entries: MenuEntry[], side: 'before' | 'after' = 'before'): MenuEntry[] =>
     entries.length === 0 ? [] : side === 'before' ? [{ kind: 'separator' }, ...entries] : [...entries, { kind: 'separator' }]
@@ -1139,6 +1158,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         <svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path d="M0.5 4 3.5 1v6zM9.5 4 6.5 1v6z" fill="currentColor" /></svg>
       </button>
     )
+  }
+
+  /** Esc on a button under the table goes back to the canvas. */
+  const onFootKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    api.toPage()
   }
 
   /** The small chevron at a header's right: its menu's button. */
@@ -1574,29 +1601,46 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         </div>
       )}
       {api.interactive && (
-        <button
-          type="button"
-          className={styles.addRow}
-          data-map-control=""
-          data-grid-add-row={part.id}
-          onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation()
-              api.toPage()
-            }
-          }}
-          onClick={(e) => {
-            if (pressPans(e.currentTarget)) return
-            if (!commit()) return
-            api.addItem(part.id)
-          }}
-        >
-          <PlusIcon size={12} />
-          <span>Add row</span>
-        </button>
+        <div className={styles.foot}>
+          <button
+            type="button"
+            className={styles.addRow}
+            data-map-control=""
+            data-grid-add-row={part.id}
+            onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={onFootKey}
+            onClick={(e) => {
+              if (pressPans(e.currentTarget)) return
+              if (!commit()) return
+              api.addItem(part.id)
+            }}
+          >
+            <PlusIcon size={12} />
+            <span>Add row</span>
+          </button>
+          {saysHidden && (
+            <button
+              type="button"
+              className={styles.addRow}
+              aria-label={`${plural(hiddenKeys.length, 'hidden column')}: ${hiddenKeys.map((k) => hideableColumnName(part, k)).join(', ')}`}
+              aria-haspopup="menu"
+              aria-expanded={hiddenMenu !== null}
+              data-tooltip={`Hidden: ${hiddenKeys.map((k) => hideableColumnName(part, k)).join(', ')}`}
+              data-map-control=""
+              data-grid-hidden-count={hiddenKeys.length}
+              onPointerDown={(e) => { if (!pressPans(e.currentTarget)) e.stopPropagation() }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onKeyDown={onFootKey}
+              onClick={(e) => {
+                if (pressPans(e.currentTarget) || !commit()) return
+                setHiddenMenu(pointBelow(e.currentTarget))
+              }}
+            >
+              {hiddenKeys.length} hidden
+            </button>
+          )}
+        </div>
       )}
       {assistCell && edit && createPortal(
         <div ref={assistRef} className={`${styles.cellAssist} ${dateHint !== undefined ? styles.cellHint : ''}`} data-grid-cell-assist="">
@@ -1626,6 +1670,17 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           restoreFocus
           closeOnScroll
           onClose={() => setColMenu(null)}
+        />
+      )}
+      {hiddenMenu && saysHidden && (
+        <MenuPopover
+          point={hiddenMenu}
+          width={180}
+          label="Hidden columns"
+          entries={hiddenEntries()}
+          restoreFocus
+          closeOnScroll
+          onClose={() => setHiddenMenu(null)}
         />
       )}
       {rangeMenu && multiRange && (
