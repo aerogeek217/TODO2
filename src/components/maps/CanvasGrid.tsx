@@ -17,9 +17,8 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map-duplicate'
-import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
-import { DATE_TEXT_HINT, dateCellText, dayOf, keyOf } from '../../utils/maps/map-dates'
+import { DATE_TEXT_HINT, dayOf, type MapDates } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { formatShortcut } from '../../utils/platform'
@@ -39,7 +38,6 @@ import {
   type HideableColumnKey,
   fixedColumnName,
   gridGroups,
-  optionIndex,
   type ColumnFormulaReference,
   type GridColumnWidthKey,
   type GridRow,
@@ -72,17 +70,18 @@ import { StatusIcon } from '../shared/StatusIcon'
 import { FollowupDateButton } from '../shared/followup/FollowupDateButton'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { MapColorRulesPopover } from './MapColorRulesPopover'
+import { MapCellOptions } from './MapCellOptions'
 import { MapColumnWidthPopover } from './MapColumnWidthPopover'
 import { MapFormulaAssist } from './MapFormulaAssist'
 import { MapFormulaField } from './MapFormulaField'
 import { MapFormulaPopover } from './MapFormulaPopover'
 import { MapOptionsPopover } from './MapOptionsPopover'
 import { countUnder } from './canvas-shape'
+import { cellLocked, cellOptionEntries, cellOwnText, nodeNow, openDatePicker, writeCell, writeCellDate } from './map-cell-write'
 import { taskLineProps } from './map-task'
+import { useCellFloat } from './use-cell-float'
 import {
   BOX_ATTR,
-  CANVAS_ATTR,
-  CANVAS_FRAME_EVENT,
   CHILD_ATTR,
   GRAB_ATTR,
   GRID_ATTR,
@@ -106,6 +105,8 @@ const START = 'start'
 const END = 'end'
 const columnKey = (id: string) => `c:${id}`
 const widthKeyOf = (key: string): GridColumnWidthKey => (key === ITEM || key === START || key === END ? key : { columnId: key.slice(2) })
+/** The cell a column's cell key names: Start, End or an added column (never Item, whose cell is the row's words). */
+const cellKeyOf = (key: string): HideableColumnKey => (key === START || key === END ? key : { columnId: key.slice(2) })
 const colWidthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w })
 
 /** Numbers each request to name a column (a fresh `token` selects its name again). */
@@ -117,22 +118,6 @@ const shiftOnly = (e: ReactKeyboardEvent) => e.shiftKey && !e.ctrlKey && !e.meta
 
 /** A date cell names no columns. */
 const NO_COLUMNS: readonly MapGridColumn[] = []
-
-/** The formula assist's gap to its cell, and to the window's edge, in px. */
-const ASSIST_GAP = 4
-const ASSIST_EDGE = 8
-
-/** Opens the browser's date picker of a date cell being typed in (its calendar button's own hidden input). */
-function openDatePicker(cell: Element | null): void {
-  const picker = cell?.querySelector<HTMLInputElement>('input[type="date"]')
-  if (!picker) return
-  try {
-    if (typeof picker.showPicker === 'function') picker.showPicker()
-    else picker.focus()
-  } catch {
-    picker.focus()
-  }
-}
 
 /** Where an arrow moves: rows down, columns right. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
@@ -245,7 +230,6 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** Dates are written in the user's row-date words (Settings' row dates), as a task row writes them. */
   const rowMode = useSettingsStore((s) => s.rowDates)
   const today = startOfDay(new Date())
-  const nodeNow = (id: string) => store().maps.find((m) => m.id === map.id)?.nodes.find((n) => n.id === id)
 
   // Clamp selection range to current visible rows and data columns.
   const range = useMemo<CellRange | null>(() => {
@@ -484,31 +468,11 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
 
   /** A task item's dates are its task's: read-only here. */
-  const readOnly = (row: string, col: string) => (col === START || col === END) && nodeNow(row)?.taskId !== undefined
-
-  /**
-   * Cell `col` of `node` as it opens for typing: a date in the user's row-date words; an added column's own
-   * text (its formula as typed; empty when it shows its column's result).
-   */
-  const ownText = (node: MapNode, col: string, datesVal: { start: string; end?: string } | undefined): string => {
-    if (col === START || col === END) return dateCellText(datesVal, col, today, rowMode)
-    return node.cells?.[col.slice(2)] ?? ''
-  }
-
-  /** Writes a cell's text (a date cell: typed as Dates… takes it); false when a date does not read. */
-  const write = (row: string, col: string, text: string): boolean => {
-    const node = nodeNow(row)
-    if (!node) return true
-    if (col === START || col === END) {
-      const parsed = parseFollowupInput(text, new Date(), 'future')
-      if (parsed.kind === 'invalid') return false
-      const key = parsed.kind === 'empty' ? null : keyOf(parsed.date)
-      store().setNodeDates(row, col === START ? key : (node.start ?? null), col === END ? key : (node.end ?? null))
-      return true
-    }
-    store().setCell(row, col.slice(2), text)
-    return true
-  }
+  const readOnly = (row: string, col: string) => cellLocked(nodeNow(row), cellKeyOf(col))
+  /** Cell `col` of `node` as it opens for typing (`map-cell-write`). */
+  const ownText = (node: MapNode, col: string, datesVal: MapDates | undefined): string => cellOwnText(node, cellKeyOf(col), datesVal, today, rowMode)
+  /** Writes a cell's text; false when a date does not read. */
+  const write = (row: string, col: string, text: string): boolean => writeCell(row, cellKeyOf(col), text)
 
   /** Commits the cell being typed in (unchanged text writes nothing); false when it stays open (a date that does not read). */
   const commit = (): boolean => {
@@ -557,12 +521,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
 
   /** A day picked from the calendar for date cell `col` of `row`: written as a typed one is, the cell selected again. */
   const pickCellDate = (row: string, col: string, date: Date | null) => {
-    const node = nodeNow(row)
     setEdit(null)
-    if (node) {
-      const key = date ? keyOf(date) : null
-      store().setNodeDates(row, col === START ? key : (node.start ?? null), col === END ? key : (node.end ?? null))
-    }
+    writeCellDate(row, col === START ? 'start' : 'end', date)
     focusGridCell(tableRef.current, row, col)
   }
 
@@ -1274,14 +1234,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const optionEntries = (): MenuEntry[] => {
     if (!optionMenu || !optionColumn || !optionNode) return []
     const { row, col } = optionMenu
-    const held = optionIndex(optionColumn, optionNode.cells?.[optionColumn.id] ?? '')
-    return (optionColumn.options ?? []).map((option, i) => ({
-      kind: 'item',
-      label: option,
-      radio: true,
-      checked: i === held,
-      onSelect: () => { write(row, col, option) },
-    }))
+    return cellOptionEntries(optionColumn, optionNode.cells?.[optionColumn.id] ?? '', (option) => { write(row, col, option) })
   }
 
   /** Menu entries for a multi-cell rectangular range. */
@@ -1488,34 +1441,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const dateHint = edit !== null && !edit.col.startsWith('c:') && activeCellEl !== null ? edit.error : undefined
   const assistCell = showCellAssist || dateHint !== undefined ? activeCellEl : null
   const assistRef = useRef<HTMLDivElement>(null)
-  // It is drawn over the page, so it is placed from the cell's own box: after every render (what is typed changes
-  // its size) and on each canvas frame (`CANVAS_FRAME_EVENT`: a pan, a zoom, a push drawn), as the selection's bar
-  // is. Under the cell, above it where there is no room below, inside the window; not shown while the cell is out
-  // of the canvas's sight.
-  useLayoutEffect(() => {
-    const el = assistRef.current
-    if (!el || !assistCell) return
-    const place = () => {
-      const cell = assistCell.getBoundingClientRect()
-      const frame = assistCell.closest(`[${CANVAS_ATTR}]`)?.getBoundingClientRect()
-      el.hidden = frame !== undefined && (cell.bottom < frame.top || cell.top > frame.bottom || cell.right < frame.left || cell.left > frame.right)
-      if (el.hidden) return
-      const below = cell.bottom + ASSIST_GAP
-      const fitsBelow = below + el.offsetHeight <= window.innerHeight - ASSIST_EDGE
-      el.style.left = `${Math.max(ASSIST_EDGE, Math.min(cell.left, window.innerWidth - el.offsetWidth - ASSIST_EDGE))}px`
-      el.style.top = `${fitsBelow ? below : Math.max(ASSIST_EDGE, cell.top - ASSIST_GAP - el.offsetHeight)}px`
-    }
-    place()
-    const world = assistCell.closest('[data-canvas-world]')
-    world?.addEventListener(CANVAS_FRAME_EVENT, place)
-    world?.addEventListener('transitionend', place)
-    window.addEventListener('resize', place)
-    return () => {
-      world?.removeEventListener(CANVAS_FRAME_EVENT, place)
-      world?.removeEventListener('transitionend', place)
-      window.removeEventListener('resize', place)
-    }
-  })
+  useCellFloat(assistRef, assistCell)
 
   const multiOptCol = multiRange ? singleOptionsCol(multiRange) : null
   const multiDims = multiRange ? rangeDimensions(multiRange) : null
@@ -1747,7 +1673,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         <MapColorRulesPopover mapId={map.id} partId={part.id} column={popoverColumn} numbers={values.items.some((id) => values.number(id, popoverColumn.id) !== null)} anchor={popover.anchor} onClose={closePopover} />
       )}
       {optionMenu && optionColumn && optionNode && (
-        <CellOptions
+        <MapCellOptions
           label={`${optionColumn.name} of ${optionNode.text || (optionNode.role === 'part' ? 'box' : 'item')}`}
           point={optionMenu.point}
           entries={optionEntries()}
@@ -1760,7 +1686,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         />
       )}
       {bulkOptionMenu && multiRange && (
-        <CellOptions
+        <MapCellOptions
           label={`Set ${bulkOptionMenu.column.name} for ${rangeDimensions(multiRange).rows} rows`}
           point={bulkOptionMenu.point}
           entries={(bulkOptionMenu.column.options ?? []).map((opt) => ({
@@ -1933,45 +1859,6 @@ function BulkFillPopover({ anchor, initial, cellCount, columns, onSubmit, onClos
         </div>
       </div>
     </AnchoredPicker>
-  )
-}
-
-/**
- * The list of a cell in a column with options: the app's menu under the
- * cell, the cell's own option checked and focused. Opened by typing, the
- * first option that starts with the key has the focus instead (the menu's
- * own type-ahead goes on from there). Delete or Backspace clears the cell.
- * The focus goes back to the cell however it closes.
- */
-function CellOptions({ label, point, entries, typed, onClear, onClose }: {
-  label: string
-  point: ReturnType<typeof pointBelow>
-  entries: readonly MenuEntry[]
-  typed: string | null
-  onClear: () => void
-  onClose: () => void
-}) {
-  // After the menu's own first focus (a child's effect runs before this one).
-  useEffect(() => {
-    if (!typed) return
-    const menu = Array.from(document.querySelectorAll('[role="menu"]')).find((m) => m.getAttribute('aria-label') === label)
-    const hit = Array.from(menu?.querySelectorAll<HTMLElement>('button[data-menu-label]') ?? [])
-      .find((b) => (b.dataset.menuLabel ?? '').toLowerCase().startsWith(typed.toLowerCase()))
-    hit?.focus()
-  }, [typed, label])
-  return (
-    // The menu is drawn on the page's top layer; its keys still come up through here.
-    <span
-      hidden
-      onKeyDown={(e) => {
-        if ((e.key !== 'Delete' && e.key !== 'Backspace') || !plain(e)) return
-        e.preventDefault()
-        e.stopPropagation()
-        onClear()
-      }}
-    >
-      <MenuPopover point={point} label={label} entries={entries} focusChecked restoreFocus closeOnScroll onClose={onClose} />
-    </span>
   )
 }
 

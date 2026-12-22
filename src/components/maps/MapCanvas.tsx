@@ -119,6 +119,7 @@ import {
   CHART_DOT_ATTR,
   COMPARE_OPTION_ATTR,
   COMPARE_POINT_ATTR,
+  COMPARE_VALUE_ATTR,
   focusGridCell,
   nodeIdOf,
   TIMELINE_ROW_ATTR,
@@ -2890,12 +2891,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       const rowId = row.getAttribute(TIMELINE_ROW_ATTR) ?? row.getAttribute(CHART_DOT_ATTR) ?? row.getAttribute(BOARD_CARD_ATTR) ?? row.getAttribute(COMPARE_OPTION_ATTR) ?? row.getAttribute(COMPARE_POINT_ATTR) ?? row.getAttribute(GRID_ROW_ATTR) ?? ''
       // A card's menu moves it between the lanes of the board it was opened on.
       const board = row.hasAttribute(BOARD_CARD_ATTR) ? row.closest(`[${BOARD_ATTR}]`)?.getAttribute(BOARD_ATTR) ?? undefined : undefined
-      // If right-clicked on a grid cell that overrides its column formula, offer Restore column formula at top of the menu.
+      // If right-clicked on a grid cell (or a comparison's value, the same cell) that overrides its column formula, offer Restore column formula at top of the menu.
       let restoreColId: string | undefined
       const cellEl = target.closest(`[${GRID_CELL_ATTR}]`)
       const colAttr = cellEl?.getAttribute(GRID_CELL_ATTR)
-      if (colAttr?.startsWith('c:')) {
-        const colId = colAttr.slice(2)
+      const colId = colAttr?.startsWith('c:') ? colAttr.slice(2) : row.getAttribute(COMPARE_VALUE_ATTR)
+      if (colId) {
         const doc = docNow()
         const ownerId = gridOwnerOf(doc, rowId)
         const part = ownerId ? doc.nodes.find((n) => n.id === ownerId) : undefined
@@ -3408,8 +3409,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (focus) out.push({ id: 'exit-focus', name: 'Exit Focus', run: exitFocus })
     return out
   }
-  // The current item: the one whose words have the caret, or whose grid cell is selected.
-  useMapPalette(rootRef, map.id, (el) => el.closest(`[${FIELD_ATTR}]`)?.getAttribute(FIELD_ATTR) ?? (el.closest(`[${GRID_CELL_ATTR}]`) ? nodeIdOf(el) : null), paletteEntries)
+  // The current item: the one whose words have the caret, or whose grid cell (or value in a comparison) is selected.
+  useMapPalette(rootRef, map.id, (el) => el.closest(`[${FIELD_ATTR}]`)?.getAttribute(FIELD_ATTR) ?? (el.closest(`[${GRID_CELL_ATTR}]`) ? nodeIdOf(el) : el.closest(`[${COMPARE_VALUE_ATTR}]`)?.getAttribute(COMPARE_OPTION_ATTR) ?? null), paletteEntries)
 
   const menuNode = menu?.kind === 'item' ? map.nodes.find((n) => n.id === menu.id) : undefined
   const axesChart = axesFor ? chartNode(axesFor.id) : undefined

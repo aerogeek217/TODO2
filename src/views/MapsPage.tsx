@@ -68,8 +68,8 @@ export function MapsPage() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return
       const target = e.target
-      // A line typed in, or a grid's cell selected (one being typed in keeps the field's own undo).
-      const inLine = target instanceof HTMLElement && (target.hasAttribute('data-outline-field') || target.hasAttribute('data-canvas-field') || target.hasAttribute('data-grid-cell')) && rootRef.current?.contains(target)
+      // A line typed in, or a grid's cell or a comparison's value selected (one being typed in keeps the field's own undo).
+      const inLine = target instanceof HTMLElement && target.matches('[data-outline-field], [data-canvas-field], [data-grid-cell], [data-compare-value]') && rootRef.current?.contains(target)
       if (!inLine && !isMapsKeyTarget(target, rootRef.current)) return
       const action = mapUndoAction(e)
       if (!action) return

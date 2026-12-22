@@ -48,8 +48,10 @@
   text-overflow: ellipsis;
 }
 
-/* An option's value in one column: the cell's words on one line, cut with an ellipsis, tinted as its cell is. */
+/* An option's value in one column: the table's cell, its words on one line, cut with an ellipsis, tinted as its
+ * cell is. Selected and typed in, it looks as the table's cell does. */
 .value {
+  position: relative;
   min-width: 0;
   padding: 5px 8px;
   overflow: hidden;
@@ -60,11 +62,88 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
+  cursor: cell;
+}
+
+.value:focus,
+.value:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
+
+/* Room for a date's calendar at the right, so the day's words are never under it. */
+.value.dated {
+  padding-right: 26px;
+}
+
+.value.locked {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 .tinted {
   background: color-mix(in srgb, var(--cell-tint) 22%, transparent);
+}
+
+.value.typing,
+.value.typing:focus,
+.value.typing:focus-within {
+  background: var(--color-tint-5);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  cursor: auto;
+}
+
+/* Typed in, a colored value keeps its color under the field's fill. */
+.value.typing.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-tint-5));
+}
+
+.value.invalid,
+.value.invalid:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* The field fills the value's line; under it, while a formula is typed, its mirror (`MapFormulaField`). */
+.fieldWrap {
+  display: flex;
+}
+
+.field {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  user-select: text;
+}
+
+.field:focus-visible {
+  box-shadow: none;
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.datePicker {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.fault {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  color: var(--color-text-muted);
 }
 
 .blank {

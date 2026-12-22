@@ -120,16 +120,17 @@ backup the newer copy made.
   - **A board** (the Board tool, K) lays a table's rows out as cards in lanes, a lane for each option of a column, in
     rows by box. Dragging a card to another lane sets that row's cell, as Move to lane › in its menu does; a task's
     card has its checkbox.
-  - **A comparison of a table's rows** sets rows side by side as options, with each one's values, dates and the rows under
-    it as its points. Make one with **Create comparison** in a table's menu, **Compare rows** on rows picked in a
+  - **A comparison of a table's rows** sets rows side by side as options, with each one's values, dates and the rows
+    under it as its points. Make one with **Create comparison** in a table's menu, **Compare rows** on rows picked in a
     table, or **Rows of a table** in Compare options…. It stays linked to the table: a row renamed, a cell typed or
-    a row added there shows at once, a click on an option takes you to its row, and its reason buttons add a For,
-    Against, Risk or Question row under it in the table. Its menu picks the table, the rows and the columns.
+    a row added there shows at once, and a value typed in the comparison is typed in the table, with the same keys,
+    option lists and calendar. A click on an option takes you to its row, and its reason buttons add a For, Against,
+    Risk or Question row under it in the table. Its menu picks the table, the rows and the columns.
   - **Charts, boards and timelines from your data.** Tables and boxes offer **Create chart**, **Create board** (and
     **Create board from this column** on options columns), and **Create timeline**, binding directly to the chosen
-    source and placing beside it. Named charts, boards, comparisons and timelines are searchable in **Find in map** and the command
-    palette. A chart or a board on a map with no table offers **New table**, which makes one beside it; the same
-    entry ends its Table menu.
+    source and placing beside it. Named charts, boards, comparisons and timelines are searchable in **Find in map** and
+    the command palette. A chart or a board on a map with no table offers **New table**, which makes one beside it; the
+    same entry ends its Table menu.
   - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
     unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
     report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures

@@ -85,7 +85,7 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
       const root = rootRef.current
       const el = e.target
       const inMap = el instanceof Element && (panel.current?.contains(el) ||
-        (root?.contains(el) && el.closest('[data-outline-field],[data-canvas-field],[data-grid-cell]')))
+        (root?.contains(el) && el.closest('[data-outline-field],[data-canvas-field],[data-grid-cell],[data-compare-value]')))
       if (!isMapsKeyTarget(inMap ? root : el, root)) return
       e.preventDefault()
       dialogs().setReview({ mapId, mode: 'all' })

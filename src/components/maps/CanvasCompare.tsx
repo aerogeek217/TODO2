@@ -1,16 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { MapNode } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
-import { useSettingsStore } from '../../stores/settings-store'
-import { startOfDay } from '../../utils/date'
-import { cellColor } from '../../utils/maps/map-colors'
-import { COMPARE_NAMES_WIDTH, COMPARE_OPTION_WIDTH, readCompare, type CompareColumn, type CompareRead } from '../../utils/maps/map-compare'
-import { dateCellText } from '../../utils/maps/map-dates'
+import { COMPARE_NAMES_WIDTH, COMPARE_OPTION_WIDTH, readCompare, type CompareRead } from '../../utils/maps/map-compare'
 import { shownEnd } from '../../utils/maps/map-links'
 import { mapTables } from '../../utils/maps/map-tables'
 import { MoreIcon } from '../shared/icons'
 import { Chevron, OptionActions, Words } from './CanvasNodes'
-import { COMPARE_ATTR, COMPARE_OPTION_ATTR, COMPARE_POINT_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ComparePick } from './canvas-context'
+import { COMPARE_ATTR, COMPARE_OPTION_ATTR, COMPARE_POINT_ATTR, COMPARE_VALUE_ATTR, GRAB_ATTR, OBJECT_ATTR, TOP_ATTR, lightNode, nodeIdOf, pressPans, useCanvas, type ComparePick } from './canvas-context'
+import { CompareValue } from './CompareValue'
 import { CompareGlyph } from './MapBarGlyphs'
 import { MapKindMark } from './MapKindGlyph'
 import { MapTaskSquare } from './MapTaskSquare'
@@ -23,14 +20,14 @@ import canvasStyles from './MapCanvas.module.css'
  * (dragged by its header or its body, pushed and settled as a part is) that
  * reads one table (`utils/maps/map-compare`) and draws rows of it side by
  * side as options: each option's line, its value in each column the
- * comparison draws (as its cell shows it, a date in the user's row-date
- * words, tinted as its cell is), and the rows under it, its points, with a
- * button per reason type (For, Against, a risk, a question) that adds a row
- * of that type under it in the table. It copies nothing: an option or a
- * point lives in the table, so a click on it puts the caret in its words
- * there, a right-click opens its menu, and pointing at it lights it where it
- * sits (pointing at a row there lights it here). Its own menu is on its
- * title bar's button. Collapsed, it is its header alone.
+ * comparison draws (`CompareValue`: the table's own cell, edited in place),
+ * and the rows under it, its points, with a button per reason type (For,
+ * Against, a risk, a question) that adds a row of that type under it in the
+ * table. It copies nothing: an option or a point lives in the table, so a
+ * click on it puts the caret in its words there, a right-click opens its
+ * menu, and pointing at it lights it where it sits (pointing at a row there
+ * lights it here). Its own menu is on its title bar's button. Collapsed, it
+ * is its header alone.
  */
 export function CanvasCompare({ node }: { node: MapNode }) {
   const { map, kids, selection, marked, api } = useCanvas()
@@ -140,9 +137,7 @@ function CompareEmpty({ node, read }: { node: MapNode; read: Exclude<CompareRead
 
 /** The options side by side: a head per option, a line per column with each option's value, then each option's points. */
 function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' }> }) {
-  const { map, kids, dates, api } = useCanvas()
-  const rowMode = useSettingsStore((s) => s.rowDates)
-  const today = startOfDay(new Date())
+  const { map, kids, api } = useCanvas()
   const frameRef = useRef<HTMLDivElement>(null)
   const [lit, setLit] = useState<string | null>(null)
   const drawn = useMemo(() => new Set(read.options.flatMap((o) => [o.id, ...(kids.get(o.id) ?? []).map((p) => p.id)])), [read.options, kids])
@@ -186,9 +181,16 @@ function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' 
     onClick: (e: ReactMouseEvent<HTMLElement>) => { if (api.interactive && !onTaskControl(e.target as Element)) reveal(row) },
   })
 
-  /** What an option's cell in a column shows in the table. */
-  const shownIn = (row: MapNode, column: CompareColumn) =>
-    (column.kind === 'date' ? dateCellText(dates.get(row.id), column.key, today, rowMode) : read.values.shown(row.id, column.key))
+  /** Selects the value in line `line` of option `at`; whether there is one. */
+  const selectValue = (line: number, at: number): boolean => {
+    const option = read.options[at]
+    const column = read.columns[line]
+    if (!option || !column) return false
+    const q = (v: string) => v.replace(/["\\]/g, '\\$&')
+    const cell = frameRef.current?.querySelector<HTMLElement>(`[${COMPARE_OPTION_ATTR}="${q(option.id)}"][${COMPARE_VALUE_ATTR}="${q(column.key)}"]`)
+    cell?.focus({ preventScroll: true })
+    return cell != null
+  }
 
   const named = read.columns.length > 0
   const first = named ? 2 : 1
@@ -217,24 +219,20 @@ function CompareOptions({ read }: { read: Extract<CompareRead, { state: 'drawn' 
                 <span data-tooltip={column.name}>{column.name}</span>
               </div>
             )}
-            {read.options.map((option, i) => {
-              const tint = column.kind === 'added' ? cellColor(column.column, read.values, option.id) : null
-              const text = shownIn(option, column)
-              return (
-                <div
-                  key={option.id}
-                  className={`${styles.value} ${tint ? styles.tinted : ''}`}
-                  style={{ gridColumn: first + i, gridRow: r + 2, ...(tint ? { '--cell-tint': tint } : {}) } as CSSProperties}
-                  data-first={i === 0 ? '' : undefined}
-                  {...{ [COMPARE_OPTION_ATTR]: option.id }}
-                  data-compare-value={column.key}
-                  data-compare-lit={lit === option.id ? '' : undefined}
-                  {...rowProps(option)}
-                >
-                  {text === '' ? <span className={styles.blank} aria-label="Blank">—</span> : <span data-tooltip={text}>{text}</span>}
-                </div>
-              )
-            })}
+            {read.options.map((option, i) => (
+              <CompareValue
+                key={option.id}
+                table={read.table}
+                option={option}
+                column={column}
+                values={read.values}
+                style={{ gridColumn: first + i, gridRow: r + 2 }}
+                first={i === 0}
+                lit={lit === option.id}
+                onPoint={(el, on) => point(el, on ? option.id : null)}
+                onMove={(lines, along) => selectValue(r + lines, i + along)}
+              />
+            ))}
           </Fragment>
         ))}
         {read.options.map((option, i) => (

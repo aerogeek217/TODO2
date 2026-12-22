@@ -147,9 +147,10 @@ export const CHART_DOT_ATTR = 'data-chart-dot'
 /** Marks a board (its node's id) and each card it draws (its item's id). */
 export const BOARD_ATTR = 'data-map-board'
 export const BOARD_CARD_ATTR = 'data-board-card'
-/** Marks a comparison (its node's id), each option's head and value it draws (the row's id), and each point under an option (the point's id). */
+/** Marks a comparison (its node's id), each option's head and value it draws (the row's id; a value also its column: `start`, `end` or an added column's id), and each point under an option (the point's id). */
 export const COMPARE_ATTR = 'data-map-comparison'
 export const COMPARE_OPTION_ATTR = 'data-compare-option'
+export const COMPARE_VALUE_ATTR = 'data-compare-value'
 export const COMPARE_POINT_ATTR = 'data-compare-point'
 
 /**

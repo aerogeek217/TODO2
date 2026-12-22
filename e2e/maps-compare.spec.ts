@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { TABLE, nodeOf, openTableMap, stored, storedMap, tableBox, tableItem, tableNodes } from './fixtures/maps-table'
+import { TABLE, cellsOf, nodeOf, openTableMap, stored, storedMap, tableBox, tableItem, tableNodes } from './fixtures/maps-table'
 import { writeStores } from './fixtures/db'
 import { newestUndoStep } from './fixtures/workspace'
 import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-doc'
@@ -10,10 +10,10 @@ import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-
  * or from Compare options' Rows of a table (the rows left ticked); its
  * options side by side with their values (dates included) and points, read
  * from the table as it is, so a rename or a typed cell there shows at once;
- * its picks (Table, Rows, Columns) from its menu; a click on an option puts
- * the caret in its row; a reason button adds a row under the option's row in
- * the table; with no table, New table; a right-click on an option opens its
- * item's menu.
+ * a value edited in place as its cell is in the table; its picks (Table,
+ * Rows, Columns) from its menu; a click on an option puts the caret in its
+ * row; a reason button adds a row under the option's row in the table; with
+ * no table, New table; a right-click on an option opens its item's menu.
  */
 
 const COLUMNS: MapGridColumn[] = [
@@ -29,6 +29,13 @@ const rows = (): MapNode[] => [
   tableItem('Hoops', 'Games', 0, { c1: '4' }),
   tableItem('Pies', TABLE, 2, { c2: 'Asked' }),
 ]
+
+/** The day `n` days from today, as stored. */
+function dayIn(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const compareNode = (compare: MapCompare | null, extra: Partial<MapNode> = {}): MapNode =>
   ({ id: 'K', parentId: null, order: 9, role: 'comparison', text: 'Which stall', at: { x: 60, y: 420 }, reads: TABLE, ...(compare ? { compare } : {}), ...extra })
@@ -173,6 +180,86 @@ test.describe('a comparison of a table’s rows', () => {
     await page.locator('th[data-grid-head="end"]').click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Hide column' }).click()
     await expect.poll(lines).toEqual(['Cost', 'Stage'])
+  })
+
+  test('a value is edited in place as its cell is: typing, Enter, Tab, the arrows, Esc and Delete; the table’s cell is written, one step', async ({ page }) => {
+    await openCompare(page)
+    const value = (row: string, column: string) => compareEl(page).locator(`[data-compare-option="${row}"][data-compare-value="${column}"]`)
+    // A click selects it: the caret stays out of the table, and nothing is written.
+    await value('Cakes', 'c1').click()
+    await expect(value('Cakes', 'c1')).toBeFocused()
+    await expect(page.locator('[data-canvas-field]')).toHaveCount(0)
+    // Typing replaces it; Tab writes it and goes to the next option.
+    await page.keyboard.type('15')
+    await page.keyboard.press('Tab')
+    await expect(value('Hoops', 'c1')).toBeFocused()
+    await stored(() => cellsOf(page, 'Cakes')).toEqual({ c1: '15', c2: 'Booked' })
+    expect(await newestUndoStep(page)).toBe('Edited a cell of “Cakes”')
+    await expect(page.locator('tr[data-grid-row="Cakes"] > td[data-grid-cell="c:c1"]')).toHaveText('15')
+    // F2 edits what is there; Esc drops what was typed and keeps the value selected.
+    await page.keyboard.press('F2')
+    await expect(value('Hoops', 'c1').getByRole('textbox')).toHaveValue('4')
+    await page.keyboard.type('00')
+    await page.keyboard.press('Escape')
+    await expect(value('Hoops', 'c1')).toBeFocused()
+    await expect(value('Hoops', 'c1')).toHaveText('4')
+    // A double-click edits; Enter writes it and goes down a line, here to a column with options, whose list Enter opens.
+    await value('Pies', 'c1').dblclick()
+    await page.keyboard.type('=2 * 4')
+    await page.keyboard.press('Enter')
+    await expect(value('Pies', 'c1')).toHaveText('8')
+    await expect(value('Pies', 'c2')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitemradio', { name: 'Asked' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('menuitemradio', { name: 'Booked' }).click()
+    await stored(() => cellsOf(page, 'Pies')).toEqual({ c1: '=2 * 4', c2: 'Booked' })
+    await expect(value('Pies', 'c2')).toBeFocused()
+    // The arrows go to the first option's; Delete clears it, and only it: the comparison stays.
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(value('Cakes', 'c2')).toBeFocused()
+    await page.keyboard.press('Delete')
+    await stored(() => cellsOf(page, 'Cakes')).toEqual({ c1: '15' })
+    await expect(compareEl(page)).toBeVisible()
+    // One undo a value, back to the start.
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => cellsOf(page, 'Cakes')).toEqual({ c1: '15', c2: 'Booked' })
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => cellsOf(page, 'Pies')).toEqual({ c2: 'Asked' })
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => cellsOf(page, 'Cakes')).toEqual({ c1: '12', c2: 'Booked' })
+  })
+
+  test('a date is typed or picked in place; one that does not read stays open with why; a task’s dates are read-only', async ({ page }) => {
+    await openTableMap(page, (taskId) => [
+      ...tableNodes(COLUMNS, [
+        tableItem('Cakes', TABLE, 0, undefined, { start: dayIn(3) }),
+        tableItem('Order cups', TABLE, 1, undefined, { taskId: taskId('Order cups') }),
+      ]),
+      compareNode(null),
+    ], [{ title: 'Order cups' }])
+    const value = (row: string, column: string) => compareEl(page).locator(`[data-compare-option="${row}"][data-compare-value="${column}"]`)
+    await value('Cakes', 'end').click()
+    await page.keyboard.type('nonsense')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-compare-assist]')).toContainText('Not a date.')
+    await expect(value('Cakes', 'end').getByRole('textbox')).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('2w')
+    await page.keyboard.press('Enter')
+    await stored(async () => { const n = await nodeOf(page, 'Cakes'); return [n?.start, n?.end] }).toEqual([dayIn(3), dayIn(14)])
+    // Its calendar opens the field with the browser's picker; a day picked there is written.
+    await value('Cakes', 'end').hover()
+    await value('Cakes', 'end').getByRole('button', { name: 'Pick End of Cakes' }).click()
+    await value('Cakes', 'end').locator('input[type="date"]').fill(dayIn(20), { force: true })
+    await stored(async () => (await nodeOf(page, 'Cakes'))?.end).toBe(dayIn(20))
+    // The task's: no calendar, and typing opens nothing.
+    await value('Order cups', 'end').click()
+    await page.keyboard.type('3')
+    await expect(value('Order cups', 'end').getByRole('textbox')).toHaveCount(0)
+    await value('Order cups', 'end').hover()
+    await expect(value('Order cups', 'end').getByRole('button')).toHaveCount(0)
   })
 
   test('Compare options… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {
