@@ -7,6 +7,7 @@ import {
   type MapBoard,
   type MapChart,
   type MapColumnColors,
+  type MapCompare,
   type MapDoc,
   type MapGridColumn,
   type MapLink,
@@ -23,10 +24,10 @@ import { columnsOf, setColumnFormula, setColumnOptions, setColumnWidth } from '.
  * - Allocates fresh map-unique IDs for every copied node (`n#`), column (`c#`),
  *   and internal link (`l#`).
  * - Preserves widths, column widths, formulas, options, color rules, chart/board/
- *   timeline settings, folds, steps, dates, notes, and colors.
+ *   comparison/timeline settings, folds, steps, dates, notes, and colors.
  * - Remaps descendants, cells, internal links (only when both ends are in the
- *   copied set), and view references (`reads`, chart/board column refs, timeline
- *   `shows.parts`) when the referenced source is copied in the same selection;
+ *   copied set), and view references (`reads`, chart/board/comparison column refs,
+ *   a comparison's rows, timeline `shows.parts`) when the referenced source is copied in the same selection;
  *   a view copied alone keeps its original source.
  * - Follows Duplicate map's one-place rule for tasks: copies strip `taskId` while
  *   keeping the item's words, leaving the original task linked where it was.
@@ -217,12 +218,30 @@ export function duplicateSelection(
       }
     }
 
+    let compare: MapCompare | undefined
+    if (n.compare) {
+      const { rows, omit } = n.compare
+      // The rows of a table copied by its columns alone are not copied: the copy compares every row it is given.
+      const copiedRows = copiedSource ? rows?.flatMap((rid) => nodeIdMap.get(rid) ?? []) : rows
+      const keptRows = rows !== undefined && rows.length > 0 && copiedRows?.length === 0 ? undefined : copiedRows
+      const { rows: _rows, omit: _omit, ...others } = n.compare
+      void _rows
+      void _omit
+      compare = {
+        ...others,
+        ...(keptRows !== undefined ? { rows: [...keptRows] } : {}),
+        ...(omit !== undefined ? { omit: omit.map((cid) => (copiedSource ? colIdMap.get(cid) ?? cid : cid)) } : {}),
+      }
+    }
+
     const shows = n.shows
       ? { parts: n.shows.parts.map((pid) => nodeIdMap.get(pid) ?? pid), loose: n.shows.loose }
       : undefined
 
+    const { compare: _compare, ...rest } = base
+    void _compare
     const nextNode: MapNode = {
-      ...base,
+      ...rest,
       id,
       parentId,
       order,
@@ -235,6 +254,7 @@ export function duplicateSelection(
       ...(reads !== undefined ? { reads } : {}),
       ...(chart ? { chart } : {}),
       ...(board ? { board } : {}),
+      ...(compare && Object.keys(compare).length > 0 ? { compare } : {}),
       ...(shows ? { shows } : {}),
     }
     if (!at) delete nextNode.at

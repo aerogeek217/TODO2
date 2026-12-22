@@ -57,6 +57,30 @@ function sampleDoc(): MapDoc {
 }
 
 describe('duplicateSelection', () => {
+  it('a comparison copied with its table compares the copied rows and columns; alone, those it compared; with the table’s columns alone, every row', () => {
+    const doc = sampleDoc()
+    doc.nodes.push({
+      id: 'K1', parentId: null, order: 5, role: 'comparison', text: 'Which one', at: { x: 1000, y: 460 }, reads: 'T1',
+      compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'] },
+    })
+    const copied = (out: ReturnType<typeof duplicateSelection>) => ({
+      table: out.doc.nodes.find((n) => n.id === out.ids[0]),
+      comparison: out.doc.nodes.find((n) => n.id === out.ids.at(-1)),
+      beta: out.doc.nodes.find((n) => n.text === 'Beta' && n.id !== 'r2'),
+    })
+
+    const both = copied(duplicateSelection(doc, ['T1', 'K1']))
+    expect(both.comparison?.reads).toBe(both.table?.id)
+    expect(both.comparison?.compare).toEqual({ rows: [both.beta?.id], omit: [both.table?.columns?.at(3)?.id], omitDates: ['end'] })
+    expect(both.comparison?.compare?.omit).not.toEqual(['c4'])
+
+    const alone = copied(duplicateSelection(doc, ['K1']))
+    expect(alone.comparison).toMatchObject({ reads: 'T1', compare: { rows: ['r2'], omit: ['c4'], omitDates: ['end'] } })
+
+    const columnsOnly = copied(duplicateSelection(doc, ['T1', 'K1'], { structureOnly: true }))
+    expect(columnsOnly.comparison?.compare).toEqual({ omit: [columnsOnly.table?.columns?.at(3)?.id], omitDates: ['end'] })
+  })
+
   it('duplicates a table + chart + board + timeline together with fresh IDs, remapped references, internal links only, and stripped taskIds', () => {
     const doc = sampleDoc()
     const out = duplicateSelection(doc, ['T1', 'C1', 'B1', 'TL1'])
