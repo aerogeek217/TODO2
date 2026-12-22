@@ -314,7 +314,7 @@ test.describe('select, then edit', () => {
     await expect(field(page, 'p1')).toBeFocused()
   })
 
-  test('a note: Enter edits, Esc leaves it selected and a second Esc lets go; a typed letter goes nowhere until then; a double-click edits', async ({ page }) => {
+  test('a note: Enter edits, Esc leaves it selected and a second Esc lets go; a letter typed then goes after its words; a double-click edits', async ({ page }) => {
     await openCanvas(page, [note('Idea', 300, 200, 0), note('Other', 700, 200, 1)])
     await topEl(page, 'Idea').click({ position: { x: 150, y: 30 } })
     await expect(page.locator('[data-canvas-note="Idea"]')).toHaveAttribute('data-selected', '')
@@ -326,13 +326,12 @@ test.describe('select, then edit', () => {
     await page.keyboard.press('Escape')
     await expect(selected(page)).toHaveCount(0)
     await topEl(page, 'Idea').click({ position: { x: 150, y: 30 } })
-    // A character that is no tool's letter: nothing; the words take typing once Enter puts the caret in.
+    // A character that is no tool's letter starts words after the note's own, and puts the caret there.
     await page.keyboard.type('q')
-    expect((await nodeOf(page, 'Idea'))?.text).toBe('Idea')
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('s now')
+    await expect(field(page, 'Idea')).toBeFocused()
+    await page.keyboard.type('uickly')
     await page.keyboard.press('Escape')
-    await stored(async () => (await nodeOf(page, 'Idea'))?.text).toBe('Ideas now')
+    await stored(async () => (await nodeOf(page, 'Idea'))?.text).toBe('Idea quickly')
     await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
     await topEl(page, 'Other').dblclick({ position: { x: 150, y: 30 } })
