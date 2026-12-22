@@ -1,9 +1,9 @@
 import { MAP_CELL_MAX, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import type { RowDates } from '../row-dates'
-import { parseFollowupInput } from '../followup'
 import { registerModuleReset } from '../module-reset'
 import { formulaColumns, isFormula, isFormulaFault, parseFormula } from './map-formula'
 import { isFormulaOverride, type GridValues } from './map-cells'
+import { readMapDate } from './map-date-text'
 import { DATE_TEXT_HINT, isDayKey, keyOf, rowDay, type MapDates } from './map-dates'
 import { setNodeDates } from './map-edits'
 import { columnsOf, fixedColumnName, optionIndex, setCell } from './map-grid'
@@ -294,7 +294,7 @@ function validateCellWrite(
     if (rich?.dateIso) {
       return { ok: true, edit: { kind: 'date', nodeId: row.id, field: col, key: rich.dateIso } }
     }
-    const parsed = parseFollowupInput(rawText, now, 'future')
+    const parsed = readMapDate(rawText, now, col, row.node)
     if (parsed.kind === 'invalid') {
       const label = fixedColumnName(part, col)
       return { ok: false, error: `Invalid date “${rawText.trim()}” in ${label}. ${DATE_TEXT_HINT}.` }

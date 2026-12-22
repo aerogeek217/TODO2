@@ -1,7 +1,7 @@
 import type { MapGridColumn, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { parseFollowupInput } from '../../utils/followup'
 import { dateCellText, keyOf, type MapDates } from '../../utils/maps/map-dates'
+import { readMapDate } from '../../utils/maps/map-date-text'
 import { optionIndex, type HideableColumnKey } from '../../utils/maps/map-grid'
 import type { RowDates } from '../../utils/row-dates'
 import type { MenuEntry } from '../shared/MenuPopover'
@@ -43,12 +43,13 @@ export function writeCellDate(id: string, key: 'start' | 'end', date: Date | nul
 
 /** Writes `text` in cell `key` of row `id` (a date cell: typed as Dates… takes it): one step; false when a date does not read. */
 export function writeCell(id: string, key: HideableColumnKey, text: string): boolean {
-  if (!nodeNow(id)) return true
+  const node = nodeNow(id)
+  if (!node) return true
   if (typeof key !== 'string') {
     useMapsStore.getState().setCell(id, key.columnId, text)
     return true
   }
-  const parsed = parseFollowupInput(text, new Date(), 'future')
+  const parsed = readMapDate(text, new Date(), key, node)
   if (parsed.kind === 'invalid') return false
   writeCellDate(id, key, parsed.kind === 'empty' ? null : parsed.date)
   return true

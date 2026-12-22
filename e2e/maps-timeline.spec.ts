@@ -131,6 +131,20 @@ test.describe('Dates…', () => {
     await expect(row(page, 'Undated')).toHaveCount(0)
   })
 
+  test('a past day typed again without its year stays past, and its range the right way round', async ({ page }) => {
+    // Half a year from today's month, so the day is near today in no year.
+    const year = new Date().getFullYear() - 2
+    const month = String(((new Date().getMonth() + 6) % 12) + 1).padStart(2, '0')
+    await openMap(page, { nodes: () => [{ ...part('Plan', 100, 100, 0), start: `${year}-${month}-10`, end: `${year}-${month}-20` }] })
+    const dialog = await openDates(page, page.locator('[data-map-words="Plan"]'))
+    const start = dialog.getByRole('textbox', { name: 'Start date' })
+    await start.fill(`${month}/12`)
+    await expect(dialog.locator('[data-map-date="start"]')).toContainText(`${month}/12/${year}`)
+    await start.press('Tab')
+    await expect(start).toHaveValue(`${month}/12/${year}`)
+    await stored(() => datesOf(page, 'Plan')).toEqual([`${year}-${month}-12`, `${year}-${month}-20`])
+  })
+
   test('on a part: what was typed is kept however it closes; Clear dates is one step', async ({ page }) => {
     await openMap(page)
     const header = page.locator('[data-canvas-box="Where"] > header')

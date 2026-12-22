@@ -9,7 +9,8 @@ import { dayOf, keyOf } from '../../utils/maps/map-dates'
 import { setDatesOf } from '../../utils/maps/item-selection'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
 import { TypedDateField } from '../task/TypedDateField'
-import { useTypedDate, type TypedDate } from '../task/use-typed-date'
+import type { TypedDate } from '../task/use-typed-date'
+import { useMapTypedDate } from './use-map-typed-date'
 import styles from './MapDatesPopover.module.css'
 
 type Which = 'start' | 'end'
@@ -71,8 +72,8 @@ export function MapDatesPopover({ mapId, nodeId, others = NO_OTHERS, anchor, onC
     useMapsStore.getState().setNodeDates(nodeId, start, end)
   }
 
-  const startEntry = useTypedDate({ value: node?.start ? dayOf(node.start) : undefined, mode: 'next', onChange: (d) => write('start', d) })
-  const endEntry = useTypedDate({ value: node?.end ? dayOf(node.end) : undefined, mode: 'next', onChange: (d) => write('end', d) })
+  const startEntry = useMapTypedDate({ which: 'start', dates: { start: node?.start, end: node?.end }, onChange: (d) => write('start', d) })
+  const endEntry = useMapTypedDate({ which: 'end', dates: { start: node?.start, end: node?.end }, onChange: (d) => write('end', d) })
 
   // However it closes, a field typed in and not yet left is written (as leaving it would).
   const entries = useRef<Record<Which, TypedDate>>({ start: startEntry, end: endEntry })
