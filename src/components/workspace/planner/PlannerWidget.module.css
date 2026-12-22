@@ -635,6 +635,108 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* ── Today's two parts: Planned, Also today ────────────────────────────── */
+
+.part {
+  margin-top: 6px;
+}
+
+/* A part's heading, a step under the group's: in from its edge, lighter than its name. */
+.partHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--list-group-header-height);
+  padding: 0 4px 0 10px;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+.partName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.partHeader .quietName {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Also today's heading folds it. */
+.partToggle {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--list-group-header-height);
+  margin-left: -6px;
+  padding: 0 4px 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.partToggle:hover {
+  background: var(--color-surface-hover);
+}
+
+.partChevron {
+  display: inline-flex;
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.partToggle[aria-expanded='false'] .partChevron {
+  transform: rotate(-90deg);
+}
+
+.column[data-touch] .partHeader,
+.column[data-touch] .partToggle {
+  min-height: var(--mobile-list-group-header-height);
+}
+
+/* Review N late: the late tasks, one by one. */
+.reviewLate {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 9px;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-accent-bg-medium);
+  box-shadow: inset 0 0 0 1px var(--color-accent-focus);
+  color: var(--color-accent-text);
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reviewLate:hover {
+  background: var(--color-accent-bg);
+}
+
+.reviewLate:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-accent-focus), var(--focus-ring);
+}
+
+.column[data-touch] .reviewLate {
+  height: 32px;
+  border-radius: 16px;
+}
+
 /* ── The Clear plans button: every Delayed task's plan cleared ─────────── */
 
 /* Centered on a hairline rule between Delayed and Unplanned. */
@@ -850,7 +952,7 @@
   color: var(--color-text-muted);
 }
 
-/* ── Today's foot: N done, Add task ────────────────────────────────────── */
+/* ── Today's foot: N done ─────────────────────────────────────────────── */
 
 .done {
   display: flex;

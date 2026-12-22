@@ -5,12 +5,13 @@ import { reviewFilterPredicate } from '../../hooks/use-review-widget-queue'
 import { todoNameLookups } from '../../utils/filter'
 import { predicateToCriteria } from '../../utils/filter-criteria'
 import { matchesFilterWithLookups, type FilterSettings } from '../../utils/filter-match'
-import { plannerView } from '../../utils/planner'
+import { plannerIsLate, plannerView } from '../../utils/planner'
 import { makeTodo } from '../helpers'
 
 /**
  * `services/review.plannerReviewFilter`: the Planner's Review › Today and
- * Delayed keep exactly the tasks `plannerView` puts in those groups — over a
+ * Delayed keep exactly the tasks `plannerView` puts in those groups, and Also
+ * today's Review button its late tasks — over a
  * grid of due dates, follow-ups and planned days around today and each
  * window's edge, for the windows at offsets 0, 7 and 14.
  */
@@ -53,6 +54,16 @@ describe('plannerReviewFilter', () => {
         expect(shown.length, group).toBeGreaterThan(0)
         expect(kept, `${group} at offset ${offset}`).toEqual(shown)
       }
+    })
+
+    it(`keeps Also today's late tasks, none of those planned for today, for the window at offset ${offset}`, () => {
+      const { todayParts } = plannerView(tasks, { today: TODAY, offset })
+      const criteria = predicateToCriteria(reviewFilterPredicate(plannerReviewFilter('late', offset)))
+      const kept = tasks.filter((t) => !t.isCompleted && matchesFilterWithLookups(criteria, t, lookups, TODAY, settings)).map((t) => t.id).sort((a, b) => a - b)
+      const late = todayParts.also.filter((t) => plannerIsLate(t, TODAY)).map((t) => t.id).sort((a, b) => a - b)
+      expect(late.length).toBeGreaterThan(0)
+      expect(late.length).toBeLessThan(todayParts.also.length)
+      expect(kept).toEqual(late)
     })
   }
 })

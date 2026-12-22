@@ -40,7 +40,7 @@ function ownRow(data: unknown, tabId: string): ListRowDragData | null {
 const dropDetail = (drop: PlannerDrop): number | null => ('day' in drop ? drop.day.getTime() : null)
 
 const samePreview = (a: PlannerDragPreview | null, b: PlannerDragPreview | null): boolean =>
-  a === b || (a != null && b != null && a.tabId === b.tabId && a.over === b.over && a.key === b.key && a.index === b.index
+  a === b || (a != null && b != null && a.tabId === b.tabId && a.over === b.over && a.key === b.key && a.group === b.group && a.index === b.index
     && a.drop.kind === b.drop.kind && dropDetail(a.drop) === dropDetail(b.drop))
 
 /**
@@ -93,8 +93,8 @@ export function usePlannerDrag(tabId: string, hostRef: RefObject<HTMLElement | n
     const group = over.type === TASK_DROP_KIND.plannerGroup ? over.group : undefined
     let index: number | null = null
     const pointer = pointerRef.current
-    // A place only where the drop brings the row into the group (an Unplan only when the Unplanned filter then keeps it there), or it is there already.
-    const lands = drop.kind === 'plan' || drop.kind === 'own'
+    // A place only where the drop brings the row into the group (a plan never into Also today: it lands in Planned; an Unplan only when the Unplanned filter then keeps it there), or it is there already.
+    const lands = (drop.kind === 'plan' && !(over.target.kind === 'day' && over.target.dates)) || drop.kind === 'own'
       || (drop.kind === 'unplan' && plannerPlacement({ ...todo, doDate: undefined }, over.window)?.where === 'unplanned')
       || (drop.kind === 'none' && group?.rows.includes(todo.uid) === true)
     if (group && pointer && lands) {
@@ -105,7 +105,7 @@ export function usePlannerDrag(tabId: string, hostRef: RefObject<HTMLElement | n
         index = listRowDropTarget({ sections: [section] }, contentY(measured.scrollEl, pointer.y), source, true)?.index ?? null
       }
     }
-    setPreview({ tabId, over: group ? 'group' : 'tile', key: plannerTargetKey(over.target), drop, index })
+    setPreview({ tabId, over: group ? 'group' : 'tile', key: plannerTargetKey(over.target), group: group?.key ?? null, drop, index })
   }
 
   const end = () => {

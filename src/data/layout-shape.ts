@@ -364,13 +364,13 @@ function pickUnplannedSort(raw: unknown): { sort?: PlannerUnplannedSort; fixed: 
   return { sort, fixed }
 }
 
-const PLANNER_VIEW_KEYS = new Set(['order', 'dockShare', 'dockFolded'])
+const PLANNER_VIEW_KEYS = new Set(['order', 'dockShare', 'dockFolded', 'alsoTodayFolded'])
 
 /**
  * A Planner's view state as read: its hand order's strings, each once, the
  * first `PLANNER_ORDER_MAX` of them; the trays dock's share when it is a
- * number from `PLANNER_DOCK_SHARE_MIN` to `PLANNER_DOCK_SHARE_MAX`; its fold
- * when `true`. Anything else in the order, an order that isn't a list, a
+ * number from `PLANNER_DOCK_SHARE_MIN` to `PLANNER_DOCK_SHARE_MAX`; its fold,
+ * and Also today's, when `true`. Anything else in the order, an order that isn't a list, a
  * share or fold that doesn't read, or a key it doesn't have, is dropped (a
  * fix; `problem` names the first such key). A key stored as `undefined` (a
  * share cleared by a double-click) reads as absent.
@@ -393,6 +393,8 @@ function pickPlannerView(view: Obj | undefined): { view: PlannerTabViewState; fi
   else if (share !== undefined) flag('dockShare')
   if (view.dockFolded === true) out.dockFolded = true
   else if (view.dockFolded !== undefined) flag('dockFolded')
+  if (view.alsoTodayFolded === true) out.alsoTodayFolded = true
+  else if (view.alsoTodayFolded !== undefined) flag('alsoTodayFolded')
   return { view: out, fixed: problem != null, problem }
 }
 

@@ -101,7 +101,7 @@ The window is seven days from today plus a whole number of weeks, never before t
 
 `plannerView` gives:
 
-- **Today** — the tasks planned for today and those whose natural day is today, a late date among them, whatever the window;
+- **Today** — the tasks planned for today and those whose natural day is today, a late date among them, whatever the window. Those planned come first (`todayParts`: `planned`, then `also`), drawn as [two parts](planner-widget.md#todays-two-parts);
 - a group per day ahead, the empty ones too, from the window's first day (never before tomorrow) to its last;
 - the two trays, **Delayed** and **Unplanned**;
 - the window's seven **tiles**.
@@ -170,6 +170,11 @@ Every day tile and every group — Today (today), each day ahead (an empty day's
 | | planned | its plan cleared (`unplan`): back to its natural day, kept in Unplanned by the Unplanned filter, or out of the Planner, [said so](#nothing-leaves-the-planner-silently) |
 | | any other | refused: nothing is put in Unplanned by hand |
 | **Delayed** | any | **takes no drop**; a row already in it only reorders |
+
+**Today's [two parts](planner-widget.md#todays-two-parts) are targets of their own:**
+
+- **Planned** (Today's heading with it) asks for a plan by name: the task is planned for today outright, a pick.
+- **Also today** (`target.dates`) follows the table, but a task planned for today whose natural day is today loses its plan (`own`). A task no date of its own keeps there is planned for today, and lands in Planned.
 
 **Only a drag is a drop.** Every other move to a day is a pick (`target.pick`) and plans the day outright, `T` its natural day too: Plan for day ›, Pick a date…, the Planned field's day, a conflict's Plan for {day}, Snooze and an Unplanned row's Today. Nothing is written only when it is planned for `T` already, and a day before today is refused.
 

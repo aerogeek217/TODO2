@@ -34,6 +34,17 @@ How the [Planner](planner.md) is drawn: its faces, its rows, the feedback during
   - the **Clear plans** button, centered on a hairline rule, shown with Delayed, named `Clear Delayed plans`, its tooltip `Clear the plan of every Delayed task: each goes back to where its own dates put it` ([what it writes](planner.md#clear-delayed-plans-and-reset-plan));
   - **Unplanned**, always there, reading `Nothing unplanned` while empty, its [filter line](#the-unplanned-filters-editor) under its heading.
 
+### Today's two parts
+
+Once a task's own dates put it in Today, Today is two parts (`PlannerWidget`'s `TodayGroup`, over [`todayParts`](planner.md#the-view)), each with its count:
+
+- **Planned** — the tasks planned for today, a late date or not. With none it is a quiet heading that takes a drop (left out on the phone).
+- **Also today** — those due or for a follow-up today, and the late ones. Its heading folds it, saved as the tab's view state `alsoTodayFolded`.
+
+With every row planned, or none at all, Today is one list with no parts.
+
+**Review N late** ends Also today's heading, folded or not: a [review](#menus) of its late tasks (`plannerIsLate`: a due date or a next follow-up before today). A late task planned for today is not counted: it has been dealt with. With none late there is no button.
+
 ### Medium: the portrait layout
 
 The strip sits over the days in one scroll. Under them **the trays dock** (`planner/PlannerDock`): Delayed, the Clear plans button and Unplanned on the darker ground, in a scroll of their own.
@@ -52,7 +63,21 @@ Rows are the app's task rows as a [list](lists.md) draws them:
 - one `TaskRowGrid` per pane;
 - under headers in the list's group-header look (name, count, a rule; no count on an empty day).
 
-A click opens the task. There is no selection or bulk bar. The Planner is no list widget: `LIST_WIDGET_ATTR` is absent, so the list zoom never finds it.
+A click opens the task. The Planner is no list widget: `LIST_WIDGET_ATTR` is absent, so the list zoom never finds it.
+
+### Selecting several
+
+On desktop, Ctrl / ⌘-click adds a row to the selection or takes it off and Shift-click selects up to it, across groups (`planner/use-planner-selection`, over a list's `useWidgetSelection`: the tab is the scope, so the arrows, Space, Delete and Esc act on it). A plain click still opens the task, and keeps the selection. A task that leaves the Planner leaves the selection.
+
+While a row is selected, **a bar at the foot** (`planner/PlannerBulkBar`, after the panes, so it covers no row) says how many and holds:
+
+- **Plan for…** — the window's days and Pick a date…: each task planned for that day outright;
+- **Snooze** — each planned for the day after its own, never before tomorrow;
+- **Due date** and **Follow-up** — a list's bar's own;
+- **Complete** — asked first, as a list's;
+- **Clear selection**.
+
+Plan for… and Snooze change the plan only, in one write and one undo step with the snackbar's Undo (`services/planner-drop.planPlannerTasks`, `snoozePlannerTasks`), then clear the selection. In a narrow Planner the actions but Plan for… are icons.
 
 ### Four Planner-only things
 
@@ -85,13 +110,14 @@ What the drop then writes is [the drop rule](planner.md#the-drop-rule).
 
 ### The drag preview
 
-`planner-store.drag` (a `PlannerDragPreview` or null, set by `setDrag`) is the task drag over a Planner now: `{ tabId, over: 'tile' | 'group', key, drop, index }`.
+`planner-store.drag` (a `PlannerDragPreview` or null, set by `setDrag`) is the task drag over a Planner now: `{ tabId, over: 'tile' | 'group', key, group, drop, index }`.
 
 - `tabId`: the Planner under the pointer.
 - `over`: what is hovered.
 - `key`: the target's key. A day's is its `dayKey`, which Today's group and today's tile share; a tray's is `delayed` or `unplanned`.
+- `group`: over a group, its own key, which tells Today's two parts apart (`PLANNER_ALSO_TODAY_KEY`); null over a tile.
 - `drop`: what a drop there does to the task's plan (`utils/planner.PlannerDrop`).
-- `index`: over a group, the place the row would land at, before row `index` of the group's rows without it. It is null with no place: a tile, a refused drop, a task the drop wouldn't bring into the group (an Unplan whose task goes back to its day or leaves).
+- `index`: over a group, the place the row would land at, before row `index` of the group's rows without it. It is null with no place: a tile, a refused drop, a task the drop wouldn't bring into the group (an Unplan whose task goes back to its day or leaves; a plan made on Also today, which lands in Planned).
 
 That Planner's `use-planner-drag` sets and clears it. Its readers:
 
@@ -116,7 +142,8 @@ The widget's ⋯ menu (the cell's and the widget popup's, `planner-reset.usePlan
 **Review ›** has **Today** and **Delayed**, each with the count of tasks its group holds, inert at 0 (`usePlannerReviewEntries`). The counts and the window's offset come from the drawn Planner's report (`planner-store.resets`, [as Reset plan's](planner.md#top-line-and-reset-plan)); Review › itself never goes inert. A pick jumps to a review (`review-jump.jumpToReview`) of an expression that keeps what the group holds for the window as it shows (`services/review.plannerReviewFilter`):
 
 - Delayed: `planned < today`;
-- Today: `planned = today`, or, not planned or planned past the window, `due <= today or followup <= today`.
+- Today: `planned = today`, or, not planned or planned past the window, `due <= today or followup <= today`;
+- Also today's **Review N late** (its button, not in the menu): not planned or planned past the window, `due < today or followup < today`.
 
 The review narrows it by the screen filter, as the Planner is narrowed, so it holds the group's tasks.
 

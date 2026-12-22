@@ -92,7 +92,7 @@ describe('the Planner — large', () => {
     expect(qbtn(root(), 'Clear Delayed plans')).toBeNull()
     expect(root().querySelector('[data-planner-clear-delayed]')).toBeNull()
     // A late date sits in Today; deadlines first, then follow-ups, then plans.
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     expect(titlesIn(group('Mon, Nov 23'))).toEqual(['Monday deadline', 'Monday plan'])
     expect(titlesIn(group('Thu, Nov 26'))).toEqual(['Thursday call'])
     expect(titlesIn(group('Unplanned'))).toEqual(['Someday focus'])
@@ -174,7 +174,7 @@ describe('the Planner — the trays', () => {
     show()
     expect(groupNames()).toEqual(['Delayed', 'Unplanned', 'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26'])
     // Due today, but planned for yesterday: it waits in Delayed.
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     expect(titlesIn(group('Delayed'))).toEqual(['Older missed plan', 'Missed plan'])
     const trays = root().querySelector('[data-planner-pane="trays"]')!
     expect(trays).toContainElement(group('Delayed'))
@@ -395,7 +395,7 @@ describe('the Planner — the strip', () => {
     ])
     expect(root().querySelector('[data-today]')).toBeNull()
     // Today is still today's; the days ahead are the window's, from its first day.
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     expect(groupNames()).toEqual(['Unplanned', 'Today', 'Fri, Nov 27', 'Sat, Nov 28', 'Sun, Nov 29', 'Mon, Nov 30', 'Tue, Dec 1', 'Wed, Dec 2', 'Thu, Dec 3'])
     expect(titlesIn(group('Sat, Nov 28'))).toEqual(['Next week deadline'])
     // Planned for today is due on the 29th, but its plan keeps it on today.
@@ -560,13 +560,13 @@ describe('the Planner — a completed row leaves', () => {
     vi.setSystemTime(TODAY)
     show()
     complete(2)
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     expect(leavingOf('Chase legal')).toBe('stay')
     expect(group('Today').querySelector('input[type="checkbox"][aria-label^="Mark incomplete"]')).toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(500) })
     expect(leavingOf('Chase legal')).toBe('fold')
     act(() => { vi.advanceTimersByTime(180) })
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice'])
     expect(within(group('Today')).getByTestId('planner-group-count')).toHaveTextContent('2')
     expect(within(group('Today')).getByTestId('planner-done')).toHaveTextContent('2 done')
   })
@@ -632,7 +632,7 @@ describe('the Planner — its rows’ zoom', () => {
     useSettingsStore.setState({ listZoom: 'lines' })
     show({ forced: 'large' })
     expect(zooms()).toEqual(['lines'])
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     expect(group('Today').querySelectorAll('[data-row-key]')).toHaveLength(3)
   })
 })
@@ -707,7 +707,7 @@ describe('the Planner — on the phone', () => {
     expect(root().querySelector('[data-planner-layout]')).toHaveAttribute('data-planner-layout', 'column')
     expect(root().querySelectorAll('[data-planner-tile]')).toHaveLength(7)
     expect(groupNames()).toEqual(['Today', 'Mon, Nov 23', 'Thu, Nov 26', 'Unplanned'])
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Chase legal', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice', 'Chase legal'])
     // The phone's rows: no draggable occurrence.
     expect(root().querySelector('[data-row-key], [data-drag-id]')).toBeNull()
   })
@@ -725,7 +725,7 @@ describe('the Planner — on the phone', () => {
     act(() => {
       useTodoStore.setState({ todos: useTodoStore.getState().todos.map((t) => (t.id === 2 ? { ...t, isCompleted: true, completedAt: new Date() } : t)) })
     })
-    expect(titlesIn(group('Today'))).toEqual(['Late invoice', 'Planned for today'])
+    expect(titlesIn(group('Today'))).toEqual(['Planned for today', 'Late invoice'])
   })
 })
 

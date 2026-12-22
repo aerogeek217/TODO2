@@ -13,9 +13,11 @@ import {
   movePlannerTask,
   planPlannerDrop,
   planPlannerTaskToday,
+  planPlannerTasks,
   planTaskForDay,
   resetPlannerPlan,
   snoozePlannerTask,
+  snoozePlannerTasks,
   unplanPlannerTask,
 } from '../../services/planner-drop'
 import { useListDefinitionStore } from '../../stores/list-definition-store'
@@ -158,7 +160,7 @@ function group(target: PlannerTarget, key: string, rows: string[], shown: string
 
 /** The drag preview a Planner shows over a group: the place in it. */
 const over = (key: string, index: number | null, tabId = 'plan'): PlannerDragPreview =>
-  ({ tabId, over: 'group', key, drop: { kind: 'none' }, index })
+  ({ tabId, over: 'group', key, group: key, drop: { kind: 'none' }, index })
 
 /** A drop as the page makes it: the dispatcher, then the Planner's plan (the place from `preview`) and its write. */
 async function drop(todo: PersistedTodoItem, target: PlannerDropData, preview: PlannerDragPreview | null = null, activeExtra: Record<string, unknown> = {}) {
@@ -565,7 +567,7 @@ describe('the hand order', () => {
     await drop(b, target, null)
     await drop(b, target, over('2026-11-21', 0))
     await drop(b, target, over('2026-11-20', 0, 'plan-2'))
-    await drop(b, target, { tabId: 'plan', over: 'tile', key: '2026-11-20', drop: { kind: 'none' }, index: 0 })
+    await drop(b, target, { tabId: 'plan', over: 'tile', key: '2026-11-20', group: null, drop: { kind: 'none' }, index: 0 })
     await drop(b, target, over('2026-11-20', null))
     expect(w.patch).not.toHaveBeenCalled()
     expect(await storedOrder()).toBeUndefined()
@@ -810,6 +812,53 @@ describe('Today (an Unplanned row’s button)', () => {
     await snoozePlannerTask('plan', done.id, WINDOW)
     await snoozePlannerTask('plan', 9999, WINDOW)
     expect(w.tasks()).toBe(0)
+  })
+})
+
+describe('several tasks at once (the bulk bar)', () => {
+  it('Plan for… plans every open task for the day outright: one write, one undo step with its snackbar, no stamp, no real date', async () => {
+    const late = await seed('Late', { dueDate: day(-3) })
+    const own = await seed('Due that day', { dueDate: day(4) })
+    const there = await seed('Planned for it', { doDate: day(4) })
+    const done = await seed('Done', { dueDate: day(0), isCompleted: true })
+    const w = watchWrites()
+    await planPlannerTasks([late.id, own.id, there.id, done.id], day(4, 15), TODAY)
+    expect(await plan(late.id)).toMatchObject({ doDate: day(4), dueDate: day(-3), modifiedAt: STAMP })
+    expect(await plan(own.id)).toMatchObject({ doDate: day(4), dueDate: day(4), modifiedAt: STAMP })
+    expect((await plan(done.id)).doDate).toBeUndefined()
+    expect(w.tasks()).toBe(1)
+    expect(w.realDates()).toBe(0)
+    expect(steps()).toEqual(['Planned 2 tasks for Tue, Nov 24'])
+    expect(useUndoStore.getState().snackbar?.description).toBe('Planned 2 tasks for Tue, Nov 24')
+    await useUndoStore.getState().undo()
+    expect((await plan(late.id)).doDate).toBeUndefined()
+    expect((await plan(there.id)).doDate).toEqual(day(4))
+  })
+
+  it('Plan for… today says today; a day before today, or nothing to change, writes nothing', async () => {
+    const a = await seed('A', { dueDate: day(-1) })
+    const w = watchWrites()
+    await planPlannerTasks([a.id], day(0), TODAY)
+    expect(steps()).toEqual(['Planned 1 task for today'])
+    expect(w.tasks()).toBe(1)
+    await planPlannerTasks([a.id], day(0), TODAY)
+    await planPlannerTasks([a.id], day(-1), TODAY)
+    await planPlannerTasks([], day(2), TODAY)
+    expect(w.tasks()).toBe(1)
+  })
+
+  it('Snooze moves each to the day after its own, never before tomorrow: one write, one undo step', async () => {
+    const late = await seed('Late', { dueDate: day(-3) })
+    const monday = await seed('Monday', { doDate: day(3) })
+    const delayed = await seed('Delayed', { doDate: day(-2) })
+    const w = watchWrites()
+    await snoozePlannerTasks([late.id, monday.id, delayed.id], WINDOW)
+    expect((await plan(late.id)).doDate).toEqual(day(1))
+    expect((await plan(monday.id)).doDate).toEqual(day(4))
+    expect((await plan(delayed.id)).doDate).toEqual(day(1))
+    expect(w.tasks()).toBe(1)
+    expect(w.realDates()).toBe(0)
+    expect(steps()).toEqual(['Snoozed 3 tasks'])
   })
 })
 

@@ -85,6 +85,8 @@ export function PlannerDock({ tabId, share, stackRef, children }: PlannerDockPro
     const step = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
     if (!step) return
     e.preventDefault()
+    // The grip's own: not Select next / previous task, which would start a selection in the Planner.
+    e.stopPropagation()
     const h = height()
     if (h <= 0) return
     save(stored(clampDockShare(drawn + (step * KEY_STEP_PX) / h, h)))

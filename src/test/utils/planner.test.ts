@@ -35,6 +35,7 @@ import {
   plannerUnplan,
   plannerClearLeaves,
   plannerHasPlan,
+  plannerIsLate,
   plannerClearDelayed,
   plannerMovePlan,
   plannerView,
@@ -372,7 +373,7 @@ describe('plannerOrder', () => {
     const planned = task({ doDate: day(0), sortOrder: 9 })
     const plannedFirst = task({ doDate: day(0), sortOrder: 1 })
     const view = plannerView([planned, followup, due, plannedFirst, lateDue], { today: TODAY })
-    expect(uids(view.today.tasks)).toEqual(uids([lateDue, due, followup, plannedFirst, planned]))
+    expect(uids(view.today.tasks)).toEqual(uids([plannedFirst, planned, lateDue, due, followup]))
     const ordered = plannerOrder(view.today.tasks, view.placements, [planned.uid, 'gone', followup.uid, planned.uid])
     expect(uids(ordered)).toEqual(uids([planned, followup, lateDue, due, plannedFirst]))
   })
@@ -417,7 +418,7 @@ describe('plannerView', () => {
     expect(view.today.kind).toBe('today')
     expect(view.today.key).toBe('2026-11-20')
     // A plan whose day has passed is in Delayed, not Today.
-    expect(uids(view.today.tasks)).toEqual(uids([late, now, plannedToday]))
+    expect(uids(view.today.tasks)).toEqual(uids([plannedToday, late, now]))
     expect(view.days.map((g) => [g.key, g.tasks.length])).toEqual([
       ['2026-11-21', 0], ['2026-11-22', 0], ['2026-11-23', 1], ['2026-11-24', 0], ['2026-11-25', 0], ['2026-11-26', 1],
     ])
@@ -426,7 +427,7 @@ describe('plannerView', () => {
     expect(view.unplanned).toMatchObject({ key: PLANNER_UNPLANNED_KEY, kind: 'unplanned', day: null })
     expect(uids(view.unplanned.tasks)).toEqual(uids([focusFar, focus]))
     // Display order: Today, the days, Delayed, Unplanned.
-    expect(uids(view.tasks)).toEqual(uids([late, now, plannedToday, mon, thu, missed, focusFar, focus]))
+    expect(uids(view.tasks)).toEqual(uids([plannedToday, late, now, mon, thu, missed, focusFar, focus]))
     expect([...view.placements.keys()].sort()).toEqual(uids(view.tasks).sort())
     // Placed: the rows with a planned day — never an Unplanned row.
     expect(view.tasks.filter((t) => view.placements.get(t.uid)?.placed).map((t) => t.uid)).toEqual(uids([plannedToday, mon, missed]))
@@ -561,7 +562,7 @@ describe('plannerView', () => {
 
     it('keeps Today as today', () => {
       expect(view.today.key).toBe('2026-11-20')
-      expect(uids(view.today.tasks)).toEqual(uids([late, now]))
+      expect(uids(view.today.tasks)).toEqual(uids([now, late]))
     })
 
     it('lists the window from its first day', () => {
@@ -579,7 +580,7 @@ describe('plannerView', () => {
     })
 
     it('leaves a task dated or planned between tomorrow and the window in no group; the trays stay', () => {
-      expect(uids(view.tasks)).toEqual(uids([late, now, inWindow, lastDay, missed, focus, focusFar]))
+      expect(uids(view.tasks)).toEqual(uids([now, late, inWindow, lastDay, missed, focus, focusFar]))
       expect(view.placements.has(between.uid)).toBe(false)
       expect(view.placements.has(plannedBetween.uid)).toBe(false)
       expect(uids(view.delayed.tasks)).toEqual(uids([missed]))
@@ -599,6 +600,66 @@ describe('plannerView', () => {
       const shifted = plannerView([], { today: TODAY, offset: 7 })
       expect(shifted.days.map((g) => g.key)).toEqual(['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'])
     })
+  })
+})
+
+describe('Today’s two parts', () => {
+  it('lists what is planned for today — late or not — before what its own dates put there', () => {
+    const late = task({ dueDate: day(-5) })
+    const latePlanned = task({ dueDate: day(-2), doDate: day(0) })
+    const planned = task({ doDate: day(0) })
+    const followup = task({ nextFollowupAt: day(0) })
+    // Planned past the window: its late date still puts it in Today, not its plan.
+    const plannedLater = task({ dueDate: day(-1), doDate: day(9) })
+    const view = plannerView([late, latePlanned, planned, followup, plannedLater], { today: TODAY })
+    expect(uids(view.todayParts.planned)).toEqual(uids([latePlanned, planned]))
+    expect(uids(view.todayParts.also)).toEqual(uids([late, plannedLater, followup]))
+    expect(uids(view.today.tasks)).toEqual(uids([...view.todayParts.planned, ...view.todayParts.also]))
+  })
+
+  it('keeps the hand order inside each part, never across them', () => {
+    const lateA = task({ dueDate: day(-5) })
+    const lateB = task({ dueDate: day(-1) })
+    const plannedA = task({ doDate: day(0), sortOrder: 1 })
+    const plannedB = task({ doDate: day(0), sortOrder: 2 })
+    const view = plannerView([lateA, lateB, plannedA, plannedB], { today: TODAY, order: [lateB.uid, plannedB.uid, lateA.uid, plannedA.uid] })
+    expect(uids(view.todayParts.planned)).toEqual(uids([plannedB, plannedA]))
+    expect(uids(view.todayParts.also)).toEqual(uids([lateB, lateA]))
+  })
+
+  it('a day ahead stays one list, deadlines first', () => {
+    const planned = task({ doDate: day(3) })
+    const due = task({ dueDate: day(3) })
+    const view = plannerView([planned, due], { today: TODAY })
+    expect(uids(view.days.find((g) => g.key === '2026-11-23')!.tasks)).toEqual(uids([due, planned]))
+  })
+
+  it('late is a due date or a follow-up before today; today is not late', () => {
+    expect(plannerIsLate(task({ dueDate: day(-1, 23) }), TODAY)).toBe(true)
+    expect(plannerIsLate(task({ nextFollowupAt: day(-1), dueDate: day(4) }), TODAY)).toBe(true)
+    expect(plannerIsLate(task({ dueDate: day(0), nextFollowupAt: day(0) }), TODAY)).toBe(false)
+    expect(plannerIsLate(task({ doDate: day(-3) }), TODAY)).toBe(false)
+  })
+
+  it('a drop on Planned plans the task for today outright, its own date today or not', () => {
+    const target = { kind: 'day', day: day(0), pick: true } as const
+    expect(plannerDrop(task({ dueDate: day(-3) }), SPAN, target)).toEqual({ kind: 'plan', day: day(0) })
+    expect(plannerDrop(task({ doDate: day(3) }), SPAN, target)).toEqual({ kind: 'plan', day: day(0) })
+    expect(plannerDrop(task({ doDate: day(0) }), SPAN, target)).toEqual({ kind: 'none' })
+  })
+
+  it('a drop on Also today clears the plan of a task its own date keeps there, and plans any other for today', () => {
+    const target = { kind: 'day', day: day(0), dates: true } as const
+    // Planned for today and due today (or late): the plan goes, its date keeps it in Today.
+    expect(plannerDrop(task({ doDate: day(0), dueDate: day(0) }), SPAN, target)).toEqual({ kind: 'own', day: day(0) })
+    expect(plannerDrop(task({ doDate: day(0), nextFollowupAt: day(-4) }), SPAN, target)).toEqual({ kind: 'own', day: day(0) })
+    expect(plannerDrop(task({ doDate: day(3), dueDate: day(-1) }), SPAN, target)).toEqual({ kind: 'own', day: day(0) })
+    // There already by its date: the order only. Planned for today with no date today: it stays planned.
+    expect(plannerDrop(task({ dueDate: day(-1) }), SPAN, target)).toEqual({ kind: 'none' })
+    expect(plannerDrop(task({ doDate: day(0), dueDate: day(4) }), SPAN, target)).toEqual({ kind: 'none' })
+    expect(plannerDrop(task({ doDate: day(3) }), SPAN, target)).toEqual({ kind: 'plan', day: day(0) })
+    // On Today's tile a plan on its own date's day is kept, as before.
+    expect(plannerDrop(task({ doDate: day(0), dueDate: day(0) }), SPAN, { kind: 'day', day: day(0) })).toEqual({ kind: 'none' })
   })
 })
 

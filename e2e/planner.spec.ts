@@ -136,7 +136,7 @@ test('a row there by its follow-up, dropped on a later tile: it keeps its follow
     },
   })
   await expect(titles(group(page, inThree))).toHaveText(['Chase the invoice'])
-  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain'])
   await expect(planner(page).locator('[data-planner-drop]')).toHaveCount(0)
   await expect(label(page)).toHaveCount(0)
   // Only the plan: the planned day at local midnight, the follow-up where it was, the task not stamped.
@@ -289,7 +289,7 @@ test('a plan whose day has passed shows in Delayed, not Today — and Delayed ta
   const inTwo = await dayKeyIn(page, 2)
   const delayed = delayedGroup(page)
   await expect(titles(delayed)).toHaveText(['Old plan', 'Missed review'])
-  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Chase the invoice', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
   // Delayed sits above Unplanned, in the trays' pane.
   const trays = planner(page).locator('[data-planner-pane="trays"] [data-planner-group]')
   await expect(trays).toHaveCount(2)
@@ -330,9 +330,9 @@ test('a plan whose day has passed shows in Delayed, not Today — and Delayed ta
 
 test('a row dragged within Today is reordered: no date changes, and the order survives a reload', async ({ page }) => {
   await seedWorkspace(page, WIDE)
-  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Chase the invoice', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
   const first = await box(rowOf(todayGroup(page), 'Renew the domain'))
-  const from = await grip(rowOf(todayGroup(page), 'Write the brief'))
+  const from = await grip(rowOf(todayGroup(page), 'Chase the invoice'))
   await drag(page, from, { x: from.x, y: first.y + 4 }, {
     during: async () => {
       // The list's look: a blank slot where it would land; a reorder changes no plan, so no mark and no label.
@@ -341,12 +341,12 @@ test('a row dragged within Today is reordered: no date changes, and the order su
       await expect(label(page)).toHaveCount(0)
     },
   })
-  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Chase the invoice', 'Renew the domain'])
   await expect(todayGroup(page).locator('[data-drop-slot]')).toHaveCount(0)
   await expectLayoutStored(page)
   // The whole displayed sequence, the moved row in its new place; no task was written.
   await expect.poll(() => storedOrder(page)).toEqual([
-    'Write the brief', 'Renew the domain', 'Chase the invoice', 'Planned focus', 'Book the venue', 'Call the caterer', 'Someday focus',
+    'Write the brief', 'Chase the invoice', 'Renew the domain', 'Planned focus', 'Book the venue', 'Call the caterer', 'Someday focus',
   ])
   for (const title of ['Write the brief', 'Renew the domain', 'Chase the invoice']) {
     expect((await stored(page, title)).modifiedAt).toBe(STAMP_MS)
@@ -355,11 +355,75 @@ test('a row dragged within Today is reordered: no date changes, and the order su
   expect(await newestUndoStep(page)).toBeNull()
 
   await page.reload()
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Chase the invoice', 'Renew the domain'])
+})
+
+test('Today’s two parts: a late row dropped on Planned is planned for today, and back on Also today loses its plan', async ({ page }) => {
+  await seedWorkspace(page, WIDE)
+  const planned = todayGroup(page).locator('[data-planner-part="planned"]')
+  const also = todayGroup(page).locator('[data-planner-part="also"]')
+  await expect(titles(planned)).toHaveText(['Write the brief'])
+  await expect(titles(also)).toHaveText(['Renew the domain', 'Chase the invoice'])
+
+  await drag(page, await grip(rowOf(also, 'Renew the domain')), await pointIn(rowOf(planned, 'Write the brief'), 0.3, 0.1), {
+    during: async () => {
+      await expect(planned.locator('[data-drop-slot]')).toHaveCount(1)
+      await expect(label(page)).toHaveText('Plan · Today')
+    },
+  })
+  await expect(titles(planned)).toHaveText(['Renew the domain', 'Write the brief'])
+  await expect.poll(() => stored(page, 'Renew the domain')).toEqual({ doDate: [0, 0, 0], dueDate: [-2, 0, 0], followup: null, modifiedAt: STAMP_MS })
+  // Late still, but planned: nothing left for Review.
+  await expect(planner(page).getByTestId('planner-review-late')).toHaveCount(0)
+
+  await drag(page, await grip(rowOf(planned, 'Renew the domain')), await pointIn(rowOf(also, 'Chase the invoice'), 0.3, 0.9), {
+    during: async () => {
+      await expect(also.locator('[data-drop-slot]')).toHaveCount(1)
+      await expect(label(page)).toHaveText('Its date · Today')
+    },
+  })
+  await expect(titles(also)).toHaveText(['Chase the invoice', 'Renew the domain'])
+  await expect.poll(async () => (await stored(page, 'Renew the domain')).doDate).toBeNull()
+
+  // A row no date of its own brings there shows no slot in Also today: it lands in Planned.
+  await drag(page, await grip(rowOf(unplannedGroup(page), 'Someday focus')), await pointIn(rowOf(also, 'Chase the invoice')), {
+    during: async () => {
+      await expect(label(page)).toHaveText('Plan · Today')
+      await expect(todayGroup(page).locator('[data-drop-slot]')).toHaveCount(0)
+    },
+  })
+  await expect(titles(planned)).toHaveText(['Write the brief', 'Someday focus'])
+})
+
+test('rows selected with Ctrl / ⌘ and Shift are planned together from the bar, in one undo step', async ({ page }) => {
+  await seedWorkspace(page, WIDE)
+  const bar = page.getByTestId('planner-bulk-bar')
+  await titles(todayGroup(page)).filter({ hasText: 'Renew the domain' }).click({ modifiers: ['ControlOrMeta'] })
+  await titles(todayGroup(page)).filter({ hasText: 'Chase the invoice' }).click({ modifiers: ['Shift'] })
+  await titles(unplannedGroup(page)).filter({ hasText: 'Someday focus' }).click({ modifiers: ['ControlOrMeta'] })
+  await expect(bar).toContainText('3 selected')
+  await bar.getByRole('button', { name: 'Plan for…' }).click()
+  await page.getByRole('menuitemradio', { name: await dayWords(page, 3) }).click()
+  await expect(bar).toHaveCount(0)
+  await expect(titles(group(page, await dayKeyIn(page, 3)))).toHaveCount(3)
+  for (const title of ['Renew the domain', 'Chase the invoice', 'Someday focus']) {
+    await expect.poll(async () => (await stored(page, title)).doDate).toEqual([3, 0, 0])
+    expect((await stored(page, title)).modifiedAt).toBe(STAMP_MS)
+  }
+  await page.getByRole('button', { name: /^Undo/ }).first().click()
   await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
+  await expect(titles(unplannedGroup(page))).toHaveText(['Someday focus'])
+
+  // Esc drops a selection.
+  await titles(todayGroup(page)).filter({ hasText: 'Renew the domain' }).click({ modifiers: ['ControlOrMeta'] })
+  await expect(bar).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bar).toHaveCount(0)
 })
 
 test('a reorder keeps the place of the rows it can’t see: one the screen filter hides, a day the shifted window leaves out', async ({ page }) => {
-  await seedWorkspace(page, WIDE)
+  // The brief due today, not planned: all three rows are in Also today.
+  await seedWorkspace(page, { ...WIDE, tasks: TASKS.map((t) => (t.title === 'Write the brief' ? { title: t.title, dueInDays: 0, modifiedAt: STAMP } : t)) })
   const inTwo = await dayKeyIn(page, 2)
   const today = todayGroup(page)
   /** Drags a row of `scope` to just above another of its rows. */
@@ -424,23 +488,23 @@ test('a row dropped into another day’s group lands where it was dropped, plann
     },
   })
   await expect(titles(target)).toHaveText(['Book the venue', 'Chase the invoice', 'Call the caterer'])
-  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain'])
   await expect.poll(async () => (await stored(page, 'Chase the invoice')).doDate).toEqual([2, 0, 0])
   expect((await stored(page, 'Chase the invoice')).followup).toEqual([0, 0, 0])
   await expectLayoutStored(page)
 
   // A row placed by its due date, dropped at the top of Today: planned for today, first there.
-  const top = await box(rowOf(todayGroup(page), 'Renew the domain'))
+  const top = await box(rowOf(todayGroup(page), 'Write the brief'))
   await drag(page, await grip(rowOf(target, 'Book the venue')), { x: top.x + 120, y: top.y + 3 }, {
     during: async () => { await expect(label(page)).toHaveText('Plan · Today') },
   })
-  await expect(titles(todayGroup(page))).toHaveText(['Book the venue', 'Renew the domain', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Book the venue', 'Write the brief', 'Renew the domain'])
   await expect.poll(async () => (await stored(page, 'Book the venue')).doDate).toEqual([0, 0, 0])
   expect((await stored(page, 'Book the venue')).dueDate).toEqual([2, 0, 0])
 
   await expectLayoutStored(page)
   await page.reload()
-  await expect(titles(todayGroup(page))).toHaveText(['Book the venue', 'Renew the domain', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Book the venue', 'Write the brief', 'Renew the domain'])
   await expect(titles(group(page, inTwo))).toHaveText(['Chase the invoice', 'Call the caterer'])
 })
 
@@ -463,14 +527,14 @@ test('a list widget’s row dropped on a tile is planned by the same rule; the l
 
   // A list row whose follow-up puts it on a Planner day: dropped into Today's group, it is planned for today — the follow-up stays — at the place dropped.
   const today = todayGroup(page)
-  const first = await box(rowOf(today, 'Renew the domain'))
+  const first = await box(rowOf(today, 'Write the brief'))
   await drag(page, await grip(rowOf(list, 'Call the caterer')), { x: first.x + 120, y: first.y + 3 }, {
     during: async () => {
       await expect(today.locator('[data-drop-slot]')).toHaveCount(1)
       await expect(label(page)).toHaveText('Plan · Today')
     },
   })
-  await expect(titles(today)).toHaveText(['Call the caterer', 'Renew the domain', 'Chase the invoice', 'Write the brief'])
+  await expect(titles(today)).toHaveText(['Call the caterer', 'Write the brief', 'Renew the domain', 'Chase the invoice'])
   await expect.poll(async () => (await stored(page, 'Call the caterer')).doDate).toEqual([0, 0, 0])
   expect(await stored(page, 'Call the caterer')).toEqual({ doDate: [0, 0, 0], dueDate: null, followup: [2, 0, 0], modifiedAt: STAMP_MS })
   expect(await readStore(page, 'listOrders')).toEqual([])
@@ -628,6 +692,8 @@ test('the medium face: one column takes the same drops', async ({ page }) => {
   const inTwo = await dayKeyIn(page, 2)
 
   // Today → a day ahead, between its rows: planned for that day, the row lands there.
+  // Clear of the pane's foot, where a drag scrolls it.
+  await rowOf(group(page, inTwo), 'Book the venue').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const venue = await box(rowOf(group(page, inTwo), 'Book the venue'))
   await drag(page, await grip(rowOf(todayGroup(page), 'Chase the invoice')), { x: venue.x + 100, y: venue.y + venue.height + 3 }, {
     during: async () => { await expectMarked(group(page, inTwo)) },
@@ -636,16 +702,18 @@ test('the medium face: one column takes the same drops', async ({ page }) => {
   await expect.poll(async () => (await stored(page, 'Chase the invoice')).doDate).toEqual([2, 0, 0])
   expect((await stored(page, 'Chase the invoice')).followup).toEqual([0, 0, 0])
 
-  // A day ahead → a tile; then a reorder inside Today.
+  // A day ahead → a tile; then a late row of Today onto its Planned part.
   await drag(page, await grip(rowOf(group(page, inTwo), 'Call the caterer')), await pointIn(tile(page, inOne)))
   // Dropped on a tile it has no place of its own: it keeps the one the hand order (written by the drop before) gives it.
   await expect(titles(group(page, inOne))).toHaveText(['Planned focus', 'Call the caterer'])
   await expect.poll(async () => (await stored(page, 'Call the caterer')).doDate).toEqual([1, 0, 0])
   expect((await stored(page, 'Call the caterer')).followup).toEqual([2, 0, 0])
-  const first = await box(rowOf(todayGroup(page), 'Renew the domain'))
-  const from = await grip(rowOf(todayGroup(page), 'Write the brief'))
+  await planner(page).locator('[data-planner-layout="column"]').evaluate((el) => el.scrollTo(0, 0))
+  const first = await box(rowOf(todayGroup(page), 'Write the brief'))
+  const from = await grip(rowOf(todayGroup(page), 'Renew the domain'))
   await drag(page, from, { x: from.x, y: first.y + 3 })
-  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain'])
+  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Write the brief'])
+  await expect.poll(async () => (await stored(page, 'Renew the domain')).doDate).toEqual([0, 0, 0])
 })
 
 test('a Planner under the widget popup takes no drop from a row dragged in the popup over it', async ({ page }) => {
@@ -689,7 +757,7 @@ test('a drag let go mid-way over a group is one drop: Esc cancels it and nothing
   await expect(planner(page).locator('[data-planner-drop]')).toHaveCount(0)
   await expect(planner(page).locator('[data-drop-slot]')).toHaveCount(0)
   await releaseDrag(page)
-  await expect(titles(todayGroup(page))).toHaveText(['Renew the domain', 'Chase the invoice', 'Write the brief'])
+  await expect(titles(todayGroup(page))).toHaveText(['Write the brief', 'Renew the domain', 'Chase the invoice'])
   expect(await stored(page, 'Chase the invoice')).toEqual({ doDate: null, dueDate: null, followup: [0, 0, 0], modifiedAt: STAMP_MS })
   expect(await storedOrder(page)).toBeNull()
   expect(await newestUndoStep(page)).toBeNull()

@@ -104,6 +104,16 @@ describe('the Planner’s trays dock in its stored tab', () => {
     }
   })
 
+  it('keeps Also today’s fold, and drops one that isn’t true — a fix', () => {
+    const folded = planner({ alsoTodayFolded: true })
+    expect(checkLayoutBody(folded)).toBe(true)
+    expect(rowFixes('layouts', folded)).toEqual([])
+    expect(tabOf(folded)).toEqual({ id: 'p', kind: 'planner', config: {}, viewState: { alsoTodayFolded: true } })
+    const bad = planner({ order: ['a'], alsoTodayFolded: 'yes' })
+    expect(checkLayoutBody(bad)).toBe('cells[0].tabs[0].viewState.alsoTodayFolded')
+    expect(tabOf(bad)).toEqual({ id: 'p', kind: 'planner', config: {}, viewState: { order: ['a'] } })
+  })
+
   it('a share cleared to undefined (a double-click) reads as none, no fix', () => {
     const row = planner({ order: ['a'], dockShare: undefined, dockFolded: undefined })
     expect(checkLayoutBody(row)).toBe(true)

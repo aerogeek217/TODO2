@@ -100,6 +100,20 @@ test('Review › Delayed and Today load the layout’s Review widget with exactl
   await expect(page.getByTestId('widget-popup')).toHaveCount(0)
 })
 
+test('Review N late, in Today, reviews its late tasks that aren’t planned', async ({ page }) => {
+  await seedWorkspace(page, {
+    ...ALONE,
+    tasks: [
+      ...TASKS,
+      { title: 'Late bill', dueInDays: -3 },
+      { title: 'Late call', followupInDays: -1 },
+      { title: 'Late but planned', dueInDays: -2, doInDays: 0 },
+    ],
+  })
+  await planner(page).getByRole('button', { name: 'Review 2 late' }).click()
+  await expectReviewOf(page.locator('[data-review-widget="review-popup"]'), ['Late bill', 'Late call'])
+})
+
 test('with no Review widget on the layout, Review › opens the popup review', async ({ page }) => {
   await seedWithSlips(page, ALONE)
   await expect(planner(page)).toBeVisible()

@@ -20,6 +20,19 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- Planner: select several tasks with Ctrl-click (⌘-click on a Mac) or Shift-click. A bar at the foot of the Planner
+  then plans them for a day, snoozes them, sets their due date or follow-up, or completes them, all at once.
+- Planner: Today has a Review button that goes through your late tasks one by one. Late tasks you have planned for
+  today are left out.
+
+### Changed
+
+- Planner: Today shows the tasks you planned for today first, then a separate Also today part, which you can fold, for
+  tasks that are there because they are due, need a follow-up or are late. Drag a task to Planned to plan it for today,
+  or back to Also today to clear its plan.
+
 ## 2026-12-19
 
 ### Added
