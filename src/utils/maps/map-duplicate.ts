@@ -38,6 +38,11 @@ export interface DuplicateSelectionOptions {
   structureOnly?: boolean
   /** Explicit top-left canvas positions keyed by original root node id (default: offset `{ x: 40, y: 40 }`). */
   places?: ReadonlyMap<string, MapPoint>
+  /**
+   * Copies from these nodes and lines (a paste) instead of `doc`'s own. `foreign`: they are another map's, so what a
+   * view reads and isn't copied with it is let go (its id may name something else here).
+   */
+  from?: Pick<MapDoc, 'nodes' | 'links'> & { foreign: boolean }
 }
 
 interface DuplicateSelectionResult {
@@ -108,14 +113,16 @@ export function duplicateSelection(
   rootIds: readonly string[],
   opts: DuplicateSelectionOptions = {},
 ): DuplicateSelectionResult {
+  const source = opts.from ?? doc
+  const foreign = opts.from?.foreign === true
   const wanted = new Set(rootIds)
-  const roots = doc.nodes
+  const roots = source.nodes
     .filter((n) => wanted.has(n.id) && n.parentId === null && n.at !== undefined)
     .sort((a, b) => a.order - b.order)
   if (roots.length === 0) return { doc, ids: [] }
 
   const childrenByParent = new Map<string, MapNode[]>()
-  for (const n of doc.nodes) {
+  for (const n of source.nodes) {
     if (n.parentId === null) continue
     const list = childrenByParent.get(n.parentId)
     if (list) list.push(n)
@@ -135,7 +142,7 @@ export function duplicateSelection(
   for (const r of roots) walk(r, true)
 
   if (doc.nodes.length + toCopy.length > MAP_NODE_LIMIT) {
-    return { doc, ids: [], notice: `Can’t duplicate: a map can hold at most ${MAP_NODE_LIMIT} items.` }
+    return { doc, ids: [], notice: `Can’t ${opts.from ? 'paste' : 'duplicate'}: a map can hold at most ${MAP_NODE_LIMIT} items.` }
   }
 
   const nextNodeId = makeIdAllocator(doc.nodes.map((n) => n.id), 'n')
@@ -183,10 +190,12 @@ export function duplicateSelection(
     }
 
     const copiedSource = n.reads !== undefined && nodeIdMap.has(n.reads)
-    const reads = n.reads !== undefined ? (copiedSource ? nodeIdMap.get(n.reads) : n.reads) : undefined
+    const reads = n.reads !== undefined ? (copiedSource ? nodeIdMap.get(n.reads) : foreign ? undefined : n.reads) : undefined
+    // What it picked are the columns of a table that isn't here.
+    const picksKept = copiedSource || !foreign
 
     let chart: MapChart | undefined
-    if (n.chart) {
+    if (n.chart && picksKept) {
       const remapCol = (cid: string | undefined) => (cid !== undefined && copiedSource ? (colIdMap.get(cid) ?? cid) : cid)
       const x = remapCol(n.chart.x)
       const y = remapCol(n.chart.y)
@@ -205,7 +214,7 @@ export function duplicateSelection(
     }
 
     let board: MapBoard | undefined
-    if (n.board) {
+    if (n.board && picksKept) {
       const lanes = n.board.lanes !== undefined && copiedSource ? (colIdMap.get(n.board.lanes) ?? n.board.lanes) : n.board.lanes
       const total = n.board.total
         ? { columnId: copiedSource ? (colIdMap.get(n.board.total.columnId) ?? n.board.total.columnId) : n.board.total.columnId, fn: n.board.total.fn }
@@ -219,7 +228,7 @@ export function duplicateSelection(
     }
 
     let compare: MapCompare | undefined
-    if (n.compare) {
+    if (n.compare && picksKept) {
       const { rows, omit, best } = n.compare
       // The rows of a table copied by its columns alone are not copied: the copy compares every row it is given.
       const copiedRows = copiedSource ? rows?.flatMap((rid) => nodeIdMap.get(rid) ?? []) : rows
@@ -238,11 +247,14 @@ export function duplicateSelection(
     }
 
     const shows = n.shows
-      ? { parts: n.shows.parts.map((pid) => nodeIdMap.get(pid) ?? pid), loose: n.shows.loose }
+      ? { parts: n.shows.parts.flatMap((pid) => nodeIdMap.get(pid) ?? (foreign ? [] : pid)), loose: n.shows.loose }
       : undefined
 
-    const { compare: _compare, ...rest } = base
+    const { compare: _compare, reads: _reads, chart: _chart, board: _board, ...rest } = base
     void _compare
+    void _reads
+    void _chart
+    void _board
     const nextNode: MapNode = {
       ...rest,
       id,
@@ -266,7 +278,7 @@ export function duplicateSelection(
 
   // Copy internal links whose BOTH ends are in the copied group.
   const copiedLinks: MapLink[] = []
-  for (const l of doc.links) {
+  for (const l of source.links) {
     const from = nodeIdMap.get(l.from)
     const to = nodeIdMap.get(l.to)
     if (from === undefined || to === undefined) continue

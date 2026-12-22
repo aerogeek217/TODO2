@@ -16,7 +16,7 @@ import { mapAsText, type MapTextTask } from '../../utils/maps/map-text'
 const MAP_COPY_REFUSED = 'Couldn’t copy: the browser didn’t allow access to the clipboard.'
 
 /** A task item's task as drawn: its live title and state; one not among the tasks read, its own words while the tasks load. */
-function storeTaskOf(): (node: MapNode) => MapTextTask | null {
+export function storeTaskOf(): (node: MapNode) => MapTextTask | null {
   const { todos, loaded } = useTodoStore.getState()
   const byId = new Map(todos.map((t) => [t.id, t]))
   return (node) => {

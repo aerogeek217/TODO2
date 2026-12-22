@@ -18,6 +18,10 @@ import { useMapsStore } from '../../stores/maps/maps-store'
 import { useCanvasView } from '../../hooks/maps/use-canvas-view'
 import { addNode, clampNodeWidth, moveNode, removeNode, setNodeFolded, setNodeRole, setNodeText, setNodeWidth } from '../../utils/maps/map-edits'
 import { CANVAS_GAP, placeClear, rectsTouched, type CanvasRect } from '../../utils/maps/canvas-push'
+import { clipOf, clipText, pasteClip } from '../../utils/maps/map-clip'
+import { readMapClip } from '../../data/maps/map-clip-read'
+import { storeTaskOf } from '../../services/maps/map-export'
+import { useCanvasClipboard } from '../../hooks/maps/use-canvas-clipboard'
 import { settleAside } from '../../utils/maps/pushed-aside'
 import { expandedSince, readPushedAside, rememberPushedAside } from '../../hooks/maps/pushed-aside-memory'
 import { groupIntoPart, noteUnderPrevious, nudgePlaces, putInUnsorted, setPlaces } from '../../utils/maps/canvas-edits'
@@ -747,6 +751,54 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     }, !!branches)
   }
   useQuickCapture(rootRef, openNewItem, startUnsorted)
+
+  /** What is selected, for the clipboard: the boxes, notes and objects, or the items picked. */
+  const copySelected = () => {
+    const doc = docNow()
+    const { selection: sel, picks: pk } = latest.current
+    const boxes = [...sel].flatMap((id) => rects.current?.get(id) ?? [])
+    const x = Math.min(...boxes.map((b) => b.x))
+    const y = Math.min(...boxes.map((b) => b.y))
+    const size = boxes.length > 0
+      ? { w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y }
+      : { w: 0, h: 0 }
+    const clip = clipOf(doc, pk ? pk.ids : [...sel], pk !== null, size)
+    return clip && { text: clipText(clip, { kinds, taskOf: storeTaskOf() }), clip: JSON.stringify(clip) }
+  }
+  /**
+   * What was copied, pasted: canvas things in free room in view, items into
+   * the box selected, else beside the items selected, else into Unsorted.
+   * One step, the copies selected.
+   */
+  const pasteCopied = (raw: string): boolean => {
+    const clip = readMapClip(raw)
+    if (!clip) return false
+    const { selection: sel, picks: pk } = latest.current
+    const only = sel.size === 1 ? nodeOf([...sel][0] ?? '') : undefined
+    const into = only?.role === 'part' ? only.id : pk ? nodeOf(pk.head)?.parentId ?? null : null
+    const to = clip.items ? { into } : { at: freePlaceInView(Math.max(NOTE_WIDTH, clip.size.w), Math.max(NEW_NODE_HEIGHT, clip.size.h)) }
+    let ids: string[] = []
+    let notice: string | undefined
+    const name = clip.nodes.find((n) => n.id === clip.roots[0])?.text.trim()
+    const what = clip.roots.length === 1 && name ? `“${name.length > 40 ? `${name.slice(0, 40)}…` : name}”` : plural(clip.roots.length, 'item')
+    const made = store().edit(`Pasted ${what}`, (doc) => {
+      const out = pasteClip({ ...doc, id: map.id }, clip, to)
+      ids = out.ids
+      notice = out.notice
+      return ids.length > 0 ? out.doc : doc
+    })
+    if (notice) useUndoStore.getState().notify(notice)
+    if (!made) return true
+    setEditing(null)
+    setSelectedLine(null)
+    setSelection(new Set(clip.items ? [] : ids))
+    setPicks(clip.items && ids.length > 1 ? { ids, anchor: ids[0] ?? '', head: ids.at(-1) ?? '' } : null)
+    if (clip.items && into === null) setUnsortedFolded(false)
+    rootRef.current?.focus({ preventScroll: true })
+    requestAnimationFrame(() => { if (ids[0]) intoView(ids[0]) })
+    return true
+  }
+  useCanvasClipboard(rootRef, { copy: copySelected, paste: pasteCopied, picking: () => latest.current.picks !== null })
 
   /**
    * Words begun with no field holding the caret (`typeOnCanvas`), kept where

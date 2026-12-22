@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readStores, writeStores } from './fixtures/db'
+import { seedTaskList } from './fixtures/workspace'
+import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
+
+/**
+ * Copy and Paste on the Canvas with the real keys and the browser's own
+ * clipboard: boxes to another map, items into a box, and text from
+ * elsewhere, which goes on as it did.
+ */
+
+const AT = new Date('2026-12-01T09:00:00.000Z')
+const NODES: MapNode[] = [
+  { id: 'Beds', parentId: null, order: 0, role: 'part', text: 'Beds', at: { x: 100, y: 100 } },
+  { id: 'Mulch', parentId: 'Beds', order: 0, role: 'item', text: 'Mulch', notes: 'Two bags' },
+  { id: 'Straw', parentId: 'Beds', order: 1, role: 'item', text: 'Straw' },
+  { id: 'Paths', parentId: null, order: 1, role: 'part', text: 'Paths', at: { x: 500, y: 100 } },
+]
+
+async function openCanvas(page: Page): Promise<void> {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedTaskList(page, { tasks: [{ title: 'Anything' }] })
+  const map = (id: number, name: string, nodes: MapNode[]) => ({ id, name, sortOrder: id, view: 'canvas', nodes, links: [], createdAt: AT, modifiedAt: AT })
+  await writeStores(page, { clear: ['maps', 'mapKinds'], add: { maps: [map(1, 'Garden', NODES), map(2, 'House', [])], mapKinds: [] } })
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('todo2-maps-')) localStorage.removeItem(k)
+    for (const id of [1, 2]) localStorage.setItem(`todo2-maps-view-${id}`, '{"x":0,"y":0,"zoom":1}')
+    localStorage.setItem('todo2-maps-open-map', '1')
+  })
+  await page.goto('/#/maps')
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+}
+
+/** Each node of map `id` as `parent › words`, in order. */
+const listed = (page: Page, id: number) => expect.poll(async () => {
+  const { nodes } = (await readStores(page, ['maps'])).maps?.find((m) => m.id === id) as unknown as MapDoc
+  return nodes.map((n) => `${nodes.find((p) => p.id === n.parentId)?.text ?? (n.at ? '' : 'Unsorted')} › ${n.text}`)
+}, { timeout: 10_000 })
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+const words = (page: Page, id: string) => page.locator(`[data-map-words="${id}"]`)
+
+test('a box copied is pasted whole on its map and on another, never what the clipboard held before', async ({ page }) => {
+  await openCanvas(page)
+  await page.evaluate(() => navigator.clipboard.writeText('old words'))
+  await words(page, 'Beds').click()
+  await page.keyboard.press('ControlOrMeta+c')
+  await expect.poll(() => clipboard(page)).toBe('Beds\n  - Mulch\n  - Straw\n')
+  await page.keyboard.press('ControlOrMeta+v')
+  const seeded = [' › Beds', 'Beds › Mulch', 'Beds › Straw', ' › Paths']
+  await listed(page, 1).toEqual([...seeded, ' › Beds', 'Beds › Mulch', 'Beds › Straw'])
+  await expect(page.locator('[data-canvas-box][data-selected]')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+z')
+  await listed(page, 1).toEqual(seeded)
+
+  await page.getByRole('tab', { name: 'House' }).click()
+  await page.keyboard.press('ControlOrMeta+v')
+  await listed(page, 2).toEqual([' › Beds', 'Beds › Mulch', 'Beds › Straw'])
+  const house = (await readStores(page, ['maps'])).maps?.find((m) => m.id === 2) as unknown as MapDoc
+  expect(house.nodes.find((n) => n.text === 'Mulch')?.notes).toBe('Two bags')
+})
+
+test('items copied are pasted into the box selected; text copied elsewhere still goes to Unsorted', async ({ page }) => {
+  await openCanvas(page)
+  await words(page, 'Mulch').click()
+  await words(page, 'Straw').click({ modifiers: ['ControlOrMeta'] })
+  await page.keyboard.press('ControlOrMeta+c')
+  await expect.poll(() => clipboard(page)).toBe('- Mulch\n- Straw\n')
+  await page.keyboard.press('Escape')
+  await words(page, 'Paths').click()
+  await page.keyboard.press('ControlOrMeta+v')
+  await listed(page, 1).toEqual([' › Beds', 'Beds › Mulch', 'Beds › Straw', ' › Paths', 'Paths › Mulch', 'Paths › Straw'])
+
+  await page.evaluate(() => navigator.clipboard.writeText('Rain barrels'))
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect.poll(async () => ((await readStores(page, ['maps'])).maps?.find((m) => m.id === 1) as unknown as MapDoc).nodes.at(-1)).toMatchObject({ text: 'Rain barrels', parentId: null })
+})

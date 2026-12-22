@@ -34,7 +34,7 @@ export interface MapTextTask {
 /** A kind as the text names it. */
 type MapTextKind = Pick<MapKind, 'id' | 'name' | 'icon' | 'meaning'>
 
-interface MapTextOptions {
+export interface MapTextOptions {
   kinds: readonly MapTextKind[]
   /** The task a node is, as drawn. */
   taskOf?: (node: MapNode) => MapTextTask | null

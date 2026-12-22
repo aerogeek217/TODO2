@@ -45,3 +45,11 @@ For one selected object `components/maps/CanvasSelectionBar` floats `MapActionBa
 
 While an item inside a box or a note, a box inside a box, a table row's Item cell or an Unsorted line has the caret, a slim bar (`CanvasFloatingBar`, `ITEM_BAR_ATTR`) floats in the slot of its outermost top-level box's or note's selection bar, placed by the same rule, so it stays put as the caret moves down a list and covers none of its rows unless pinned; for an Unsorted line it sits beside the strip, on its left, level with the line. It and the box's own bar never show together: **Type · Dates… · Connect to… · Make a task · More…**, leaving out what does not apply as the menu does (a task item: no Dates…, no Make a task, and **Open** (F2) before More…; a box: no Make a task). Each does what its menu entry does; More… opens the item's menu at the bar. It hides while characters are typed and shows again when typing pauses or the pointer moves. **Alt+F10** goes into it (Tab is the outline's in the words); ← → move between its buttons; Esc puts the caret back. A popover or picker opened from it puts the caret back in the words when it closes.
 
+## Copy and Paste
+
+**Ctrl+C / Cmd+C** on the Canvas copies the boxes, notes and objects selected, or the items selected (`hooks/maps/use-canvas-clipboard`, on the browser's own copy and paste events). With nothing selected, or a line alone, the clipboard keeps what it holds. The clipboard gets two things: an outline as text, for another app or the Outline, and the things whole (`utils/maps/map-clip.clipOf`, `application/x-todo2-map-things`), for any map of this app.
+
+- **Boxes, notes and objects** are pasted in free room in the middle of what is on screen, laid out as they were, and selected.
+- **Items** go last in the box selected, else beside the items selected, else into Unsorted. A row's cells come along only in its own table.
+- The copies are new, made as Duplicate makes them, and a task's is a plain item. A chart, board or comparison pasted without its table reads the same table on its own map, and none on another. One undo step.
+- What is read off the clipboard goes through the repair a stored map gets (`data/maps/map-clip-read`). Any other paste is text ([maps-canvas](maps-canvas.md#capturing-items)).

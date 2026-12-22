@@ -56,6 +56,8 @@ backup the newer copy made.
     Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
     (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows
     it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **Copy and paste.** Ctrl+C on selected boxes, notes, tables or items and Ctrl+V paste them whole, on the same map or
+    another; in another app they paste as an outline.
   - **Alignment.** A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around
     it, with thin guide lines; hold Alt to place it freely. Two or more selected things can be lined up or spaced
     evenly from their menu (Align, Distribute). Drag the handle on the right edge of a selected box or note to set
