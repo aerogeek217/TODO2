@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { MAP_LINK_LABEL_MAX } from '../../models/maps/map-doc'
+import { useTypedDraft } from '../../hooks/maps/use-typed-draft'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { linkEnds } from '../../utils/maps/link-look'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
@@ -11,9 +12,10 @@ import styles from './MapLinkLabelPopover.module.css'
  * A line's label: the words typed on a link or an arrow, in a small
  * popover at the line (on the canvas) or its reference (in the outline).
  * It opens right after a line is made and from the line's menu or a click
- * on the label. Enter, Esc, a click off — however it closes, what was typed
- * is kept (empty is fine: no label). Made straight after its line, the
- * label joins the line's own step.
+ * on the label. What is typed is written as it is typed, to the map it was
+ * opened on (`useTypedDraft`), so Enter, Esc, a click off, another map or a
+ * closed page all keep it (empty is fine: no label). Made straight after
+ * its line, the label joins the line's own step.
  *
  * A line with no head says its label from both its ends, so one like
  * `depends on` would read both ways: while it has a label, the field offers
@@ -34,9 +36,7 @@ export function MapLinkLabelPopover({ mapId, linkId, from, findAnchor, onClose }
   }))
   const link = useMapsStore((s) => s.maps.find((m) => m.id === mapId)?.links.find((l) => l.id === linkId))
   const nodes = useMapsStore((s) => s.maps.find((m) => m.id === mapId)?.nodes)
-  const [text, setText] = useState(link?.label ?? '')
-  // What a close writes: kept outside React's state so the unmount reads the last keystroke.
-  const typedRef = useRef(link?.label ?? '')
+  const { text, type } = useTypedDraft(link?.label ?? '', (label) => { useMapsStore.getState().setLinkLabel(linkId, label, mapId) })
   const fieldRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const onPanelKey = usePopoverFocus({ open: true, panelRef, triggerRef: anchorRef })
@@ -48,15 +48,6 @@ export function MapLinkLabelPopover({ mapId, linkId, from, findAnchor, onClose }
     field.focus({ preventScroll: true })
     field.select()
   }, [])
-
-  useEffect(() => {
-    const typed = typedRef
-    return () => {
-      const { maps, openMapId } = useMapsStore.getState()
-      if (openMapId !== mapId || !maps.some((m) => m.id === mapId)) return
-      useMapsStore.getState().setLinkLabel(linkId, typed.current)
-    }
-  }, [mapId, linkId])
 
   // The two arrows it could be, each by its ends' words.
   const arrows = useMemo(() => {
@@ -79,10 +70,7 @@ export function MapLinkLabelPopover({ mapId, linkId, from, findAnchor, onClose }
           value={text}
           maxLength={MAP_LINK_LABEL_MAX}
           placeholder="No label"
-          onChange={(e) => {
-            typedRef.current = e.target.value
-            setText(e.target.value)
-          }}
+          onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -101,7 +89,7 @@ export function MapLinkLabelPopover({ mapId, linkId, from, findAnchor, onClose }
                 aria-label={`Arrow from ${startWords} to ${endWords}`}
                 data-line-arrow-from={start}
                 onClick={() => {
-                  useMapsStore.getState().pointLink(linkId, start, typedRef.current)
+                  useMapsStore.getState().pointLink(linkId, start, text)
                   onClose()
                 }}
               >

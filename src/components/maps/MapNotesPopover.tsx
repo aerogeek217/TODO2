@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { MAP_NOTES_MAX } from '../../models/maps/map-doc'
+import { useTypedDraft } from '../../hooks/maps/use-typed-draft'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { setNodeNotes } from '../../utils/maps/map-edits'
 import { AnchoredPicker } from '../shared/AnchoredPicker'
@@ -13,12 +14,15 @@ function quoted(text: string): string {
   return `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}”`
 }
 
+/** Numbers the popovers opened: what is typed in one is one undo step. */
+let openings = 0
+
 /**
  * A plain item's notes, in a popover under its row (a task item's are its
  * task's, in the app's own `TaskNotePopover`). Opens with the caret at the
- * notes' end. Its ×, Esc, a click off or anything else that closes it keeps
- * what was typed: the notes are written as it goes away (one undo step, no undo
- * bar), as the task row's notes popover keeps its own.
+ * notes' end. What is typed is written as it is typed, to the map it was
+ * opened on (`useTypedDraft`): its ×, Esc, a click off, another map opened,
+ * the page closed — nothing loses it. One undo step, no undo bar.
  */
 export function MapNotesPopover({ mapId, nodeId, anchor, onClose }: {
   mapId: number
@@ -30,9 +34,11 @@ export function MapNotesPopover({ mapId, nodeId, anchor, onClose }: {
   const anchorRef = useRef<HTMLElement | null>(anchor)
   const node = useMapsStore((s) => s.maps.find((m) => m.id === mapId)?.nodes.find((n) => n.id === nodeId))
   const [opened] = useState(() => node?.notes ?? '')
-  const [text, setText] = useState(opened)
-  // What a close writes: kept outside React's state so the unmount reads the last keystroke.
-  const typedRef = useRef({ text: opened, name: node?.text ?? '' })
+  const [name] = useState(() => node?.text ?? '')
+  const [mergeKey] = useState(() => `maps:notes:${mapId}:${nodeId}:${++openings}`)
+  const { text, type } = useTypedDraft(opened, (notes) => {
+    useMapsStore.getState().edit(`Edited the details of ${quoted(name)}`, (doc) => setNodeNotes(doc, nodeId, notes), { quiet: true, mergeKey, mapId })
+  })
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const labelId = useId()
 
@@ -42,17 +48,6 @@ export function MapNotesPopover({ mapId, nodeId, anchor, onClose }: {
     field.focus({ preventScroll: true })
     field.setSelectionRange(field.value.length, field.value.length)
   }, [])
-
-  // However it closes, what was typed is written (unchanged notes write nothing).
-  useEffect(() => {
-    const typed = typedRef
-    return () => {
-      const { text: notes, name } = typed.current
-      const { maps, openMapId } = useMapsStore.getState()
-      if (openMapId !== mapId || !maps.some((m) => m.id === mapId)) return
-      useMapsStore.getState().edit(`Edited the details of ${quoted(name)}`, (doc) => setNodeNotes(doc, nodeId, notes), { quiet: true })
-    }
-  }, [mapId, nodeId])
 
   return (
     <AnchoredPicker anchorRef={anchorRef} onClose={onClose} closeOnEscape dialogLabel="Details">
@@ -65,10 +60,7 @@ export function MapNotesPopover({ mapId, nodeId, anchor, onClose }: {
           className={styles.field}
           value={text}
           maxLength={MAP_NOTES_MAX}
-          onChange={(e) => {
-            typedRef.current.text = e.target.value
-            setText(e.target.value)
-          }}
+          onChange={(e) => type(e.target.value)}
         />
         {/* After the field, so Tab from the notes reaches it; drawn in the header's corner. */}
         <DialogCloseButton size={24} className={styles.close} onClick={onClose} />

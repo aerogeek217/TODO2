@@ -77,6 +77,20 @@ export const mapRepository = {
     })
   },
 
+  /**
+   * Writes whole maps as the page closes, started and committed in this call.
+   * A closing page never hears that its write went through, and a
+   * transaction left waiting for that (Dexie's are) is dropped with it.
+   */
+  putAllOnClose(maps: readonly PersistedMapDoc[]): void {
+    const idb = db.backendDB()
+    if (maps.length === 0 || !idb) return
+    const tx = idb.transaction(db.maps.name, 'readwrite')
+    const rows = tx.objectStore(db.maps.name)
+    for (const map of maps) rows.put(map)
+    tx.commit()
+  },
+
   async remove(id: number): Promise<void> {
     await db.maps.delete(id)
   },

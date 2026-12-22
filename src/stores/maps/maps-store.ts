@@ -45,6 +45,8 @@ import {
   type TaskItemsTarget,
   type NewMapLink,
   type NewMapNode,
+  pastMapLimit,
+  withFoldsOf,
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
@@ -60,6 +62,7 @@ import { foldAll, unfoldAll } from '../../utils/maps/fold-all'
 import { checkLink, type LinkCheck } from '../../utils/maps/map-links'
 import { linkEnds } from '../../utils/maps/link-look'
 import { registerModuleReset, registerModuleSettle } from '../../utils/module-reset'
+import { onPageHide } from '../../utils/page-hide'
 import { undoable } from '../undoable'
 import { UndoGone, UndoRefused, useUndoStore } from '../undo-store'
 import { assertNoReplaceHold, refusedByReplaceHold, registerReplaceSettle, replaceHoldActive } from '../replace-hold'
@@ -171,6 +174,25 @@ function queueWrite<T>(write: () => Promise<T>): Promise<T> {
   return run
 }
 
+/** The maps whose newest write hasn't finished, as they are to be stored. */
+const unsaved = new Map<number, PersistedMapDoc>()
+registerModuleReset(() => { unsaved.clear() })
+
+/** Queues a write of `docs`, kept in `unsaved` until it is through. */
+function putMaps(docs: readonly PersistedMapDoc[]): Promise<void> {
+  for (const d of docs) unsaved.set(d.id, d)
+  return queueWrite(() => mapRepository.putAll(docs)).finally(() => {
+    for (const d of docs) if (unsaved.get(d.id) === d) unsaved.delete(d.id)
+  })
+}
+
+// Hidden or closed right after an edit: what is not stored yet is written now, past the queue (which writes the same
+// again if the page stays). After the fields' own saves, which run in the same event: a microtask.
+onPageHide(() => queueMicrotask(() => {
+  if (unsaved.size === 0 || replaceHoldActive()) return
+  mapRepository.putAllOnClose([...unsaved.values()])
+}))
+
 /** How many times a load reads again while writes keep landing. */
 const MAX_LOAD_READS = 5
 
@@ -202,6 +224,8 @@ interface MapEditOptions {
   mergeKey?: string
   /** No snackbar for the step. */
   quiet?: boolean
+  /** The map to edit (default: the open one). Its undo needs that map open. */
+  mapId?: number
 }
 
 interface MapsState {
@@ -239,9 +263,10 @@ interface MapsState {
   setView: (view: MapView) => void
 
   /**
-   * Applies `fn` to the open map's document, writes the result and records
-   * it as one step named `description`; whether it changed (`fn` returning
-   * its argument changes nothing).
+   * Applies `fn` to the open map's document (or `opts.mapId`'s), writes the
+   * result and records it as one step named `description`; whether it
+   * changed (`fn` returning its argument changes nothing). An edit that
+   * takes the map past what one map holds is refused, with a notice.
    */
   edit: (description: string, fn: (doc: PersistedMapDoc) => MapDoc, opts?: MapEditOptions) => boolean
 
@@ -367,8 +392,8 @@ interface MapsState {
    * most; never an object, nor a part and what is inside it).
    */
   linkItems: (spec: NewMapLink) => { id: string } | { refused: Exclude<LinkCheck, 'ok'> }
-  /** Sets a line's label: merged into the step that made the line while that is the newest step. */
-  setLinkLabel: (id: string, label: string) => boolean
+  /** Sets a line's label, on map `mapId` (default: the open one): merged into the step that made the line while that is the newest step. */
+  setLinkLabel: (id: string, label: string, mapId?: number) => boolean
   /** Draws a line solid, dashed or dotted: one step. */
   setLinkStyle: (id: string, style: MapLinkStyle) => boolean
   /** Gives a line no head, one at its end, or one at each end: one step. */
@@ -468,7 +493,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
   /** Shows `docs` and writes them; a failed write says so and reloads the maps from the database. */
   function commit(docs: readonly PersistedMapDoc[]): Promise<void> {
     set({ maps: withDocs(get().maps, docs) })
-    const written = queueWrite(() => mapRepository.putAll(docs))
+    const written = putMaps(docs)
     written.catch((err: unknown) => {
       report('Couldn’t save the map. It is shown as last saved.', err)
       void get().load()
@@ -477,10 +502,11 @@ export const useMapsStore = create<MapsState>((set, get) => {
   }
 
   /**
-   * An undo or redo: writes `docs` back (each with the drawing of now) and
-   * shows them. Refused while a replace holds writes, or — `openId` — while
-   * another map is open; dropped once a map of it is gone. A failed write
-   * throws, so the step stays.
+   * An undo or redo: shows `docs` (each with the drawing and the folds of
+   * now) and writes them back, in that order, so an edit made while they are
+   * written is made over them. Refused while a replace holds writes, or —
+   * `openId` — while another map is open; dropped once a map of it is gone.
+   * A failed write shows the maps as stored and throws, so the step stays.
    */
   async function restore(docs: readonly PersistedMapDoc[], verb: 'undo' | 'redo', description: string, openId?: number): Promise<void> {
     assertNoReplaceHold()
@@ -491,9 +517,47 @@ export const useMapsStore = create<MapsState>((set, get) => {
       const name = maps.find((m) => m.id === openId)?.name ?? 'the map'
       throw new UndoRefused(`Open map “${name}” to ${verb}: ${description}.`)
     }
-    const next = docs.map((d, i) => ({ ...d, view: current[i]?.view ?? d.view }))
-    await queueWrite(() => mapRepository.putAll(next))
-    set({ maps: withDocs(get().maps, next) })
+    const next = docs.map((d, i) => {
+      const now = current[i]
+      return now ? withFoldsOf({ ...d, view: now.view }, now) : d
+    })
+    await showThenWrite({ maps: withDocs(maps, next) }, () => putMaps(next))
+  }
+
+  /**
+   * Shows `state` and queues its write (`write`: `queueWrite` or
+   * `putMaps`). What is edited meanwhile is edited over what is shown, and
+   * written after it. A failed write reads the maps again and throws.
+   */
+  async function showThenWrite(state: Partial<Pick<MapsState, 'maps' | 'kinds'>>, write: () => Promise<void>): Promise<void> {
+    set(state)
+    try {
+      await write()
+    } catch (err) {
+      await get().load()
+      throw err
+    }
+  }
+
+  /** Records a step (`push`) now, or once the undo or redo running is over: the undo store takes no step during one. */
+  function afterUndo(push: () => void): void {
+    if (!useUndoStore.getState().isPerformingUndoRedo) {
+      push()
+      return
+    }
+    const stop = useUndoStore.subscribe((s) => {
+      if (s.isPerformingUndoRedo) return
+      stop()
+      push()
+    })
+  }
+
+  /** Whether an edit from `before` to `after` is past what a map holds; says so. */
+  function refusedAsFull(before: MapDoc, after: MapDoc): boolean {
+    const why = pastMapLimit(before, after)
+    if (why === null) return false
+    useUndoStore.getState().notify(why)
+    return true
   }
 
   /**
@@ -508,7 +572,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
     // Every step gets a key, so the canvas's push that follows can join it (`settlePlaces`).
     const mergeKey = opts.mergeKey ?? `maps:step:${++stepSerial}`
     const showed = !opts.quiet
-    undoable(
+    afterUndo(() => undoable(
       description,
       () => restore(stamped, 'redo', description, openId),
       () => restore(before, 'undo', description, openId),
@@ -516,17 +580,17 @@ export const useMapsStore = create<MapsState>((set, get) => {
       undefined,
       undefined,
       mergeKey,
-    )
+    ))
     const shown = stamped.find((d) => d.id === get().openMapId)
     // A step joined (the push after an edit, a line's typing) keeps the documents from before its first part.
     const from = lastStep !== null && lastStep.mergeKey === mergeKey ? lastStep.before : before
     lastStep = shown ? { doc: shown, mergeKey, description, openId, showed, before: from } : null
   }
 
-  /** The open map, unless a replace holds writes (which says so). */
-  function openMapForEdit(): PersistedMapDoc | null {
+  /** Map `mapId` (default: the open one), unless a replace holds writes (which says so). */
+  function openMapForEdit(mapId?: number): PersistedMapDoc | null {
     const { maps, openMapId } = get()
-    const doc = maps.find((m) => m.id === openMapId)
+    const doc = maps.find((m) => m.id === (mapId ?? openMapId))
     if (!doc || refusedByReplaceHold()) return null
     return doc
   }
@@ -545,12 +609,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
   /** Runs a pure edit that also yields an id, as one step; the id, or null when nothing changed. */
   function editWithId(description: string, fn: (doc: MapDoc) => { doc: MapDoc; id: string | null }, quiet = false): string | null {
     let id: string | null = null
-    get().edit(description, (doc) => {
+    const made = get().edit(description, (doc) => {
       const out = fn(doc)
       id = out.id
       return out.doc
     }, { quiet })
-    return id
+    return made ? id : null
   }
 
   /** The text of node `id` of the open map, for a step's name. */
@@ -713,7 +777,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
         async () => {
           assertNoReplaceHold()
           if (get().maps.some((m) => m.id === id)) return
-          await queueWrite(() => mapRepository.putAll([map]))
+          await putMaps([map])
           set({ maps: [...get().maps, map].sort(byOrder) })
           if (get().openMapId === null) open(id)
         },
@@ -726,9 +790,11 @@ export const useMapsStore = create<MapsState>((set, get) => {
       if (refusedByReplaceHold()) return false
       const description = 'Reordered maps'
       const apply = async (ids: readonly number[]) => {
-        await queueWrite(() => mapRepository.reorder(ids))
         const rank = new Map(ids.map((mapId, i) => [mapId, i]))
-        set({ maps: get().maps.map((m) => ({ ...m, sortOrder: rank.get(m.id) ?? m.sortOrder })).sort(byOrder) })
+        await showThenWrite(
+          { maps: get().maps.map((m) => ({ ...m, sortOrder: rank.get(m.id) ?? m.sortOrder })).sort(byOrder) },
+          () => queueWrite(() => mapRepository.reorder(ids)),
+        )
       }
       const before = get().maps.map((m) => m.id)
       const known = new Set(before)
@@ -754,10 +820,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
     },
 
     edit(description, fn, opts) {
-      const doc = openMapForEdit()
+      const doc = openMapForEdit(opts?.mapId)
       if (!doc) return false
       const next = fn(doc)
-      if (next === doc) return false
+      if (next === doc || refusedAsFull(doc, next)) return false
       commitStep(description, [doc], [next], doc.id, opts)
       return true
     },
@@ -786,18 +852,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     addTimeline(at, opts) {
       // Quiet, as a new part or note is: its name takes the caret.
-      let id: string | null = null
-      get().edit('Added timeline', (doc) => {
-        const out = addTimeline(
-          doc,
-          { x: Math.round(at.x), y: Math.round(at.y) },
-          opts?.name,
-          opts?.shows !== undefined ? { shows: opts.shows } : undefined,
-        )
-        id = out.id
-        return out.doc
-      }, { quiet: true })
-      return id
+      return editWithId('Added timeline', (doc) => addTimeline(
+        doc,
+        { x: Math.round(at.x), y: Math.round(at.y) },
+        opts?.name,
+        opts?.shows !== undefined ? { shows: opts.shows } : undefined,
+      ), true)
     },
 
     setTimelineShown(id, key, on) {
@@ -814,18 +874,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     addChart(at, opts) {
       // Quiet, as a new timeline is: its name takes the caret.
-      let id: string | null = null
-      get().edit('Added chart', (doc) => {
-        const out = addChart(
-          doc,
-          { x: Math.round(at.x), y: Math.round(at.y) },
-          opts?.name,
-          opts?.reads !== undefined ? { reads: opts.reads } : undefined,
-        )
-        id = out.id
-        return out.doc
-      }, { quiet: true })
-      return id
+      return editWithId('Added chart', (doc) => addChart(
+        doc,
+        { x: Math.round(at.x), y: Math.round(at.y) },
+        opts?.name,
+        opts?.reads !== undefined ? { reads: opts.reads } : undefined,
+      ), true)
     },
 
     setChartTable(id, tableId) {
@@ -851,18 +905,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     addBoard(at, opts) {
       // Quiet, as a new chart is: its name takes the caret.
-      let id: string | null = null
-      get().edit('Added board', (doc) => {
-        const out = addBoard(
-          doc,
-          { x: Math.round(at.x), y: Math.round(at.y) },
-          opts?.name,
-          opts?.reads !== undefined || opts?.lanes !== undefined ? { reads: opts?.reads, lanes: opts?.lanes } : undefined,
-        )
-        id = out.id
-        return out.doc
-      }, { quiet: true })
-      return id
+      return editWithId('Added board', (doc) => addBoard(
+        doc,
+        { x: Math.round(at.x), y: Math.round(at.y) },
+        opts?.name,
+        opts?.reads !== undefined || opts?.lanes !== undefined ? { reads: opts?.reads, lanes: opts?.lanes } : undefined,
+      ), true)
     },
 
     addTable(at, readBy) {
@@ -883,13 +931,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     addComparison(at, opts) {
       // Quiet, as a new board is: its name takes the caret.
-      let id: string | null = null
-      get().edit('Added comparison', (doc) => {
-        const out = addComparison(doc, { x: Math.round(at.x), y: Math.round(at.y) }, opts?.name, opts?.reads !== undefined ? { reads: opts.reads, rows: opts.rows } : undefined)
-        id = out.id
-        return out.doc
-      }, { quiet: true })
-      return id
+      return editWithId('Added comparison', (doc) => addComparison(
+        doc,
+        { x: Math.round(at.x), y: Math.round(at.y) },
+        opts?.name,
+        opts?.reads !== undefined ? { reads: opts.reads, rows: opts.rows } : undefined,
+      ), true)
     },
 
     setCompareTable(id, tableId) {
@@ -1032,12 +1079,12 @@ export const useMapsStore = create<MapsState>((set, get) => {
         : ids.length === 1
           ? `Duplicated ${nodeName(ids[0] ?? '')}`
           : `Duplicated ${ids.length} items`
-      get().edit(label, (doc) => {
+      const made = get().edit(label, (doc) => {
         const out = duplicateSelection(doc, ids, opts)
         result = { ids: out.ids, notice: out.notice }
         return out.doc
       })
-      return result
+      return made ? result : { ids: [], notice: result.notice }
     },
 
     setCell(id, columnId, text) {
@@ -1083,6 +1130,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
       if (check !== 'ok') return { refused: check }
       const { doc: next, id } = addLink(doc, spec)
       if (id === null || next === doc) return { refused: 'missing' }
+      // Said already.
+      if (refusedAsFull(doc, next)) return { refused: 'missing' }
       const description = spec.arrow
         ? `Drew an arrow from ${nodeName(spec.from)} to ${nodeName(spec.to)}`
         : `Connected ${nodeName(spec.from)} to ${nodeName(spec.to)}`
@@ -1090,9 +1139,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return { id }
     },
 
-    setLinkLabel(id, label) {
-      const openId = get().openMapId
-      return get().edit('Labeled a line', (doc) => setLinkLabel(doc, id, label), { mergeKey: linkStepKey(openId, id), quiet: true })
+    setLinkLabel(id, label, mapId = get().openMapId ?? undefined) {
+      return get().edit('Labeled a line', (doc) => setLinkLabel(doc, id, label), { mergeKey: linkStepKey(mapId ?? null, id), quiet: true, mapId })
     },
 
     setLinkStyle(id, style) {
@@ -1208,6 +1256,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
       if (!doc || tasks.length === 0) return []
       const { doc: next, ids } = addTaskItems(doc, tasks, to)
       if (next === doc) return ids
+      if (refusedAsFull(doc, next)) return []
       const others = get().maps
         .filter((m) => m.id !== doc.id)
         .map((m) => ({ before: m, after: tasks.reduce<PersistedMapDoc>((d, t) => withoutTask(d, t.id) as PersistedMapDoc, m) }))
@@ -1296,8 +1345,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
           held.set(m.id, new Set([...(held.get(m.id) ?? []), ...m.nodes.filter((n) => n.kindId === id).map((n) => n.id)]))
           changed.push({ ...after, id: m.id })
         }
-        await queueWrite(() => mapRepository.removeKind(id, changed))
-        set({ kinds: get().kinds.filter((k) => k.id !== id), maps: withDocs(get().maps, changed) })
+        await showThenWrite(
+          { kinds: get().kinds.filter((k) => k.id !== id), maps: withDocs(get().maps, changed) },
+          () => queueWrite(() => mapRepository.removeKind(id, changed)),
+        )
       }
       try {
         await take()
@@ -1317,11 +1368,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
             .map((m) => ({ m, after: withKindRestored(m, id, held.get(m.id) ?? new Set()) }))
             .filter(({ m, after }) => after !== m)
             .map(({ m, after }): PersistedMapDoc => ({ ...after, id: m.id }))
-          await queueWrite(() => mapRepository.restoreKind(kind, changed))
-          set({
+          await showThenWrite({
             kinds: [...get().kinds.filter((k) => k.id !== id), kind].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
             maps: withDocs(get().maps, changed),
-          })
+          }, () => queueWrite(() => mapRepository.restoreKind(kind, changed)))
         },
         true,
       )

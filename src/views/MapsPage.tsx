@@ -57,6 +57,14 @@ export function MapsPage() {
     void useMapsStore.getState().ensureLoaded()
   }, [])
 
+  // A field written as it is left (a cell, a column's name, a task's title) is left as the page closes: in the
+  // capture phase, so before the store writes what is not stored yet (`onPageHide`).
+  useEffect(() => {
+    const leave = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() }
+    window.addEventListener('pagehide', leave, { capture: true })
+    return () => window.removeEventListener('pagehide', leave, { capture: true })
+  }, [])
+
   // A notice (a line refused, a write failed) does not stay over the Settings modal opened after it.
   const settingsOpen = useUIStore((s) => s.settingsOpen)
   useEffect(() => {
