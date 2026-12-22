@@ -900,7 +900,7 @@ describe('a comparison of a table’s rows', () => {
     expect(await nodeOf(id)).toEqual({ id, parentId: null, order: 1, role: 'comparison', text: 'Comparison', at: { x: 10, y: 301 }, reads: 'p', compare: { rows: ['a', 'c'] } })
     expect(useUndoStore.getState().snackbar).toBeNull()
     expect(store().setCompareRows(id, null)).toBe(true)
-    expect(store().setCompareColumn(id, 'c2', false)).toBe(true)
+    expect(store().setCompareColumn(id, { columnId: 'c2' }, false)).toBe(true)
     expect((await nodeOf(id))?.compare).toEqual({ omit: ['c2'] })
     expect(store().setCompareTable(id, null)).toBe(true)
     expect((await nodeOf(id))?.reads).toBeUndefined()
@@ -917,7 +917,7 @@ describe('a comparison of a table’s rows', () => {
   it('a pick of what is picked already is no step', () => {
     const id = store().addComparison({ x: 0, y: 300 }) ?? ''
     expect(store().setCompareRows(id, null)).toBe(false)
-    expect(store().setCompareColumn(id, 'c1', true)).toBe(false)
+    expect(store().setCompareColumn(id, { columnId: 'c1' }, true)).toBe(false)
     expect(store().setCompareTable(id, 'p')).toBe(false)
     expect(names()).toEqual(['Added comparison'])
   })

@@ -686,7 +686,7 @@ describe('importing a comparison of a table’s rows', () => {
   const compareOf = (map: MapDoc | undefined) => map?.nodes.find((n) => n.id === 'k')
 
   it('takes a comparison as it is: its table, its rows and the columns it leaves out; and one with nothing picked', () => {
-    const full = compareMap({ reads: 'p', folded: true, compare: { rows: ['b', 'a'], omit: ['c2'] } })
+    const full = compareMap({ reads: 'p', folded: true, compare: { rows: ['b', 'a'], omit: ['c2'], omitDates: ['end'] } })
     expect(importMaps([full])).toEqual({ map: full, warnings: [] })
     const bare = compareMap({})
     expect(importMaps([bare])).toEqual({ map: bare, warnings: [] })
@@ -713,6 +713,9 @@ describe('importing a comparison of a table’s rows', () => {
     expect(compareOf(gone.map)).toEqual(COMPARE)
     expect(gone.warnings[0]).toContain('comparison’s table dropped')
     expect(gone.warnings[0]).toContain('comparison’s column dropped')
+    const goneDates = importMaps([compareMap({ reads: 'gone', compare: { omitDates: ['start'] } })])
+    expect(compareOf(goneDates.map)).toEqual(COMPARE)
+    expect(goneDates.warnings[0]).toContain('comparison’s column dropped')
     const rows = importMaps([compareMap({ reads: 'p', compare: { rows: ['a', 'nope', 'p'], omit: ['c1', 'zz'] } })])
     expect(compareOf(rows.map)?.compare).toEqual({ rows: ['a'], omit: ['c1'] })
     expect(rows.warnings[0]).toContain('comparison’s rows dropped')
@@ -724,6 +727,12 @@ describe('importing a comparison of a table’s rows', () => {
     expect(compareOf(odd.map)?.compare).toEqual({ omit: ['c1'] })
     expect(odd.warnings[0]).toContain('comparison’s rows reset')
     expect(odd.warnings[0]).toContain('comparison’s columns repaired')
+    const dates = importMaps([compareMap({ reads: 'p', compare: { omitDates: ['end', 'item', 'end', 'start'] } })])
+    expect(compareOf(dates.map)?.compare).toEqual({ omitDates: ['start', 'end'] })
+    expect(dates.warnings[0]).toContain('comparison’s columns repaired')
+    const noDates = importMaps([compareMap({ reads: 'p', compare: { omitDates: 'end' } })])
+    expect(compareOf(noDates.map)?.compare).toBeUndefined()
+    expect(noDates.warnings[0]).toContain('comparison’s columns reset')
     expect(importMaps([compareMap({ compare: 'rows' })]).warnings[0]).toContain('comparison’s settings dropped')
     const onTable = importMaps([sampleMap({ nodes: [{ ...TABLE, compare: { rows: ['a'] } }] as never, links: [] })])
     expect(onTable.map?.nodes[0]).toEqual(TABLE)
@@ -731,7 +740,7 @@ describe('importing a comparison of a table’s rows', () => {
   })
 
   it('round-trips through an export and an import', async () => {
-    const doc = compareMap({ reads: 'p', compare: { rows: ['a'], omit: ['c2'] } })
+    const doc = compareMap({ reads: 'p', compare: { rows: ['a'], omit: ['c2'], omitDates: ['start'] } })
     await db.maps.add(doc)
     const file = JSON.parse(JSON.stringify(await buildExportData()))
     const prepared = prepareImport(file)

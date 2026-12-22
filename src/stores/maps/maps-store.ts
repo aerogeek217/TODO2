@@ -294,8 +294,8 @@ interface MapsState {
   setCompareTable: (id: string, tableId: string | null) => boolean
   /** Has comparison `id` compare rows `rows` of its table (null: every row): one step. */
   setCompareRows: (id: string, rows: readonly string[] | null) => boolean
-  /** Has comparison `id` draw its table's added column `columnId` or leave it out: one step. */
-  setCompareColumn: (id: string, columnId: string, shown: boolean) => boolean
+  /** Has comparison `id` draw its table's column `key` (Start, End or an added one) or leave it out: one step. */
+  setCompareColumn: (id: string, key: HideableColumnKey, shown: boolean) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   setPartForm: (id: string, form: 'list' | 'grid') => boolean
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
@@ -895,8 +895,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Changed the rows of ${nodeName(id)}`, (doc) => setCompareRows(doc, id, rows))
     },
 
-    setCompareColumn(id, columnId, shown) {
-      return get().edit(`Changed the columns of ${nodeName(id)}`, (doc) => setCompareColumn(doc, id, columnId, shown))
+    setCompareColumn(id, key, shown) {
+      return get().edit(`Changed the columns of ${nodeName(id)}`, (doc) => setCompareColumn(doc, id, key, shown))
     },
 
     setBoardTable(id, tableId) {

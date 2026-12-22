@@ -1,6 +1,7 @@
-import { DEFAULT_COMPARISON_NAME, type MapCompare, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
+import { DEFAULT_COMPARISON_NAME, type MapCompare, type MapDateColumnKey, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { compareDefaults, optionRows } from './map-compare'
 import { addNode } from './map-edits'
+import type { HideableColumnKey } from './map-grid'
 import { kidsByParent, readTable } from './map-tables'
 
 /**
@@ -91,11 +92,20 @@ export function setCompareRows(doc: MapDoc, id: string, rows: readonly string[] 
   })
 }
 
-/** Has comparison `id` draw its table's added column `columnId` (`shown`) or leave it out. */
-export function setCompareColumn(doc: MapDoc, id: string, columnId: string, shown: boolean): MapDoc {
+/** Has comparison `id` draw its table's column `key` (Start, End or an added one; `shown`) or leave it out. */
+export function setCompareColumn(doc: MapDoc, id: string, key: HideableColumnKey, shown: boolean): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
   const table = node ? readTable(doc, node) : null
-  if (!table || !(table.columns ?? []).some((c) => c.id === columnId)) return doc
+  if (!table) return doc
+  if (typeof key === 'string') {
+    return withCompare(doc, id, (compare) => {
+      const { omitDates = [], ...rest } = compare
+      const next = (['start', 'end'] satisfies MapDateColumnKey[]).filter((k) => (k === key ? !shown : omitDates.includes(k)))
+      return next.length > 0 ? { ...compare, omitDates: next } : rest
+    })
+  }
+  const { columnId } = key
+  if (!(table.columns ?? []).some((c) => c.id === columnId)) return doc
   return withCompare(doc, id, (compare) => {
     const { omit = [], ...rest } = compare
     const next = shown ? omit.filter((c) => c !== columnId) : omit.includes(columnId) ? omit : [...omit, columnId]

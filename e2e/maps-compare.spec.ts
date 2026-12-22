@@ -8,11 +8,12 @@ import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-
  * A comparison of a table's rows on the Maps canvas in a real browser:
  * made from a table's menu (every row), from rows picked in it (those rows)
  * or from Compare options' Rows of a table (the rows left ticked); its
- * options side by side with their values and points, read from the table as
- * it is, so a rename or a typed cell there shows at once; its picks (Table,
- * Rows, Columns) from its menu; a click on an option puts the caret in its
- * row; a reason button adds a row under the option's row in the table; with
- * no table, New table; a right-click on an option opens its item's menu.
+ * options side by side with their values (dates included) and points, read
+ * from the table as it is, so a rename or a typed cell there shows at once;
+ * its picks (Table, Rows, Columns) from its menu; a click on an option puts
+ * the caret in its row; a reason button adds a row under the option's row in
+ * the table; with no table, New table; a right-click on an option opens its
+ * item's menu.
  */
 
 const COLUMNS: MapGridColumn[] = [
@@ -143,6 +144,35 @@ test.describe('a comparison of a table’s rows', () => {
 
     await page.keyboard.press('ControlOrMeta+z')
     await stored(async () => (await nodeOf(page, 'K'))?.compare).toBeUndefined()
+  })
+
+  test('the table’s Start and End are lines too, a task’s its task’s dates; Columns › leaves one out, and so does the table', async ({ page }) => {
+    await openTableMap(page, (taskId) => [
+      ...tableNodes(COLUMNS, [
+        tableItem('Cakes', TABLE, 0, { c1: '12' }, { start: '2027-03-04', end: '2027-03-09' }),
+        tableItem('Order cups', TABLE, 1, undefined, { taskId: taskId('Order cups') }),
+      ]),
+      compareNode(null),
+    ], [{ title: 'Order cups' }])
+    const lines = () => compareEl(page).locator('[data-compare-column]').allTextContents()
+    await expect.poll(lines).toEqual(['Start', 'End', 'Cost', 'Stage'])
+    // Each says what its cell says in the table.
+    const cellSays = (key: string) => page.locator(`tr[data-grid-row="Cakes"] > td[data-grid-cell="${key}"]`).innerText()
+    await expect.poll(() => values(page, 'start')).toEqual([(await cellSays('start')).trim(), '—'])
+    await expect.poll(() => values(page, 'end')).toEqual([(await cellSays('end')).trim(), '—'])
+    expect((await values(page, 'end'))[0]).toContain('9')
+
+    await compareEl(page).getByRole('button', { name: 'Comparison menu' }).click()
+    await page.getByRole('menuitem', { name: /^Columns/ }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Start' }).click()
+    await stored(async () => (await nodeOf(page, 'K'))?.compare).toEqual({ omitDates: ['start'] })
+    await expect.poll(lines).toEqual(['End', 'Cost', 'Stage'])
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    // End left out of the table is left out here.
+    await page.locator('th[data-grid-head="end"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Hide column' }).click()
+    await expect.poll(lines).toEqual(['Cost', 'Stage'])
   })
 
   test('Compare options… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {

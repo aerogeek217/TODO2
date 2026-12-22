@@ -472,7 +472,7 @@ function pickBoard(v: unknown, fixes: Fixes): MapBoard | undefined {
 /**
  * What a comparison draws as stored: its rows and the columns it leaves out,
  * each a list of ids (`repairReaders` checks them against its table), every
- * id once. A list that does not read is dropped, and an id in it that does
+ * id once, Start and End by key in a list of their own. A list that does not read is dropped, and an id in it that does
  * not; nothing left is no settings.
  */
 function pickCompare(v: unknown, fixes: Fixes): MapCompare | undefined {
@@ -496,6 +496,13 @@ function pickCompare(v: unknown, fixes: Fixes): MapCompare | undefined {
   if (rows !== undefined) out.rows = rows
   const omit = ids(v.omit, 'columns')
   if (omit !== undefined && omit.length > 0) out.omit = omit
+  if (v.omitDates !== undefined && v.omitDates !== null) {
+    const given: unknown[] = Array.isArray(v.omitDates) ? v.omitDates : []
+    const dates = (['start', 'end'] satisfies MapDateColumnKey[]).filter((k) => given.includes(k))
+    if (!Array.isArray(v.omitDates)) fixes.add('comparison’s columns reset')
+    else if (dates.length !== given.length) fixes.add('comparison’s columns repaired')
+    if (dates.length > 0) out.omitDates = dates
+  }
   return Object.keys(out).length > 0 ? out : undefined
 }
 
@@ -614,6 +621,10 @@ function repairReaders(nodes: MapNode[], fixes: Fixes): void {
         for (let i = omit.length; i < n.compare.omit.length; i++) fixes.add('comparison’s column dropped', 'comparison’s columns dropped')
         if (omit.length > 0) n.compare.omit = omit
         else delete n.compare.omit
+      }
+      if (n.compare.omitDates !== undefined && n.reads === undefined) {
+        delete n.compare.omitDates
+        fixes.add('comparison’s column dropped', 'comparison’s columns dropped')
       }
       if (Object.keys(n.compare).length === 0) delete n.compare
     }

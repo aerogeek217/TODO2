@@ -1,17 +1,22 @@
-import { isMapObjectRole, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDateColumnKey, type MapDoc, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { gridValues, type GridValues } from './map-cells'
-import { shownColumnsOf } from './map-grid'
+import { dateColumnsOf, fixedColumnName, shownColumnsOf } from './map-grid'
 import { kidsByParent, mapTables, readTable, type MapKids } from './map-tables'
 
 /**
  * What a comparison on the canvas draws, pure: rows of one table (a part
  * shown as a grid) side by side, as options. Each option is an item row of
  * the table that is under no other item row (directly in the table, or in a
- * box inside it); the rows under it are its points, and the table's added
- * columns give each option a value. It reads the table, so a row renamed,
- * a cell typed, a row added or sorted there is drawn here at once; nothing
- * is copied.
+ * box inside it); the rows under it are its points, and the table's columns
+ * (Start, End and the added ones) give each option a value. It reads the
+ * table, so a row renamed, a cell typed, a row added or sorted there is
+ * drawn here at once; nothing is copied.
  */
+
+/** A column of its table a comparison can draw as a line across its options: Start or End (`key`), or an added column. */
+export type CompareColumn =
+  | { kind: 'date'; key: MapDateColumnKey; name: string }
+  | { kind: 'added'; key: string; name: string; column: MapGridColumn }
 
 /** Why a comparison draws no options, or the options it draws. */
 export type CompareRead =
@@ -24,9 +29,9 @@ export type CompareRead =
     table: MapNode
     /** The rows compared, in the table's order. */
     options: MapNode[]
-    /** The added columns drawn, in the table's order. */
-    columns: readonly MapGridColumn[]
-    /** The table's cells, worked out. */
+    /** The columns drawn, in the table's order. */
+    columns: readonly CompareColumn[]
+    /** The added columns' cells, worked out. */
     values: GridValues
   }
 
@@ -46,11 +51,18 @@ export function optionRows(kids: MapKids, table: MapNode): MapNode[] {
   return out
 }
 
-/** The added columns comparison `node` draws of `table`: those the table draws, but for those it leaves out. */
-export function compareColumns(table: Pick<MapNode, 'columns'>, node: Pick<MapNode, 'compare'>): readonly MapGridColumn[] {
-  const omit = node.compare?.omit
-  const shown = shownColumnsOf(table)
-  return omit === undefined ? shown : shown.filter((c) => !omit.includes(c.id))
+/** The columns a comparison of `table` can draw: those the table draws but Item, in its order. */
+export function offeredColumns(table: Pick<MapNode, 'columns' | 'columnNames' | 'hiddenColumns'>): CompareColumn[] {
+  return [
+    ...dateColumnsOf(table).map((key): CompareColumn => ({ kind: 'date', key, name: fixedColumnName(table, key) })),
+    ...shownColumnsOf(table).map((column): CompareColumn => ({ kind: 'added', key: column.id, name: column.name, column })),
+  ]
+}
+
+/** The columns comparison `node` draws of `table`: those the table draws, but for those it leaves out. */
+export function compareColumns(table: Pick<MapNode, 'columns' | 'columnNames' | 'hiddenColumns'>, node: Pick<MapNode, 'compare'>): CompareColumn[] {
+  const { omit, omitDates } = node.compare ?? {}
+  return offeredColumns(table).filter((c) => !(c.kind === 'date' ? omitDates?.includes(c.key) : omit?.includes(c.key)))
 }
 
 /** The rows comparison `node` compares, of `table`'s option rows (`all`), in the table's order: those it picked, or every one. */

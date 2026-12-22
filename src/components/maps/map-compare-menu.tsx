@@ -1,7 +1,6 @@
 import type { MapDoc, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
-import { compareColumns, comparedRows, optionRows } from '../../utils/maps/map-compare'
-import { shownColumnsOf } from '../../utils/maps/map-grid'
+import { compareColumns, comparedRows, offeredColumns, optionRows } from '../../utils/maps/map-compare'
 import { mapTables, readTable, type MapKids } from '../../utils/maps/map-tables'
 import { LayoutIcon, LineIcon } from '../shared/icons'
 import type { MenuEntry } from '../shared/MenuPopover'
@@ -13,8 +12,8 @@ import { RowsGlyph } from './MapBarGlyphs'
  * A comparison's picks, as its menu (right-click, Shift+F10, its title
  * bar's button), its bar and its empty state offer them: **Table ›** (the
  * map's boxes shown as tables), **Rows ›** (All rows, then a check per row
- * of the table under no other row) and **Columns ›** (a check per added
- * column the table draws). Each pick is one undo step (`maps-store`); a
+ * of the table under no other row) and **Columns ›** (a check per column
+ * the table draws but Item). Each pick is one undo step (`maps-store`); a
  * row's or a column's check keeps the menu open for the next.
  */
 
@@ -64,17 +63,20 @@ export function comparePickEntries(map: Pick<MapDoc, 'nodes' | 'manualOrder'>, k
       })),
     ]
   }
-  const shown = shownColumnsOf(table)
-  if (shown.length === 0) return [nothing('No columns in the table')]
-  const drawn = new Set(compareColumns(table, node).map((c) => c.id))
-  return shown.map((c): MenuEntry => ({
-    kind: 'item',
-    label: c.name,
-    checkbox: true,
-    checked: drawn.has(c.id),
-    keepOpen: true,
-    onSelect: () => { store().setCompareColumn(node.id, c.id, !drawn.has(c.id)) },
-  }))
+  const offered = offeredColumns(table)
+  if (offered.length === 0) return [nothing('No columns in the table')]
+  const drawn = compareColumns(table, node)
+  return offered.map((c): MenuEntry => {
+    const checked = drawn.some((d) => d.kind === c.kind && d.key === c.key)
+    return {
+      kind: 'item',
+      label: c.name,
+      checkbox: true,
+      checked,
+      keepOpen: true,
+      onSelect: () => { store().setCompareColumn(node.id, c.kind === 'date' ? c.key : { columnId: c.key }, !checked) },
+    }
+  })
 }
 
 /** What comparison `node` has picked for `pick`, as its menu row says it. */
@@ -86,9 +88,9 @@ function pickedName(map: Pick<MapDoc, 'nodes'>, kids: MapKids, node: MapNode, pi
     const all = optionRows(kids, table)
     return node.compare?.rows === undefined ? 'All' : `${comparedRows(all, node).length} of ${all.length}`
   }
-  const shown = shownColumnsOf(table)
+  const offered = offeredColumns(table).length
   const drawn = compareColumns(table, node).length
-  return drawn === shown.length ? 'All' : `${drawn} of ${shown.length}`
+  return drawn === offered ? 'All' : `${drawn} of ${offered}`
 }
 
 /** The picks of comparison `node` as menu rows. */

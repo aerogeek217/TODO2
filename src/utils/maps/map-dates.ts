@@ -64,6 +64,12 @@ export function rowDay(key: string, today: Date, mode: RowDates): string {
   return formatRowDate(dayOf(key), today, mode)
 }
 
+/** What a table's Start or End cell (`key`) says for a row dated `dates`, in the user's row-date words; blank with no such date. */
+export function dateCellText(dates: MapDates | undefined, key: 'start' | 'end', today: Date, mode: RowDates): string {
+  const day = dates?.[key]
+  return day === undefined ? '' : rowDay(day, today, mode)
+}
+
 /**
  * Dates `dates` in the user's row-date words: one day (`Thu`, `12/29`), or a
  * range, numeric at both ends whatever the words (`12/09 – 12/22`), so its

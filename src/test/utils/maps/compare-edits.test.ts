@@ -25,7 +25,7 @@ const COLUMNS: MapGridColumn[] = [
 ]
 
 const table = (id: string, order: number, columns: MapGridColumn[] = COLUMNS): MapNode =>
-  ({ id, parentId: null, order, role: 'part', text: id, at: { x: order * 500, y: 0 }, form: 'grid', columns })
+  ({ id, parentId: null, order, role: 'part', text: id, at: { x: order * 500, y: 0 }, form: 'grid', columns, hiddenColumns: ['start', 'end'] })
 
 /** A table of stalls: two rows in it, a box of two more, and points under the first row. */
 const stalls = (extra: MapNode[] = []): MapDoc => doc([
@@ -43,6 +43,7 @@ const stalls = (extra: MapNode[] = []): MapDoc => doc([
 const compare = (extra: Partial<MapNode> = {}): MapNode => ({ id: 'k', parentId: null, order: 5, role: 'comparison', text: 'Comparison', at: { x: 0, y: 400 }, ...extra })
 const compareOf = (d: MapDoc, id = 'k') => d.nodes.find((n) => n.id === id) as MapNode
 const ids = (nodes: readonly { id: string }[]) => nodes.map((n) => n.id)
+const keys = (columns: readonly { key: string }[]) => columns.map((c) => c.key)
 
 describe('what a comparison reads', () => {
   const d = stalls()
@@ -56,7 +57,7 @@ describe('what a comparison reads', () => {
     const read = readCompare(d, kids, compare({ reads: 'Stalls' }))
     if (read.state !== 'drawn') throw new Error(read.state)
     expect(ids(read.options)).toEqual(['cakes', 'hoops', 'darts', 'pies'])
-    expect(ids(read.columns)).toEqual(['c1', 'c2'])
+    expect(keys(read.columns)).toEqual(['c1', 'c2'])
     expect(read.values.shown('cakes', 'c1')).toBe('12')
   })
 
@@ -64,7 +65,7 @@ describe('what a comparison reads', () => {
     const read = readCompare(d, kids, compare({ reads: 'Stalls', compare: { rows: ['pies', 'cakes', 'gone'], omit: ['c2'] } }))
     if (read.state !== 'drawn') throw new Error(read.state)
     expect(ids(read.options)).toEqual(['cakes', 'pies'])
-    expect(ids(read.columns)).toEqual(['c1'])
+    expect(keys(read.columns)).toEqual(['c1'])
   })
 
   it('says why it draws nothing: no table, a table with no rows, no row picked', () => {
@@ -80,6 +81,39 @@ describe('what a comparison reads', () => {
     const all = readCompare(d, kids, compare({ reads: 'Stalls' }))
     expect(compareRoom(all, kids).w).toBeGreaterThan(compareRoom(one, kids).w)
     expect(compareRoom({ state: 'table' }, kids)).toEqual({ w: 260, h: 64 })
+  })
+})
+
+describe('a comparison’s date columns', () => {
+  const dated = (hiddenColumns: MapNode['hiddenColumns']): MapDoc => {
+    const d = stalls([compare({ reads: 'Stalls' })])
+    return { ...d, nodes: d.nodes.map((n) => (n.id === 'Stalls' ? { ...n, hiddenColumns, columnNames: { end: 'Due' } } : n)) }
+  }
+  const columnsRead = (d: MapDoc) => {
+    const read = readCompare(d, kidsByParent(d), compareOf(d))
+    if (read.state !== 'drawn') throw new Error(read.state)
+    return read.columns
+  }
+
+  it('are drawn first, under the table’s own names, when the table draws them', () => {
+    expect(columnsRead(dated([])).map((c) => c.name)).toEqual(['Start', 'Due', 'Cost', 'Stage'])
+    expect(keys(columnsRead(dated(undefined)))).toEqual(['start', 'end', 'c1', 'c2'])
+    expect(keys(columnsRead(dated(['start'])))).toEqual(['end', 'c1', 'c2'])
+    expect(keys(columnsRead(dated(['start', 'end'])))).toEqual(['c1', 'c2'])
+  })
+
+  it('are left out and drawn again by Columns ›, apart from the added ones', () => {
+    const d = dated([])
+    const one = setCompareColumn(d, 'k', 'end', false)
+    expect(compareOf(one).compare).toEqual({ omitDates: ['end'] })
+    expect(keys(columnsRead(one))).toEqual(['start', 'c1', 'c2'])
+    const both = setCompareColumn(one, 'k', 'start', false)
+    expect(compareOf(both).compare).toEqual({ omitDates: ['start', 'end'] })
+    expect(setCompareColumn(both, 'k', 'start', false)).toBe(both)
+    expect(compareOf(setCompareColumn(both, 'k', { columnId: 'c1' }, false)).compare).toEqual({ omit: ['c1'], omitDates: ['start', 'end'] })
+    expect(compareOf(setCompareColumn(one, 'k', 'end', true)).compare).toBeUndefined()
+    // Another table draws every column again.
+    expect(compareOf(setCompareTable({ ...both, nodes: [...both.nodes, table('Sheds', 1)] }, 'k', 'Sheds')).compare).toBeUndefined()
   })
 })
 
@@ -130,12 +164,12 @@ describe('a comparison’s picks', () => {
   })
 
   it('Columns › draws a column or leaves it out; a comparison left with nothing picked has no settings', () => {
-    expect(compareOf(setCompareColumn(d, 'k', 'c2', false)).compare).toEqual({ rows: ['cakes'], omit: ['c1', 'c2'] })
-    const shown = setCompareColumn(d, 'k', 'c1', true)
+    expect(compareOf(setCompareColumn(d, 'k', { columnId: 'c2' }, false)).compare).toEqual({ rows: ['cakes'], omit: ['c1', 'c2'] })
+    const shown = setCompareColumn(d, 'k', { columnId: 'c1' }, true)
     expect(compareOf(shown).compare).toEqual({ rows: ['cakes'] })
     expect(compareOf(setCompareRows(shown, 'k', null)).compare).toBeUndefined()
-    expect(setCompareColumn(d, 'k', 'c1', false)).toBe(d)
-    expect(setCompareColumn(d, 'k', 'zz', false)).toBe(d)
+    expect(setCompareColumn(d, 'k', { columnId: 'c1' }, false)).toBe(d)
+    expect(setCompareColumn(d, 'k', { columnId: 'zz' }, false)).toBe(d)
   })
 })
 

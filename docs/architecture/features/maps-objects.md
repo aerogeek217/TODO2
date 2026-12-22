@@ -1,6 +1,6 @@
 # Maps: dates and the timeline
 
-An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. The other three objects, the chart, the board and the comparison, read a table and are in [maps-chart-board](maps-chart-board.md). A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
+An item or a box of a map can have dates, and a **timeline** is an object placed on the Canvas that draws them. The other three objects read a table: the chart and the board are in [maps-chart-board](maps-chart-board.md), the comparison in [maps-comparison](maps-comparison.md). A box shown as a table, whose Start and End columns are these dates, is in [maps-tables](maps-tables.md). The rest of Maps — the data, the outline, undo, the boundary — is in [maps](maps.md); the canvas itself in [maps-canvas](maps-canvas.md).
 
 ## Dates
 
@@ -14,7 +14,7 @@ An item or a box of a map can have dates, and a **timeline** is an object placed
 
 ## The timeline
 
-A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's three objects (`map-doc.isMapObjectRole`; the others are [the chart](maps-chart-board.md#the-chart) and [the board](maps-chart-board.md#the-board)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
+A timeline is a node with the role `timeline` (`MapNodeRole`), one of the map's four objects (`map-doc.isMapObjectRole`; the others are [the chart](maps-chart-board.md#the-chart), [the board](maps-chart-board.md#the-board) and [the comparison](maps-comparison.md)): always at the top level with a place (`at`), holding nothing, with `text` (its name), `folded`, and an optional `shows` (`{ parts, loose }`: the top-level boxes it shows by id, and the notes or not; absent, every box and the notes). Being a node, placing, the drag, the push, Remove, undo, Duplicate map and the exports come from what exists.
 
 **What the read keeps** (`map-rules`): a timeline with a parent goes to the top, one without a place is placed at the origin, a node that sat in one goes to Unsorted (its place dropped), what only items and boxes have (type, color, details, task, numbering, dates, width, form, columns, cells) is dropped, a line touching one is dropped, a `shows` that does not read is reset and a box id that names no top-level box is dropped. A node that is not a timeline has no `shows`.
 

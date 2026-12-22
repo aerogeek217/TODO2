@@ -120,7 +120,7 @@ backup the newer copy made.
   - **A board** (the Board tool, K) lays a table's rows out as cards in lanes, a lane for each option of a column, in
     rows by box. Dragging a card to another lane sets that row's cell, as Move to lane › in its menu does; a task's
     card has its checkbox.
-  - **A comparison of a table's rows** sets rows side by side as options, with each one's values and the rows under
+  - **A comparison of a table's rows** sets rows side by side as options, with each one's values, dates and the rows under
     it as its points. Make one with **Create comparison** in a table's menu, **Compare rows** on rows picked in a
     table, or **Rows of a table** in Compare options…. It stays linked to the table: a row renamed, a cell typed or
     a row added there shows at once, a click on an option takes you to its row, and its reason buttons add a For,

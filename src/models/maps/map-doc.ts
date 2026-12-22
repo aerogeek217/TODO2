@@ -90,12 +90,13 @@ export const MAP_OBJECT_NAMES: Readonly<Record<MapObjectRole, string>> = { timel
  * What a comparison draws of its table (`MapNode.reads`): the rows it
  * compares, by id (absent: every row of the table that is under no other
  * row), drawn in the table's order whatever order they are stored in; and
- * the added columns it leaves out, by id (absent: none, so it draws every
- * added column the table draws).
+ * the columns it leaves out, the added ones by id and Start and End by key
+ * (absent: none, so it draws every column the table draws).
  */
 export interface MapCompare {
   rows?: string[]
   omit?: string[]
+  omitDates?: MapDateColumnKey[]
 }
 
 /** How many bands a chart is cut into, across and up. */

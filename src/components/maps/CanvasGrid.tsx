@@ -19,7 +19,7 @@ import { useUndoStore } from '../../stores/undo-store'
 import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map-duplicate'
 import { parseFollowupInput } from '../../utils/followup'
 import { registerModuleReset } from '../../utils/module-reset'
-import { DATE_TEXT_HINT, dayOf, keyOf, rowDay } from '../../utils/maps/map-dates'
+import { DATE_TEXT_HINT, dateCellText, dayOf, keyOf } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
 import { startOfDay } from '../../utils/date'
 import { formatShortcut } from '../../utils/platform'
@@ -491,8 +491,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
    * text (its formula as typed; empty when it shows its column's result).
    */
   const ownText = (node: MapNode, col: string, datesVal: { start: string; end?: string } | undefined): string => {
-    if (col === START) return datesVal ? rowDay(datesVal.start, today, rowMode) : ''
-    if (col === END) return datesVal?.end ? rowDay(datesVal.end, today, rowMode) : ''
+    if (col === START || col === END) return dateCellText(datesVal, col, today, rowMode)
     return node.cells?.[col.slice(2)] ?? ''
   }
 
