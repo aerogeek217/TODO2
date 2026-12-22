@@ -301,20 +301,27 @@ test.describe('the tool letters', () => {
 })
 
 test('Dates… by keyboard: Tab goes Start → End; closing gives the focus back to the page, where the arrows nudge', async ({ page }) => {
+  // Days ahead of today: a month and day already past would be read as next year's.
+  const ahead = (days: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    return { typed: `${d.getMonth() + 1}/${d.getDate()}`, stored: `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  }
+  const [from, to] = [ahead(3), ahead(12)]
   await openCanvas(page, [note('N', 300, 300, 0)])
   await topEl(page, 'N').click({ position: { x: 150, y: 30 } })
   await selectionBar(page).locator('[data-action="dates"]').click()
   const start = page.locator('[data-map-date="start"] input').first()
   await expect(start).toBeFocused()
-  await page.keyboard.type('12/20')
+  await page.keyboard.type(from.typed)
   await page.keyboard.press('Tab')
   await expect(page.locator('[data-map-date="end"] input').first()).toBeFocused()
-  await page.keyboard.type('12/31')
+  await page.keyboard.type(to.typed)
   await page.keyboard.press('Enter')
   await stored(async () => {
     const n = await nodeOf(page, 'N')
     return [n?.start?.slice(5), n?.end?.slice(5)]
-  }).toEqual(['12-20', '12-31'])
+  }).toEqual([from.stored, to.stored])
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-map-dates]')).toHaveCount(0)
   await expect(page_(page)).toBeFocused()
