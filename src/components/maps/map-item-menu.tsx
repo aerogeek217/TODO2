@@ -9,6 +9,9 @@ import { HUE_LABEL, HUE_PRESET_HEX, presetHueOf } from '../../utils/layout-hue'
 import type { MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, LinkIcon, NotesIcon, OpenIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
+import type { BoxForm } from '../../utils/maps/box-form'
+import { ToolIcon } from './CanvasTools'
+import { CompareGlyph } from './MapBarGlyphs'
 import { statusEntry } from './map-status'
 import { ArrowGlyph, MapKindMark } from './MapKindGlyph'
 import styles from './MapItemMenu.module.css'
@@ -112,13 +115,30 @@ export function colorEntries(ids: readonly string[], checkedColor: string | unde
   ]
 }
 
-/** A part's forms as radio entries, List and Table, the current one checked; a pick is one step. */
-function formEntries(node: MapNode): MenuEntry[] {
-  const set = (form: 'list' | 'grid') => { useMapsStore.getState().setPartForm(node.id, form) }
+/**
+ * What a box or a note on the canvas is shown as (`utils/maps/box-form`), as radio entries in the New menu's words and
+ * order, `current` checked; then what goes with the look (`extra`). `forms`: those offered; one in `off` says why it can't be.
+ */
+export function formEntries(forms: readonly BoxForm[], current: BoxForm, pick: (form: BoxForm) => void, off: Partial<Record<BoxForm, string>> = {}, extra: readonly MenuEntry[] = []): MenuEntry[] {
   return [
-    { kind: 'item', label: 'List', radio: true, checked: node.form !== 'grid', onSelect: () => set('list') },
-    { kind: 'item', label: 'Table', radio: true, checked: node.form === 'grid', onSelect: () => set('grid') },
+    ...forms.map((form): MenuEntry => ({
+      kind: 'item',
+      label: FORM_LABEL[form],
+      icon: form === 'comparison' ? <CompareGlyph /> : <ToolIcon tool={form === 'box' ? 'part' : form} />,
+      radio: true,
+      checked: form === current,
+      onSelect: () => { if (form !== current) pick(form) },
+      ...(off[form] !== undefined ? { disabled: true, note: off[form] } : {}),
+    })),
+    ...(extra.length > 0 ? [{ kind: 'separator' } satisfies MenuEntry, ...extra] : []),
   ]
+}
+
+const FORM_LABEL: Readonly<Record<BoxForm, string>> = { box: 'Box', note: 'Note', table: 'Table', comparison: 'Comparison' }
+
+/** Number the items: a check on a box, or on anything that holds something. */
+export function numberEntry(node: MapNode): MenuEntry {
+  return { kind: 'item', label: 'Number the items', checkbox: true, checked: node.steps === true, onSelect: () => { useMapsStore.getState().setNodeSteps(node.id, !node.steps) } }
 }
 
 /** Whether node `node` takes a color of its own: a part, or a loose note (an item in a stack shows its type's in its glyph). */
@@ -126,7 +146,7 @@ function takesColor(node: MapNode): boolean {
   return node.role === 'part' || (node.parentId === null && node.at !== undefined)
 }
 
-/** What an item's menu offers for lines: Connect to… and Arrow to… (`start`), and, on the canvas, its lines (`lines`). */
+/** What an item's menu offers for lines, under Connect ›: Connect to… and Arrow to… (`start`), and, on the canvas, its lines (`lines`). */
 interface ItemMenuLinks {
   start: (arrow: boolean) => void
   lines?: readonly MenuEntry[]
@@ -148,11 +168,12 @@ interface ItemMenuTasks {
 
 /**
  * One node's menu: Make a task (a plain item), Open (a task item) or Add tasks… (a part), Type, Status,
- * Details, Connect to… / Arrow to…, Number the items, Resolved, Make it a
- * box / a note, Remove. Remove takes the item off the map; a task stays in
+ * Details, Dates…, Connect › (Connect to…, Arrow to…, its lines), Resolved, Remove. On the canvas a box or a note has
+ * Show as › (`showAs`: its rows, Number the items among them); elsewhere Number the items and Make it a box / a note are rows
+ * of the menu. Remove takes the item off the map; a task stays in
  * Tasks.
  */
-export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds: readonly PersistedMapKind[], openNotes: (id: string) => void, links?: ItemMenuLinks, tasks?: ItemMenuTasks, openDates?: (id: string) => void, showAs?: boolean, openColor?: (ids: readonly string[]) => void): MenuEntry[] {
+export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds: readonly PersistedMapKind[], openNotes: (id: string) => void, links?: ItemMenuLinks, tasks?: ItemMenuTasks, openDates?: (id: string) => void, showAs?: readonly MenuEntry[], openColor?: (ids: readonly string[]) => void): MenuEntry[] {
   const store = useMapsStore.getState()
   const hasChildren = map.nodes.some((n) => n.parentId === node.id)
   const placed = node.parentId === null && node.at !== undefined
@@ -166,32 +187,36 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
         : [{ kind: 'item', label: 'Make a task', icon: <CheckCircleIcon />, onSelect: tasks.makeTask }]
   // A line joins items, notes and parts; never an object.
   const linkEntries: MenuEntry[] = links && !isMapObjectRole(node.role)
-    ? [
-      { kind: 'item', label: 'Connect to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
-      { kind: 'item', label: 'Arrow to…', icon: <ArrowGlyph />, onSelect: () => links.start(true) },
-    ]
+    ? [{
+      kind: 'item',
+      label: 'Connect',
+      icon: <LinkIcon size={14} />,
+      childrenWidth: 240,
+      children: [
+        { kind: 'item', label: 'Connect to…', icon: <LinkIcon size={14} />, onSelect: () => links.start(false) },
+        { kind: 'item', label: 'Arrow to…', icon: <ArrowGlyph />, onSelect: () => links.start(true) },
+        ...(links.lines?.length ? [{ kind: 'separator' } satisfies MenuEntry, ...links.lines] : []),
+      ],
+    }]
     : []
   return [
     ...taskEntries,
     { kind: 'item', label: 'Type', children: kindEntries([node.id], node.kindId, kinds), childrenWidth: 200 },
     statusEntry([node]),
     ...(takesColor(node) ? [{ kind: 'item', label: 'Color', children: colorEntries([node.id], node.color, openColor), childrenWidth: 200 } satisfies MenuEntry] : []),
-    ...(showAs && node.role === 'part' ? [{ kind: 'item', label: 'Show as', children: formEntries(node), childrenWidth: 160 } satisfies MenuEntry] : []),
+    ...(showAs ? [{ kind: 'item', label: 'Show as', children: showAs, childrenWidth: 220 } satisfies MenuEntry] : []),
     { kind: 'item', label: (tasks?.hasNotes ?? Boolean(node.notes)) ? 'Details…' : 'Add details…', icon: <NotesIcon size={14} />, kbd: formatShortcut('Shift-Enter'), onSelect: () => openNotes(node.id) },
     // A task item's dates are its task's, set in the task details.
     ...(openDates && !isTask
       ? [{ kind: 'item', label: 'Dates…', icon: <span className={styles.menuIcon}><CalendarIcon /></span>, onSelect: () => openDates(node.id) } satisfies MenuEntry]
       : []),
     ...linkEntries,
-    ...(links?.lines ?? []),
-    ...(hasChildren || node.role === 'part'
-      ? [{ kind: 'item', label: 'Number the items', checkbox: true, checked: node.steps === true, onSelect: () => { store.setNodeSteps(node.id, !node.steps) } } satisfies MenuEntry]
-      : []),
+    ...(!showAs && (hasChildren || node.role === 'part') ? [numberEntry(node)] : []),
     // Resolved, on what Unresolved lists (and what is resolved already): a check after its words, and out of the list.
     ...(!isTask && (node.resolved === true || isOpenMatter(node, kinds))
       ? [{ kind: 'item', label: 'Resolved', checkbox: true, checked: node.resolved === true, onSelect: () => { store.edit(node.resolved ? 'Reopened item' : 'Resolved item', (d) => setResolved(d, node.id, !node.resolved)) } } satisfies MenuEntry]
       : []),
-    ...(placed && !isTask
+    ...(placed && !isTask && !showAs
       ? [{ kind: 'item', label: node.role === 'part' ? 'Make it a note' : 'Make it a box', onSelect: () => { store.setNodeRole(node.id, node.role === 'part' ? 'item' : 'part') } } satisfies MenuEntry]
       : []),
     { kind: 'separator' },

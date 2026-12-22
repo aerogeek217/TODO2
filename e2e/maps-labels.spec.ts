@@ -5,7 +5,7 @@ import type { MapLink, MapNode } from '../src/models/maps/map-doc'
 
 /**
  * The words the Canvas reads out, pinned so they cannot drift back: the
- * canvas menu, a box's menu and its Show as › List / Table, a note's menu,
+ * canvas menu, a box's menu and its Show as ›, a note's menu,
  * an item's menu, a line's menu, a timeline's Boxes shown, and the tool
  * palette's names and keys (B for Box). None of them says part, loose,
  * link, grid, steps or Shows.
@@ -95,27 +95,29 @@ test.describe('the Maps words', () => {
     await expect(page.getByText('Line: click a box or note, then the one to connect it to.')).toBeVisible()
     await expect(page.locator('[data-canvas-tool="select"]')).toHaveAttribute('aria-pressed', 'true')
 
-    // A box: its menu, with Show as › List / Table.
+    // A box: its menu, with Show as ›.
     await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
     const box = await entries(page, 'Item Stalls')
-    expect(box).toEqual(expect.arrayContaining(['Add tasks…', 'Type', 'Color', 'Show as', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Number the items', 'Make it a note', 'Remove']))
+    expect(box).toEqual(expect.arrayContaining(['Add tasks…', 'Type', 'Color', 'Show as', 'Add details…', 'Dates…', 'Connect', 'New view', 'Duplicate', 'Picture', 'Move to…', 'Remove']))
+    // Short enough to read: what belongs together opens under one row.
+    expect(box.length).toBeLessThanOrEqual(14)
     noOldWords(box)
     await page.getByRole('menu', { name: 'Item Stalls' }).getByRole('menuitem', { name: 'Show as' }).click()
-    await expect.poll(() => page.getByRole('menuitemradio').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-label')))).toEqual(['List', 'Table'])
+    await expect.poll(() => page.getByRole('menuitemradio').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-label')))).toEqual(['Box', 'Note', 'Table', 'Comparison'])
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
 
-    // A note: Make it a box, and its lines under Lines.
+    // A note: its lines under Connect.
     await rightClick(page, page.locator('[data-canvas-note="Raffle"]'), 0.9, 0.85)
     const raffle = await entries(page, 'Item Raffle')
-    expect(raffle).toEqual(expect.arrayContaining(['Make a task', 'Type', 'Color', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Lines', 'Make it a box', 'Remove']))
+    expect(raffle).toEqual(expect.arrayContaining(['Make a task', 'Type', 'Color', 'Add details…', 'Show as', 'Dates…', 'Connect', 'Remove']))
     noOldWords(raffle)
     await page.keyboard.press('Escape')
 
     // An item in a box.
     await rightClick(page, page.locator('[data-map-node="Plants"] [data-map-words]').first(), 0.3)
     const plants = await entries(page, 'Item Plants')
-    expect(plants).toEqual(['Make a task', 'Type', 'Status', 'Add details…', 'Dates…', 'Connect to…', 'Arrow to…', 'Indent', 'Outdent', 'Move to…', 'Remove'])
+    expect(plants).toEqual(['Make a task', 'Type', 'Status', 'Add details…', 'Dates…', 'Connect', 'Indent', 'Outdent', 'Move to…', 'Remove'])
     await page.keyboard.press('Escape')
 
     // A line: its own menu, named Line.
@@ -126,7 +128,7 @@ test.describe('the Maps words', () => {
 
     // A timeline: Boxes shown ›, a row per box, then Notes.
     await rightClick(page, page.locator('[data-map-timeline="Timeline"] > header'), 0.95, 0.5)
-    expect(await entries(page, 'Item Timeline')).toEqual(['Boxes shown', 'Scale', 'Duplicate', 'Copy as picture', 'Save as picture', 'Remove'])
+    expect(await entries(page, 'Item Timeline')).toEqual(['Boxes shown', 'Scale', 'Duplicate', 'Picture', 'Remove'])
     await page.getByRole('menuitem', { name: 'Boxes shown' }).click()
     await expect.poll(() => page.getByRole('menuitemcheckbox').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-label')))).toEqual(['Stalls', 'Notes'])
   })

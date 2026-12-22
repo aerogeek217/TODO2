@@ -10,8 +10,8 @@ A comparison is a node with the role `comparison`: an object as a chart is, and 
 
 ## Making one and its picks
 
-- **Create comparison** in a table's menu compares every row of it; **Compare rows** in the menu of two or more picked rows of one table (each under no other row) compares those. Both read that table, are placed beside it and are named `<table> comparison`, the name selected.
-- **Compare options…** (New › Comparison…, the palette's Compare Options…) on a map with a table offers **New options** or **Rows of a table** under its question (the shared segmented switch). Rows of a table lists the map's tables when it has more than one, then the table's rows, each ticked; two or more ticked make a comparison named by the question, placed where it was asked for, comparing the rows left ticked (every row, when none is left out). Compare options… on a box keeps to typed options.
+- **New view › Comparison** in a table's menu, or **Show as › Comparison beside it**, compares every row of it; **Compare rows** in the menu of two or more picked rows of one table (each under no other row) compares those. Both read that table, are placed beside it and are named `<table> comparison`, the name selected.
+- **New › Comparison…** (the palette's New Comparison…) on a map with a table offers **New options** or **Rows of a table** under its question (the shared segmented switch). Rows of a table lists the map's tables when it has more than one, then the table's rows, each ticked; two or more ticked make a comparison named by the question, placed where it was asked for, comparing the rows left ticked (every row, when none is left out).
 - One step (`maps-store.addComparison`, `Added comparison`), quiet as a new box is. Its name, Collapse and Remove are a chart's.
 - **Its menu** (opened as a chart's) and **its selection bar** hold its picks (`components/maps/map-compare-menu`), the menu's row naming the choice (`All`, or `N of M`), then Duplicate, the two picture exports and **Remove**:
   - **Table ›** as a chart's, **New table** included. Picking another table compares every row and every column of it (`compare-edits.setCompareTable`).

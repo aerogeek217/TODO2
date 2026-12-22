@@ -65,26 +65,19 @@ export function linkMenuEntries(link: MapLink, actions: LinkMenuActions): MenuEn
   ]
 }
 
-/** An item's lines as one entry of its menu, each line opening its own menu (none without lines). */
-export function linesEntry(doc: Pick<MapDoc, 'nodes' | 'links'>, nodeId: string, actions: (linkId: string) => LinkMenuActions): MenuEntry[] {
-  const lines = doc.links.filter((l) => l.from === nodeId || l.to === nodeId)
-  if (lines.length === 0) return []
-  return [{
-    kind: 'item',
-    label: 'Lines',
-    childrenWidth: 280,
-    children: lines.map((link): MenuEntry => {
-      const otherId = link.from === nodeId ? link.to : link.from
-      const otherNode = doc.nodes.find((n) => n.id === otherId)
-      const other = otherNode?.text.trim() || (otherNode?.role === 'part' ? 'Untitled box' : 'Untitled item')
-      const inward = link.arrow && link.to === nodeId
-      return {
-        kind: 'item',
-        label: link.label ? `${link.label} · ${other}` : other,
-        icon: link.arrow ? <span className={inward ? styles.inward : styles.menuGlyph}><ArrowGlyph /></span> : <LinkIcon size={14} />,
-        childrenWidth: 200,
-        children: linkMenuEntries(link, actions(link.id)),
-      }
-    }),
-  }]
+/** An item's lines as rows of its Connect › menu, each opening its own menu (none without lines). */
+export function lineEntries(doc: Pick<MapDoc, 'nodes' | 'links'>, nodeId: string, actions: (linkId: string) => LinkMenuActions): MenuEntry[] {
+  return doc.links.filter((l) => l.from === nodeId || l.to === nodeId).map((link): MenuEntry => {
+    const otherId = link.from === nodeId ? link.to : link.from
+    const otherNode = doc.nodes.find((n) => n.id === otherId)
+    const other = otherNode?.text.trim() || (otherNode?.role === 'part' ? 'Untitled box' : 'Untitled item')
+    const inward = link.arrow && link.to === nodeId
+    return {
+      kind: 'item',
+      label: link.label ? `${link.label} · ${other}` : other,
+      icon: link.arrow ? <span className={inward ? styles.inward : styles.menuGlyph}><ArrowGlyph /></span> : <LinkIcon size={14} />,
+      childrenWidth: 200,
+      children: linkMenuEntries(link, actions(link.id)),
+    }
+  })
 }

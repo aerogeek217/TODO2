@@ -222,7 +222,7 @@ describe('dev seed generator', () => {
 
 describe('the dev seed’s map', () => {
   it('holds the starter kinds, as the app writes them (their meanings read from their glyphs, as a kind stored without one is)', () => {
-    expect(DEV_SEED_MAP_KINDS.map(({ name, icon, color }) => ({ name, icon, color }))).toEqual(MAP_STARTER_KINDS.map(({ name, icon, color }) => ({ name, icon, color })))
+    expect(DEV_SEED_MAP_KINDS.map(({ name, icon, lineIcon, color }) => ({ name, icon, lineIcon, color }))).toEqual(MAP_STARTER_KINDS.map(({ name, icon, lineIcon, color }) => ({ name, icon, lineIcon, color })))
     expect(DEV_SEED_MAP_KINDS.map((k) => mapKindMeaning(k))).toEqual(MAP_STARTER_KINDS.map((k) => k.meaning))
     expect(seedFor().mapKinds.map((k) => k.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })

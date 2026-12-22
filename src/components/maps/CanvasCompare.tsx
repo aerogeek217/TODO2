@@ -47,7 +47,7 @@ export function CanvasCompare({ node }: { node: MapNode }) {
     >
       <header className={canvasStyles.head} {...{ [GRAB_ATTR]: node.id }}>
         <Chevron node={node} has />
-        {/* The comparison's glyph, as Compare options… has it. */}
+        {/* The comparison's glyph, as New comparison has it. */}
         <span className={canvasStyles.timelineIcon} aria-hidden="true"><CompareGlyph /></span>
         <Words node={node} placeholder="Comparison" label="Comparison" />
         {api.interactive && (

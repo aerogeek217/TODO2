@@ -32,8 +32,8 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 - **A line** (`MapLink`) joins two items, notes or boxes (never a timeline, a chart, a board or a comparison, nor a box and what is inside it): `from`, `to`, an optional `label`, `arrow` for an arrow from `from` to `to`, and an optional look and sides ([maps-lines](maps-lines.md#lines)). Two nodes are joined by one line at most when a line is made or moved (`utils/maps/map-links.checkLink`).
 - **Types** (kinds in the code) are rows of `mapKinds` (`models/maps/map-kind.MapKind`): a name, one of eight glyphs (`icon`: question, option, for, against, risk, decision, idea, action), a hex color, an order and a `meaning`.
 - **A type's icon is stored as a status's is**: an app line icon (`lineIcon`) or an emoji (`emoji`, `emojiShow`) is drawn over the glyph, which stays underneath. The glyphs are app line icons (`MAP_KIND_LINE_ICON`). A glyph pick drops the line icon and the emoji; a line icon drops the emoji and an emoji the line icon, the glyph staying underneath (`mapKindLookAfterPick`, `withMapKindLook`). Every type mark, pictures and print too, is `MapKindMark` (an `AppIcon`; its caller sets the type's color).
-- **What a type means** is its own `meaning` (`for`, `against`, `question`, `option`, or null), apart from its icon: Copy as text's and a paste's `+` / `–`, and a box drawn side by side (a question, or all options). The four starters of those names carry it; a type the user adds has none; one stored without it reads its glyph's (`meaningOfGlyph`), kept from its next write. No icon change alters it; a starter removed and added again by hand has none.
-- The eight starters (`MAP_STARTER_KINDS`) are written when there are no types and no maps (`mapRepository.getKinds`, in one transaction); with a map there, no types is the user's choice and stays.
+- **What a type means** is its own `meaning` (`for`, `against`, `question`, `option`, or null), apart from its icon: Copy as text's and a paste's `+` / `–`, and a box drawn side by side (a question, or all options). The starters of those names carry it; a type the user adds has none; one stored without it reads its glyph's (`meaningOfGlyph`), kept from its next write. No icon change alters it; a starter removed and added again by hand has none.
+- The eight starters (`MAP_STARTER_KINDS`: Idea, Goal, Question, Decision, Risk, Option, For, Against; none for what is to be done, which is a task) are written when there are no types and no maps (`mapRepository.getKinds`, in one transaction); with a map there, no types is the user's choice and stays.
 - The task reference is `taskId`, optional, never `todoId`: the table registry treats a row type with a required `todoId` as a task's own rows, which a task's delete takes with it.
 - **Limits**: 2,000 nodes and 2,000 lines a map; words 2,000 characters, details 100,000, a line's label 200, a map's name 200, a type's name 100; 50 columns a box, a column's name 100, its formula 500, a cell 2,000.
 
@@ -59,14 +59,15 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 - **Make a task** (a plain item), **Open** (F2, a task item) or **Add tasks…** (a box) ([maps-tasks](maps-tasks.md)).
 - **Type ›**: None, the types, then **Edit types…**, which opens Settings on Maps. The type button before an item's words opens the same list (`MapKindPicker`).
 - **Color ›** (a box at any depth, or a placed note): **Same as type**, the six preset hues, then **Custom color…**, checked with its swatch while the color is no preset; each one step. Custom color… opens the app's `ColorPicker` (`MapNodeColorPopover`: Same as type first, the swatches, a custom hex) under the line in the Outline, under the selection bar's Color on the Canvas, else at the thing; a custom color dragged or typed while it stays open is one step. Unsorted items and items under a box, an item or a note take no color.
-- **Show as ›** List / Table (a box on the Canvas: [maps-tables](maps-tables.md#the-table)).
+- **Show as ›** (a box or a note on the Canvas): Box, Note, Table or Comparison ([maps-canvas](maps-canvas.md#show-as)), then **Number the items**.
 - **Details…** (Shift+Enter; **Add details…** while it has none): `MapNotesPopover`, with the app's × after its field, written as it is typed (`use-typed-draft`), one quiet step. A task item's open the app's own `TaskNotePopover`.
 - **Dates…** (not for a task item: [maps-objects](maps-objects.md#dates)).
-- **Connect to…** and **Arrow to…** (not on a timeline), and on the Canvas the item's **Lines ›** ([maps-lines](maps-lines.md#making-a-line)).
-- **Number the items** (a box, or a node with children): its children numbered as a sequence.
+- **Connect ›**: **Connect to…** and **Arrow to…** (not on a timeline), then on the Canvas the item's lines ([maps-lines](maps-lines.md#making-a-line)).
+- **Number the items** (where there is no Show as ›: a box, or a node with children): its children numbered as a sequence.
 - **Status ›**: No Status, then the app's statuses ([An item's status](#an-items-status)), and **Edit statuses…**.
 - **Resolved** (an item or box Unresolved lists, or one resolved already; not a task item): a check row ([maps-outline](maps-outline.md#unresolved-and-find-in-map)).
-- **Make it a box** / **Make it a note** (a placed node that is not a task).
+- **Make it a box** / **Make it a note** (the Outline: a placed node that is not a task).
+- On the Canvas, a box's **New view ›**: a Chart and a Comparison (a table), a Board, a Timeline, made beside it; and for anything selected there, **Duplicate** and **Picture ›** (Copy as picture, Save as picture). The palette offers what Connect ›, New view › and Picture › hold as commands of their own (`map-palette`).
 - **Remove** (Ctrl+Shift+Backspace; Del for a box or note on the Canvas): the item and what is under it, with the undo bar; a task stays in Tasks.
 
 ## An item's status

@@ -2,7 +2,6 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MAP_NODE_LIMIT, MAP_TEXT_MAX, isMapObjectRole, type MapDoc, type MapPoint, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { optionRows } from '../../utils/maps/map-compare'
 import { kidsByParent, mapTables } from '../../utils/maps/map-tables'
-import { childrenOf } from '../../utils/maps/outline'
 import { createAndMove, moveChoices, moveRows } from '../../utils/maps/organize'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
@@ -116,43 +115,39 @@ const COMPARE_SOURCES: readonly SegmentOption<CompareSource>[] = [
 const nameOf = (text: string) => text.trim() || 'Item'
 
 /**
- * Compare options: a question and its options, typed one per line, made
- * into a box of options (`onCompare`). A new comparison on a map with a
- * table can instead compare rows of a table (`onCompareRows`): a table
+ * New comparison: a question and its options, typed one per line, made
+ * into a box of options (`onCompare`). On a map with a table it can instead compare rows of a table (`onCompareRows`): a table
  * picked, its rows ticked (every row unless some are left out), made into a
  * comparison that reads the table.
  */
-export function CompareDialog({ map, id, onCompare, onCompareRows, onClose }: {
+export function CompareDialog({ map, onCompare, onCompareRows, onClose }: {
   map: MapDoc
-  id?: string
   onCompare: (question: string, names: string[]) => string | undefined
   /** `rows` null: every row, those added later too. */
-  onCompareRows?: (question: string, tableId: string, rows: string[] | null) => void
+  onCompareRows: (question: string, tableId: string, rows: string[] | null) => void
   onClose: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [question, setQuestion] = useState(() => map.nodes.find((n) => n.id === id)?.text ?? '')
+  const [question, setQuestion] = useState('')
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [source, setSource] = useState<CompareSource>('typed')
   const kids = useMemo(() => kidsByParent(map), [map])
-  const tables = useMemo(() => (id || !onCompareRows ? [] : mapTables(map, kids)), [id, onCompareRows, map, kids])
+  const tables = useMemo(() => mapTables(map, kids), [map, kids])
   const [tableId, setTableId] = useState<string | null>(null)
   const table = tables.find((t) => t.id === tableId) ?? tables[0]
   const rows = useMemo(() => (table ? optionRows(kids, table) : []), [kids, table])
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set())
   const picked = rows.filter((r) => !left.has(r.id))
   const fromTable = source === 'table' && table !== undefined
-  const existing = id ? childrenOf(map, id) : []
   const names = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
-  const valid = question.trim() && (fromTable ? picked.length >= 2 : names.length + existing.length >= 2)
-  const blocked = !fromTable && existing.some((n) => n.taskId !== undefined)
+  const valid = question.trim() && (fromTable ? picked.length >= 2 : names.length >= 2)
   return (
-    <Dialog open title="Compare options" initialFocusRef={input} onClose={onClose}>
+    <Dialog open title="New comparison" initialFocusRef={input} onClose={onClose}>
       <form className={styles.form} onSubmit={(e) => {
         e.preventDefault()
-        if (!valid || blocked) return
-        if (fromTable && onCompareRows) onCompareRows(question, table.id, picked.length === rows.length ? null : picked.map((r) => r.id))
+        if (!valid) return
+        if (fromTable) onCompareRows(question, table.id, picked.length === rows.length ? null : picked.map((r) => r.id))
         else setError(onCompare(question, names) ?? '')
       }}>
         <label className={styles.label}>Question
@@ -183,19 +178,15 @@ export function CompareDialog({ map, id, onCompare, onCompareRows, onClose }: {
             'The comparison reads the table: a change there shows in it at once.'}</p>
         </>}
         {!fromTable && <>
-          {existing.length > 0 && <div className={styles.options}>
-            {existing.map((n) => <span key={n.id}>{n.text || 'Untitled'}</span>)}
-          </div>}
-          <label className={styles.label}>{existing.length ? 'Add options' : 'Options'}
+          <label className={styles.label}>Options
             <textarea className={`${styles.input} ${styles.alternatives}`} placeholder="One option per line"
               value={text} onChange={(e) => { setText(e.target.value); setError('') }} />
           </label>
-          <p className={styles.hint} role="status">{blocked ? 'Move linked tasks under an option before comparing.' :
-            error || 'Compare two or more options side by side. Add reasons, risks and questions to each.'}</p>
+          <p className={styles.hint} role="status">{error || 'Compare two or more options side by side. Add reasons, risks and questions to each.'}</p>
         </>}
         <DialogActions>
           <button type="button" className={styles.ghost} onClick={onClose}>Cancel</button>
-          <button type="submit" className={styles.primary} disabled={!valid || blocked}>Compare</button>
+          <button type="submit" className={styles.primary} disabled={!valid}>Compare</button>
         </DialogActions>
       </form>
     </Dialog>

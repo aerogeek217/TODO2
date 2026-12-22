@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readStores, writeStores } from './fixtures/db'
 import { seedTaskList } from './fixtures/workspace'
 import type { MapNode } from '../src/models/maps/map-doc'
-import { MAP_STARTER_KINDS } from '../src/models/maps/map-kind'
+import { MAP_KIND_ICONS, MAP_STARTER_KINDS } from '../src/models/maps/map-kind'
 
 /**
  * A map type's icon, picked in Settings › Maps with the app's one icon
@@ -14,7 +14,8 @@ import { MAP_STARTER_KINDS } from '../src/models/maps/map-kind'
  */
 
 const AT = new Date('2026-12-01T09:00:00.000Z')
-const KINDS = MAP_STARTER_KINDS.map((k, i) => ({ ...k, id: i + 1, sortOrder: i }))
+/** The starters in their glyphs' order. */
+const KINDS = MAP_KIND_ICONS.flatMap((icon) => MAP_STARTER_KINDS.filter((k) => k.icon === icon)).map((k, i) => ({ ...k, id: i + 1, sortOrder: i }))
 const IDEA = 7
 const FOR = 3
 

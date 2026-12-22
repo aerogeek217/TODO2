@@ -16,7 +16,10 @@ const PALETTE_NAMES: Readonly<Record<string, string>> = {
   'Make it a box': 'Make it a Box',
   'Make it a note': 'Make it a Note',
   'Group into a box': 'Group into a Box',
-  'Compare options…': 'Compare Options…',
+  'Create chart': 'Create Chart',
+  'Create comparison': 'Create Comparison',
+  'Create board': 'Create Board',
+  'Create timeline': 'Create Timeline',
   'Move to…': 'Move To…',
   'Focus on box': 'Focus on Box',
   'Edit label…': 'Edit Label…',
@@ -37,6 +40,9 @@ function ownFocus(label: string, top: boolean): boolean {
   return label.endsWith('…') || label === 'Make a task' || label === 'Group into a box' || label === 'Focus on box' || (top && label === 'Remove')
 }
 
+/** Submenus that only make a menu shorter: the palette, where a name is typed, offers their rows as commands of their own. */
+const GROUPS: ReadonlySet<string> = new Set(['Connect', 'New view', 'Picture'])
+
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /**
@@ -50,8 +56,13 @@ export function menuToPalette(entries: readonly MenuEntry[], idPrefix: string, b
   entries.forEach((e, i) => {
     if (e.kind !== 'item' || e.disabled) return
     const id = `${idPrefix}-${slug(e.label) || 'entry'}-${i}`
-    const name = PALETTE_NAMES[e.label] ?? e.label
+    const word = !top || e.ariaLabel === undefined ? e.label : e.ariaLabel
+    const name = PALETTE_NAMES[word] ?? word
     if (e.children) {
+      if (top && GROUPS.has(e.label)) {
+        out.push(...menuToPalette(e.children, id, back))
+        return
+      }
       const step = menuToPalette(e.children, id, back, false)
       if (step.length > 0) out.push({ id, name, step })
       return

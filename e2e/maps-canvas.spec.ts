@@ -213,15 +213,37 @@ test('Alt+I and a pasted outline keep nesting; Group into a box and Move to… k
   await stored(async () => (await nodeOf(page, 'n2'))?.parentId).toBe('n4')
 })
 
-test('Compare options… on a box, a reason under an option, Focus on box and the view put back', async ({ page }) => {
+test('an empty map says how to start; a double-click through the words writes a note, and they go', async ({ page }) => {
+  await openCanvas(page, [])
+  const hint = page.locator('[data-canvas-hint]')
+  await expect(hint).toContainText('Double-click anywhere to write a note.')
+  const b = await hint.locator('p').first().boundingBox()
+  if (!b) throw new Error('no hint')
+  await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2)
+  await expect(hint).toHaveCount(0)
+  await page.keyboard.type('A first thought')
+  await page.keyboard.press('Escape')
+  await stored(async () => (await storedMap(page)).nodes.map((n) => [n.text, n.role])).toEqual([['A first thought', 'item']])
+})
+
+test('Show as › Comparison on a box and back, a reason under an option, Focus on box and the view put back', async ({ page }) => {
   await openCanvas(page, [
     part('Where', 90, 160, 0), item('Garden', 'Where', 0), item('Hall', 'Where', 1, { notes: 'Covered' }),
     part('Budget', 820, 280, 1),
   ], { links: [{ id: 'l', from: 'Budget', to: 'Hall', label: 'rent', arrow: true }] })
   await head(page, 'Where').click()
   await page.getByRole('button', { name: 'More…' }).click()
-  await page.getByRole('menuitem', { name: 'Compare options…' }).click()
-  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Show as' }).click()
+  await page.getByRole('menuitemradio', { name: 'Comparison' }).click()
+  await expect(page.locator('[data-row] [data-canvas-box]')).toHaveCount(2)
+  // Back to a box, its options lines again, and once more.
+  await head(page, 'Where').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Show as' }).click()
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Comparison')
+  await page.getByRole('menuitemradio', { name: 'Box' }).click()
+  await expect(page.locator('[data-row] [data-canvas-box]')).toHaveCount(0)
+  await stored(async () => (await nodeOf(page, 'Hall'))?.role).toBe('item')
+  await page.keyboard.press('Control+z')
   await expect(page.locator('[data-row] [data-canvas-box]')).toHaveCount(2)
   await stored(async () => (await nodeOf(page, 'Hall'))?.notes).toBe('Covered')
   await page.getByRole('button', { name: 'Add Question' }).first().click()

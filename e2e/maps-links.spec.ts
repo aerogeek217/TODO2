@@ -76,6 +76,8 @@ async function lineEnds(page: Page, id: string): Promise<{ start: Pt; end: Pt; z
 
 /** A point a fraction `t` along line `id`'s drawn path, in page pixels. */
 async function lineMiddle(page: Page, id: string, t = 0.5): Promise<Pt> {
+  // Drawn once its ends are measured.
+  await expect(page.locator(`[data-map-link="${id}"] path[data-line]`).first()).toHaveAttribute('d', /^M/)
   return page.evaluate(([linkId, f]) => {
     const world = document.querySelector<HTMLElement>('[data-canvas-world]')
     const path = document.querySelector<SVGPathElement>(`[data-map-link="${linkId}"] path[data-line]`)
@@ -112,19 +114,23 @@ async function anchorsOf(page: Page, id: string): Promise<{ past: Pt; before: Pt
 
 /** The line from item `from` to item `to` runs from past `from`'s words to before `to`'s first glyph. */
 async function expectTied(page: Page, linkId: string, from: string, to: string): Promise<void> {
-  const { start, end, zoom } = await lineEnds(page, linkId)
-  const a = await anchorsOf(page, from)
-  const b = await anchorsOf(page, to)
-  expect(Math.abs(start.x - (a.past.x + 7 * zoom))).toBeLessThan(1.5)
-  expect(Math.abs(start.y - a.past.y)).toBeLessThan(1.5)
-  expect(Math.abs(end.x - (b.before.x - 5 * zoom))).toBeLessThan(1.5)
-  expect(Math.abs(end.y - b.before.y)).toBeLessThan(1.5)
+  // Its ends are drawn a frame after what they sit at.
+  await expect(async () => {
+    const { start, end, zoom } = await lineEnds(page, linkId)
+    const a = await anchorsOf(page, from)
+    const b = await anchorsOf(page, to)
+    expect(Math.abs(start.x - (a.past.x + 7 * zoom))).toBeLessThan(1.5)
+    expect(Math.abs(start.y - a.past.y)).toBeLessThan(1.5)
+    expect(Math.abs(end.x - (b.before.x - 5 * zoom))).toBeLessThan(1.5)
+    expect(Math.abs(end.y - b.before.y)).toBeLessThan(1.5)
+  }).toPass({ timeout: 5000 })
 }
 
 /** Picks `entry` in item `id`'s menu (right-click on its words). */
 async function itemMenu(page: Page, id: string, entry: string): Promise<void> {
   const p = await onWords(page, id)
   await page.mouse.click(p.x, p.y, { button: 'right' })
+  if (entry === 'Connect to…' || entry === 'Arrow to…') await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: entry }).click()
 }
 
@@ -248,9 +254,11 @@ test('a line follows a part pushed by a growing neighbor', async ({ page }) => {
   }
   await page.keyboard.press('Escape')
   await stored(async () => (await storedMap(page)).nodes.find((n) => n.id === 'C')?.at?.y).toBeGreaterThan(160)
-  const pushed = ((await storedMap(page)).nodes.find((n) => n.id === 'C')?.at?.y ?? 160) - 160
-  // After the glide: the end is on c1 where it now is.
-  await expect.poll(async () => Math.round((await lineEnds(page, 'l1')).end.y - before.end.y)).toBe(pushed)
+  // After the last push and its glide: the end is on c1 where it now is.
+  await expect.poll(async () => {
+    const pushed = ((await storedMap(page)).nodes.find((n) => n.id === 'C')?.at?.y ?? 160) - 160
+    return Math.round((await lineEnds(page, 'l1')).end.y - before.end.y) - pushed
+  }).toBe(0)
   await expect.poll(async () => {
     const { end, zoom } = await lineEnds(page, 'l1')
     // The note is to the right: the line lands past c1's words.
@@ -358,6 +366,7 @@ test('by keyboard on the canvas: Shift+F10 › Link to… picks by name; the ite
   await openMap(page, twoParts())
   await node(page, 'a1').locator('[data-map-words]').click()
   await page.keyboard.press('Shift+F10')
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect to…' }).click()
   await page.keyboard.type('b2')
   await page.keyboard.press('Enter')
@@ -366,7 +375,7 @@ test('by keyboard on the canvas: Shift+F10 › Link to… picks by name; the ite
 
   await node(page, 'a1').locator('[data-map-words]').click()
   await page.keyboard.press('Shift+F10')
-  await page.getByRole('menuitem', { name: 'Lines' }).click()
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'b2' }).click()
   await page.getByRole('menu', { name: 'b2' }).getByRole('menuitem', { name: 'Remove' }).click()
   await stored(() => storedLinks(page)).toEqual([])
@@ -454,6 +463,7 @@ test('a label on a line with no head offers the arrow, either way: on the canvas
 test('Link to… in the outline: picked by name, the label typed, one undo step; typing in the line still works', async ({ page }) => {
   await openMap(page, [part('A', 40, 40, 0), item('a1', 'A', 0), item('a2', 'A', 1), part('B', 600, 40, 1), item('b1', 'B', 0)], [], { view: 'outline' })
   await page.locator('[data-outline-field="a1"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect to…' }).click()
   // The item itself and the part it is in are not offered; another part is.
   const picker = page.locator('[data-map-link-picker]')

@@ -5,7 +5,7 @@ import { drag, newestUndoStep, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
 
 /**
- * A part shown as a grid on the Canvas, in a real browser: Show as › List /
+ * A part shown as a grid on the Canvas, in a real browser: Show as › Box /
  * Grid (and back, keeping the columns), typing in cells with a spreadsheet's
  * keys (select, type to replace, Enter / F2 to edit, arrows, Tab, Esc,
  * Delete), a column added, renamed, moved and removed with its menu, each
@@ -102,7 +102,7 @@ test.describe('Show as', () => {
     await expect(page.locator('[data-grid-heading="Inner"]')).toBeVisible()
     await expect(cell(page, 'Measure', 'c:c1')).toHaveText('Me')
 
-    await menu(page, header(page, 'Plan'), 'Show as', 'List')
+    await menu(page, header(page, 'Plan'), 'Show as', 'Box')
     await expect(grid(page)).toHaveCount(0)
     await stored(async () => (await nodeOf(page, 'Plan'))?.form).toBeUndefined()
     expect(await columnsOf(page)).toEqual(['Owner', 'Cost'])
@@ -395,6 +395,7 @@ test.describe('the canvas with a grid', () => {
   test('a line made onto a row lands on its item, and is drawn', async ({ page }) => {
     await openMap(page)
     await page.locator('[data-canvas-note="Note"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     await cell(page, 'Agree', 'c:c1').click()
     await stored(async () => (await storedMap(page)).links.map((l) => [l.from, l.to])).toEqual([['Note', 'Agree']])
@@ -531,7 +532,7 @@ test.describe('add row and resizable columns', () => {
     await page.getByRole('menuitem', { name: 'Rename' }).click()
     await page.keyboard.type('Lead')
     await page.keyboard.press('Enter')
-    await menu(page, header(page, 'Plan'), 'Show as', 'List')
+    await menu(page, header(page, 'Plan'), 'Show as', 'Box')
     await menu(page, header(page, 'Plan'), 'Show as', 'Table')
     await page.reload()
     await page.locator('[data-map-canvas]').waitFor()

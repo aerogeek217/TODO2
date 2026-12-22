@@ -110,6 +110,7 @@ test('create linked chart, board, board-from-column, and scoped timeline from ch
 
   // 2. Create chart from Beta table via table header context menu.
   await page.locator('[data-canvas-box="T2"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create chart' }).click()
 
   await stored(async () => {
@@ -124,6 +125,7 @@ test('create linked chart, board, board-from-column, and scoped timeline from ch
 
   // 3. Create timeline scoped strictly to Beta table via table header menu.
   await page.locator('[data-canvas-box="T2"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create timeline' }).click()
 
   await stored(async () => {
@@ -147,18 +149,21 @@ test('missing prerequisites explain how to supply options, numeric columns, or d
 
   // Board from a table with no options columns explains how to add options.
   await page.locator('[data-canvas-box="T3"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create board' }).click()
   await expect(page.locator('[data-snackbar-live]')).toContainText('Add options to a column')
 
   // Chart from a table with no numeric or options columns explains how to add one.
   await page.keyboard.press('Escape')
   await page.locator('[data-canvas-box="T3"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create chart' }).click()
   await expect(page.locator('[data-snackbar-live]')).toContainText('Add a column with numbers or options')
 
   // Timeline from an undated box explains how to add dates.
   await page.keyboard.press('Escape')
   await page.locator('[data-canvas-box="B_empty"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create timeline' }).click()
   await expect(page.locator('[data-snackbar-live]')).toContainText('Add dates to items')
 })
@@ -168,6 +173,7 @@ test('search finds named charts, boards, and timelines (including collapsed) via
 
   // Create a chart on Beta table, rename to "Score Matrix", and collapse it.
   await page.locator('[data-canvas-box="T2"] > header').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create chart' }).click()
   await page.keyboard.type('Score Matrix')
   await page.keyboard.press('Enter')

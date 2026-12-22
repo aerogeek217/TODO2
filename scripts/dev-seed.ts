@@ -1331,14 +1331,14 @@ type KindName = MapKind['icon']
  * (`MAP_STARTER_KINDS`; `dev-seed.test` keeps them equal), ids 1–8 in order.
  */
 export const DEV_SEED_MAP_KINDS: MapKind[] = ([
+  { name: 'Idea', icon: 'idea', color: '#7ec4bc' },
+  { name: 'Goal', icon: 'action', lineIcon: 'flag', color: '#9a9a9a' },
   { name: 'Question', icon: 'question', color: '#5b8def' },
+  { name: 'Decision', icon: 'decision', color: '#a78bfa' },
+  { name: 'Risk', icon: 'risk', color: '#e9a23b' },
   { name: 'Option', icon: 'option', color: '#9a9a9a' },
   { name: 'For', icon: 'for', color: '#4fb286' },
   { name: 'Against', icon: 'against', color: '#e07a9a' },
-  { name: 'Risk', icon: 'risk', color: '#e9a23b' },
-  { name: 'Decision', icon: 'decision', color: '#a78bfa' },
-  { name: 'Idea', icon: 'idea', color: '#7ec4bc' },
-  { name: 'Action', icon: 'action', color: '#9a9a9a' },
 ] satisfies Omit<MapKind, 'id' | 'sortOrder'>[]).map((k, i) => ({ ...k, id: i + 1, sortOrder: i }))
 
 /** One node of the sample map: its id, words and what else it has; `kids` are the nodes in it, in order. */

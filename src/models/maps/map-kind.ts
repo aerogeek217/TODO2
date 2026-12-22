@@ -110,19 +110,20 @@ export const MAP_KIND_NAME_MAX = 100
 export const NEUTRAL_MAP_KIND_COLOR = '#9a9a9a'
 
 /**
- * The kinds written on Maps' first use, in order. The colors are
- * the preset hues' (`HUE_PRESET_HEX`) and a neutral gray for the two that
- * carry no judgement.
+ * The kinds written on Maps' first use, in order: what a new thought most
+ * often is first, what weighs a choice last. What is to be done is a task,
+ * so no kind is for it. The colors are the preset hues' (`HUE_PRESET_HEX`)
+ * and a neutral gray for the two that carry no judgement.
  */
 export const MAP_STARTER_KINDS: readonly Omit<MapKind, 'id' | 'sortOrder'>[] = [
+  { name: 'Idea', icon: 'idea', meaning: null, color: '#7ec4bc' },
+  { name: 'Goal', icon: 'action', lineIcon: 'flag', meaning: null, color: NEUTRAL_MAP_KIND_COLOR },
   { name: 'Question', icon: 'question', meaning: 'question', color: '#5b8def' },
+  { name: 'Decision', icon: 'decision', meaning: null, color: '#a78bfa' },
+  { name: 'Risk', icon: 'risk', meaning: 'risk', color: '#e9a23b' },
   { name: 'Option', icon: 'option', meaning: 'option', color: NEUTRAL_MAP_KIND_COLOR },
   { name: 'For', icon: 'for', meaning: 'for', color: '#4fb286' },
   { name: 'Against', icon: 'against', meaning: 'against', color: '#e07a9a' },
-  { name: 'Risk', icon: 'risk', meaning: 'risk', color: '#e9a23b' },
-  { name: 'Decision', icon: 'decision', meaning: null, color: '#a78bfa' },
-  { name: 'Idea', icon: 'idea', meaning: null, color: '#7ec4bc' },
-  { name: 'Action', icon: 'action', meaning: null, color: NEUTRAL_MAP_KIND_COLOR },
 ]
 
 /** What a kind is drawn with. */

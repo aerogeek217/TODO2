@@ -373,7 +373,7 @@ test.describe('a board’s picks', () => {
   test('from its menu (right-click, its title bar’s button, Shift+F10) and its bar, each one undo step', async ({ page }) => {
     await openBoard(page)
     await boardEl(page).locator('> header').click({ button: 'right', position: { x: 200, y: 12 } })
-    await expect(page.getByRole('menuitem')).toHaveText([/^Cards from\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Duplicate/, /^Copy as picture/, /^Save as picture/, /^Remove/])
+    await expect(page.getByRole('menuitem')).toHaveText([/^Cards from\s*Crates/, /^Lanes from\s*State/, /^Rows from\s*Boxes/, /^Lane total\s*None/, /^Duplicate/, /^Picture/, /^Remove/])
     await page.getByRole('menuitem', { name: /^Lanes from/ }).click()
     expect(await radios(page)).toEqual(['Status', 'Type', 'State', 'Shelf'])
     await page.getByRole('menuitemradio', { name: 'Shelf', exact: true }).click()
@@ -412,7 +412,7 @@ test.describe('a board’s picks', () => {
     await expect(boardEl(page).locator('[data-board-lane]')).toHaveCount(2)
     await page.locator(`[data-canvas-box="${TABLE}"] > header`).click({ button: 'right', position: { x: 300, y: 12 } })
     await page.getByRole('menuitem', { name: /^Show as/ }).click()
-    await page.getByRole('menuitemradio', { name: 'List', exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'Box', exact: true }).click()
     await expect(boardEl(page)).toHaveAttribute('data-board-state', 'table')
     expect([(await nodeOf(page, 'B'))?.reads, await settings(page)]).toEqual([TABLE, { lanes: 'c3' }])
     await page.keyboard.press('Control+z')
@@ -546,6 +546,8 @@ test.describe('the board as an object', () => {
     expect(await steps(page).then((nodes) => nodes.filter((n) => n.id !== 'B'))).toEqual(tableNodes(COLUMNS, rows()))
     await page.keyboard.press('Control+z')
     await stored(async () => (await nodeOf(page, 'B'))?.at).toEqual({ x: 60, y: 460 })
+    // Its glide back over.
+    await expect.poll(() => boardEl(page).evaluate((el) => el.closest('[data-canvas-top]')?.getAnimations({ subtree: true }).length ?? 0)).toBe(0)
 
     // By its title bar too.
     const head = await middle(boardEl(page).locator('> header'))

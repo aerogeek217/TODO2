@@ -7,7 +7,7 @@ import type { MapCompare, MapGridColumn, MapNode } from '../src/models/maps/map-
 /**
  * A comparison of a table's rows on the Maps canvas in a real browser:
  * made from a table's menu (every row), from rows picked in it (those rows)
- * or from Compare options' Rows of a table (the rows left ticked); its
+ * or from New comparison's Rows of a table (the rows left ticked); its
  * options side by side with their values (dates included) and points, read
  * from the table as it is, so a rename or a typed cell there shows at once;
  * a value edited in place as its cell is in the table; a column's best
@@ -93,9 +93,10 @@ test.describe('a comparison of a table’s rows', () => {
     await expect(compareEl(page).locator('[data-compare-points="Pies"] [data-compare-point]')).toHaveText(['Near the gate'])
   })
 
-  test('Create comparison in a table’s menu compares every row; Compare rows for rows picked in it, those rows', async ({ page }) => {
+  test('New view › Comparison in a table’s menu compares every row; Compare rows for rows picked in it, those rows', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     await page.locator(`[data-canvas-box="${TABLE}"] > header`).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Create comparison' }).click()
     const made = async () => (await storedMap(page)).nodes.filter((n) => n.role === 'comparison')
     await stored(async () => (await made()).map((n) => [n.text, n.reads, n.compare])).toEqual([[`${TABLE} comparison`, TABLE, undefined]])
@@ -307,11 +308,11 @@ test.describe('a comparison of a table’s rows', () => {
     await expect.poll(best).toEqual(['Cakes start'])
   })
 
-  test('Compare options… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {
+  test('New comparison… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 900, y: 500 } })
     await page.getByRole('menuitem', { name: 'New comparison…' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Compare options' })
+    const dialog = page.getByRole('dialog', { name: 'New comparison' })
     await dialog.getByRole('textbox', { name: 'Question' }).fill('Which stall first')
     await dialog.getByRole('tab', { name: 'Rows of a table' }).click()
     // One table: its rows, every one ticked; a row under a row is a point, not listed.

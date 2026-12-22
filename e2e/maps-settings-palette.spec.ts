@@ -90,10 +90,10 @@ test('Settings › Maps from the top row’s gear and from the palette; kinds ad
   await page.keyboard.press('Enter')
   await poll(async () => (await storedKinds(page)).map((k) => k.name)).toContain('Choice')
 
-  // Reorder: Action's handle dragged to the top.
-  const row = kindsList(page).getByRole('listitem').filter({ hasText: 'Action' })
+  // Reorder: Against's handle dragged to the top.
+  const row = kindsList(page).getByRole('listitem').filter({ hasText: 'Against' })
   await row.hover()
-  const handle = kindsList(page).getByRole('button', { name: 'Move Action', exact: true })
+  const handle = kindsList(page).getByRole('button', { name: 'Move Against', exact: true })
   const from = await handle.boundingBox()
   const top = await kindsList(page).getByRole('listitem').first().boundingBox()
   if (!from || !top) throw new Error('not drawn')
@@ -102,15 +102,15 @@ test('Settings › Maps from the top row’s gear and from the palette; kinds ad
   await page.mouse.move(from.x + from.width / 2, from.y - 20, { steps: 6 })
   await page.mouse.move(from.x + from.width / 2, top.y + 4, { steps: 12 })
   await page.mouse.up()
-  await poll(async () => (await storedKinds(page))[0]?.name).toBe('Action')
-  expect(await kindNames(page)).toEqual(['Action', 'Question', 'Choice', 'For', 'Against', 'Risk', 'Decision', 'Idea', 'Assumption'])
+  await poll(async () => (await storedKinds(page))[0]?.name).toBe('Against')
+  expect(await kindNames(page)).toEqual(['Against', 'Idea', 'Goal', 'Question', 'Decision', 'Risk', 'Choice', 'For', 'Assumption'])
 
   // The item's kind picker on the map shows the edited list.
   await page.keyboard.press('Escape')
   await expect(settings(page)).toHaveCount(0)
   await page.locator('[data-outline-row="a"]').getByRole('button', { name: 'Type: Risk' }).click()
   const picker = page.getByRole('menu', { name: 'Type' })
-  await expect(picker.getByRole('menuitemradio').or(picker.getByRole('menuitem'))).toHaveText(['None', 'Action', 'Question', 'Choice', 'For', 'Against', 'Risk', 'Decision', 'Idea', 'Assumption', 'Edit types…'])
+  await expect(picker.getByRole('menuitemradio').or(picker.getByRole('menuitem'))).toHaveText(['None', 'Against', 'Idea', 'Goal', 'Question', 'Decision', 'Risk', 'Choice', 'For', 'Assumption', 'Edit types…'])
 })
 
 test('Remove a kind an item has: asked first, the item loses it; Ctrl+Z on the map gives both back', async ({ page }) => {
@@ -136,7 +136,7 @@ test('Remove a kind an item has: asked first, the item loses it; Ctrl+Z on the m
 })
 
 test('every kind removed with a map there stays removed after a reload', async ({ page }) => {
-  await seed(page, [mapRow(1, 'Event', [item('a', null, 0, 'Late caterer')])], KINDS.slice(0, 2))
+  await seed(page, [mapRow(1, 'Event', [item('a', null, 0, 'Late caterer')])], KINDS.filter((k) => k.name === 'Question' || k.name === 'Option'))
   await palette(page, 'map types', /^Map Types…/)
   for (const name of ['Question', 'Option']) {
     await kindsList(page).getByRole('listitem').filter({ hasText: name }).hover()

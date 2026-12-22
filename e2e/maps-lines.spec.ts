@@ -57,6 +57,8 @@ async function middleOf(loc: Locator, fx = 0.5, fy = 0.5): Promise<Pt> {
 
 /** A point a fraction `t` along line `id`'s drawn path, in page pixels. */
 async function onLine(page: Page, id: string, t = 0.5): Promise<Pt> {
+  // Drawn once its ends are measured.
+  await expect(page.locator(`[data-map-link="${id}"] path[data-line]`).first()).toHaveAttribute('d', /^M/)
   return page.evaluate(([linkId, f]) => {
     const world = document.querySelector<HTMLElement>('[data-canvas-world]')
     const path = document.querySelector<SVGPathElement>(`[data-map-link="${linkId}"] path[data-line]`)
@@ -233,6 +235,7 @@ test.describe('lines to parts', () => {
     ])
     // Link to… from an item, then a click on B's title.
     await nodeEl(page, 'a1').locator('[data-map-words]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const h = await middleOf(page.locator('[data-canvas-box="B"] > header'), 0.3)
     await page.mouse.move(h.x, h.y, { steps: 4 })
@@ -254,6 +257,7 @@ test.describe('lines to parts', () => {
 
     // A part's menu has Link to… and Arrow to…; a part to a part is fine; to what is inside it, refused.
     await page.locator('[data-canvas-box="Q"] > header').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: 'Arrow to…' })).toBeVisible()
     await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const o1 = await middleOf(nodeEl(page, 'o1').locator('[data-map-words]'))
@@ -275,6 +279,7 @@ test.describe('lines to parts', () => {
   test('a timeline is never an end: the refusal says so', async ({ page }) => {
     await openMap(page, [part('A', 40, 40, 0), item('a1', 'A', 0), { id: 'T', parentId: null, order: 1, role: 'timeline', text: 'Timeline', at: { x: 520, y: 80 } }])
     await nodeEl(page, 'a1').locator('[data-map-words]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Connect to…' }).click()
     const t = await middleOf(page.locator('[data-map-timeline="T"]'), 0.5, 0.2)
     await page.mouse.click(t.x, t.y)

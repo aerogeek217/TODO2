@@ -177,6 +177,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
   // 1. Save as picture for selection -> downloads tightly framed PNG!
   const dl1 = page.waitForEvent('download')
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
+  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Save as picture' }).click()
   const file1 = await dl1
   expect(file1.suggestedFilename()).toBe('Portfolio selection.png')
@@ -227,6 +228,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
     })
   })
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
+  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Copy as picture' }).click()
   const snackbar = page.locator('[data-snackbar-live]')
   await expect(snackbar).toContainText('clipboard access was denied')
@@ -250,6 +252,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
     })
   })
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
+  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Copy as picture' }).click()
   await expect(snackbar).toContainText('Copied picture to clipboard.')
   const copiedTypes = await page.evaluate(() => (window as unknown as { __copiedTypes?: string[] }).__copiedTypes ?? [])

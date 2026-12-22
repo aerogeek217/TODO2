@@ -467,7 +467,7 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
         const anchor = document.querySelector<HTMLElement>(`[data-outline-row="${quoteAttr(node.id)}"]`)
         if (anchor) setPickerFor({ from: node.id, arrow, anchor })
       },
-    }, taskMenuOf(node), openDates, false, (ids) => { if (ids[0] !== undefined) setNodeColorFor(ids[0]) })
+    }, taskMenuOf(node), openDates, undefined, (ids) => { if (ids[0] !== undefined) setNodeColorFor(ids[0]) })
     entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveId(node.id) })
     if (!collapse || !map.nodes.some((n) => n.parentId === node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => toggleFold(node) }

@@ -37,8 +37,11 @@ function fileWith(tables: Record<string, unknown>): unknown {
   return JSON.parse(JSON.stringify({ [SCHEMA_VERSION_KEY]: CURRENT_DB_VERSION, todos: [], settings: [], ...tables }))
 }
 
+/** The starters in their glyphs' order: ids 1 to 8. */
+const BY_GLYPH = MAP_KIND_ICONS.flatMap((icon) => MAP_STARTER_KINDS.filter((k) => k.icon === icon))
+
 const kindsOf = (over: Record<string, Partial<PersistedMapKind>> = {}): PersistedMapKind[] =>
-  MAP_STARTER_KINDS.map((k, i) => ({ ...k, id: i + 1, sortOrder: i, ...over[k.name] }) as PersistedMapKind)
+  BY_GLYPH.map((k, i) => ({ ...k, id: i + 1, sortOrder: i, ...over[k.name] }) as PersistedMapKind)
 
 beforeEach(async () => {
   await resetDb()
@@ -189,7 +192,7 @@ describe('a type’s meaning is its own, apart from its icon', () => {
   })
 
   it('five starters carry their meaning; the others none', () => {
-    expect(MAP_STARTER_KINDS.map((k) => k.meaning)).toEqual(['question', 'option', 'for', 'against', 'risk', null, null, null])
+    expect(MAP_STARTER_KINDS.map((k) => k.meaning)).toEqual([null, null, 'question', null, 'risk', 'option', 'for', 'against'])
   })
 
   it('a changed glyph, another built-in one included, changes nothing a type does', () => {

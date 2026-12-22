@@ -5,28 +5,6 @@
   flex-direction: column;
 }
 
-.options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 100px;
-  overflow-y: auto;
-  margin-top: 10px;
-}
-
-.options span {
-  background: var(--color-tint-8);
-  border-radius: var(--radius-chip);
-  padding: 4px 8px;
-  font-size: var(--font-size-meta);
-  overflow-wrap: anywhere;
-}
-
-.form .label + .label,
-.options + .label {
-  margin-top: 14px;
-}
-
 .hint {
   font-size: var(--font-size-meta);
   line-height: 1.5;

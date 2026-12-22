@@ -70,6 +70,7 @@ test('a status set from an item’s menu shows after its words, in the Outline t
 test('a box becomes a board by status; a card dragged takes the lane’s status, a task’s card its task’s; then by type', async ({ page }) => {
   const task = await openMap(page)
   await page.locator('[data-canvas-box="P"] > header').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New view', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Create board' }).click()
   await page.keyboard.press('Enter')
   const board = page.locator('[data-map-board]')

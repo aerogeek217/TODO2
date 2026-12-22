@@ -558,14 +558,15 @@ test('a grid part’s padding shows the grab cursor; an item’s type button tak
   expect(k.width + 6).toBeGreaterThanOrEqual(20)
 })
 
-test('Make it a note keeps the box’s width, so the note stays about as tall and in view', async ({ page }) => {
+test('Show as › Note keeps the box’s width, so the note stays about as tall and in view', async ({ page }) => {
   await openCanvas(page, [
     part('Q', 100, 60, 0, { text: 'Where do we hold it, and when?' }), item('q1', 'Q', 0, { text: 'The park, with a tent for the stalls' }), item('q2', 'Q', 1, { text: 'The school hall for the afternoon' }),
     part('B', 100, 400, 1), item('b1', 'B', 0),
   ])
   const w = await topEl(page, 'Q').evaluate((el: HTMLElement) => el.offsetWidth)
   await head(page, 'Q').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Make it a note' }).click()
+  await page.getByRole('menuitem', { name: 'Show as' }).click()
+  await page.getByRole('menuitemradio', { name: 'Note' }).click()
   await stored(async () => (await nodeOf(page, 'Q'))?.role).toBe('item')
   expect((await nodeOf(page, 'Q'))?.width).toBe(w)
   await expect.poll(async () => {

@@ -30,6 +30,30 @@
   cursor: grabbing !important;
 }
 
+/* An empty map's first steps, in the middle of the view: a press goes through it to the canvas. */
+.emptyHint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 24px;
+  text-align: center;
+  font-size: var(--font-size-body);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.emptyHint p {
+  margin: 0;
+}
+
+.emptyHint p + p {
+  color: var(--color-text-muted);
+}
+
 .world {
   position: absolute;
   left: 0;

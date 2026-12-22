@@ -58,7 +58,7 @@ describe('loading', () => {
     await store().load()
     expect(store().loaded).toBe(true)
     expect(store().openMapId).toBeNull()
-    expect(store().kinds.map(({ name, icon, meaning, color }) => ({ name, icon, meaning, color }))).toEqual(MAP_STARTER_KINDS)
+    expect(store().kinds.map(({ name, icon, lineIcon, meaning, color }) => ({ name, icon, meaning, color, ...(lineIcon ? { lineIcon } : {}) }))).toEqual(MAP_STARTER_KINDS)
   })
 
   it('opens the first map, and leaves no kinds alone while a map is there', async () => {
@@ -594,7 +594,7 @@ describe('a part shown as a table', () => {
   })
 
   it('Show as, a column added, renamed, moved and removed, each one named step; undo puts each back', async () => {
-    expect(store().setPartForm('p', 'grid')).toBe(true)
+    expect(store().showAs('p', 'table')).toBe(true)
     const c1 = store().addColumn('p') ?? ''
     const c2 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Owner')
@@ -616,13 +616,13 @@ describe('a part shown as a table', () => {
     await undo()
     expect((await nodeOf('a'))?.cells).toEqual({ [c1]: 'Me' })
     // Back to a list keeps the columns.
-    store().setPartForm('p', 'list')
+    store().showAs('p', 'box')
     expect(await nodeOf('p')).toMatchObject({ columns: [{ id: c2, name: 'Column 2' }, { id: c1, name: 'Owner' }] })
     expect((await nodeOf('p'))?.form).toBeUndefined()
   })
 
   it('a column’s formula set, changed and taken off, each one named step; a rename keeps it reading', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     const c2 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Hours')
@@ -649,7 +649,7 @@ describe('a part shown as a table', () => {
   })
 
   it('a column’s options set, added to, reordered, renamed and removed, each one named step', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Shelf')
     store().setCell('a', c1, 'top')
@@ -688,7 +688,7 @@ describe('a part shown as a table', () => {
   })
 
   it('a rename with the list found sets the options in the same step', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     store().setCell('a', c1, 'top')
     const before = names().length
@@ -702,7 +702,7 @@ describe('a part shown as a table', () => {
   })
 
   it('a column’s colors set and taken off, each one step; edits under one key are one', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Weight')
     const before = names().length
@@ -727,7 +727,7 @@ describe('a part shown as a table', () => {
   })
 
   it('a table sorted by a column is one step, named for the table and the column; undo puts the rows back', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     store().renameColumn('p', c1, 'Weight')
     const b = store().addNode({ parentId: 'p', text: 'Beta' }) ?? ''
@@ -750,7 +750,7 @@ describe('a part shown as a table', () => {
   })
 
   it('typing in one cell merges into one step', async () => {
-    store().setPartForm('p', 'grid')
+    store().showAs('p', 'table')
     const c1 = store().addColumn('p') ?? ''
     store().setCell('a', c1, 'M')
     store().setCell('a', c1, 'Me')
@@ -1059,7 +1059,7 @@ describe('kinds', () => {
     expect(await store().removeKind(question.id)).toBe(true)
     expect(store().kinds.some((k) => k.id === question.id)).toBe(false)
     expect((await stored(1))?.nodes[0]?.kindId).toBeUndefined()
-    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Removed type “Question”')
+    expect(useUndoStore.getState().undoStack.at(-1)?.description).toBe('Removed type “Idea”')
     await undo()
     expect(store().kinds[0]).toEqual(question)
     expect(await db.mapKinds.get(question.id)).toEqual(question)

@@ -11,6 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  type ReactNode,
 } from 'react'
 import { MAP_OBJECT_NAMES, isMapObjectRole, type MapDoc, type MapLinkSide, type MapNode, type MapPoint, type MapTimelineScale, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useSettingsStore } from '../../stores/settings-store'
@@ -74,8 +75,8 @@ import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR,
 import { CompareGlyph, FocusGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapPickMenu } from './MapPickMenu'
-import { addOption, moveBranches, compareOptions, groupRows, rowDestination, type CompareTarget } from '../../utils/maps/organize'
-import { colorEntries, itemMenuEntries, kindEntries } from './map-item-menu'
+import { addOption, moveBranches, compareOptions, groupRows, rowDestination } from '../../utils/maps/organize'
+import { colorEntries, itemMenuEntries, kindEntries, formEntries, numberEntry } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
 import { columnsOf, gridOwnerOf } from '../../utils/maps/map-grid'
@@ -90,7 +91,7 @@ import { useWheelPanZoom } from '../../hooks/maps/use-wheel-pan-zoom'
 import { useZoomRequest } from '../../hooks/maps/use-zoom-request'
 import { CanvasLinks, HANDLE_ATTR, LINK_ATTR, LINK_LABEL_ATTR, type CanvasPicking } from './CanvasLinks'
 import { dropTargetAt, nodeUnder, yieldsTo } from './link-anchors'
-import { endsEntries, linesEntry, linkMenuEntries, styleEntries, type LinkMenuActions } from './map-link-menu'
+import { endsEntries, lineEntries, linkMenuEntries, styleEntries, type LinkMenuActions } from './map-link-menu'
 import { MapLinkPicker } from './MapLinkPicker'
 import { MapLinkLabelPopover } from './MapLinkLabelPopover'
 import { MapLinkColorPopover } from './MapLinkColorPopover'
@@ -151,6 +152,7 @@ import {
   mainPress,
 } from './canvas-context'
 import styles from './MapCanvas.module.css'
+import { canShowSideBySide, type BoxForm } from '../../utils/maps/box-form'
 
 /** How far (screen pixels) a press travels before it is a drag. */
 const DRAG_START = 4
@@ -397,7 +399,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   const [panning, setPanning] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [moveIds, setMoveIds] = useState<readonly string[] | null>(null)
-  const [compare, setCompare] = useState<CompareTarget | null>(null)
+  const [compare, setCompare] = useState<{ at: MapPoint } | null>(null)
   /** The type picker: under a glyph button, or the selection bar's Type (`fromBar`). */
   const [kindFor, setKindFor] = useState<{ status?: true; ids: string[]; anchor: HTMLElement; fromBar?: boolean; back?: string } | null>(null)
   const [notesFor, setNotesFor] = useState<{ id: string; anchor: HTMLElement; ref: { current: HTMLElement | null } } | null>(null)
@@ -937,6 +939,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     group: () => void
     focus: (id: string) => void
     depth: (node: MapNode, out: boolean, caret: number) => void
+    looseNote: (node: MapNode) => void
   } | null>(null)
   // Stable for the bar and menus built in render: each call goes to this render's handler.
   const [pickApi] = useState(() => ({
@@ -946,6 +949,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     openType: (b: HTMLButtonElement) => pickHandlers.current?.openType(b),
     openDates: (b?: HTMLButtonElement) => pickHandlers.current?.openDates(b),
     remove: () => pickHandlers.current?.remove(),
+    looseNote: (node: MapNode) => pickHandlers.current?.looseNote(node),
     openMenu: (b: HTMLButtonElement) => {
       const r = b.getBoundingClientRect()
       setMenu({ kind: 'items', x: r.left, y: r.bottom + 4 })
@@ -3149,6 +3153,17 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     distribute: (axis: 'x' | 'y') => alignHandlers.current?.distribute(axis),
   }))
 
+  /** Picture ›: the things named, drawn alone, to the clipboard or a file. */
+  const pictureEntry = (ids: readonly string[]): MenuEntry => ({
+    kind: 'item',
+    label: 'Picture',
+    childrenWidth: 190,
+    children: [
+      { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([...ids], 'copy') },
+      { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([...ids], 'save') },
+    ],
+  })
+
   const selectionEntries = (): MenuEntry[] => {
     const ids = [...shownSelection]
     const typed = typedSelection()
@@ -3167,8 +3182,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         : []),
       { kind: 'separator' },
       { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate(ids) },
-      { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic(ids, 'copy') },
-      { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic(ids, 'save') },
+      pictureEntry(ids),
       { kind: 'separator' },
       {
         kind: 'item',
@@ -3226,8 +3240,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
       { kind: 'separator' },
       { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
-      { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
-      { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+      pictureEntry([node.id]),
       { kind: 'separator' },
       { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
     ]
@@ -3253,8 +3266,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
-    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
-    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+    pictureEntry([node.id]),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
   ]
@@ -3270,8 +3282,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
-    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
-    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+    pictureEntry([node.id]),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
   ]
@@ -3284,8 +3295,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ...(collapse ? [{ kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) } satisfies MenuEntry] : []),
     { kind: 'separator' },
     { kind: 'item', label: 'Duplicate', kbd: formatShortcut('Mod-D'), onSelect: () => dupExportApi.duplicate([node.id]) },
-    { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
-    { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+    pictureEntry([node.id]),
     { kind: 'separator' },
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store().removeNode(node.id) } },
   ]
@@ -3361,16 +3371,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   /**
-   * Whether part `node` offers Show as ›: a part drawn as a stacked list, or
-   * shown as a grid — not a question drawn side by side, nor a part inside a
-   * grid (a heading row there).
-   */
-  const showsAsChoice = (node: MapNode): boolean => {
-    if (node.role !== 'part' || gridOwnerOf(map, node.id) !== null) return false
-    return node.form === 'grid' || !sideBySide(node, kids.get(node.id) ?? [], kinds)
-  }
-
-  /**
    * A part on the canvas made a loose item: the note keeps the box's width
    * (held in its limits), so it is about as tall as the box was and nothing
    * pushes it off the screen; if it ends out of view all the same, it is
@@ -3383,7 +3383,27 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     window.setTimeout(() => intoView(node.id), 400)
   }
 
-  const canCompare = (node: MapNode) => node.role === 'part' && node.at !== undefined && node.form !== 'grid'
+  /**
+   * Show as › for a box or a note on the canvas: Box, Note, Table and Comparison (a box inside a box: no Note, and
+   * Comparison only where it is one), then Number the items, and for a table with columns a comparison beside it, which
+   * reads them. None for a task, an object or a heading row of a table.
+   */
+  const showAsOf = (node: MapNode): MenuEntry[] | undefined => {
+    const loose = isCanvasTop(node.id) && node.parentId === null
+    if (isMapObjectRole(node.role) || taskByNode.has(node.id) || (node.role === 'item' && !loose) || gridOwnerOf(map, node.id) !== null) return undefined
+    const beside = node.form !== 'grid' && (node.form === 'comparison' || sideBySide(node, kids.get(node.id) ?? [], kinds))
+    const current: BoxForm = node.role === 'item' ? 'note' : node.form === 'grid' ? 'table' : beside ? 'comparison' : 'box'
+    const withColumns = node.form === 'grid' && columnsOf(node).length > 0
+    const forms: BoxForm[] = ['box', ...(loose ? ['note' as const] : []), 'table', ...((loose && !withColumns) || beside ? ['comparison' as const] : [])]
+    return formEntries(forms, current, (form) => {
+      if (form === 'note' && !beside) pickApi.looseNote(node)
+      else store().showAs(node.id, form, beside)
+    }, canShowSideBySide(map, node.id) ? {} : { comparison: 'Holds a task' }, [
+      ...(withColumns ? [{ kind: 'item', label: 'Comparison beside it', icon: <CompareGlyph />, onSelect: () => viewCreateApi.compare(node.id) } satisfies MenuEntry] : []),
+      ...(node.role === 'part' || kids.has(node.id) ? [numberEntry(node)] : []),
+    ])
+  }
+
   const itemEntries = (node: MapNode, byKey: boolean, collapse = false, boardId?: string, restoreColId?: string): MenuEntry[] => {
     if (node.role === 'timeline') return timelineEntries(node, collapse)
     if (node.role === 'chart') return chartEntries(node, collapse)
@@ -3391,16 +3411,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     if (node.role === 'comparison') return compareEntries(node, collapse)
     const entries = itemMenuEntries(node, map, kinds, api.openNotes, {
       start: (arrow) => lineApi.start(node.id, arrow, byKey),
-      lines: linesEntry(map, node.id, lineActions),
+      lines: lineEntries(map, node.id, lineActions),
     }, {
       isTask: taskByNode.has(node.id),
       hasNotes: notesByNode.has(node.id),
       openTask: () => { const task = taskByNode.get(node.id); if (task?.live) openTask(task.id) },
       makeTask: () => useMapDialogsStore.getState().openMakeTask(map.id, node.id),
       addTasks: () => useMapDialogsStore.getState().openAddTasks(map.id, { parentId: node.id }),
-    }, openDates, showsAsChoice(node), openNodeColor).map((entry) => {
+    }, openDates, showAsOf(node), openNodeColor).map((entry) => {
       if (entry.kind !== 'item' || !isCanvasTop(node.id)) return entry
-      if (entry.label === 'Make it a note') return { ...entry, onSelect: () => makeLooseNote(node) }
       // A box or note on the canvas is removed by Delete once selected (the long key is a line's, being typed in).
       if (entry.label === 'Remove') return { ...entry, kbd: 'Del' }
       return entry
@@ -3411,7 +3430,6 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         { kind: 'separator' },
       )
     }
-    if (canCompare(node)) entries.splice(1, 0, { kind: 'item', label: 'Compare options…', icon: <CompareGlyph />, onSelect: () => setCompare({ id: node.id }) })
     if (node.role === 'part' && topOf(node.id)?.at && !gridOwnerOf(map, node.id)) {
       entries.splice(1, 0, { kind: 'item', label: 'Focus on box', icon: <FocusGlyph />, onSelect: () => pickApi.focus(node.id) })
     }
@@ -3419,20 +3437,22 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const isTable = node.role === 'part' && node.form === 'grid' && gridOwnerOf(map, node.id) === null
     const isTopBox = node.role === 'part' && node.parentId === null && node.at !== undefined
     if (isTable || isTopBox) {
-      const createEntries: MenuEntry[] = [
-        { kind: 'separator' },
-        ...(isTable
-          ? [
-            { kind: 'item' as const, label: 'Create chart', onSelect: () => viewCreateApi.chart(node.id) },
-            { kind: 'item' as const, label: 'Create comparison', onSelect: () => viewCreateApi.compare(node.id) },
-          ]
-          : []),
-        { kind: 'item' as const, label: 'Create board', onSelect: () => viewCreateApi.board(node.id) },
-        ...(isTopBox
-          ? [{ kind: 'item' as const, label: 'Create timeline', onSelect: () => viewCreateApi.timeline(node.id) }]
-          : []),
-      ]
-      entries.splice(-2, 0, ...createEntries)
+      const view = (label: string, icon: ReactNode, create: () => void): MenuEntry => ({ kind: 'item', label, ariaLabel: `Create ${label.toLowerCase()}`, icon, onSelect: create })
+      entries.splice(-2, 0, {
+        kind: 'item',
+        label: 'New view',
+        childrenWidth: 180,
+        children: [
+          ...(isTable
+            ? [
+              view('Chart', <ToolIcon tool="chart" />, () => viewCreateApi.chart(node.id)),
+              view('Comparison', <CompareGlyph />, () => viewCreateApi.compare(node.id)),
+            ]
+            : []),
+          view('Board', <ToolIcon tool="board" />, () => viewCreateApi.board(node.id)),
+          ...(isTopBox ? [view('Timeline', <ToolIcon tool="timeline" />, () => viewCreateApi.timeline(node.id))] : []),
+        ],
+      })
     }
     if (isCanvasTop(node.id)) {
       const topActions: MenuEntry[] = [
@@ -3441,8 +3461,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         ...(isTable
           ? [{ kind: 'item' as const, label: 'Duplicate structure', onSelect: () => dupExportApi.duplicate([node.id], true) }]
           : []),
-        { kind: 'item', label: 'Copy as picture', onSelect: () => dupExportApi.exportPic([node.id], 'copy') },
-        { kind: 'item', label: 'Save as picture', onSelect: () => dupExportApi.exportPic([node.id], 'save') },
+        pictureEntry([node.id]),
       ]
       entries.splice(-2, 0, ...topActions)
     }
@@ -3469,6 +3488,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     pickHandlers.current = {
       focus: focusBox,
       depth: changeDepth,
+      looseNote: makeLooseNote,
       group: () => {
         if (!picks) return
         const at = freePlaceInView(300, 160)
@@ -3546,11 +3566,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       { id: 'new-timeline', name: 'New Timeline', run: () => newTimelineAt(freePlaceInView(NEW_TIMELINE_SIZE.w, NEW_TIMELINE_SIZE.h)) },
       { id: 'new-chart', name: 'New Chart', run: () => { const size = newChartSize(); newChartAt(freePlaceInView(size.w, size.h)) } },
       { id: 'new-board', name: 'New Board', run: () => { const size = newBoardSize(); newBoardAt(freePlaceInView(size.w, size.h)) } },
+      { id: 'new-comparison', name: 'New Comparison…', run: () => setCompare({ at: freePlaceInView(470, 155) }) },
       { id: 'new-unsorted', name: 'New Unsorted Item', run: openNewItem },
     )
-    if (!out.some((entry) => entry.name === 'Compare Options…')) {
-      out.push({ id: 'compare', name: 'Compare Options…', run: () => setCompare({ at: freePlaceInView(470, 155) }) })
-    }
     if (focus) out.push({ id: 'exit-focus', name: 'Exit Focus', run: exitFocus })
     return out
   }
@@ -3910,6 +3928,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             )}
           </div>
         )}
+        {map.nodes.length === 0 && !toolDrag && (
+          <div className={styles.emptyHint} data-canvas-hint="">
+            <p>Double-click anywhere to write a note.</p>
+            <p>Press B for a box, or paste notes you already have: each heading becomes a box.</p>
+          </div>
+        )}
         <div
           ref={worldRef}
           className={styles.world}
@@ -4056,12 +4080,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           onMoved={() => { setPicks(null); setSelection(new Set()) }} />
       )}
       {compare && (
-        <CompareDialog map={map} id={'id' in compare ? compare.id : undefined} onClose={() => setCompare(null)}
+        <CompareDialog map={map} onClose={() => setCompare(null)}
           onCompare={(question, names) => {
-            const result = compareOptions(docNow(), kinds, compare, question, names)
+            const result = compareOptions(docNow(), kinds, compare.at, question, names)
             if (result.notice) return result.notice
             const id = result.focus?.id
-            if (!id) return 'This box is no longer available.'
+            if (!id) return 'The comparison could not be made.'
             store().edit('Compared options', () => result.doc)
             setCompare(null)
             setPicks(null)
@@ -4069,10 +4093,10 @@ export function MapCanvas({ map, rootRef, onSelection }: {
             setSelection(new Set([id]))
             requestAnimationFrame(() => intoView(id))
           }}
-          onCompareRows={'at' in compare ? (question, tableId, rows) => {
+          onCompareRows={(question, tableId, rows) => {
             setCompare(null)
             createCompareFromTable(tableId, rows ?? undefined, question.trim(), compare.at)
-          } : undefined} />
+          }} />
       )}
       {menu?.kind === 'item' && menuNode && (
         <MenuPopover

@@ -75,8 +75,6 @@ export function moveRows(doc: MapDoc, ids: readonly string[], to: string | null)
   return [to, ...parentsOf(doc, to).map((n) => n.id)].reduce((d, id) => setNodeFolded(d, id, false), next)
 }
 
-export type CompareTarget = { id: string } | { at: MapPoint }
-
 /** Keep the comparison controls available even after its last alternative is removed. */
 export function addOption(doc: MapDoc, kinds: readonly PersistedMapKind[], id: string): OutlineEdit {
   const box = doc.nodes.find((n) => n.id === id)
@@ -88,28 +86,19 @@ export function addOption(doc: MapDoc, kinds: readonly PersistedMapKind[], id: s
   return { doc: setNodeFolded({ ...out.doc, nodes }, id, false), focus: { id: out.id, caret: 0 } }
 }
 
-/** Keep existing alternatives in place, including their branches, links, dates and details. */
-export function compareOptions(doc: MapDoc, kinds: readonly PersistedMapKind[], target: CompareTarget, question: string, names: string[]): OutlineEdit {
-  const parent = 'id' in target ? doc.nodes.find((n) => n.id === target.id) : undefined
-  if ('id' in target && (!parent || parent.role !== 'part' || parent.form === 'grid')) return { doc }
-  const options = parent ? childrenOf(doc, parent.id) : []
-  if (!question.trim() || names.length + options.length < 2 || names.some((name) => !name.trim())) {
+/** A question typed with its options: a new box at `at`, shown as a comparison. */
+export function compareOptions(doc: MapDoc, kinds: readonly PersistedMapKind[], at: MapPoint, question: string, names: string[]): OutlineEdit {
+  if (!question.trim() || names.length < 2 || names.some((name) => !name.trim())) {
     return { doc, notice: 'Enter a question and at least two options.' }
   }
   if (question.length > MAP_TEXT_MAX || names.some((name) => name.length > MAP_TEXT_MAX)
-    || doc.nodes.length + names.length + (parent ? 0 : 1) > MAP_NODE_LIMIT) return { doc, notice: 'The comparison exceeds the map’s size limit.' }
-  if (options.some((n) => n.taskId !== undefined)) return { doc, notice: 'Move linked tasks under an option before comparing.' }
+    || doc.nodes.length + names.length + 1 > MAP_NODE_LIMIT) return { doc, notice: 'The comparison exceeds the map’s size limit.' }
   const questionKind = kinds.find((k) => mapKindMeaning(k) === 'question')?.id
   const optionKind = kinds.find((k) => mapKindMeaning(k) === 'option')?.id
-  const made = 'at' in target ? addNode(doc, { role: 'part', at: target.at }) : { doc, id: target.id }
-  if (!made.id) return { doc }
+  const made = addNode(doc, { role: 'part', at, text: question.trim(), kindId: questionKind })
   const id = made.id
-  const nodes = made.doc.nodes.map((n) => {
-    if (n.id === id) return { ...n, text: question.trim(), form: 'comparison' as const, kindId: n.kindId ?? questionKind }
-    if (n.parentId === id) return { ...n, role: 'part' as const, kindId: n.kindId ?? optionKind }
-    return n
-  })
-  let next = setNodeFolded({ ...made.doc, nodes }, id, false)
+  if (!id) return { doc }
+  let next: MapDoc = { ...made.doc, nodes: made.doc.nodes.map((n) => (n.id === id ? { ...n, form: 'comparison' as const } : n)) }
   for (const name of names) {
     next = addNode(next, { parentId: id, text: name.trim(), role: 'part', kindId: optionKind }).doc
   }

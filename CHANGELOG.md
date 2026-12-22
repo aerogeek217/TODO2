@@ -36,11 +36,13 @@ backup the newer copy made.
     indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
     new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
     of another list box to nest the whole branch.
+  - An empty map says how to start: double-click for a note, B for a box, or paste the notes you have.
   - **Status** on an idea: give an item, a box or a note one of your statuses from its menu. Its icon shows after the
     words; a task on a map shows its task's.
-  - **A board of any box**: Create board in a box's menu lays its items out in lanes by status. Lanes from › switches
+  - **A board of any box**: New view › Board in a box's menu lays its items out in lanes by status. Lanes from › switches
     to type or to a table's column. Drag a card to a lane to give it that status or type.
-  - **Compare options…** (a box's menu, the palette) lays a box's options side by side. Add option adds one and its ×
+  - **Show as ›** in the menu of a box or a note turns it into a box, a note, a table or a comparison and back, with all
+    it holds. As a comparison, what is in it stands side by side as options. Add option adds one and its ×
     removes one; point at an option for buttons that add a For, Against, Risk or Question item under it.
   - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
   - **Unresolved** counts open questions, risks and comparisons. Find and Unresolved dim unrelated items and
@@ -84,15 +86,15 @@ backup the newer copy made.
     Shift-click or Shift+Up / Down selects a range within one list. Drag them together to another box,
     Unsorted or the canvas. Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on the selection.
     Set their type on the bar or choose Dates… in More….
-  - **Types, colors and details.** Give an item a type (question, option, for, against, risk, decision, idea,
-    action), details behind it, and number a box's items (Number the items). A box or a note takes its type's color,
+  - **Types, colors and details.** Give an item a type (idea, goal, question, decision, risk, option,
+    for, against), details behind it, and number a box's items (Number the items). A box or a note takes its type's color,
     or any color of its own from the app's color picker (Color in its bar or menu). Settings › Maps edits the types
     (name, icon, color, order) the way statuses are edited; a type's icon comes from the same icon picker as a
     status's: one of the types' own glyphs, any of the app's icons, or an emoji. What For, Against, Question and
     Option mean (+ and – in Copy as text, options side by side) stays with the type whatever icon it has. Every
     Type list ends with Edit types…, which opens Settings › Maps.
   - **Lines.** Connect items, notes and boxes with a line or an arrow by dragging from a handle on any side (Shift
-    for an arrow; let go on a handle to land on that side), or with Connect to… or Arrow to… from a menu. Pointing at
+    for an arrow; let go on a handle to land on that side), or with Connect › in a menu. Pointing at
     an item lights its lines. Click a line to select it: its bar sets its style (solid, dashed, dotted), its
     arrowheads (none, one, both), its color and its label, and has Reverse and Remove, as its right-click menu does.
     Double-click a line to label it, press Delete to remove it, and drag a selected line's end onto another side or
@@ -138,14 +140,14 @@ backup the newer copy made.
     rows by box. Dragging a card to another lane sets that row's cell, as Move to lane › in its menu does; a task's
     card has its checkbox.
   - **A comparison of a table's rows** sets rows side by side as options, with each one's values, dates and the rows
-    under it as its points. Make one with **Create comparison** in a table's menu, **Compare rows** on rows picked in a
-    table, or **Rows of a table** in Compare options…. It stays linked to the table: a row renamed, a cell typed or
+    under it as its points. Make one with **New view › Comparison** in a table's menu, **Compare rows** on rows picked in a
+    table, or **Rows of a table** in New › Comparison…. It stays linked to the table: a row renamed, a cell typed or
     a row added there shows at once, and a value typed in the comparison is typed in the table, with the same keys,
     option lists and calendar. A click on an option takes you to its row, and its reason buttons add a For, Against,
     Risk or Question row under it in the table. Click a column's name to star its best value: the highest or lowest
     number, or the latest or earliest date. Its menu picks the table, the rows, the columns and the best values.
-  - **Charts, boards and timelines from your data.** Tables and boxes offer **Create chart**, **Create board** (and
-    **Create board from this column** on options columns), and **Create timeline**, binding directly to the chosen
+  - **Charts, boards and timelines from your data.** **New view ›** in the menu of a table or a box makes a chart, a comparison,
+    a board or a timeline of it (and **Create board from this column** on options columns), binding directly to the chosen
     source and placing beside it. Named charts, boards, comparisons and timelines are searchable in **Find in map** and
     the command palette. A chart or a board on a map with no table offers **New table**, which makes one beside it; the
     same entry ends its Table menu.

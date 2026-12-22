@@ -138,7 +138,7 @@ test.describe('the palette on the canvas', () => {
     // Nothing current (the caret let go): only what makes content.
     await page.locator('[data-map-canvas]').click({ position: { x: 900, y: 700 } })
     const none = await paletteNames(page)
-    expect(none.slice(0, 7)).toEqual(['New Box', 'New Note', 'New Timeline', 'New Chart', 'New Board', 'New Unsorted Item', 'Compare Options…'])
+    expect(none.slice(0, 7)).toEqual(['New Box', 'New Note', 'New Timeline', 'New Chart', 'New Board', 'New Comparison…', 'New Unsorted Item'])
     expect(none).not.toContain('Type')
   })
 

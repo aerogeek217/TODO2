@@ -72,6 +72,7 @@ import { assertNoReplaceHold, refusedByReplaceHold, registerReplaceSettle, repla
 import { useNoteStore } from '../note-store'
 import { withIdsKept, withIdsNoted } from '../../utils/maps/map-ids'
 import { UNASSIGNED_LANE } from '../../utils/maps/map-board'
+import { showNodeAs, type BoxForm } from '../../utils/maps/box-form'
 
 /**
  * The Maps store: the maps (one document each), their kinds, and which map
@@ -338,7 +339,8 @@ interface MapsState {
   /** Has comparison `id` mark the best value of its table's column `key`: the highest, the lowest or none (null): one step. */
   setCompareBest: (id: string, key: HideableColumnKey, best: MapCompareBest | null) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
-  setPartForm: (id: string, form: 'list' | 'grid') => boolean
+  /** Shows a box or a note as `form` (`utils/maps/box-form`); `sideBySide`: it is drawn as a comparison now. */
+  showAs: (id: string, form: BoxForm, sideBySide?: boolean) => boolean
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
   addColumn: (id: string) => string | null
   /** Renames a column of part `id` (blank: `Column`): one quiet step. */
@@ -1036,8 +1038,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(`Moved ${nodeName(itemId)} to ${option?.trim() ?? UNASSIGNED_LANE}`, (doc) => moveBoardCard(doc, id, itemId, option))
     },
 
-    setPartForm(id, form) {
-      return get().edit(`Showed ${nodeName(id)} as a ${form === 'grid' ? 'table' : 'list'}`, (doc) => setPartForm(doc, id, form))
+    showAs(id, form, sideBySide = false) {
+      return get().edit(`Showed ${nodeName(id)} as a ${form}`, (doc) => showNodeAs(doc, id, form, sideBySide))
     },
 
     addColumn(id) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
+import { MAP_KIND_ICONS, MAP_STARTER_KINDS } from '../../../models/maps/map-kind'
 import { MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapNode } from '../../../models/maps/map-doc'
 import { backspaceAtStart, emptyLeaf, moveAmongSiblings, pasteBranches } from '../../../utils/maps/outline-edits'
 import { addOption, compareOptions, createAndMove, groupRows, moveChoices, moveRows, rowDestination } from '../../../utils/maps/organize'
@@ -8,7 +8,9 @@ import { reviewIndex, reviewResults, setResolved } from '../../../utils/maps/rev
 import { searchMaps } from '../../../utils/maps/map-search'
 
 const at = { x: 40, y: 80 }
-const kinds = MAP_STARTER_KINDS.map((kind, i) => ({ ...kind, id: i + 1, sortOrder: i }))
+/** The starters in their glyphs' order: a question is 1, an option 2. */
+const kinds = MAP_KIND_ICONS.flatMap((icon) => MAP_STARTER_KINDS.filter((k) => k.icon === icon)).map((kind, i) => ({ ...kind, id: i + 1, sortOrder: i }))
+const kindId = (meaning: string) => kinds.find((k) => k.meaning === meaning)?.id
 function sample(): MapDoc {
   const nodes: MapNode[] = [
     { id: 'q', parentId: null, order: 0, role: 'part', at, text: 'Venue' },
@@ -190,22 +192,12 @@ describe('organizing a selection', () => {
     expect(next.nodes.find((n) => n.id === 't')?.folded).toBeUndefined()
     expect(childrenOf(next, 't').map((n) => n.id)).toEqual(['u', 'a'])
   })
-  it('compares existing options alongside new ones and keeps earlier reasoning', () => {
+  it('makes a comparison of typed options, each a box, even without starter types', () => {
     const doc = sample()
-    const { doc: next } = compareOptions(doc, kinds, { id: 'q' }, 'Where?', ['Library'])
-    expect(next.nodes[0]).toMatchObject({ text: 'Where?', kindId: 1, form: 'comparison' })
-    const options = childrenOf(next, 'q')
-    expect(options.map((n) => n.text)).toEqual(['Park', 'Hall', 'Library'])
-    expect(options.every((n) => n.kindId === 2 && n.role === 'part')).toBe(true)
-    expect(options[1]).toMatchObject({ notes: 'Dry', start: '2026-12-15' })
-    expect(next.links).toEqual(doc.links)
-    expect(childrenOf(next, 'a')).toEqual(childrenOf(doc, 'a'))
-  })
-  it('keeps linked tasks as items and supports a new comparison even without starter types', () => {
-    const doc = sample()
-    doc.nodes[2]!.taskId = 41
-    expect(compareOptions(doc, kinds, { id: 'q' }, 'Where?', []).doc).toBe(doc)
-    const out = compareOptions(doc, [], { at }, 'Which?', ['One', 'Two'])
-    expect(out.doc.nodes.at(-3)).toMatchObject({ form: 'comparison', at })
+    const { doc: next, focus } = compareOptions(doc, kinds, at, 'Where?', ['Library', 'Park'])
+    expect(next.nodes.find((n) => n.id === focus?.id)).toMatchObject({ text: 'Where?', kindId: kindId('question'), form: 'comparison', role: 'part', at })
+    expect(childrenOf(next, focus?.id ?? '').map((n) => [n.text, n.role, n.kindId])).toEqual([['Library', 'part', kindId('option')], ['Park', 'part', kindId('option')]])
+    expect(compareOptions(doc, [], at, 'Which?', ['One', 'Two']).doc.nodes.at(-3)).toMatchObject({ form: 'comparison', at })
+    expect(compareOptions(doc, kinds, at, 'Which?', ['One']).doc).toBe(doc)
   })
 })
