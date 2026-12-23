@@ -22,6 +22,7 @@ import {
   setColumnsHidden,
   hiddenColumnRuns,
   shownColumnsOf,
+  fieldColumnsOf,
   setFixedColumnName,
   setPartForm,
 } from '../../../utils/maps/map-grid'
@@ -160,6 +161,20 @@ describe('the grid’s edits', () => {
     expect(nodeOf(moveColumn(d, 'p', 'a', 1), 'p')?.columns?.map((c) => c.id)).toEqual(['h', 'b', 'a'])
     expect(nodeOf(moveColumn(d, 'p', 'b', -1), 'p')?.columns?.map((c) => c.id)).toEqual(['b', 'a', 'h'])
     expect(moveColumn(d, 'p', 'a', -1)).toBe(d)
+  })
+
+  it('shows Status and Type as columns once asked, Status first, and hides them again; a table starts with neither', () => {
+    const d = plan()
+    const part = (m: MapDoc) => nodeOf(m, 'p') ?? {}
+    expect(fieldColumnsOf(part(d))).toEqual([])
+    const type = setColumnsHidden(d, 'p', ['type'], false)
+    const both = setColumnsHidden(type, 'p', ['status'], false)
+    expect(fieldColumnsOf(part(both))).toEqual(['status', 'type'])
+    expect(setColumnsHidden(both, 'p', ['status'], false)).toBe(both)
+    const none = setColumnsHidden(both, 'p', ['status', 'type'], true)
+    expect(part(none)).toEqual(part(d))
+    expect(hiddenColumnRuns(part(d))).toEqual(hiddenColumnRuns(part(both)))
+    expect(nodeOf(setNodeRole(both, 'p', 'item'), 'p')?.fieldColumns).toBeUndefined()
   })
 
   it('names Item, Start and End for one table: trimmed and cut; blank or the usual name takes it off', () => {

@@ -83,8 +83,8 @@ export type BoardRead =
     unmatchedText: ReadonlyMap<string, string>
   }
 
-/** What the lanes of a board by status or type are, and what each card has. */
-interface BoardFacts {
+/** What the lanes of a board by status or type are, and what each card has: the same for a table's Status and Type. */
+export interface BoardFacts {
   statuses: readonly Status[]
   kinds: readonly MapKind[]
   /** An item's status: its own, or its task's. */

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import { gridValues } from '../../../utils/maps/map-cells'
-import { gridGroups } from '../../../utils/maps/map-grid'
+import { gridGroups, setColumnsHidden } from '../../../utils/maps/map-grid'
 import {
   applyBulkCellEdits,
   buildRangeCopy,
@@ -19,6 +19,8 @@ import {
   type VisibleGridRow,
 } from '../../../utils/maps/map-grid-bulk'
 import { DATE_TEXT_HINT } from '../../../utils/maps/map-dates'
+
+const FACTS = { statuses: [{ id: 4, name: 'Open' }] as never, kinds: [{ id: 2, name: 'Risk' }] as never }
 
 function makeDoc(nodes: MapNode[]): MapDoc {
   return { name: 'Bulk', sortOrder: 0, view: 'canvas', nodes, links: [], createdAt: new Date(0), modifiedAt: new Date(0) }
@@ -192,10 +194,9 @@ describe('bulk table validation and atomic edits', () => {
 
   it('makes rows of what is pasted into the Item column: after the row, first in a heading, a blank row taking the first', () => {
     const d = sampleDoc()
-    const part = d.nodes.find((n) => n.id === 'T1')!
     const now = new Date(2026, 11, 13)
     const paste = (doc: MapDoc, id: string, text: string) => {
-      const plan = planItemPaste(doc, part, id, text, now)
+      const plan = planItemPaste(doc, doc.nodes.find((n) => n.id === 'T1')!, id, text, FACTS, now)
       if (!plan.ok || !plan.added) return plan.ok ? 'nothing' : plan.error
       const out = applyRowPaste(doc, plan.added, plan.edits, plan.into)
       return { doc: out.doc, rows: visibleRowsOf(out.doc, 'T1').map((r) => r.node.text), last: out.doc.nodes.find((n) => n.id === out.last) }
@@ -207,6 +208,10 @@ describe('bulk table validation and atomic edits', () => {
     const blank = { ...d, nodes: [...d.nodes, { id: 'z', parentId: 'T1', order: 3, role: 'item' as const, text: '' }] }
     expect(paste(blank, 'z', 'Oak\t\t\t1\nElm\t\t\t2')).toMatchObject({ rows: ['Alpha', 'Beta', 'Group', 'Gamma', 'Oak', 'Elm'] })
     expect(paste(d, 'a', 'Oak\tsoonish')).toContain('Invalid date')
+    // Status and Type are columns too, while they are shown.
+    const shown = setColumnsHidden(d, 'T1', ['status', 'type'], false)
+    expect(paste(shown, 'a', 'Oak\topen\tRisk\t2026-12-20')).toMatchObject({ last: { text: 'Oak', statusId: 4, kindId: 2, start: '2026-12-20' } })
+    expect(paste(shown, 'a', 'Oak\tLost')).toBe('“Lost” isn’t a status.')
     expect(paste(d, 'a', 'Oak\t1/2\t1/3\t1\t1\t1\tDraft\t9')).toContain('needs 8 columns, but only 7')
   })
 

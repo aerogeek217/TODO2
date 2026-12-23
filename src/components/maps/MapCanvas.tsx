@@ -3876,7 +3876,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           const table = id ? nodeOf(gridOwnerOf(docNow(), id) ?? '') : undefined
           if (id && table && isTableText(text)) {
             e.preventDefault()
-            const plan = planItemPaste(docNow(), table, id, text)
+            const plan = planItemPaste(docNow(), table, id, text, { statuses: useStatusStore.getState().statuses, kinds })
             const { added } = plan.ok ? plan : {}
             if (!plan.ok || !added) {
               if (!plan.ok) useUndoStore.getState().notify(plan.error)

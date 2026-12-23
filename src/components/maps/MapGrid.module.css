@@ -452,6 +452,23 @@
   text-overflow: ellipsis;
 }
 
+/* The Status column says it: no second mark after the words. */
+.grid[data-status-column] [data-map-status] {
+  display: none;
+}
+
+/* A status or type cell: its mark in its color, then its name. */
+.fieldValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fieldMark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
 .cell[data-col-sized] .text {
   max-width: 100%;
 }

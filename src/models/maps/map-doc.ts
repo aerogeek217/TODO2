@@ -175,20 +175,22 @@ export interface MapChart {
 export type MapPartForm = 'grid' | 'comparison'
 
 /** The built-in columns of a table (before the added columns). */
-export type MapFixedColumnKey = 'item' | 'start' | 'end'
+export type MapFixedColumnKey = 'item' | MapBoardField | MapDateColumnKey
 
 /** The built-in columns that hold an item's dates: a table can leave either out (Item, the row itself, never). */
-export type MapDateColumnKey = Exclude<MapFixedColumnKey, 'item'>
+export type MapDateColumnKey = 'start' | 'end'
 
 /** Stored widths (canvas units) for a table's built-in columns; absent = auto width. */
 export type MapGridColumnWidths = Partial<Record<MapFixedColumnKey, number>>
 
-/** The names a table gives its built-in columns (trimmed, at most `MAP_COLUMN_NAME_MAX`); absent = Item, Start, End. */
+/** The names a table gives its built-in columns (trimmed, at most `MAP_COLUMN_NAME_MAX`); absent = Item, Status, Type, Start, End. */
 export type MapGridColumnNames = Partial<Record<MapFixedColumnKey, string>>
 
 /** Narrowest usable widths (canvas units) for table columns by kind, and widest width for any column. */
 export const MAP_GRID_COL_WIDTH_MIN: Readonly<Record<MapFixedColumnKey | 'added', number>> = {
   item: 100,
+  status: 72,
+  type: 72,
   start: 64,
   end: 64,
   added: 72,
@@ -344,6 +346,8 @@ export interface MapNode {
    * first shown as a table leaves both out when nothing in it has a date); empty: both, chosen.
    */
   hiddenColumns?: MapDateColumnKey[]
+  /** The items' status and type drawn as columns of the table, each once. Absent: neither. */
+  fieldColumns?: MapBoardField[]
   /**
    * The text of its cells in added columns, by column id (an item, as a row
    * of a grid). A cell travels with its item; where no column has its id it

@@ -1,4 +1,5 @@
-import { isMapObjectRole, type MapDoc, type MapNode } from '../../models/maps/map-doc'
+import { isMapObjectRole, type MapDoc, type MapFixedColumnKey, type MapNode } from '../../models/maps/map-doc'
+import type { BoardFacts } from './map-board'
 import { gridValues } from './map-cells'
 import { ownDates, type MapDates } from './map-dates'
 import { columnsOf, optionIndex } from './map-grid'
@@ -22,11 +23,11 @@ import { columnsOf, optionIndex } from './map-grid'
  * it read as numbers. Descending turns each of the three round and keeps
  * them in that order. A blank cell — and one whose formula works out to
  * nothing, or cannot be worked out — is last either way. Start and End go
- * by day; Item by the row's words. Rows that compare equal keep their order.
+ * by day; Status and Type in the order Settings lists them; Item by the row's words. Rows that compare equal keep their order.
  */
 
-/** What a table is sorted by: its Item, Start or End column, or an added column. */
-export type GridSortBy = 'item' | 'start' | 'end' | { columnId: string }
+/** What a table is sorted by: a built-in column, or an added one. */
+export type GridSortBy = MapFixedColumnKey | { columnId: string }
 
 /** A row's place in a sort: its class (an option, a number, text), then its number or its text. Null: blank. */
 type SortKey = { rank: 0 | 1 | 2; n: number; text: string } | null
@@ -39,7 +40,7 @@ const dayNumber = (key: string): number => Number(key.replace(/-/g, ''))
 /**
  * Table `id` sorted by `by`, ascending or descending. `dates` gives the
  * rows' dates where they are not the nodes' own (a task item's are its
- * task's); absent, each node's own. The same map when `id` is no part, the
+ * task's); absent, each node's own. `facts` lists the statuses and types. The same map when `id` is no part, the
  * column is none of its own, or every row is already in place.
  */
 export function sortGrid(
@@ -48,6 +49,7 @@ export function sortGrid(
   by: GridSortBy,
   direction: 'asc' | 'desc',
   dates?: ReadonlyMap<string, MapDates>,
+  facts?: BoardFacts,
 ): MapDoc {
   const part = doc.nodes.find((n) => n.id === id)
   if (!part || part.role !== 'part') return doc
@@ -67,6 +69,12 @@ export function sortGrid(
     if (by === 'item') {
       const text = node.text.trim()
       return text === '' ? null : { rank: 2, n: 0, text }
+    }
+    if (by === 'status' || by === 'type') {
+      const list: readonly { id?: number }[] = (by === 'status' ? facts?.statuses : facts?.kinds) ?? []
+      const held = by === 'status' ? facts?.statusOf(node) : node.kindId
+      const at = held === undefined ? -1 : list.findIndex((x) => x.id === held)
+      return at < 0 ? null : { rank: 0, n: at, text: '' }
     }
     if (by === 'start' || by === 'end') {
       // A box inside a table has no dates there.

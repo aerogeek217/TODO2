@@ -1,7 +1,7 @@
 import { DEFAULT_COMPARISON_NAME, type MapCompare, type MapCompareBest, type MapDateColumnKey, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { compareDefaults, optionRows } from './map-compare'
 import { addNode } from './map-edits'
-import type { HideableColumnKey } from './map-grid'
+import type { CellColumnKey } from './map-grid'
 import { kidsByParent, readTable } from './map-tables'
 
 /**
@@ -94,7 +94,7 @@ export function setCompareRows(doc: MapDoc, id: string, rows: readonly string[] 
 }
 
 /** Has comparison `id` draw its table's column `key` (Start, End or an added one; `shown`) or leave it out. */
-export function setCompareColumn(doc: MapDoc, id: string, key: HideableColumnKey, shown: boolean): MapDoc {
+export function setCompareColumn(doc: MapDoc, id: string, key: CellColumnKey, shown: boolean): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
   const table = node ? readTable(doc, node) : null
   if (!table) return doc
@@ -115,7 +115,7 @@ export function setCompareColumn(doc: MapDoc, id: string, key: HideableColumnKey
 }
 
 /** Has comparison `id` mark the best value of its table's column `key` (Start, End or an added one): the highest, the lowest, or none (null). */
-export function setCompareBest(doc: MapDoc, id: string, key: HideableColumnKey, best: MapCompareBest | null): MapDoc {
+export function setCompareBest(doc: MapDoc, id: string, key: CellColumnKey, best: MapCompareBest | null): MapDoc {
   const node = doc.nodes.find((n) => n.id === id)
   const table = node ? readTable(doc, node) : null
   if (!table) return doc

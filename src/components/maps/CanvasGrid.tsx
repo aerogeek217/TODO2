@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WIDTH_MAX, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
+import { DEFAULT_COLUMN_NAME, MAP_CELL_MAX, MAP_COLUMN_NAME_MAX, MAP_GRID_COL_WIDTH_MAX, type MapBoardField, type MapFixedColumnKey, type MapGridColumn, type MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useUndoStore } from '../../stores/undo-store'
@@ -20,6 +20,8 @@ import { columnTemplateFault, extractColumnTemplate } from '../../utils/maps/map
 import { registerModuleReset } from '../../utils/module-reset'
 import { DATE_TEXT_HINT, dayOf, type MapDates } from '../../utils/maps/map-dates'
 import { useSettingsStore } from '../../stores/settings-store'
+import { useStatusStore } from '../../stores/status-store'
+import { setMapStatus } from '../../services/maps/map-status'
 import { startOfDay } from '../../utils/date'
 import { formatShortcut } from '../../utils/platform'
 import { gridValues, isFormulaOverride, previewCellFormula } from '../../utils/maps/map-cells'
@@ -31,10 +33,13 @@ import {
   columnWidthMin,
   columnWidthOf,
   columnsOf,
+  FIELD_COLUMNS,
   dateColumnsOf,
+  fieldColumnsOf,
   hiddenColumnRuns,
   hideableColumnName,
   shownColumnsOf,
+  type CellColumnKey,
   type HideableColumnKey,
   fixedColumnName,
   gridGroups,
@@ -48,6 +53,7 @@ import {
   isMultiCellRange,
   matchCopiedCells,
   normalizeRange,
+  readField,
   rangeContains,
   rangeDimensions,
   rememberCopiedCells,
@@ -69,6 +75,7 @@ import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
 import { pointBelow } from '../shared/filters/popover-point'
 import { ChevronDownIcon, PlusIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { StatusIcon } from '../shared/StatusIcon'
+import { StatusMark } from '../shared/StatusMark'
 import { FollowupDateButton } from '../shared/followup/FollowupDateButton'
 import { Chevron, KindButton, Lead, NotesButton, Words } from './CanvasNodes'
 import { MapColorRulesPopover } from './MapColorRulesPopover'
@@ -80,7 +87,10 @@ import { MapFormulaPopover } from './MapFormulaPopover'
 import { MapOptionsPopover } from './MapOptionsPopover'
 import { countUnder } from './canvas-shape'
 import { cellLocked, cellOptionEntries, cellOwnText, nodeNow, openDatePicker, writeCell, writeCellDate } from './map-cell-write'
-import { taskLineProps } from './map-task'
+import { kindEntries } from './map-item-menu'
+import { statusEntries } from './map-status'
+import { statusOf, taskLineProps } from './map-task'
+import { MapKindMark } from './MapKindGlyph'
 import { useCellFloat } from './use-cell-float'
 import {
   BOX_ATTR,
@@ -108,9 +118,12 @@ const ITEM = 'item'
 const START = 'start'
 const END = 'end'
 const columnKey = (id: string) => `c:${id}`
-const widthKeyOf = (key: string): GridColumnWidthKey => (key === ITEM || key === START || key === END ? key : { columnId: key.slice(2) })
-/** The cell a column's cell key names: Start, End or an added column (never Item, whose cell is the row's words). */
-const cellKeyOf = (key: string): HideableColumnKey => (key === START || key === END ? key : { columnId: key.slice(2) })
+/** Status and Type: a cell opens the app's list of them, as the item's menu does. */
+const isField = (key: string): key is MapBoardField => key === 'status' || key === 'type'
+const isBuiltIn = (key: string): key is MapFixedColumnKey => key === ITEM || key === START || key === END || isField(key)
+const widthKeyOf = (key: string): GridColumnWidthKey => (isBuiltIn(key) ? key : { columnId: key.slice(2) })
+/** The cell a column's cell key names: Start, End or an added column (never Item, whose cell is the row's words, nor Status or Type). */
+const cellKeyOf = (key: string): CellColumnKey => (key === START || key === END ? key : { columnId: key.slice(2) })
 const colWidthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w })
 
 /** Numbers each request to name a column (a fresh `token` selects its name again). */
@@ -159,7 +172,8 @@ interface CellEdit {
  * option assignment, and TSV/Maps copy-paste.
  */
 export function CanvasGrid({ part }: { part: MapNode }) {
-  const { map, kids, api, dates } = useCanvas()
+  const { map, kids, api, dates, tasks, kinds } = useCanvas()
+  const statuses = useStatusStore((s) => s.statuses)
   const groups = useMemo(() => gridGroups(kids, part), [kids, part])
   const columns = columnsOf(part)
   /** The added columns drawn: those the table does not leave out. */
@@ -172,12 +186,15 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** The date columns this table draws: Start and End, but for those it leaves out. */
   const hidden = part.hiddenColumns
   const dateCols = useMemo(() => dateColumnsOf({ hiddenColumns: hidden }), [hidden])
-  const cols = useMemo(() => [ITEM, ...dateCols, ...added], [dateCols, added])
+  /** Status and Type, those this table draws. */
+  const fields = part.fieldColumns
+  const fieldCols = useMemo(() => fieldColumnsOf({ fieldColumns: fields }), [fields])
+  const cols = useMemo(() => [ITEM, ...fieldCols, ...dateCols, ...added], [fieldCols, dateCols, added])
   /** Data columns that participate in rectangular range selection (Start, End, added). */
   const dataCols = useMemo(() => [...dateCols, ...added], [dateCols, added])
-  /** What Item, Start and End are called here. */
-  const fixedName = (key: string) => fixedColumnName(part, key === START ? 'start' : key === END ? 'end' : 'item')
-  const colsOf = (heading: boolean) => (heading ? [ITEM, ...added] : cols)
+  /** What the built-in columns are called here. */
+  const fixedName = (key: string) => fixedColumnName(part, isBuiltIn(key) ? key : 'item')
+  const colsOf = (heading: boolean) => (heading ? [ITEM, ...fieldCols, ...added] : cols)
   /** Visible rows in reading order (excluding folded descendants). */
   const rows = useMemo<VisibleGridRow[]>(
     () => groups.flatMap((g) => g.rows).map((r) => ({ id: r.node.id, node: r.node, heading: r.heading })),
@@ -257,7 +274,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const itemW = effectiveWidth(ITEM)
   const startW = effectiveWidth(START)
   const endW = effectiveWidth(END)
-  const headingMaxWidth = itemW !== undefined || startW !== undefined || endW !== undefined
+  const headingMaxWidth = fieldCols.length > 0 ? itemW : itemW !== undefined || startW !== undefined || endW !== undefined
     ? (itemW ?? 340) + (dateCols.includes(START) ? startW ?? 64 : 0) + (dateCols.includes(END) ? endW ?? 64 : 0)
     : undefined
 
@@ -442,7 +459,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       api.editWords(row, 'end')
     } else {
       const coord = coordOf(row, col)
-      if (coord) setRange({ anchor: coord, focus: coord })
+      setRange(coord ? { anchor: coord, focus: coord } : null)
       focusGridCell(tableRef.current, row, col)
     }
   }
@@ -474,11 +491,27 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
 
   /** A task item's dates are its task's: read-only here. */
-  const readOnly = (row: string, col: string) => cellLocked(nodeNow(row), cellKeyOf(col))
+  const readOnly = (row: string, col: string) => !isField(col) && cellLocked(nodeNow(row), cellKeyOf(col))
   /** Cell `col` of `node` as it opens for typing (`map-cell-write`). */
   const ownText = (node: MapNode, col: string, datesVal: MapDates | undefined): string => cellOwnText(node, cellKeyOf(col), datesVal, today, rowMode)
   /** Writes a cell's text; false when a date does not read. */
   const write = (row: string, col: string, text: string): boolean => writeCell(row, cellKeyOf(col), text)
+
+  /** Status or type `field` of row `row` set to `id` (null: none): a task item's status is its task's. */
+  const setField = (row: string, field: MapBoardField, id: number | null) => {
+    if (field === 'status') void setMapStatus([row], id)
+    else store().setNodeKind(row, id)
+  }
+  /** What a status or type cell shows; null when the item has none. */
+  const fieldOf = (node: MapNode, field: MapBoardField) => {
+    if (field === 'type') {
+      const kind = kinds.find((k) => k.id === node.kindId)
+      return kind ? { name: kind.name, color: kind.color, mark: <MapKindMark kind={kind} /> } : null
+    }
+    const held = statusOf(node, tasks.get(node.id))
+    const status = statuses.find((s) => s.id === held)
+    return status ? { name: status.name, color: status.color, mark: <StatusMark status={status} filled /> } : null
+  }
 
   /** Commits the cell being typed in (unchanged text writes nothing); false when it stays open (a date that does not read). */
   const commit = (): boolean => {
@@ -499,8 +532,8 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     if (readOnly(row, col)) return
     const node = nodeNow(row)
     if (!node) return
-    // A column with options: its list opens under the cell, in the field's place.
-    if (columnOf(col)?.options !== undefined) {
+    // Status, Type or a column with options: its list opens under the cell, in the field's place.
+    if (isField(col) || columnOf(col)?.options !== undefined) {
       focusGridCell(tableRef.current, row, col)
       const cell = document.activeElement
       if (!(cell instanceof HTMLElement) || cell.getAttribute(GRID_CELL_ATTR) !== col) return
@@ -675,9 +708,24 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     setBulkOptionMenu({ column: col, point: pointBelow(anchorEl), typed })
   }
 
+  /** The status or type cell `target` is; null for any other. */
+  const fieldAt = (target: EventTarget): { node: MapNode; key: MapBoardField } | null => {
+    const cell = target instanceof Element ? target.closest('td') : null
+    const key = cell?.getAttribute(GRID_CELL_ATTR) ?? ''
+    const node = nodeNow(cell?.closest('tr')?.getAttribute(GRID_ROW_ATTR) ?? '')
+    return node && isField(key) ? { node, key } : null
+  }
+
   const onTableCopy = (e: ReactClipboardEvent<HTMLTableElement>) => {
     const target = e.target
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+    const field = fieldAt(target)
+    if (field) {
+      e.clipboardData.setData('text/plain', fieldOf(field.node, field.key)?.name ?? '')
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (!range) return
     const payload = buildRangeCopy(rows, dataCols, range, values, dates, today, rowMode)
     rememberCopiedCells(payload)
@@ -690,6 +738,15 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   const onTablePaste = (e: ReactClipboardEvent<HTMLTableElement>) => {
     const target = e.target
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+    const field = fieldAt(target)
+    if (field) {
+      e.preventDefault()
+      e.stopPropagation()
+      const read = readField(field.key, e.clipboardData.getData('text/plain'), { statuses, kinds })
+      if (read.ok) setField(field.node.id, field.key, read.id)
+      else useUndoStore.getState().notify(read.error)
+      return
+    }
     if (!range) return
     e.preventDefault()
     e.stopPropagation()
@@ -749,7 +806,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     }
     if ((k === 'Delete' || k === 'Backspace') && plain(e)) {
       if (multiRange) return go(() => runBulkClear(multiRange))
-      return go(() => { if (!readOnly(row, col)) write(row, col, '') })
+      return go(() => {
+        if (isField(col)) setField(row, col, null)
+        else if (!readOnly(row, col)) write(row, col, '')
+      })
     }
     if (k === 'Escape' && plain(e)) {
       if (multiRange) {
@@ -857,14 +917,15 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     field.dataset.done = ''
     setNaming(null)
     if (!keep) return
-    if (naming.id === ITEM || naming.id === START || naming.id === END) store().renameFixedColumn(part.id, naming.id, naming.draft)
+    if (isBuiltIn(naming.id)) store().renameFixedColumn(part.id, naming.id, naming.draft)
     else store().renameColumn(part.id, naming.id, naming.draft)
   }
 
+  const facts = { statuses, kinds, statusOf: (n: MapNode) => statusOf(n, tasks.get(n.id)) }
   /** Sort ascending and Sort descending by column `by`: the rows' dates are the canvas's (a task item's are its task's). */
   const sortEntries = (by: GridSortBy): MenuEntry[] => [
-    { kind: 'item', label: 'Sort ascending', onSelect: () => { store().sortGrid(part.id, by, 'asc', dates) } },
-    { kind: 'item', label: 'Sort descending', onSelect: () => { store().sortGrid(part.id, by, 'desc', dates) } },
+    { kind: 'item', label: 'Sort ascending', onSelect: () => { store().sortGrid(part.id, by, 'asc', dates, facts) } },
+    { kind: 'item', label: 'Sort descending', onSelect: () => { store().sortGrid(part.id, by, 'desc', dates, facts) } },
   ]
 
   /** Width and Reset width entries shared by built-in and added column menus. */
@@ -934,13 +995,18 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   }
   const saysHidden = api.interactive && hiddenEntries().length > 0
 
+  /** Show “Status” and Show “Type”, in a built-in column's menu, while the table has no such column: it leaves nothing out without them. */
+  const fieldEntries = (): MenuEntry[] => FIELD_COLUMNS.filter((k) => !fieldCols.includes(k)).map((k) => ({
+    kind: 'item', label: `Show “${fixedName(k)}”`, onSelect: () => { store().setColumnsHidden(part.id, [k], false) },
+  }))
+
   /** `entries` with a separator before them (or after), none when there are none. */
   const withSeparator = (entries: MenuEntry[], side: 'before' | 'after' = 'before'): MenuEntry[] =>
     entries.length === 0 ? [] : side === 'before' ? [{ kind: 'separator' }, ...entries] : [...entries, { kind: 'separator' }]
 
-  /** A column's menu: sorts + width controls for Item, Start and End; added column entries round them. */
+  /** A column's menu: sorts + width controls for the built-in ones; added column entries round them. */
   const columnEntries = (key: string, head: HTMLElement): MenuEntry[] => {
-    if (key === ITEM || key === START || key === END) {
+    if (isBuiltIn(key)) {
       const label = fixedName(key)
       return [
         { kind: 'item', label: 'Rename', onSelect: () => setNaming({ id: key, draft: label, token: ++namingSerial }) },
@@ -948,7 +1014,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         ...sortEntries(key),
         { kind: 'separator' },
         ...widthEntries(key, label, head),
-        ...withSeparator(hideEntries(key === ITEM ? null : key)),
+        ...withSeparator([...hideEntries(key === ITEM ? null : key), ...fieldEntries()]),
         ...(key === ITEM && copiedColumn !== null
           ? [
             { kind: 'separator' as const },
@@ -1221,7 +1287,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     />
   )
 
-  /** The header of Item, Start or End: its name (a double-click renames it), menu, and resize handle. */
+  /** The header of a built-in column: its name (a double-click renames it), menu, and resize handle. */
   const fixedHead = (key: string) => {
     const name = fixedName(key)
     const renaming = naming?.id === key ? naming : null
@@ -1229,7 +1295,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
     return (
       <th
         key={key}
-        className={`${styles.head} ${styles.menuHead} ${key === ITEM ? '' : styles.dateHead}`}
+        className={`${styles.head} ${styles.menuHead} ${key === START || key === END ? styles.dateHead : ''}`}
         style={colWidthStyle(w)}
         scope="col"
         data-grid-head={key}
@@ -1257,7 +1323,7 @@ export function CanvasGrid({ part }: { part: MapNode }) {
           {menuButton(key, name)}
         </span>
         {resizeHandle(key, name)}
-        {key !== ITEM && hiddenMark(key)}
+        {(key === START || key === END) && hiddenMark(key)}
       </th>
     )
   }
@@ -1265,7 +1331,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
   /** The list of the cell whose options are open: an entry per option, the cell's own checked. */
   const optionColumn = optionMenu ? columnOf(optionMenu.col) : undefined
   const optionNode = optionMenu ? rows.some((r) => r.id === optionMenu.row) ? nodeNow(optionMenu.row) : undefined : undefined
+  /** The Status or Type list of the cell it is open on: the item's menu's own. */
+  const fieldMenu = optionMenu && optionNode && isField(optionMenu.col) ? { key: optionMenu.col, node: optionNode } : null
   const optionEntries = (): MenuEntry[] => {
+    if (fieldMenu) return fieldMenu.key === 'status' ? statusEntries([fieldMenu.node]) : kindEntries([fieldMenu.node.id], fieldMenu.node.kindId, kinds)
     if (!optionMenu || !optionColumn || !optionNode) return []
     const { row, col } = optionMenu
     return cellOptionEntries(optionColumn, optionNode.cells?.[optionColumn.id] ?? '', (option) => { write(row, col, option) })
@@ -1295,6 +1364,38 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       { kind: 'separator' },
       { kind: 'item', label: 'Clear cells', kbd: 'Del', onSelect: () => runBulkClear(multiRange) },
     ]
+  }
+
+  /** A Status or Type cell of `node`'s row: selected as any cell is, its list opened by Enter, typing or a double-click. */
+  const fieldCell = (node: MapNode, col: MapBoardField, heading: boolean) => {
+    const held = fieldOf(node, col)
+    const w = effectiveWidth(col)
+    return (
+      <td
+        key={col}
+        className={`${styles.cell} ${styles.textCell} ${heading ? styles.headingValue : ''}`}
+        style={colWidthStyle(w)}
+        tabIndex={-1}
+        aria-haspopup="menu"
+        aria-label={`${fixedName(col)}: ${held?.name ?? 'None'}`}
+        data-col-sized={w !== undefined ? '' : undefined}
+        {...{ [GRID_CELL_ATTR]: col }}
+        onPointerDown={(e) => { if (mainPress(e) && !pressPans(e.currentTarget)) setRange(null) }}
+        onFocus={() => setRange(null)}
+        onKeyDown={(e) => onCellKey(e, node.id, col)}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          startEdit(node.id, col, null)
+        }}
+      >
+        {held && (
+          <span className={styles.fieldValue}>
+            <span className={styles.fieldMark} style={{ color: held.color }} aria-hidden="true">{held.mark}</span>
+            <span className={styles.text}>{held.name}</span>
+          </span>
+        )}
+      </td>
+    )
   }
 
   /** A cell of `node`'s row under `col` (Start, End or an added column), selected, typed in and drawn. */
@@ -1487,12 +1588,14 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         ref={tableRef}
         className={styles.grid}
         {...{ [GRID_ATTR]: part.id, [STACK_ATTR]: part.id }}
+        data-status-column={fieldCols.includes('status') ? '' : undefined}
         onCopy={onTableCopy}
         onPaste={onTablePaste}
       >
         <thead>
           <tr className={styles.headRow}>
             {fixedHead(ITEM)}
+            {fieldCols.map((key) => fixedHead(key))}
             {dateCols.map((key) => fixedHead(key))}
             {shown.map((c) => {
               const key = columnKey(c.id)
@@ -1565,8 +1668,12 @@ export function CanvasGrid({ part }: { part: MapNode }) {
         {groups.map((g) => (
           <tbody key={g.child.id} className={styles.group} {...{ [CHILD_ATTR]: g.child.id }}>
             {g.rows.map((r) => (r.heading
-              ? <HeadingRow key={r.node.id} row={r} span={1 + dateCols.length} maxWidth={headingMaxWidth}>{added.map((col) => cellOf(r.node, col, true))}</HeadingRow>
-              : <ItemRow key={r.node.id} row={r} itemWidth={itemW}>{cols.slice(1).map((col) => cellOf(r.node, col, false))}</ItemRow>))}
+              ? <HeadingRow key={r.node.id} row={r} span={fieldCols.length > 0 ? 1 : 1 + dateCols.length} maxWidth={headingMaxWidth}>
+                {fieldCols.map((col) => fieldCell(r.node, col, true))}
+                {fieldCols.length > 0 && dateCols.length > 0 && <td colSpan={dateCols.length} className={styles.headingCell} />}
+                {added.map((col) => cellOf(r.node, col, true))}
+              </HeadingRow>
+              : <ItemRow key={r.node.id} row={r} itemWidth={itemW}>{cols.slice(1).map((col) => (isField(col) ? fieldCell(r.node, col, false) : cellOf(r.node, col, false)))}</ItemRow>))}
           </tbody>
         ))}
       </table>
@@ -1734,14 +1841,15 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       {popover?.kind === 'colors' && popoverColumn && (
         <MapColorRulesPopover mapId={map.id} partId={part.id} column={popoverColumn} numbers={values.items.some((id) => values.number(id, popoverColumn.id) !== null)} anchor={popover.anchor} onClose={closePopover} />
       )}
-      {optionMenu && optionColumn && optionNode && (
+      {optionMenu && (optionColumn || fieldMenu) && optionNode && (
         <MapCellOptions
-          label={`${optionColumn.name} of ${optionNode.text || (optionNode.role === 'part' ? 'box' : 'item')}`}
+          label={`${fieldMenu ? fixedName(fieldMenu.key) : optionColumn?.name ?? ''} of ${optionNode.text || (optionNode.role === 'part' ? 'box' : 'item')}`}
           point={optionMenu.point}
           entries={optionEntries()}
           typed={optionMenu.typed}
           onClear={() => {
-            write(optionMenu.row, optionMenu.col, '')
+            if (fieldMenu) setField(fieldMenu.node.id, fieldMenu.key, null)
+            else write(optionMenu.row, optionMenu.col, '')
             setOptionMenu(null)
           }}
           onClose={() => setOptionMenu(null)}
@@ -1956,7 +2064,7 @@ function ItemRow({ row, itemWidth, children }: { row: GridRow; itemWidth: number
 }
 
 /**
- * A part inside the grid: its title as a heading row under Item and the date columns drawn (`span`; dropping onto it puts a node
+ * A part inside the grid: its title as a heading row under Item and, with no Status or Type drawn, the date columns (`span`; dropping onto it puts a node
  * at its end), then its cells under the added columns.
  */
 function HeadingRow({ row, span, maxWidth, children }: { row: GridRow; span: number; maxWidth: number | undefined; children: ReactNode }) {

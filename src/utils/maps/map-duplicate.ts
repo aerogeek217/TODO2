@@ -155,6 +155,7 @@ export function duplicateSelection(
     const columns = n.columns ? n.columns.map((c) => cloneColumn(c, colIdMap.get(c.id) ?? nextColId())) : undefined
     const columnWidths = n.columnWidths ? { ...n.columnWidths } : undefined
     const columnNames = n.columnNames ? { ...n.columnNames } : undefined
+    const fieldColumns = n.fieldColumns ? [...n.fieldColumns] : undefined
     const hiddenColumns = n.hiddenColumns ? [...n.hiddenColumns] : undefined
 
     let cells: Record<string, string> | undefined
@@ -242,6 +243,7 @@ export function duplicateSelection(
       ...(columnWidths ? { columnWidths } : {}),
       ...(columnNames ? { columnNames } : {}),
       ...(hiddenColumns ? { hiddenColumns } : {}),
+      ...(fieldColumns ? { fieldColumns } : {}),
       ...(cells ? { cells } : {}),
       ...(reads !== undefined ? { reads } : {}),
       ...(chart ? { chart } : {}),

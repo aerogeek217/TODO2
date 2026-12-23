@@ -873,6 +873,22 @@ describe('the audit and a stored map', () => {
     expect(repaired.warnings[0]).toContain('table of an item dropped')
   })
 
+  it('round-trips the status and type columns a table shows, and drops what is neither', () => {
+    const table = (fieldColumns: unknown) => ({ id: 'p', parentId: null, order: 0, role: 'part', text: 'Plan', at: { x: 0, y: 0 }, form: 'grid', fieldColumns, columnWidths: { status: 90 }, columnNames: { type: 'Sort of' } }) as never
+    const read = (node: never) => {
+      const out = prepareImport(fileWith({ maps: [sampleMap({ nodes: [node], links: [] })] }))
+      if (!out.ok) throw new Error(out.error)
+      return { node: out.data.maps[0]?.nodes[0], warnings: out.warnings }
+    }
+    const ok = read(table(['status', 'type']))
+    expect(ok.warnings).toEqual([])
+    expect(ok.node).toMatchObject({ fieldColumns: ['status', 'type'], columnWidths: { status: 90 }, columnNames: { type: 'Sort of' } })
+    const bad = read(table(['type', 'owner', 'type']))
+    expect(bad.node?.fieldColumns).toEqual(['type'])
+    expect(bad.warnings[0]).toContain('shown column dropped')
+    expect(read(table('status')).node?.fieldColumns).toBeUndefined()
+  })
+
   it('round-trips a table’s own column names and the date columns it leaves out, and repairs what does not read', () => {
     const good = sampleMap({
       nodes: [

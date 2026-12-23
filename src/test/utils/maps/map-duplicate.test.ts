@@ -57,6 +57,17 @@ function sampleDoc(): MapDoc {
 }
 
 describe('duplicateSelection', () => {
+  it('keeps a status: a box’s, a note’s and an item’s; and the status and type columns of a table', () => {
+    const base = sampleDoc()
+    const status: Record<string, number> = { T1: 3, r2: 4, N2: 5 }
+    const doc: MapDoc = { ...base, nodes: [...base.nodes, { id: 'N2', parentId: null, order: 5, role: 'item' as const, text: 'Loose', at: { x: 1000, y: 300 } }]
+      .map((n) => ({ ...n, ...(status[n.id] !== undefined ? { statusId: status[n.id] } : {}), ...(n.id === 'T1' ? { fieldColumns: ['status' as const] } : {}) })) }
+    const out = duplicateSelection(doc, ['T1', 'N2'])
+    const made = out.doc.nodes.filter((n) => !doc.nodes.some((was) => was.id === n.id))
+    expect(Object.fromEntries(made.map((n) => [n.text, n.statusId]))).toEqual({ Options: 3, Alpha: undefined, Beta: 4, Loose: 5 })
+    expect(made.find((n) => n.role === 'part')?.fieldColumns).toEqual(['status'])
+  })
+
   it('a comparison copied with its table compares the copied rows and columns; alone, those it compared; with the table’s columns alone, every row', () => {
     const doc = sampleDoc()
     doc.nodes.push({

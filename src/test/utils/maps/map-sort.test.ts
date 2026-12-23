@@ -38,6 +38,24 @@ const flat = (): MapDoc => doc([
 ])
 
 describe('what goes before what', () => {
+  it('Status and Type go in their lists’ order, a task’s status its task’s; none is last', () => {
+    const d = doc([
+      table(),
+      item('a', 'p', 0, undefined, { statusId: 9, kindId: 2 }),
+      item('b', 'p', 1),
+      item('c', 'p', 2, undefined, { taskId: 5, kindId: 1 }),
+      item('d', 'p', 3, undefined, { statusId: 4 }),
+    ])
+    const facts = {
+      statuses: [{ id: 4, name: 'Open' }, { id: 9, name: 'Settled' }, { id: 1, name: 'Late' }] as never,
+      kinds: [{ id: 1, name: 'Risk' }, { id: 2, name: 'Goal' }] as never,
+      statusOf: (n: MapNode) => (n.taskId === 5 ? 1 : n.statusId),
+    }
+    expect(under(sortGrid(d, 'p', 'status', 'asc', undefined, facts), 'p')).toEqual(['d', 'a', 'c', 'b'])
+    expect(under(sortGrid(d, 'p', 'status', 'desc', undefined, facts), 'p')).toEqual(['c', 'a', 'd', 'b'])
+    expect(under(sortGrid(d, 'p', 'type', 'asc', undefined, facts), 'p')).toEqual(['c', 'a', 'b', 'd'])
+  })
+
   it('numbers low to high, then text by the alphabet without regard to case, then blanks', () => {
     expect(under(sorted(flat(), { columnId: 'c2' }), 'p')).toEqual(['pears', 'plums', 'jars', 'Tins', 'apples', 'lids', 'nets'])
   })

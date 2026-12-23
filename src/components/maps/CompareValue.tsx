@@ -9,7 +9,7 @@ import { cellColor } from '../../utils/maps/map-colors'
 import type { CompareColumn } from '../../utils/maps/map-compare'
 import { DATE_TEXT_HINT, dateCellText, dayOf } from '../../utils/maps/map-dates'
 import { formulaSuggestions, type FormulaSuggestion } from '../../utils/maps/map-formula'
-import { columnsOf, type HideableColumnKey } from '../../utils/maps/map-grid'
+import { columnsOf, type CellColumnKey } from '../../utils/maps/map-grid'
 import { pointBelow } from '../shared/filters/popover-point'
 import { FollowupDateButton } from '../shared/followup/FollowupDateButton'
 import { WarningIcon } from '../shared/icons'
@@ -79,7 +79,7 @@ export function CompareValue({ table, option, column, values, style, first, lit,
   const { kids, dates, api } = useCanvas()
   const rowMode = useSettingsStore((s) => s.rowDates)
   const today = startOfDay(new Date())
-  const key: HideableColumnKey = column.kind === 'date' ? column.key : { columnId: column.key }
+  const key: CellColumnKey = column.kind === 'date' ? column.key : { columnId: column.key }
   const date = column.kind === 'date' ? column.key : null
   const added = column.kind === 'added' ? column.column : null
   const locked = cellLocked(option, key)

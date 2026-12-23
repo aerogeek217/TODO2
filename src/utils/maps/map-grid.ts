@@ -9,6 +9,7 @@ import {
   MAP_OPTION_LIMIT,
   MAP_OPTION_MAX,
   isMapObjectRole,
+  type MapBoardField,
   type MapDateColumnKey,
   type MapDoc,
   type MapFixedColumnKey,
@@ -144,9 +145,9 @@ export function setColumnWidth(doc: MapDoc, id: string, key: GridColumnWidthKey,
 }
 
 /** What the built-in columns are called until a table names its own. */
-const FIXED_COLUMN_NAMES: Readonly<Record<MapFixedColumnKey, string>> = { item: 'Item', start: 'Start', end: 'End' }
+const FIXED_COLUMN_NAMES: Readonly<Record<MapFixedColumnKey, string>> = { item: 'Item', status: 'Status', type: 'Type', start: 'Start', end: 'End' }
 
-/** What built-in column `key` is called in `part`'s table: the table's own name for it, else Item, Start or End. */
+/** What built-in column `key` is called in `part`'s table: the table's own name for it, else Item, Status, Type, Start or End. */
 export function fixedColumnName(part: Pick<MapNode, 'columnNames'> | undefined, key: MapFixedColumnKey): string {
   return part?.columnNames?.[key] ?? FIXED_COLUMN_NAMES[key]
 }
@@ -175,8 +176,20 @@ export function dateColumnsOf(part: Pick<MapNode, 'hiddenColumns'>): MapDateColu
   return (['start', 'end'] as const).filter((k) => !part.hiddenColumns?.includes(k))
 }
 
-/** A column a table can leave out: Start, End or an added column (Item, the row itself, never). */
-export type HideableColumnKey = MapDateColumnKey | { columnId: string }
+/** The status and type columns part `part`'s table draws, right after Item: none until they are shown. */
+export function fieldColumnsOf(part: Pick<MapNode, 'fieldColumns'>): MapBoardField[] {
+  return FIELD_COLUMNS.filter((k) => part.fieldColumns?.includes(k))
+}
+
+/** The columns that draw what an item has anyway, its status and its type: a table shows them once asked. */
+export const FIELD_COLUMNS = ['status', 'type'] as const satisfies readonly MapBoardField[]
+const isField = (k: HideableColumnKey): k is MapBoardField => k === 'status' || k === 'type'
+
+/** A column whose cells are typed in: Start, End or an added column. */
+export type CellColumnKey = MapDateColumnKey | { columnId: string }
+
+/** A column a table can leave out: any but Item, the row itself. */
+export type HideableColumnKey = CellColumnKey | MapBoardField
 
 /** Part `part`'s added columns as drawn: those it does not leave out. */
 export function shownColumnsOf(part: { columns?: readonly MapGridColumn[] }): readonly MapGridColumn[] {
@@ -186,15 +199,15 @@ export function shownColumnsOf(part: { columns?: readonly MapGridColumn[] }): re
 /**
  * The columns a table leaves out, in runs: each run with the drawn column it comes just before (`before`:
  * `start`, `end` or an added column's id), or `null` for a run after the last drawn column. Item is always
- * drawn, so no run comes before it.
+ * drawn, so no run comes before it. Status and Type are not among them: a table without them leaves nothing out.
  */
-export function hiddenColumnRuns(part: Pick<MapNode, 'columns' | 'hiddenColumns'>): { before: string | null; keys: HideableColumnKey[] }[] {
-  const order: { key: HideableColumnKey; at: string; hidden: boolean }[] = [
+export function hiddenColumnRuns(part: Pick<MapNode, 'columns' | 'hiddenColumns'>): { before: string | null; keys: CellColumnKey[] }[] {
+  const order: { key: CellColumnKey; at: string; hidden: boolean }[] = [
     ...(['start', 'end'] as const).map((k) => ({ key: k, at: k as string, hidden: part.hiddenColumns?.includes(k) ?? false })),
     ...columnsOf(part).map((c) => ({ key: { columnId: c.id }, at: c.id, hidden: c.hidden === true })),
   ]
-  const runs: { before: string | null; keys: HideableColumnKey[] }[] = []
-  let run: HideableColumnKey[] = []
+  const runs: { before: string | null; keys: CellColumnKey[] }[] = []
+  let run: CellColumnKey[] = []
   for (const o of order) {
     if (o.hidden) run.push(o.key)
     else if (run.length > 0) {
@@ -213,14 +226,22 @@ export function hideableColumnName(part: Pick<MapNode, 'columns' | 'columnNames'
 
 /**
  * Leaves columns `keys` out of part `id`'s table, or draws them again. What they hold (the items' dates, the
- * cells, a formula) is kept. Start and End both drawn is stored too (an empty list), as a choice made.
+ * cells, a formula, the statuses and types) is kept. Start and End both drawn is stored too (an empty list),
+ * as a choice made.
  */
 export function setColumnsHidden(doc: MapDoc, id: string, keys: readonly HideableColumnKey[], hidden: boolean): MapDoc {
-  const dates = keys.filter((k): k is MapDateColumnKey => typeof k === 'string')
+  const dates = keys.filter((k): k is MapDateColumnKey => k === 'start' || k === 'end')
+  const fields = keys.filter(isField)
   const ids = new Set(keys.flatMap((k) => (typeof k === 'string' ? [] : [k.columnId])))
   return withNode(doc, id, (n) => {
     if (n.role !== 'part') return n
     let next = n
+    if (fields.some((k) => fieldColumnsOf(n).includes(k) === hidden)) {
+      const { fieldColumns: _was, ...rest } = n
+      void _was
+      const left = FIELD_COLUMNS.filter((k) => (fields.includes(k) ? !hidden : n.fieldColumns?.includes(k)))
+      next = left.length === 0 ? rest : { ...rest, fieldColumns: left }
+    }
     if (dates.some((k) => (n.hiddenColumns?.includes(k) ?? false) !== hidden)) {
       const was = n.hiddenColumns ?? []
       next = { ...next, hiddenColumns: (['start', 'end'] as const).filter((k) => (dates.includes(k) ? hidden : was.includes(k))) }
@@ -372,10 +393,11 @@ export function setPartForm(doc: MapDoc, id: string, form: 'list' | 'grid'): Map
  */
 export function withoutGrid(doc: MapDoc, id: string): MapDoc {
   const node = nodeOf(doc, id)
-  if (!node || (node.form === undefined && node.columns === undefined && node.columnWidths === undefined && node.columnNames === undefined && node.hiddenColumns === undefined)) return doc
+  if (!node || (node.form === undefined && node.columns === undefined && node.columnWidths === undefined && node.columnNames === undefined && node.hiddenColumns === undefined && node.fieldColumns === undefined)) return doc
   const gone = new Set(columnsOf(node).map((c) => c.id))
-  const { form: _f, columns: _c, columnWidths: _w, columnNames: _n, hiddenColumns: _h, ...rest } = node
+  const { form: _f, columns: _c, columnWidths: _w, columnNames: _n, hiddenColumns: _h, fieldColumns: _s, ...rest } = node
   void _f
+  void _s
   void _c
   void _w
   void _n
@@ -400,9 +422,9 @@ export function freeColumnName(name: string, taken: readonly string[]): string {
   return free
 }
 
-/** Every name the columns of table `part` go by, but column `except`'s: its added columns', and Item's, Start's and End's where drawn. */
+/** Every name the columns of table `part` go by, but column `except`'s: its added columns', Item's, and the other built-in ones' where drawn. */
 function columnNames(part: MapNode, except?: string): string[] {
-  const fixed = (['item', 'start', 'end'] as const).filter((k) => k !== except && (k === 'item' || !(part.hiddenColumns ?? []).includes(k)))
+  const fixed = (['item', ...fieldColumnsOf(part), ...dateColumnsOf(part)] as const).filter((k) => k !== except)
   return [...fixed.map((k) => fixedColumnName(part, k)), ...columnsOf(part).filter((c) => c.id !== except).map((c) => c.name)]
 }
 

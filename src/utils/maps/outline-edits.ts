@@ -150,7 +150,7 @@ export function moveAmongSiblings(doc: MapDoc, id: string, delta: -1 | 1): MapDo
 /** A blank title can still hold work. Explicit Remove remains available. */
 export function emptyLeaf(doc: MapDoc, node: MapNode): boolean {
   return !node.text && !node.notes && !node.start && !node.end && !node.resolved && node.taskId === undefined && node.kindId === undefined && node.statusId === undefined &&
-    !node.cells && !node.columns && !node.columnWidths && !node.columnNames && !node.hiddenColumns && !node.form && !node.color && !node.steps && !node.width &&
+    !node.cells && !node.columns && !node.columnWidths && !node.columnNames && !node.hiddenColumns && !node.fieldColumns && !node.form && !node.color && !node.steps && !node.width &&
     !doc.nodes.some((n) => n.parentId === node.id || n.shows?.parts.includes(node.id)) &&
     !doc.links.some((l) => l.from === node.id || l.to === node.id)
 }

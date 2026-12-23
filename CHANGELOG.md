@@ -39,6 +39,8 @@ backup the newer copy made.
   - An empty map says how to start: double-click for a note, B for a box, or paste the notes you have.
   - **Status** on an idea: give an item, a box or a note one of your statuses from its menu. Its icon shows after the
     words; a task on a map shows its task's.
+  - **Status and Type as columns of a table**: show them from a column header's menu, and pick a row's in its cell. Find in
+    map narrows by status too.
   - **A board of any box**: New view › Board in a box's menu lays its items out in lanes by status. Lanes from › switches
     to type or to a table's column. Drag a card to a lane to give it that status or type.
   - **Show as ›** in the menu of a box or a note turns it into a box, a note, a table or a comparison and back, with all

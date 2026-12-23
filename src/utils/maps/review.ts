@@ -19,6 +19,8 @@ interface ReviewFilter {
   query: string
   type: string
   color: string
+  /** A status's id, `none` for those without one, or empty: any. */
+  status?: string
   group: ReviewGroup | ''
 }
 
@@ -55,7 +57,7 @@ function objectContext(doc: Pick<MapDoc, 'nodes'>, node: MapNode): string {
  * `outlineTop` / `outlineRows` so Outline structure stays untouched.
  */
 export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial<Pick<MapDoc, 'links'>>, kinds: readonly PersistedMapKind[],
-  taskOf?: (id: number) => { title: string; notes?: string } | undefined) {
+  taskOf?: (id: number) => { title: string; notes?: string; statusId?: number } | undefined) {
   const labels = new Map<string, string[]>()
   for (const link of doc.links ?? []) {
     if (!link.label) continue
@@ -88,7 +90,8 @@ export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial
     ]
     const color = (node.color ?? kind?.color ?? '').toLowerCase()
       .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')
-    return { node, kind, title, color, parent, groups, unsorted: section === 'unsorted', fields, objectKind: undefined as MapObjectRole | undefined }
+    const statusId = task ? task.statusId : node.statusId
+    return { node, kind, title, color, statusId, parent, groups, unsorted: section === 'unsorted', fields, objectKind: undefined as MapObjectRole | undefined }
   })
   const objectEntries = objectsOf(doc).flatMap((node) => {
     if (!isMapObjectRole(node.role)) return []
@@ -99,6 +102,7 @@ export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial
       kind: undefined as PersistedMapKind | undefined,
       title,
       color: '',
+      statusId: undefined as number | undefined,
       parent: objectContext(doc, node),
       groups: [] as ReviewGroup[],
       unsorted: false,
@@ -109,7 +113,8 @@ export function reviewIndex(doc: Pick<MapDoc, 'nodes' | 'manualOrder'> & Partial
   return [...itemEntries, ...objectEntries]
 }
 
-export function reviewResults(index: ReturnType<typeof reviewIndex>, filter: ReviewFilter) {
+/** `statuses`: those there are now; an item naming another has none. */
+export function reviewResults(index: ReturnType<typeof reviewIndex>, filter: ReviewFilter, statuses: readonly { id?: number }[] = []) {
   const query = filter.query.trim().toLowerCase()
   return index.flatMap((entry) => {
     const { node, kind, color, groups, fields, objectKind } = entry
@@ -118,6 +123,10 @@ export function reviewResults(index: ReturnType<typeof reviewIndex>, filter: Rev
     if (filter.group && !groups.includes(filter.group)) return []
     if (filter.type && (objectKind !== undefined || String(kind?.id ?? 'none') !== filter.type)) return []
     if (filter.color && (objectKind !== undefined || (color || 'none') !== filter.color)) return []
+    if (filter.status) {
+      const held = statuses.some((s) => s.id === entry.statusId) ? String(entry.statusId) : 'none'
+      if (objectKind !== undefined || held !== filter.status) return []
+    }
     const field = fields.find((f) => f.text.toLowerCase().includes(query))
     if (!field) return []
     const at = field.text.toLowerCase().indexOf(query)

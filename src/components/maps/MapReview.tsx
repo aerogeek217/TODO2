@@ -4,6 +4,7 @@ import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
 import { isMapObjectRole, type PersistedMapDoc } from '../../models/maps/map-doc'
 import { useMapDialogsStore } from '../../stores/maps/map-dialogs-store'
 import { useMapsStore } from '../../stores/maps/maps-store'
+import { useStatusStore } from '../../stores/status-store'
 import { OBJECT_KIND_LABEL, isOpenMatter, reviewIndex, reviewResults, setResolved, type ReviewGroup, type ReviewMode } from '../../utils/maps/review'
 import { CheckIcon, CloseIcon, SearchIcon } from '../shared/icons'
 import { MapMatches } from './map-matches'
@@ -50,19 +51,21 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [color, setColor] = useState('')
+  const [status, setStatus] = useState('')
+  const statuses = useStatusStore((s) => s.statuses)
   const [group, setGroup] = useState<ReviewGroup | ''>('')
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
-  const clear = () => { setQuery(''); setType(''); setColor(''); setGroup('') }
+  const clear = () => { setQuery(''); setType(''); setColor(''); setStatus(''); setGroup('') }
   const close = () => {
     dialogs().setReview(null)
     rootRef.current?.focus({ preventScroll: true })
   }
   const index = useMemo(() => map && mode ? reviewIndex(map, kinds, (id) => tasks.get(id)) : [],
     [map, kinds, tasks, mode])
-  const results = useMemo(() => mode ? reviewResults(index, { mode, type, color, query, group }) : [],
-    [index, mode, type, color, query, group])
-  const filtered = Boolean(query.trim() || type || color || group)
+  const results = useMemo(() => mode ? reviewResults(index, { mode, type, color, status, query, group }, statuses) : [],
+    [index, mode, type, color, status, statuses, query, group])
+  const filtered = Boolean(query.trim() || type || color || status || group)
   const hits = useMemo(() => mode && (filtered || mode !== 'all') ? new Set(results.map((r) => r.node.id)) : null,
     [results, filtered, mode])
   const colors = useMemo(() => [...new Set(index.map((e) => e.color).filter(Boolean))], [index])
@@ -71,6 +74,11 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
     ...kinds.map((k) => ({ value: String(k.id), name: k.name })),
     { value: 'none', name: 'No type' },
   ], [kinds])
+  const statusChoices = useMemo(() => [
+    { value: '', name: 'All statuses' },
+    ...statuses.map((s) => ({ value: String(s.id), name: s.name })),
+    { value: 'none', name: 'No status' },
+  ], [statuses])
 
   useLayoutEffect(() => {
     if (review) {
@@ -152,6 +160,12 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
               text={typeChoices.find((c) => c.value === type)?.name ?? 'All types'}
               entries={typeChoices.map((c) => ({ kind: 'item' as const, label: c.name, checked: c.value === type, onSelect: () => setType(c.value) }))}
             />
+            <MapPickMenu
+              className={styles.pick}
+              label="Filter by status"
+              text={statusChoices.find((c) => c.value === status)?.name ?? 'All statuses'}
+              entries={statusChoices.map((c) => ({ kind: 'item' as const, label: c.name, checked: c.value === status, onSelect: () => setStatus(c.value) }))}
+            />
             {mode === 'open' && (
               <MapPickMenu
                 className={styles.pick}
@@ -171,7 +185,7 @@ export function MapReviewWorkspace({ map, rootRef, children }: {
             ))}
           </div>}
           <div className={styles.count} role="status">{results.length} {results.length === 1 ? 'item' : 'items'}</div>
-          <div className={styles.results} key={JSON.stringify([mode, type, color, query, group])}>
+          <div className={styles.results} key={JSON.stringify([mode, type, color, status, query, group])}>
             {results.length === 0 && <p>{filtered ? 'No matches. Try clearing a filter.' : mode === 'open'
               ? 'No open questions, decisions or risks.' : mode === 'resolved' ? 'Resolved items appear here.' : 'This map is empty.'}</p>}
             {results.map(({ node, kind, objectKind, title, parent, color: tint, groups: categories, unsorted, source, snippet }) => (

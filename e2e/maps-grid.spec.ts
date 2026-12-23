@@ -292,7 +292,7 @@ test.describe('the built-in columns', () => {
     const heads = grid(page).locator('thead th')
     const head = (key: string) => grid(page).locator(`[data-grid-head="${key}"]`)
     await head('end').click()
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', 'Hide column'])
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', 'Hide column', 'Show “Status”', 'Show “Type”'])
     await page.getByRole('menuitem', { name: 'Hide column' }).click()
     await expect(heads).toHaveText(['Item', 'Start', 'Owner', 'Cost', ''])
     expect(await newestUndoStep(page)).toBe('Hid column “End” of “Plan”')

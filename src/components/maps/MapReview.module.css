@@ -99,8 +99,11 @@
   background: transparent;
 }
 
+.filters {
+  flex-wrap: wrap;
+}
 .filters .pick {
-  flex: 1;
+  flex: 1 1 96px;
   min-width: 0;
   justify-content: space-between;
   gap: 4px;

@@ -2,14 +2,14 @@ import type { MapGridColumn, MapNode } from '../../models/maps/map-doc'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { dateCellText, keyOf, type MapDates } from '../../utils/maps/map-dates'
 import { readMapDate } from '../../utils/maps/map-date-text'
-import { optionIndex, type HideableColumnKey } from '../../utils/maps/map-grid'
+import { optionIndex, type CellColumnKey } from '../../utils/maps/map-grid'
 import type { RowDates } from '../../utils/row-dates'
 import type { MenuEntry } from '../shared/MenuPopover'
 
 /**
  * A table's cell as it is typed in, for whatever draws one (the table, a
  * comparison of its rows): what it opens with, and its one write to the
- * open map. A cell is Start, End or an added column (`HideableColumnKey`)
+ * open map. A cell is Start, End or an added column (`CellColumnKey`)
  * of an item or a heading row.
  */
 
@@ -20,7 +20,7 @@ export function nodeNow(id: string): MapNode | undefined {
 }
 
 /** A task item's dates are its task's: read-only on a map. */
-export function cellLocked(node: Pick<MapNode, 'taskId'> | undefined, key: HideableColumnKey): boolean {
+export function cellLocked(node: Pick<MapNode, 'taskId'> | undefined, key: CellColumnKey): boolean {
   return typeof key === 'string' && node?.taskId !== undefined
 }
 
@@ -29,7 +29,7 @@ export function cellLocked(node: Pick<MapNode, 'taskId'> | undefined, key: Hidea
  * user's row-date words; an added column's own text (its formula as typed;
  * empty when it shows its column's result).
  */
-export function cellOwnText(node: Pick<MapNode, 'cells'>, key: HideableColumnKey, dates: MapDates | undefined, today: Date, mode: RowDates): string {
+export function cellOwnText(node: Pick<MapNode, 'cells'>, key: CellColumnKey, dates: MapDates | undefined, today: Date, mode: RowDates): string {
   return typeof key === 'string' ? dateCellText(dates, key, today, mode) : node.cells?.[key.columnId] ?? ''
 }
 
@@ -42,7 +42,7 @@ export function writeCellDate(id: string, key: 'start' | 'end', date: Date | nul
 }
 
 /** Writes `text` in cell `key` of row `id` (a date cell: typed as Dates… takes it): one step; false when a date does not read. */
-export function writeCell(id: string, key: HideableColumnKey, text: string): boolean {
+export function writeCell(id: string, key: CellColumnKey, text: string): boolean {
   const node = nodeNow(id)
   if (!node) return true
   if (typeof key !== 'string') {

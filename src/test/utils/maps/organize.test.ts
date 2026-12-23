@@ -45,6 +45,20 @@ describe('Unresolved and Find in map', () => {
   const find = (doc: MapDoc, filter: Partial<Parameters<typeof reviewResults>[1]> = {}) => reviewResults(reviewIndex(doc, kinds), {
     mode: 'all', query: '', type: '', color: '', group: '', ...filter,
   }).map((r) => r.node.id)
+  it('narrows by status, a task item’s its task’s; none, or one that is gone, is No status', () => {
+    const doc = sample()
+    const [q, a, , c, , u] = doc.nodes
+    Object.assign(q!, { statusId: 3 })
+    Object.assign(a!, { statusId: 3, taskId: 8 })
+    Object.assign(c!, { statusId: 99 })
+    const by = (status: string) => reviewResults(reviewIndex(doc, kinds, (id) => (id === 8 ? { title: 'Task', statusId: 4 } : undefined)),
+      { mode: 'all', query: '', type: '', color: '', group: '', status }, [{ id: 3 }, { id: 4 }]).map((r) => r.node.id)
+    expect(by('3')).toEqual([q!.id])
+    expect(by('4')).toEqual([a!.id])
+    expect(by('none')).toEqual(expect.arrayContaining([c!.id, u!.id]))
+    expect(by('none')).not.toContain(q!.id)
+    expect(by('')).toHaveLength(doc.nodes.length)
+  })
   it('collects open questions, compared boxes and risks once, even inside a fold; never an item for being in Unsorted', () => {
     const doc = sample()
     Object.assign(doc.nodes[0]!, { form: 'comparison', folded: true, kindId: 1 })

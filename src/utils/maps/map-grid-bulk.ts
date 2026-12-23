@@ -1,12 +1,13 @@
-import { MAP_CELL_MAX, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapNode } from '../../models/maps/map-doc'
+import { MAP_CELL_MAX, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapBoardField, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import type { RowDates } from '../row-dates'
 import { registerModuleReset } from '../module-reset'
 import { formulaColumns, isFormula, isFormulaFault, parseFormula } from './map-formula'
+import type { BoardFacts } from './map-board'
 import { isFormulaOverride, type GridValues } from './map-cells'
 import { readMapDate } from './map-date-text'
 import { DATE_TEXT_HINT, isDayKey, keyOf, rowDay, type MapDates } from './map-dates'
-import { addNode, setNodeDates, setNodeFolded, setNodeText } from './map-edits'
-import { columnsOf, dateColumnsOf, fixedColumnName, optionIndex, setCell, shownColumnsOf } from './map-grid'
+import { addNode, setNodeDates, setNodeFolded, setNodeKind, setNodeText, setNodesStatus } from './map-edits'
+import { columnsOf, dateColumnsOf, fieldColumnsOf, fixedColumnName, optionIndex, setCell, shownColumnsOf } from './map-grid'
 import { childrenOf } from './outline'
 import { emptyLeaf } from './outline-edits'
 import { oneLine } from './outline-paste'
@@ -269,6 +270,7 @@ export function buildRangeCopy(
 export type BulkCellEdit =
   | { kind: 'cell'; nodeId: string; columnId: string; value: string }
   | { kind: 'date'; nodeId: string; field: 'start' | 'end'; key: string | null }
+  | { kind: 'field'; nodeId: string; field: MapBoardField; id: number | null }
 
 /** Rows a paste adds: under `parentId`, from its `index`th place (none: last), a row per entry of `texts` (its words). Edits name them by `newRowId`. */
 interface AddedRows {
@@ -511,6 +513,15 @@ function newRow(i: number, text: string): VisibleGridRow {
   return { id, node: { id, parentId: null, order: 0, role: 'item', text }, heading: false }
 }
 
+/** The status or type called `text` (blank: none), or why there is none. */
+export function readField(field: MapBoardField, text: string, facts: Pick<BoardFacts, 'statuses' | 'kinds'>): { ok: true; id: number | null } | { ok: false; error: string } {
+  const want = text.trim().toLowerCase()
+  if (want === '') return { ok: true, id: null }
+  const list: readonly { id?: number; name: string }[] = field === 'status' ? facts.statuses : facts.kinds
+  const id = list.find((x) => x.name.trim().toLowerCase() === want)?.id
+  return id === undefined ? { ok: false, error: `“${text.trim()}” isn’t a ${field}.` } : { ok: true, id }
+}
+
 /** A tab after words. */
 const CELL_TAB = /\S[^\S\t]*\t/
 /** A list's marker and the tab after it, as a word processor copies a list. */
@@ -529,11 +540,12 @@ export function isTableText(text: string): boolean {
  * the first of them. The values are held to a cell paste's rules, and
  * nothing is planned in part.
  */
-export function planItemPaste(doc: MapDoc, part: MapNode, rowId: string, text: string, now: Date = new Date()): BulkPlanResult & { into?: string } {
+export function planItemPaste(doc: MapDoc, part: MapNode, rowId: string, text: string, facts: Pick<BoardFacts, 'statuses' | 'kinds'>, now: Date = new Date()): BulkPlanResult & { into?: string } {
   const row = doc.nodes.find((n) => n.id === rowId)
   if (!row || row.parentId === null) return { ok: false, error: 'Nothing to paste.' }
   const grid = parseTsvClipboard(text).filter((r) => r.some((v) => v.trim() !== ''))
-  const cols = [...dateColumnsOf(part), ...shownColumnsOf(part).map((c) => `c:${c.id}`)]
+  const fields = fieldColumnsOf(part)
+  const cols = [...fields, ...dateColumnsOf(part), ...shownColumnsOf(part).map((c) => `c:${c.id}`)]
   const width = grid.reduce((m, r) => Math.max(m, r.findLastIndex((v) => v.trim() !== '') + 1), 0)
   if (width > cols.length + 1) return tooWide(width, cols.length + 1)
   const into = row.role === 'item' && emptyLeaf(doc, row) ? row.id : undefined
@@ -549,6 +561,13 @@ export function planItemPaste(doc: MapDoc, part: MapNode, rowId: string, text: s
     for (const [i, col] of cols.entries()) {
       const value = values[i + 1] ?? ''
       if (value.trim() === '') continue
+      const field = fields.find((f) => f === col)
+      if (field) {
+        const read = readField(field, value, facts)
+        if (!read.ok) return read
+        edits.push({ kind: 'field', nodeId: target.id, field, id: read.id })
+        continue
+      }
       const checked = validateCellWrite(part, target, col, value, now)
       if (!checked.ok) return checked
       if (checked.edit) edits.push(checked.edit)
@@ -586,13 +605,17 @@ export function applyBulkCellEdits(doc: MapDoc, edits: readonly BulkCellEdit[]):
   const cellEdits: Array<Extract<BulkCellEdit, { kind: 'cell' }>> = []
   for (const edit of edits) {
     if (edit.kind === 'cell') cellEdits.push(edit)
-    else {
+    else if (edit.kind === 'date') {
       const patch = datePatches.get(edit.nodeId) ?? {}
       patch[edit.field] = edit.key
       datePatches.set(edit.nodeId, patch)
     }
   }
   let next = doc
+  for (const edit of edits) {
+    if (edit.kind !== 'field') continue
+    next = edit.field === 'status' ? setNodesStatus(next, [edit.nodeId], edit.id) : setNodeKind(next, edit.nodeId, edit.id)
+  }
   for (const [nodeId, patch] of datePatches) {
     const cur = next.nodes.find((n) => n.id === nodeId)
     if (!cur) continue

@@ -57,11 +57,12 @@ import { plural } from '../../utils/text'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardField, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
-import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
+import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type CellColumnKey, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
 import { applyBulkCellEdits, type BulkCellEdit } from '../../utils/maps/map-grid-bulk'
 import { addColumnFromTemplate, applyColumnTemplate, duplicateColumn, duplicateSelection, type CopiedColumnTemplate, type DuplicateSelectionOptions } from '../../utils/maps/map-duplicate'
 import { setColumnColors } from '../../utils/maps/map-colors'
 import type { MapDates } from '../../utils/maps/map-dates'
+import type { BoardFacts } from '../../utils/maps/map-board'
 import { sortGrid, type GridSortBy } from '../../utils/maps/map-sort'
 import { foldAll, unfoldAll } from '../../utils/maps/fold-all'
 import { checkLink, type LinkCheck } from '../../utils/maps/map-links'
@@ -337,9 +338,9 @@ interface MapsState {
   /** Has comparison `id` compare rows `rows` of its table (null: every row): one step. */
   setCompareRows: (id: string, rows: readonly string[] | null) => boolean
   /** Has comparison `id` draw its table's column `key` (Start, End or an added one) or leave it out: one step. */
-  setCompareColumn: (id: string, key: HideableColumnKey, shown: boolean) => boolean
+  setCompareColumn: (id: string, key: CellColumnKey, shown: boolean) => boolean
   /** Has comparison `id` mark the best value of its table's column `key`: the highest, the lowest or none (null): one step. */
-  setCompareBest: (id: string, key: HideableColumnKey, best: MapCompareBest | null) => boolean
+  setCompareBest: (id: string, key: CellColumnKey, best: MapCompareBest | null) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   /** Shows a box or a note as `form` (`utils/maps/box-form`); `sideBySide`: it is drawn as a comparison now. */
   showAs: (id: string, form: BoxForm, sideBySide?: boolean) => boolean
@@ -373,7 +374,7 @@ interface MapsState {
    * Sorts table `id` by a column, ascending or descending (`utils/maps/map-sort`): one step, `Sorted “…” by …`.
    * `dates`: the rows' dates where they are not the nodes' own (a task item's are its task's).
    */
-  sortGrid: (id: string, by: GridSortBy, direction: 'asc' | 'desc', dates?: ReadonlyMap<string, MapDates>) => boolean
+  sortGrid: (id: string, by: GridSortBy, direction: 'asc' | 'desc', dates?: ReadonlyMap<string, MapDates>, facts?: BoardFacts) => boolean
   /** Moves a column of part `id` one place left or right: one quiet step. */
   moveColumn: (id: string, columnId: string, delta: -1 | 1) => boolean
   /** Resizes a table column (`item`, `start`, `end` or `{ columnId }`), or resets to auto (`null`): one step. */
@@ -1100,9 +1101,9 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return get().edit(description, (doc) => setColumnColors(doc, id, columnId, colors), mergeKey ? { mergeKey } : undefined)
     },
 
-    sortGrid(id, by, direction, dates) {
+    sortGrid(id, by, direction, dates, facts) {
       const column = typeof by === 'object' ? (openColumn(id, by.columnId)?.name ?? '') : fixedColumnName(openNode(id), by)
-      return get().edit(`Sorted ${nodeName(id)} by ${column}`, (doc) => sortGrid(doc, id, by, direction, dates))
+      return get().edit(`Sorted ${nodeName(id)} by ${column}`, (doc) => sortGrid(doc, id, by, direction, dates, facts))
     },
 
     moveColumn(id, columnId, delta) {
