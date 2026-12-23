@@ -31,21 +31,16 @@
 }
 
 .field {
-  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
   max-height: 50vh;
-  padding: 6px 8px;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-inset);
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: var(--font-size-body);
-  line-height: 20px;
-  resize: vertical;
+  background: var(--color-notes-bg);
 }
 
-.field:focus {
-  outline: none;
-  box-shadow: none;
+.field:focus-within {
   border-color: var(--color-accent);
 }

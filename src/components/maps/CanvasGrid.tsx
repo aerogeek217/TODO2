@@ -54,6 +54,7 @@ import {
   validateBulkClear,
   validateBulkFill,
   validateBulkPaste,
+  applyRowPaste,
   validateBulkRestoreFormula,
   type CellCoord,
   type CellRange,
@@ -701,7 +702,10 @@ export function CanvasGrid({ part }: { part: MapNode }) {
       return
     }
     if (plan.edits.length === 0) return
-    store().applyBulkCells(`Pasted ${plan.cellCount === 1 ? '1 cell' : `${plan.cellCount} cells`}`, plan.edits)
+    const { added } = plan
+    const what = `Pasted ${plural(plan.cellCount, 'cell')}`
+    if (added) store().edit(`${what} (${plural(added.texts.length, 'row')} added)`, (doc) => applyRowPaste(doc, added, plan.edits).doc)
+    else store().applyBulkCells(what, plan.edits)
   }
 
   const onCellKey = (e: ReactKeyboardEvent<HTMLTableCellElement>, row: string, col: string) => {

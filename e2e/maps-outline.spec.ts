@@ -255,11 +255,14 @@ test('notes typed in the popover are kept when it closes, by Esc or a click off'
 
   // The notes glyph opens them again; a click off keeps what was added.
   await row(page, 'p1').getByRole('button', { name: 'Details' }).click()
-  await expect(notes.getByRole('textbox')).toHaveValue('Ask the school first')
-  await page.keyboard.type(', then the library')
+  await expect(notes.getByRole('textbox')).toHaveText('Ask the school first')
+  // Markdown, as a task’s notes: a list’s marker is drawn as a bullet, and an address is no link.
+  await page.keyboard.type(', then the library\n- https://example.com/hall')
+  await expect(notes.locator('[data-marker="bullet"]')).toHaveCount(1)
+  await expect(notes.locator('a')).toHaveCount(0)
   await page.mouse.click(1300, 800)
   await expect(notes).toHaveCount(0)
-  await expect.poll(async () => (await storedMap(page)).nodes.find((n) => n.id === 'p1')?.notes).toBe('Ask the school first, then the library')
+  await expect.poll(async () => (await storedMap(page)).nodes.find((n) => n.id === 'p1')?.notes).toBe('Ask the school first, then the library\n- https://example.com/hall')
 })
 
 test('a box numbered from its menu (Number the items) numbers its children', async ({ page }) => {

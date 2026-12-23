@@ -87,7 +87,7 @@ backup the newer copy made.
     Unsorted or the canvas. Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on the selection.
     Set their type on the bar or choose Dates… in More….
   - **Types, colors and details.** Give an item a type (idea, goal, question, decision, risk, option,
-    for, against), details behind it, and number a box's items (Number the items). A box or a note takes its type's color,
+    for, against), details behind it (Markdown, in the editor a task's notes have), and number a box's items (Number the items). A box or a note takes its type's color,
     or any color of its own from the app's color picker (Color in its bar or menu). Settings › Maps edits the types
     (name, icon, color, order) the way statuses are edited; a type's icon comes from the same icon picker as a
     status's: one of the types' own glyphs, any of the app's icons, or an emoji. What For, Against, Question and
@@ -131,7 +131,8 @@ backup the newer copy made.
     reference insertion, live result previews and diagnostics, override indicators with **Restore column formula**, and
     a confirmation dialog before removing a column referenced by formulas. Drag or use Shift+Click / Shift+Arrows across
     cells to fill values, set options, clear ranges, or copy and paste tab-separated values from spreadsheets (or copy
-    explicit formulas between Maps tables) in one undo step. A formula's suggestions stay under their cell while the
+    explicit formulas between Maps tables) in one undo step. Rows pasted past the last one, or into the Item
+    column, are added to the table. A formula's suggestions stay under their cell while the
     canvas pans or zooms.
   - **A chart** (the Chart tool, C) draws a table's rows as dots, one column across and one up, colored by box or by a
     column's colors. Bands cut it into a grid (2 by 2 up to 12 by 12) that a column's rules can shade; at 2 by 2 each

@@ -204,6 +204,30 @@ test.describe('bulk table editing', () => {
     expect((await cellsOf(page, 'A')).c1).toBe('6')
   })
 
+  test('spreadsheet rows pasted past the last row, or into the Item column, make rows; one undo step; a date that does not read writes nothing', async ({ page }) => {
+    await openMap(page)
+    const rowsOf = async (table: string) => (await storedMap(page)).nodes.filter((n) => n.parentId === table).sort((a, b) => a.order - b.order).map((n) => [n.text, n.cells?.d1 ?? '', n.cells?.d2 ?? ''])
+    const seeded = [['Xray', '10', '5'], ['Yankee', '20', '4']]
+    await cell(page, 'Y', 'c:d1').click()
+    await pasteOnFocused(page, '1\t2\r\n3\t4\r\n5\t6\r\n')
+    await stored(() => rowsOf('T2')).toEqual([['Xray', '10', '5'], ['Yankee', '1', '2'], ['', '3', '4'], ['', '5', '6']])
+    await expect(page.locator('[data-snackbar-live]')).toContainText('Pasted 6 cells (2 rows added)')
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => rowsOf('T2')).toEqual(seeded)
+
+    await page.locator('[data-canvas-item="X"] [data-map-words]').click()
+    await pasteOnFocused(page, 'Oak\t\t\t7\t8\r\nElm\tsoonish\t\t9\r\n')
+    await expect(page.locator('[data-snackbar-live]')).toContainText('Invalid date “soonish”')
+    expect(await rowsOf('T2')).toEqual(seeded)
+    await pasteOnFocused(page, 'Oak\t\t\t7\t8\r\nElm\t\t\t9\r\n')
+    await stored(() => rowsOf('T2')).toEqual([['Xray', '10', '5'], ['Oak', '7', '8'], ['Elm', '9', ''], ['Yankee', '20', '4']])
+    await expect(page.locator('textarea:focus')).toHaveValue('Elm')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await stored(() => rowsOf('T2')).toEqual(seeded)
+  })
+
   test('Fill… holds the keyboard: Tab goes round its controls, and closed or filled the focus is back on the range’s cell', async ({ page }) => {
     await openMap(page)
     await cell(page, 'A', 'c:c1').click()

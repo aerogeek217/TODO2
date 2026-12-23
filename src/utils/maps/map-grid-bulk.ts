@@ -1,12 +1,15 @@
-import { MAP_CELL_MAX, type MapDoc, type MapNode } from '../../models/maps/map-doc'
+import { MAP_CELL_MAX, MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapNode } from '../../models/maps/map-doc'
 import type { RowDates } from '../row-dates'
 import { registerModuleReset } from '../module-reset'
 import { formulaColumns, isFormula, isFormulaFault, parseFormula } from './map-formula'
 import { isFormulaOverride, type GridValues } from './map-cells'
 import { readMapDate } from './map-date-text'
 import { DATE_TEXT_HINT, isDayKey, keyOf, rowDay, type MapDates } from './map-dates'
-import { setNodeDates } from './map-edits'
-import { columnsOf, fixedColumnName, optionIndex, setCell } from './map-grid'
+import { addNode, setNodeDates, setNodeFolded, setNodeText } from './map-edits'
+import { columnsOf, dateColumnsOf, fixedColumnName, optionIndex, setCell, shownColumnsOf } from './map-grid'
+import { childrenOf } from './outline'
+import { emptyLeaf } from './outline-edits'
+import { oneLine } from './outline-paste'
 
 /**
  * Bulk table editing, pure: rectangular cell ranges over visible rows,
@@ -267,8 +270,18 @@ export type BulkCellEdit =
   | { kind: 'cell'; nodeId: string; columnId: string; value: string }
   | { kind: 'date'; nodeId: string; field: 'start' | 'end'; key: string | null }
 
+/** Rows a paste adds: under `parentId`, from its `index`th place (none: last), a row per entry of `texts` (its words). Edits name them by `newRowId`. */
+interface AddedRows {
+  parentId: string
+  index?: number
+  texts: string[]
+}
+
+/** What the edits of a plan call the `i`th row it adds, until the row has an id. */
+const newRowId = (i: number): string => `+${i}`
+
 type BulkPlanResult =
-  | { ok: true; edits: BulkCellEdit[]; cellCount: number; rowCount: number }
+  | { ok: true; edits: BulkCellEdit[]; cellCount: number; rowCount: number; added?: AddedRows }
   | { ok: false; error: string }
 
 function rowName(row: VisibleGridRow): string {
@@ -419,7 +432,8 @@ export function validateBulkRestoreFormula(
  * - A single pasted value (1×1) fills the entire selection.
  * - A multi-cell block (`R × C`) pastes starting at a single active cell, OR
  *   into a selection of the exact same shape (`R × C`).
- * - Refuses out-of-bounds blocks, mismatched multi-cell shapes, invalid dates,
+ * - Rows past the last one drawn are new rows, last in the table (`added`).
+ * - Refuses blocks wider than the table, more rows than a map holds, mismatched multi-cell shapes, invalid dates,
  *   invalid options, heading-row dates, protected task dates, and unsupported
  *   formulas before any write happens.
  */
@@ -452,26 +466,18 @@ export function validateBulkPaste(
 
   const targetRows = singleValue ? selRows : srcRows
   const targetCols = singleValue ? selCols : srcCols
-  if (norm.r0 + targetRows > visibleRows.length) {
-    const avail = visibleRows.length - norm.r0
-    return {
-      ok: false,
-      error: `Pasted data needs ${targetRows} rows, but only ${avail} visible ${avail === 1 ? 'row fits' : 'rows fit'} here.`,
-    }
-  }
-  if (norm.c0 + targetCols > dataCols.length) {
-    const avail = dataCols.length - norm.c0
-    return {
-      ok: false,
-      error: `Pasted data needs ${targetCols} columns, but only ${avail} ${avail === 1 ? 'column fits' : 'columns fit'} here.`,
-    }
-  }
+  if (norm.c0 + targetCols > dataCols.length) return tooWide(targetCols, dataCols.length - norm.c0)
+  // Blank rows at the block's end add none.
+  const filled = singleValue ? targetRows : grid.findLastIndex((r) => r.some((v) => v.trim() !== '')) + 1
+  const newRows = Math.max(0, norm.r0 + filled - visibleRows.length)
+  if (newRows > MAP_NODE_LIMIT) return TOO_MANY_ROWS
 
   const edits: BulkCellEdit[] = []
   const touchedRows = new Set<string>()
   for (let dr = 0; dr < targetRows; dr++) {
-    const row = visibleRows[norm.r0 + dr]
-    if (!row) return { ok: false, error: 'Paste destination is out of bounds.' }
+    const past = norm.r0 + dr - visibleRows.length
+    if (past >= newRows) break
+    const row = visibleRows[norm.r0 + dr] ?? newRow(past, '')
     for (let dc = 0; dc < targetCols; dc++) {
       const col = dataCols[norm.c0 + dc]
       if (!col) return { ok: false, error: 'Paste destination is out of bounds.' }
@@ -487,7 +493,89 @@ export function validateBulkPaste(
       }
     }
   }
-  return { ok: true, edits, cellCount: edits.length, rowCount: touchedRows.size }
+  return {
+    ok: true, edits, cellCount: edits.length, rowCount: touchedRows.size,
+    ...(newRows > 0 ? { added: { parentId: part.id, texts: Array<string>(newRows).fill('') } } : {}),
+  }
+}
+
+const TOO_MANY_ROWS = { ok: false, error: 'There’s no room for this many rows. Try a smaller paste.' } as const
+
+function tooWide(needs: number, fits: number): { ok: false; error: string } {
+  return { ok: false, error: `Pasted data needs ${needs} columns, but only ${fits} ${fits === 1 ? 'column fits' : 'columns fit'} here.` }
+}
+
+/** A row not in the map yet, as the checks read one. */
+function newRow(i: number, text: string): VisibleGridRow {
+  const id = newRowId(i)
+  return { id, node: { id, parentId: null, order: 0, role: 'item', text }, heading: false }
+}
+
+/** A tab after words. */
+const CELL_TAB = /\S[^\S\t]*\t/
+/** A list's marker and the tab after it, as a word processor copies a list. */
+const MARKER_TAB = /^\s*(?:[-–*•+‣◦▪§·o]|\d{1,3}[.)])\t+/
+
+/** Whether `text` is rows of a spreadsheet: a tab between words, not only before them or after a list's marker. */
+export function isTableText(text: string): boolean {
+  return text.split(/\r\n?|\n/).some((line) => CELL_TAB.test(line.replace(MARKER_TAB, '')))
+}
+
+/**
+ * Plans spreadsheet rows pasted into the Item cell of row `rowId` of table
+ * `part`: a new row each (one blank throughout is passed over), its first
+ * value the item's words, the rest its cells from the first column drawn.
+ * They go after the row, or first in a heading row's box; a blank row takes
+ * the first of them. The values are held to a cell paste's rules, and
+ * nothing is planned in part.
+ */
+export function planItemPaste(doc: MapDoc, part: MapNode, rowId: string, text: string, now: Date = new Date()): BulkPlanResult & { into?: string } {
+  const row = doc.nodes.find((n) => n.id === rowId)
+  if (!row || row.parentId === null) return { ok: false, error: 'Nothing to paste.' }
+  const grid = parseTsvClipboard(text).filter((r) => r.some((v) => v.trim() !== ''))
+  const cols = [...dateColumnsOf(part), ...shownColumnsOf(part).map((c) => `c:${c.id}`)]
+  const width = grid.reduce((m, r) => Math.max(m, r.findLastIndex((v) => v.trim() !== '') + 1), 0)
+  if (width > cols.length + 1) return tooWide(width, cols.length + 1)
+  const into = row.role === 'item' && emptyLeaf(doc, row) ? row.id : undefined
+  if (grid.length - (into ? 1 : 0) > MAP_NODE_LIMIT) return TOO_MANY_ROWS
+
+  const edits: BulkCellEdit[] = []
+  const texts: string[] = []
+  for (const values of grid) {
+    const words = oneLine(values[0] ?? '').trim()
+    if (words.length > MAP_TEXT_MAX) return { ok: false, error: `An item’s words exceed the ${MAP_TEXT_MAX.toLocaleString('en-US')}-character limit.` }
+    const target = newRow(texts.length, words)
+    texts.push(words)
+    for (const [i, col] of cols.entries()) {
+      const value = values[i + 1] ?? ''
+      if (value.trim() === '') continue
+      const checked = validateCellWrite(part, target, col, value, now)
+      if (!checked.ok) return checked
+      if (checked.edit) edits.push(checked.edit)
+    }
+  }
+  const at = row.role === 'part' ? { parentId: row.id, index: 0 } : { parentId: row.parentId, index: childrenOf(doc, row.parentId).findIndex((n) => n.id === row.id) + 1 }
+  return { ok: true, edits, cellCount: edits.length, rowCount: texts.length, added: { ...at, texts }, ...(into ? { into } : {}) }
+}
+
+/** Applies a plan that adds rows, then its edits: the map after it, and the last row added or filled. `into`: the blank row that takes the first. */
+export function applyRowPaste(doc: MapDoc, added: AddedRows, edits: readonly BulkCellEdit[], into?: string): { doc: MapDoc; last: string | null } {
+  let next = setNodeFolded(doc, added.parentId, false)
+  let last: string | null = null
+  const ids = new Map<string, string>()
+  added.texts.forEach((text, i) => {
+    if (i === 0 && into !== undefined) {
+      next = setNodeText(next, into, text)
+      last = into
+    } else {
+      const at = added.index === undefined ? {} : { index: added.index + i - (into === undefined ? 0 : 1) }
+      const out = addNode(next, { parentId: added.parentId, role: 'item', text, ...at })
+      next = out.doc
+      last = out.id ?? last
+    }
+    if (last !== null) ids.set(newRowId(i), last)
+  })
+  return { doc: applyBulkCellEdits(next, edits.map((e) => ({ ...e, nodeId: ids.get(e.nodeId) ?? e.nodeId }))), last }
 }
 
 /** Applies a validated batch of cell and date edits to `doc` atomically (same `doc` when nothing changes). */

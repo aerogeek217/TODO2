@@ -12,6 +12,9 @@ import {
   validateBulkClear,
   validateBulkFill,
   validateBulkPaste,
+  applyRowPaste,
+  isTableText,
+  planItemPaste,
   validateBulkRestoreFormula,
   type VisibleGridRow,
 } from '../../../utils/maps/map-grid-bulk'
@@ -148,8 +151,8 @@ describe('bulk table validation and atomic edits', () => {
     const shapeErr = validateBulkPaste(part, rows, DATA_COLS, { anchor: { rowIndex: 0, colIndex: 2 }, focus: { rowIndex: 2, colIndex: 2 } }, '1\r\n2\r\n', null, now)
     expect(shapeErr.ok).toBe(false)
 
-    // Out-of-bounds block refused (no silent truncation).
-    const boundsErr = validateBulkPaste(part, rows, DATA_COLS, { anchor: { rowIndex: 3, colIndex: 2 }, focus: { rowIndex: 3, colIndex: 2 } }, '1\r\n2\r\n', null, now)
+    // A block wider than the table refused (no silent truncation).
+    const boundsErr = validateBulkPaste(part, rows, DATA_COLS, { anchor: { rowIndex: 3, colIndex: 5 }, focus: { rowIndex: 3, colIndex: 5 } }, 'Draft\tReady\r\n', null, now)
     expect(boundsErr.ok).toBe(false)
 
     // Single pasted value fills a multi-cell selection.
@@ -164,6 +167,54 @@ describe('bulk table validation and atomic edits', () => {
       const next = applyBulkCellEdits(d, datesPaste.edits)
       expect(next.nodes.find((n) => n.id === 'a')).toMatchObject({ start: '2026-12-20', end: '2026-12-25' })
     }
+  })
+
+  it('adds the rows a paste needs past the last one, last in the table; a value that does not read there writes nothing', () => {
+    const d = sampleDoc()
+    const part = d.nodes.find((n) => n.id === 'T1')!
+    const rows = visibleRowsOf(d, 'T1')
+    const now = new Date(2026, 11, 13)
+    const at = (rowIndex: number, colIndex: number) => ({ anchor: { rowIndex, colIndex }, focus: { rowIndex, colIndex } })
+    const plan = validateBulkPaste(part, rows, DATA_COLS, at(3, 2), '1\t2\r\n3\t4\r\n\t6\r\n\t\r\n', null, now)
+    if (!plan.ok || !plan.added) throw new Error('refused')
+    expect(plan.added.texts).toHaveLength(2)
+    const next = applyRowPaste(d, plan.added, plan.edits).doc
+    expect(next.nodes.find((n) => n.id === 'c')?.cells).toMatchObject({ c1: '1', c2: '2' })
+    expect(visibleRowsOf(next, 'T1').slice(4).map((r) => [r.node.parentId, r.node.role, r.node.cells])).toEqual([
+      ['T1', 'item', { c1: '3', c2: '4' }], ['T1', 'item', { c2: '6' }],
+    ])
+    const own = visibleRowsOf({ ...d, nodes: d.nodes.map((n) => (n.id === 'c' ? { ...n, taskId: undefined } : n)) }, 'T1')
+    const dated = validateBulkPaste(part, own, DATA_COLS, at(3, 1), '\t1\r\nsoonish\t2\r\n', null, now)
+    expect(dated).toMatchObject({ ok: false, error: expect.stringContaining('Invalid date “soonish”') as string })
+    const many = validateBulkPaste(part, rows, DATA_COLS, at(3, 2), '1\n'.repeat(3000), null, now)
+    expect(many).toMatchObject({ ok: false, error: expect.stringContaining('no room') as string })
+  })
+
+  it('makes rows of what is pasted into the Item column: after the row, first in a heading, a blank row taking the first', () => {
+    const d = sampleDoc()
+    const part = d.nodes.find((n) => n.id === 'T1')!
+    const now = new Date(2026, 11, 13)
+    const paste = (doc: MapDoc, id: string, text: string) => {
+      const plan = planItemPaste(doc, part, id, text, now)
+      if (!plan.ok || !plan.added) return plan.ok ? 'nothing' : plan.error
+      const out = applyRowPaste(doc, plan.added, plan.edits, plan.into)
+      return { doc: out.doc, rows: visibleRowsOf(out.doc, 'T1').map((r) => r.node.text), last: out.doc.nodes.find((n) => n.id === out.last) }
+    }
+    const after = paste(d, 'a', 'Oak\t2026-12-20\t\t5\r\n\t\r\n"Elm\ntree"\t\t\t\t7\r\n')
+    expect(after).toMatchObject({ rows: ['Alpha', 'Oak', 'Elm tree', 'Beta', 'Group', 'Gamma'], last: { cells: { c2: '7' } } })
+    expect(typeof after === 'string' ? undefined : after.doc.nodes.find((n) => n.text === 'Oak')).toMatchObject({ start: '2026-12-20', cells: { c1: '5' } })
+    expect(paste(d, 'h', 'Oak\t')).toMatchObject({ rows: ['Alpha', 'Beta', 'Group', 'Oak', 'Gamma'] })
+    const blank = { ...d, nodes: [...d.nodes, { id: 'z', parentId: 'T1', order: 3, role: 'item' as const, text: '' }] }
+    expect(paste(blank, 'z', 'Oak\t\t\t1\nElm\t\t\t2')).toMatchObject({ rows: ['Alpha', 'Beta', 'Group', 'Gamma', 'Oak', 'Elm'] })
+    expect(paste(d, 'a', 'Oak\tsoonish')).toContain('Invalid date')
+    expect(paste(d, 'a', 'Oak\t1/2\t1/3\t1\t1\t1\tDraft\t9')).toContain('needs 8 columns, but only 7')
+  })
+
+  it('knows a spreadsheet’s rows from an indented or a bulleted list', () => {
+    expect(isTableText('Oak\t12\nElm\t9')).toBe(true)
+    expect(isTableText('1\tOak\t12')).toBe(true)
+    expect(isTableText('Trees\n\tOak\n\t\tRed oak')).toBe(false)
+    expect(isTableText('•\tOak\n1.\tElm')).toBe(false)
   })
 
   it('copies displayed values for interchange and preserves explicit formulas across compatible Maps tables', () => {

@@ -81,6 +81,7 @@ import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
 import { columnsOf, gridOwnerOf } from '../../utils/maps/map-grid'
 import { gridValues, isFormulaOverride } from '../../utils/maps/map-cells'
+import { applyRowPaste, isTableText, planItemPaste } from '../../utils/maps/map-grid-bulk'
 import { UnsortedStrip } from './UnsortedStrip'
 import { CanvasZoom } from './CanvasZoom'
 import { CanvasTools, ToolIcon, TOOLS_ATTR } from './CanvasTools'
@@ -3871,6 +3872,23 @@ export function MapCanvas({ map, rootRef, onSelection }: {
           const role = id ? nodeOf(id)?.role : undefined
           if (field !== newItemRef.current && (role === undefined || isMapObjectRole(role))) return
           const text = e.clipboardData.getData('text/plain')
+          // Rows of a spreadsheet on a table's Item cell: rows of the table.
+          const table = id ? nodeOf(gridOwnerOf(docNow(), id) ?? '') : undefined
+          if (id && table && isTableText(text)) {
+            e.preventDefault()
+            const plan = planItemPaste(docNow(), table, id, text)
+            const { added } = plan.ok ? plan : {}
+            if (!plan.ok || !added) {
+              if (!plan.ok) useUndoStore.getState().notify(plan.error)
+              return
+            }
+            setPicks(null)
+            run(`Pasted ${plural(plan.rowCount, 'row')}`, (doc) => {
+              const out = applyRowPaste(doc, added, plan.edits, plan.into)
+              return { doc: out.doc, ...(out.last !== null ? { focus: { id: out.last, caret: out.doc.nodes.find((n) => n.id === out.last)?.text.length ?? 0 } } : {}) }
+            }, true)
+            return
+          }
           const branches = parseOutlinePaste(text)
           if (!branches) return
           e.preventDefault()

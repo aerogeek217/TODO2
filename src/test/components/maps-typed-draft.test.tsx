@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { MapNotesPopover } from '../../components/maps/MapNotesPopover'
 import { MapLinkLabelPopover } from '../../components/maps/MapLinkLabelPopover'
 import { useMapsStore } from '../../stores/maps/maps-store'
 import { useUndoStore } from '../../stores/undo-store'
 import { settleModuleWork } from '../../utils/module-reset'
 import { db } from '../../data/database'
-import type { MapNode } from '../../models/maps/map-doc'
+import { EditorView } from '@codemirror/view'
+import { MAP_NOTES_MAX, type MapNode } from '../../models/maps/map-doc'
 import { resetDb } from '../helpers'
 
 /**
@@ -23,7 +24,9 @@ const NODES: MapNode[] = [
 
 const store = () => useMapsStore.getState()
 const mapNow = (id: number) => store().maps.find((m) => m.id === id)
-const details = () => screen.getByRole('textbox', { name: 'Details' })
+const details = () => EditorView.findFromDOM(screen.getByRole('textbox', { name: 'Details' }))!
+/** The details now `text`. */
+const typeAll = (text: string) => act(() => { details().dispatch({ changes: { from: 0, to: details().state.doc.length, insert: text } }) })
 
 beforeEach(async () => {
   await resetDb()
@@ -49,11 +52,11 @@ describe('an item’s details', () => {
   it('are written a moment after the typing stops, all of it one undo step', () => {
     vi.useFakeTimers()
     openDetails()
-    fireEvent.change(details(), { target: { value: 'Turn it' } })
+    typeAll('Turn it')
     expect(mapNow(1)?.nodes[0]?.notes).toBeUndefined()
     vi.advanceTimersByTime(600)
     expect(mapNow(1)?.nodes[0]?.notes).toBe('Turn it')
-    fireEvent.change(details(), { target: { value: 'Turn it weekly' } })
+    typeAll('Turn it weekly')
     vi.advanceTimersByTime(600)
     expect(mapNow(1)?.nodes[0]?.notes).toBe('Turn it weekly')
     expect(useUndoStore.getState().undoStack.map((s) => s.description)).toEqual(['Edited the details of “Compost”'])
@@ -61,7 +64,7 @@ describe('an item’s details', () => {
 
   it('are written as the page is hidden or closed', async () => {
     openDetails()
-    fireEvent.change(details(), { target: { value: 'Turn it' } })
+    typeAll('Turn it')
     window.dispatchEvent(new Event('pagehide'))
     await settleModuleWork()
     expect((await db.maps.get(1))?.nodes[0]?.notes).toBe('Turn it')
@@ -69,11 +72,30 @@ describe('an item’s details', () => {
 
   it('go to the map they were opened on when another is opened before they close', () => {
     const { unmount } = openDetails()
-    fireEvent.change(details(), { target: { value: 'Turn it' } })
+    typeAll('Turn it')
     store().openMap(2)
     unmount()
     expect(mapNow(1)?.nodes[0]?.notes).toBe('Turn it')
     expect(mapNow(2)?.nodes).toEqual([])
+  })
+
+  it('show Markdown’s lists as a task’s notes do, their text kept as typed', () => {
+    vi.useFakeTimers()
+    openDetails()
+    typeAll('- Turn it\n- [x] Water it\nhttps://example.com/compost')
+    expect([...details().dom.querySelectorAll('[data-marker]')].map((el) => el.getAttribute('data-marker'))).toEqual(['bullet', 'done'])
+    expect(screen.getByRole('toolbar', { name: 'Notes formatting' })).toBeInTheDocument()
+    expect(details().dom.querySelector('a')).toBeNull()
+    vi.advanceTimersByTime(600)
+    expect(mapNow(1)?.nodes[0]?.notes).toBe('- Turn it\n- [x] Water it\nhttps://example.com/compost')
+  })
+
+  it('take nothing past the longest details, and say so', () => {
+    openDetails()
+    typeAll('x'.repeat(MAP_NOTES_MAX))
+    typeAll('x'.repeat(MAP_NOTES_MAX + 1))
+    expect(details().state.doc.length).toBe(MAP_NOTES_MAX)
+    expect(useUndoStore.getState().snackbar?.description).toContain('at most 100,000 characters')
   })
 
   it('opened and closed with nothing typed make no step', () => {
