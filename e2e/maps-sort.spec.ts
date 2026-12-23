@@ -92,7 +92,7 @@ test.describe('sorting a table', () => {
     for (const column of ['Item', 'Start', 'End']) {
       await columnMenu(page, column)
       // A date column's ends with Hide column; Item, the row itself, has none.
-      expect(await menuEntries(page)).toEqual(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', ...(column === 'Item' ? [] : ['Hide column'])])
+      expect(await menuEntries(page)).toEqual(['Rename', 'Sort ascending', 'Sort descending', 'Column width…', 'Reset width', ...(column === 'Item' ? [] : ['Hide column']), 'Show “Status”', 'Show “Type”'])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
     }
