@@ -308,6 +308,49 @@ test.describe('a comparison of a table’s rows', () => {
     await expect.poll(best).toEqual(['Cakes start'])
   })
 
+  for (const older of [false, true]) {
+    test(`${older ? 'an older side-by-side box is turned into' : 'Show as › Comparison on a box makes'} a table with a comparison that reads it, one undo step`, async ({ page }) => {
+      const box: MapNode = { id: 'Where', parentId: null, order: 0, role: 'part', text: 'Where', at: { x: 60, y: 80 }, ...(older ? { form: 'comparison' as const } : {}) }
+      const option = (id: string, order: number): MapNode => ({ id, parentId: 'Where', order, role: older ? 'part' : 'item', text: id })
+      await openTableMap(page, [box, option('Garden', 0), option('Hall', 1), { id: 'Shade', parentId: 'Garden', order: 0, role: 'item', text: 'Shade' }])
+      await page.locator('[data-canvas-box="Where"] > header').first().click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Show as' }).click()
+      await page.getByRole(older ? 'menuitem' : 'menuitemradio', { name: older ? 'Comparison beside it' : 'Comparison' }).click()
+      const made = async () => (await storedMap(page)).nodes.find((n) => n.role === 'comparison')
+      await stored(async () => (await made())?.reads).toBe('Where')
+      const id = (await made())?.id ?? ''
+      await expect.poll(() => options(page, id)).toEqual(['Garden', 'Hall'])
+      await expect(compareEl(page, id).locator('[data-compare-points="Garden"]')).toContainText('Shade')
+      await expect(page.locator('tr[data-grid-row="Garden"]')).toBeVisible()
+      // Its name is selected, ready to type; then one undo each for the name and the making.
+      await page.keyboard.type('Best place')
+      await page.keyboard.press('Escape')
+      await stored(async () => (await made())?.text).toBe('Best place')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Control+z')
+      await page.keyboard.press('Control+z')
+      await stored(async () => [await made(), (await nodeOf(page, 'Where'))?.form, (await nodeOf(page, 'Hall'))?.role]).toEqual([undefined, older ? 'comparison' : undefined, older ? 'part' : 'item'])
+    })
+  }
+
+  test('New comparison… with typed options makes a table of them and a comparison that reads it', async ({ page }) => {
+    await openTableMap(page, [])
+    await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 300, y: 120 } })
+    await page.getByRole('menuitem', { name: 'New comparison…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New comparison' })
+    await dialog.getByLabel('Question').fill('Where to plant?')
+    await dialog.getByLabel('Options').fill('Garden\nHall\nRoof')
+    await dialog.getByRole('button', { name: 'Compare' }).click()
+    const nodes = async () => (await storedMap(page)).nodes
+    await stored(async () => (await nodes()).map((n) => [n.text, n.role, n.form])).toEqual([
+      ['Where to plant?', 'part', 'grid'], ['Garden', 'item', undefined], ['Hall', 'item', undefined], ['Roof', 'item', undefined], ['Where to plant? comparison', 'comparison', undefined],
+    ])
+    await expect(page.locator('[data-compare-option]:not([data-compare-value])')).toHaveCount(3)
+    await expect(page.locator('tr[data-grid-row]')).toHaveCount(3)
+    await page.keyboard.press('Control+z')
+    await stored(async () => (await nodes()).length).toBe(0)
+  })
+
   test('New comparison… on a map with a table: Rows of a table compares the rows left ticked, named by the question', async ({ page }) => {
     await openTableMap(page, tableNodes(COLUMNS, rows()))
     await page.locator('[data-map-canvas]').click({ button: 'right', position: { x: 900, y: 500 } })

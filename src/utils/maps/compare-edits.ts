@@ -1,7 +1,8 @@
 import { DEFAULT_COMPARISON_NAME, type MapCompare, type MapCompareBest, type MapDateColumnKey, type MapDoc, type MapNode, type MapPoint } from '../../models/maps/map-doc'
 import { compareDefaults, optionRows } from './map-compare'
-import { addNode } from './map-edits'
-import type { CellColumnKey } from './map-grid'
+import { addNode, setNodeRole } from './map-edits'
+import { setPartForm, type CellColumnKey } from './map-grid'
+import { childrenOf } from './outline'
 import { kidsByParent, readTable } from './map-tables'
 
 /**
@@ -61,6 +62,34 @@ export function addComparison(
   }
   if (picks.reads === undefined) return out
   return { doc: { ...out.doc, nodes: out.doc.nodes.map((n) => (n.id === out.id ? { ...n, ...picks } : n)) }, id: out.id }
+}
+
+/**
+ * A box or a note as a comparison: node `id` a table, each box in it a row
+ * (its own color, columns and cells are a box's, so they go), and a
+ * comparison named `name` at `at` that reads it. A task in it stays that
+ * task, a row. A table already: only the comparison is added. The same map
+ * and no id for a task, an object, or a map with no room.
+ */
+export function compareBox(doc: MapDoc, id: string, at: MapPoint, name?: string): { doc: MapDoc; id: string | null } {
+  const node = doc.nodes.find((n) => n.id === id)
+  if (!node || (node.role !== 'part' && node.role !== 'item') || node.taskId !== undefined) return { doc, id: null }
+  let next = doc
+  if (node.form !== 'grid') {
+    const rows = (parent: string) => {
+      for (const child of childrenOf(doc, parent)) {
+        if (child.role === 'part') {
+          next = setNodeRole(next, child.id, 'item')
+          next = { ...next, nodes: next.nodes.map((n) => { if (n.id !== child.id || n.color === undefined) return n; const { color: _c, ...rest } = n; void _c; return rest }) }
+        }
+        rows(child.id)
+      }
+    }
+    next = setPartForm(setNodeRole(next, id, 'part'), id, 'grid')
+    rows(id)
+  }
+  const out = addComparison(next, at, name, { reads: id })
+  return out.id === null ? { doc, id: null } : out
 }
 
 /**

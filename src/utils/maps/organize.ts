@@ -1,5 +1,6 @@
 import { MAP_NODE_LIMIT, MAP_TEXT_MAX, type MapDoc, type MapPoint } from '../../models/maps/map-doc'
 import { mapKindMeaning, type PersistedMapKind } from '../../models/maps/map-kind'
+import { compareBox } from './compare-edits'
 import { itemRoots, moveItems } from './item-selection'
 import { addNode, setNodeFolded } from './map-edits'
 import { parentsOf } from './map-links'
@@ -86,21 +87,28 @@ export function addOption(doc: MapDoc, kinds: readonly PersistedMapKind[], id: s
   return { doc: setNodeFolded({ ...out.doc, nodes }, id, false), focus: { id: out.id, caret: 0 } }
 }
 
-/** A question typed with its options: a new box at `at`, shown as a comparison. */
-export function compareOptions(doc: MapDoc, kinds: readonly PersistedMapKind[], at: MapPoint, question: string, names: string[]): OutlineEdit {
-  if (!question.trim() || names.length < 2 || names.some((name) => !name.trim())) {
+/**
+ * A question typed with its options: a table named by the question at
+ * `tableAt`, a row per option, and a comparison at `at` that reads it.
+ */
+export function compareOptions(doc: MapDoc, kinds: readonly PersistedMapKind[], at: MapPoint, tableAt: MapPoint, question: string, names: string[]): OutlineEdit {
+  const text = question.trim()
+  if (!text || names.length < 2 || names.some((name) => !name.trim())) {
     return { doc, notice: 'Enter a question and at least two options.' }
   }
   if (question.length > MAP_TEXT_MAX || names.some((name) => name.length > MAP_TEXT_MAX)
-    || doc.nodes.length + names.length + 1 > MAP_NODE_LIMIT) return { doc, notice: 'The comparison exceeds the map’s size limit.' }
-  const questionKind = kinds.find((k) => mapKindMeaning(k) === 'question')?.id
-  const optionKind = kinds.find((k) => mapKindMeaning(k) === 'option')?.id
-  const made = addNode(doc, { role: 'part', at, text: question.trim(), kindId: questionKind })
-  const id = made.id
-  if (!id) return { doc }
-  let next: MapDoc = { ...made.doc, nodes: made.doc.nodes.map((n) => (n.id === id ? { ...n, form: 'comparison' as const } : n)) }
-  for (const name of names) {
-    next = addNode(next, { parentId: id, text: name.trim(), role: 'part', kindId: optionKind }).doc
-  }
-  return { doc: next, focus: { id, caret: question.trim().length } }
+    || doc.nodes.length + names.length + 2 > MAP_NODE_LIMIT) return { doc, notice: 'The comparison exceeds the map’s size limit.' }
+  const meaning = (of: 'question' | 'option') => kinds.find((k) => mapKindMeaning(k) === of)?.id
+  const table = addNode(doc, { role: 'part', at: tableAt, text, kindId: meaning('question') })
+  if (!table.id) return { doc }
+  let next = table.doc
+  for (const name of names) next = addNode(next, { parentId: table.id, text: name.trim(), role: 'item', kindId: meaning('option') }).doc
+  const made = compareBox(next, table.id, at, comparisonName(text))
+  return made.id ? { doc: made.doc, focus: { id: made.id, caret: 0 } } : { doc }
+}
+
+/** What a comparison of the box or table called `text` is named. */
+export function comparisonName(text: string): string | undefined {
+  const name = text.trim()
+  return name ? `${name} comparison`.slice(0, MAP_TEXT_MAX) : undefined
 }

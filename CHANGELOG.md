@@ -45,9 +45,10 @@ backup the newer copy made.
     map narrows by status too.
   - **A board of any box**: New view › Board in a box's menu lays its items out in lanes by status. Lanes from › switches
     to type or to a table's column. Drag a card to a lane to give it that status or type.
-  - **Show as ›** in the menu of a box or a note turns it into a box, a note, a table or a comparison and back, with all
-    it holds. As a comparison, what is in it stands side by side as options. Add option adds one and its ×
-    removes one; point at an option for buttons that add a For, Against, Risk or Question item under it.
+  - **Show as ›** in the menu of a box or a note turns it into a box, a note, a table or a comparison. As a comparison,
+    it becomes a table with its rows side by side, as options, beside it; point at an option for buttons that add a
+    For, Against, Risk or Question item under it. New › Comparison… makes the same from options you type. A box
+    already drawn side by side stays so until you pick Comparison beside it.
   - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
   - **Unresolved** counts open questions, risks and comparisons. Find and Unresolved dim unrelated items and
     lines and show hidden matches on collapsed boxes. Mark one resolved in the panel or

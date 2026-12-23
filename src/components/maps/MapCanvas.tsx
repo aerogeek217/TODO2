@@ -31,7 +31,8 @@ import { canvasKey, typeOnCanvas, typedAhead, type CanvasTool, type TypedAhead }
 import { fitView, stepZoom, toCanvas, zoomAround, type CanvasView } from '../../utils/maps/canvas-view'
 import { childrenOf, objectsOf, outlineRows, outlineSiblings, outlineTop } from '../../utils/maps/outline'
 import { boardDefaults, boardRoom, laneColumns, readBoard } from '../../utils/maps/map-board'
-import { compareRoom, optionRows, readCompare } from '../../utils/maps/map-compare'
+import type { BoxForm } from '../../utils/maps/box-form'
+import { COMPARE_OPTION_WIDTH, compareRoom, optionRows, readCompare } from '../../utils/maps/map-compare'
 import { axisColumns, chartDefaults } from '../../utils/maps/map-chart'
 import { ownDates, taskDates, type MapDates } from '../../utils/maps/map-dates'
 import { openingSpan, spanAt, timelineChoices, timelineGroups, LOOSE_NOTES, TIMELINE_SCALES } from '../../utils/maps/map-timeline'
@@ -75,7 +76,7 @@ import { CLEAR_OF_HANDLES, CanvasFloatingBar, CanvasSelectionBar, ITEM_BAR_ATTR,
 import { CompareGlyph, FocusGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './MapBarGlyphs'
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapPickMenu } from './MapPickMenu'
-import { addOption, moveBranches, compareOptions, groupRows, rowDestination } from '../../utils/maps/organize'
+import { addOption, moveBranches, compareOptions, comparisonName, groupRows, rowDestination } from '../../utils/maps/organize'
 import { colorEntries, itemMenuEntries, kindEntries, formEntries, numberEntry, shortMenu } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
@@ -153,7 +154,7 @@ import {
   mainPress,
 } from './canvas-context'
 import styles from './MapCanvas.module.css'
-import { canShowSideBySide, type BoxForm } from '../../utils/maps/box-form'
+
 
 /** How far (screen pixels) a press travels before it is a drag. */
 const DRAG_START = 4
@@ -1654,21 +1655,36 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const doc = docNow()
     const table = doc.nodes.find((n) => n.id === tableId && n.role === 'part' && n.form === 'grid')
     if (!table) return
-    const tableName = table.text.trim()
     const probe: MapNode = { id: '', parentId: null, role: 'comparison', order: 0, text: '', reads: tableId, ...(rows ? { compare: { rows: [...rows] } } : {}) }
     const size = compareRoom(readCompare(doc, kids, probe), kids)
     const id = store().addComparison(at ? clearSpot(at, size.w, size.h) : placeBeside(tableId, size.w, size.h), {
-      name: name ?? (tableName ? `${tableName} comparison` : undefined),
+      name: name ?? comparisonName(table.text),
       reads: tableId,
       ...(rows ? { rows } : {}),
     })
     if (!id) return
+    compareMade(id, name === undefined)
+  }
+
+  /** A comparison just made: selected, in view, its name ready to type when `naming`. */
+  const compareMade = (id: string, naming: boolean) => {
     setSelection(new Set([id]))
     setSelectedLine(null)
     setPicks(null)
-    if (name === undefined) edit(id, 'all')
+    if (naming) edit(id, 'all')
     else setEditing(null)
     requestAnimationFrame(() => intoView(id))
+  }
+
+  /** Box or note `boxId` as a comparison: a table, and a comparison of its rows beside it, one step (`compareBox`). A table: the comparison alone. */
+  const createCompareFromBox = (boxId: string) => {
+    const doc = docNow()
+    const box = doc.nodes.find((n) => n.id === boxId)
+    if (!box) return
+    if (box.form === 'grid') { createCompareFromTable(boxId); return }
+    const options = kids.get(boxId)?.length ?? 0
+    const id = store().compareBox(boxId, placeBeside(topOf(boxId)?.id ?? boxId, 26 + options * COMPARE_OPTION_WIDTH, 160), comparisonName(box.text))
+    if (id) compareMade(id, true)
   }
 
   /** Creates a timeline scoped to top-level box `boxId`, placed beside it, selected and ready to rename. */
@@ -1699,6 +1715,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     board: typeof createBoardFromTable
     compare: typeof createCompareFromTable
     timeline: typeof createTimelineFromBox
+    compareBox: typeof createCompareFromBox
     table: typeof newTableFor
   } | null>(null)
   useLayoutEffect(() => {
@@ -1707,6 +1724,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       board: createBoardFromTable,
       compare: createCompareFromTable,
       timeline: createTimelineFromBox,
+      compareBox: createCompareFromBox,
       table: newTableFor,
     }
   })
@@ -1714,6 +1732,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     chart: (tableId: string) => viewCreateHandlers.current?.chart(tableId),
     board: (tableId: string, columnId?: string) => viewCreateHandlers.current?.board(tableId, columnId),
     compare: (tableId: string, rows?: readonly string[], name?: string, at?: MapPoint) => viewCreateHandlers.current?.compare(tableId, rows, name, at),
+    compareBox: (boxId: string) => viewCreateHandlers.current?.compareBox(boxId),
     timeline: (boxId: string) => viewCreateHandlers.current?.timeline(boxId),
     table: (objectId: string) => viewCreateHandlers.current?.table(objectId),
   }))
@@ -3388,21 +3407,21 @@ export function MapCanvas({ map, rootRef, onSelection }: {
 
   /**
    * Show as › for a box or a note on the canvas: Box, Note, Table and Comparison (a box inside a box: no Note, and
-   * Comparison only where it is one), then Number the items, and for a table with columns a comparison beside it, which
-   * reads them. None for a task, an object or a heading row of a table.
+   * Comparison only where its boxes are drawn side by side), then Number the items. Comparison makes the box a table with
+   * a comparison that reads it; a table, and a box drawn side by side, has it as Comparison beside it. None for a task, an object or a heading row of a table.
    */
   const showAsOf = (node: MapNode): MenuEntry[] | undefined => {
     const loose = isCanvasTop(node.id) && node.parentId === null
     if (isMapObjectRole(node.role) || taskByNode.has(node.id) || (node.role === 'item' && !loose) || gridOwnerOf(map, node.id) !== null) return undefined
     const beside = node.form !== 'grid' && (node.form === 'comparison' || sideBySide(node, kids.get(node.id) ?? [], kinds))
     const current: BoxForm = node.role === 'item' ? 'note' : node.form === 'grid' ? 'table' : beside ? 'comparison' : 'box'
-    const withColumns = node.form === 'grid' && columnsOf(node).length > 0
-    const forms: BoxForm[] = ['box', ...(loose ? ['note' as const] : []), 'table', ...((loose && !withColumns) || beside ? ['comparison' as const] : [])]
+    const forms: BoxForm[] = ['box', ...(loose ? ['note' as const] : []), 'table', ...((loose && node.form !== 'grid') || beside ? ['comparison' as const] : [])]
     return formEntries(forms, current, (form) => {
-      if (form === 'note' && !beside) pickApi.looseNote(node)
+      if (form === 'comparison') viewCreateApi.compareBox(node.id)
+      else if (form === 'note' && !beside) pickApi.looseNote(node)
       else store().showAs(node.id, form, beside)
-    }, canShowSideBySide(map, node.id) ? {} : { comparison: 'Holds a task' }, [
-      ...(withColumns ? [{ kind: 'item', label: 'Comparison beside it', icon: <CompareGlyph />, onSelect: () => viewCreateApi.compare(node.id) } satisfies MenuEntry] : []),
+    }, [
+      ...(node.form === 'grid' || beside ? [{ kind: 'item', label: 'Comparison beside it', icon: <CompareGlyph />, onSelect: () => viewCreateApi.compareBox(node.id) } satisfies MenuEntry] : []),
       ...(node.role === 'part' || kids.has(node.id) ? [numberEntry(node)] : []),
     ])
   }
@@ -4104,16 +4123,15 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       {compare && (
         <CompareDialog map={map} onClose={() => setCompare(null)}
           onCompare={(question, names) => {
-            const result = compareOptions(docNow(), kinds, compare.at, question, names)
+            const w = 26 + names.length * COMPARE_OPTION_WIDTH
+            const at = clearSpot(compare.at, w, 160)
+            const result = compareOptions(docNow(), kinds, at, clearSpot({ x: at.x, y: at.y + 160 + CANVAS_GAP * 2 }, w, 80 + names.length * 26), question, names)
             if (result.notice) return result.notice
             const id = result.focus?.id
             if (!id) return 'The comparison could not be made.'
             store().edit('Compared options', () => result.doc)
             setCompare(null)
-            setPicks(null)
-            setEditing(null)
-            setSelection(new Set([id]))
-            requestAnimationFrame(() => intoView(id))
+            compareMade(id, false)
           }}
           onCompareRows={(question, tableId, rows) => {
             setCompare(null)

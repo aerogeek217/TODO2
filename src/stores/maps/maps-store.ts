@@ -54,7 +54,7 @@ import { mapBeside } from '../../utils/maps/map-tabs'
 import { leftReading, linesGone, moveToMap } from '../../utils/maps/map-transfer'
 import { itemRoots } from '../../utils/maps/item-selection'
 import { plural } from '../../utils/text'
-import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
+import { addComparison, compareBox, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardField, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
 import { addColumn, fixedColumnName, moveColumn, removeColumn, renameColumn, renameColumnOption, setCell, setColumnFormula, setColumnOptions, setColumnsHidden, setColumnWidth, setFixedColumnName, setPartForm, type CellColumnKey, type GridColumnWidthKey, type HideableColumnKey, hideableColumnName } from '../../utils/maps/map-grid'
@@ -343,7 +343,9 @@ interface MapsState {
   setCompareBest: (id: string, key: CellColumnKey, best: MapCompareBest | null) => boolean
   /** Shows part `id` as a grid or as its list (its columns and cells kept): one step. */
   /** Shows a box or a note as `form` (`utils/maps/box-form`); `sideBySide`: it is drawn as a comparison now. */
-  showAs: (id: string, form: BoxForm, sideBySide?: boolean) => boolean
+  showAs: (id: string, form: Exclude<BoxForm, 'comparison'>, sideBySide?: boolean) => boolean
+  /** A box or a note made a table with a comparison of its rows at `at` (`compare-edits.compareBox`), one step; the comparison's id. */
+  compareBox: (id: string, at: MapPoint, name?: string) => string | null
   /** Adds a column named `Column` to part `id` (its name is typed after): one quiet step; its id. */
   addColumn: (id: string) => string | null
   /** Renames a column of part `id` (blank: `Column`): one quiet step. */
@@ -1042,6 +1044,10 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     moveBoardCard(id, itemId, option) {
       return get().edit(`Moved ${nodeName(itemId)} to ${option?.trim() ?? UNASSIGNED_LANE}`, (doc) => moveBoardCard(doc, id, itemId, option))
+    },
+
+    compareBox(id, at, name) {
+      return editWithId(`Showed ${nodeName(id)} as a comparison`, (doc) => compareBox(doc, id, { x: Math.round(at.x), y: Math.round(at.y) }, name))
     },
 
     showAs(id, form, sideBySide = false) {

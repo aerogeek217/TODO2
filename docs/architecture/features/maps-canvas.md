@@ -65,13 +65,12 @@ Words typed on the page with no field holding the caret are kept: with one box s
 
 ## Show as
 
-**Show as ›** in the menu of a box or a note says what it is shown as, by the New menu's names: **Box**, **Note**, **Table** or **Comparison** (`map-item-menu.formEntries`, `utils/maps/box-form.showNodeAs`), one step each, all it holds kept. As a comparison, each thing in it is an option; out of one, an option that is no table is a line again. A box in a box has no Note, a task none of it, and a box holding a task can't be a comparison. A table with columns has **Comparison beside it** instead, which reads them ([maps-comparison](maps-comparison.md)).
+**Show as ›** in the menu of a box or a note says what it is shown as, by the New menu's names: **Box**, **Note**, **Table** or **Comparison** (`map-item-menu.formEntries`, `utils/maps/box-form.showNodeAs`), one step each. Comparison makes it a table with a comparison beside it that reads it ([maps-comparison](maps-comparison.md#making-one-and-its-picks)); a table has it as **Comparison beside it**. A box in a box has no Note, a task none of it.
 
 ## Comparing options
 
-A box whose boxes are drawn side by side — a Question box, a box holding only Options, or one shown as a comparison (`form: 'comparison'`; `canvas-shape.sideBySide`) — is a comparison.
+A box whose boxes are drawn side by side — a Question box, a box holding only Options, or one of an older map stored so (`form: 'comparison'`; `canvas-shape.sideBySide`) — compares them where they are. Nothing in the menus makes one now; **Show as › Comparison beside it** turns one into a table and a comparison that reads it, and Box or Table makes its options lines again.
 
-- **New › Comparison…** in the blank canvas's menu, and **New Comparison…** in the palette (`MapOrganizeDialogs.CompareDialog`, `utils/maps/organize.compareOptions`): a question and at least two options, one a line; on a map with a table, **Rows of a table** instead makes a comparison that reads it ([maps-comparison](maps-comparison.md#making-one-and-its-picks)).
 - **Add option** under the comparison adds an option box, the caret in its name (`organize.addOption`). An option's × removes it with what it holds and its lines, one undo step. With its last option gone the box is still a comparison.
 - Under an option, a button per type that means For, Against, a risk or a question (`MAP_KIND_MEANINGS`: the type's meaning, never its icon or name), named and colored as the type, adds an item of that type there. A map without such a type has no button for it.
 - The × and the reasons row are seen while the option is pointed at or holds the focus, and are left out of pictures and print.

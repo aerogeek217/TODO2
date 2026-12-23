@@ -206,12 +206,16 @@ describe('organizing a selection', () => {
     expect(next.nodes.find((n) => n.id === 't')?.folded).toBeUndefined()
     expect(childrenOf(next, 't').map((n) => n.id)).toEqual(['u', 'a'])
   })
-  it('makes a comparison of typed options, each a box, even without starter types', () => {
+  it('makes a table of typed options and a comparison that reads it, even without starter types', () => {
     const doc = sample()
-    const { doc: next, focus } = compareOptions(doc, kinds, at, 'Where?', ['Library', 'Park'])
-    expect(next.nodes.find((n) => n.id === focus?.id)).toMatchObject({ text: 'Where?', kindId: kindId('question'), form: 'comparison', role: 'part', at })
-    expect(childrenOf(next, focus?.id ?? '').map((n) => [n.text, n.role, n.kindId])).toEqual([['Library', 'part', kindId('option')], ['Park', 'part', kindId('option')]])
-    expect(compareOptions(doc, [], at, 'Which?', ['One', 'Two']).doc.nodes.at(-3)).toMatchObject({ form: 'comparison', at })
-    expect(compareOptions(doc, kinds, at, 'Which?', ['One']).doc).toBe(doc)
+    const below = { x: at.x, y: at.y + 300 }
+    const { doc: next, focus } = compareOptions(doc, kinds, at, below, 'Where?', ['Library', 'Park'])
+    const made = next.nodes.find((n) => n.id === focus?.id)
+    expect(made).toMatchObject({ text: 'Where? comparison', role: 'comparison', at })
+    const table = next.nodes.find((n) => n.id === made?.reads)
+    expect(table).toMatchObject({ text: 'Where?', kindId: kindId('question'), role: 'part', form: 'grid', at: below })
+    expect(childrenOf(next, table?.id ?? '').map((n) => [n.text, n.role, n.kindId])).toEqual([['Library', 'item', kindId('option')], ['Park', 'item', kindId('option')]])
+    expect(compareOptions(doc, [], at, below, 'Which?', ['One', 'Two']).doc.nodes.at(-1)).toMatchObject({ role: 'comparison', at })
+    expect(compareOptions(doc, kinds, at, below, 'Which?', ['One']).doc).toBe(doc)
   })
 })

@@ -118,9 +118,9 @@ export function colorEntries(ids: readonly string[], checkedColor: string | unde
 
 /**
  * What a box or a note on the canvas is shown as (`utils/maps/box-form`), as radio entries in the New menu's words and
- * order, `current` checked; then what goes with the look (`extra`). `forms`: those offered; one in `off` says why it can't be.
+ * order, `current` checked; then what goes with the look (`extra`). `forms`: those offered.
  */
-export function formEntries(forms: readonly BoxForm[], current: BoxForm, pick: (form: BoxForm) => void, off: Partial<Record<BoxForm, string>> = {}, extra: readonly MenuEntry[] = []): MenuEntry[] {
+export function formEntries(forms: readonly BoxForm[], current: BoxForm, pick: (form: BoxForm) => void, extra: readonly MenuEntry[] = []): MenuEntry[] {
   return [
     ...forms.map((form): MenuEntry => ({
       kind: 'item',
@@ -129,7 +129,6 @@ export function formEntries(forms: readonly BoxForm[], current: BoxForm, pick: (
       radio: true,
       checked: form === current,
       onSelect: () => { if (form !== current) pick(form) },
-      ...(off[form] !== undefined ? { disabled: true, note: off[form] } : {}),
     })),
     ...(extra.length > 0 ? [{ kind: 'separator' } satisfies MenuEntry, ...extra] : []),
   ]
