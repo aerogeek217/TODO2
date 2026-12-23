@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { newestUndoStep, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
@@ -80,7 +81,7 @@ const itemEl = (page: Page, id: string) => page.locator(`[data-canvas-item="${id
 
 async function openDates(page: Page, target: Locator): Promise<Locator> {
   await target.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Dates…' }).click()
+  await (await menuRow(page, 'Dates…')).click()
   const dialog = page.getByRole('dialog', { name: 'Dates' })
   await expect(dialog).toBeVisible()
   return dialog

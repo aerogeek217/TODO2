@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
@@ -122,7 +123,7 @@ test('duplicates table structure only and copies/adds column settings across tab
 
   // Duplicate structure only on T1 -> copies columns/widths with zero rows.
   await page.locator('[data-canvas-box="T1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
-  await page.getByRole('menuitem', { name: 'Duplicate structure' }).click()
+  await (await menuRow(page, 'Duplicate structure')).click()
   await stored(async () => (await storedMap(page)).nodes.filter((n) => n.role === 'part' && n.form === 'grid').length).toBe(2)
   const structMap = await storedMap(page)
   const structTable = structMap.nodes.find((n) => n.role === 'part' && n.id !== 'T1')!
@@ -177,7 +178,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
   // 1. Save as picture for selection -> downloads tightly framed PNG!
   const dl1 = page.waitForEvent('download')
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
-  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
+  await (await menuRow(page, 'Picture')).click()
   await page.getByRole('menuitem', { name: 'Save as picture' }).click()
   const file1 = await dl1
   expect(file1.suggestedFilename()).toBe('Portfolio selection.png')
@@ -228,7 +229,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
     })
   })
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
-  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
+  await (await menuRow(page, 'Picture')).click()
   await page.getByRole('menuitem', { name: 'Copy as picture' }).click()
   const snackbar = page.locator('[data-snackbar-live]')
   await expect(snackbar).toContainText('clipboard access was denied')
@@ -252,7 +253,7 @@ test('exports only selected chart and board as a tightly framed PNG using full s
     })
   })
   await page.locator('[data-map-chart="C1"] > header').click({ button: 'right', position: { x: 120, y: 12 } })
-  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
+  await (await menuRow(page, 'Picture')).click()
   await page.getByRole('menuitem', { name: 'Copy as picture' }).click()
   await expect(snackbar).toContainText('Copied picture to clipboard.')
   const copiedTypes = await page.evaluate(() => (window as unknown as { __copiedTypes?: string[] }).__copiedTypes ?? [])

@@ -13,7 +13,7 @@ A map's Canvas drawing: boxes and notes on a free canvas. Selecting things and i
 - Each node shows its collapse chevron, its number in a sequence, its type's icon (a button opening the type picker, tooltip `Type`, a 20px-wide target reaching into the gaps beside it; a plain item with no type and no children shows a dot), its words (a task item's square before them, in the dot's place, [maps-tasks](maps-tasks.md#a-task-item)), its date mark when it has dates ([maps-objects](maps-objects.md#dates)), and a details glyph (a 16px target, tooltip `Details`) when it has details. The words and the mark are one run that wraps (`RUN_ATTR`): the mark drops under the words when there is no room beside them, and words break only whole. Words are text until clicked, then a field.
 - **Rows look like task rows.** Pointed at, an item's row (in a box, a table, a timeline, Unsorted) takes a task row's hover: `--color-surface-high`, corners `--radius-chip`. The line being typed in has a list's keyboard cursor: a 1px accent ring, no fill (`.editing`).
 - **A width of its own.** A placed list box or note may have a `width` set by its width grip ([maps-selection](maps-selection.md#boxes-notes-and-timelines)); its height follows its content. A box shown as a table or side by side sizes itself and ignores it.
-- The background is dotted, its dots scaling with the zoom. An empty map says how to start in the middle of the view (`data-canvas-hint`); a press goes through it.
+- The background is dotted, its dots scaling with the zoom. An empty map says how to start in the middle of the view (`data-canvas-hint`, never in a picture or a print); a press goes through it.
 
 ## Placing things
 

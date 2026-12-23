@@ -36,7 +36,9 @@ backup the newer copy made.
     indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
     new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
     of another list box to nest the whole branch.
-  - An empty map says how to start: double-click for a note, B for a box, or paste the notes you have.
+  - An empty map says how to start: double-click for a note, just type to capture an item, B for a box, or paste the
+    notes you have.
+  - The menu of a box, a table, a note or an item shows ten entries at most; the rest are under **More**.
   - **Status** on an idea: give an item, a box or a note one of your statuses from its menu. Its icon shows after the
     words; a task on a map shows its task's.
   - **Status and Type as columns of a table**: show them from a column header's menu, and pick a row's in its cell. Find in

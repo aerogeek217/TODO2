@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { seedTaskList } from './fixtures/workspace'
 import { taskRowByTitle } from './fixtures/seed'
@@ -65,7 +66,7 @@ async function menuOf(page: Page, target: Locator, entry: string): Promise<void>
   const b = await target.boundingBox()
   if (!b) throw new Error('not drawn')
   await page.mouse.click(b.x + Math.min(40, b.width / 2), b.y + b.height / 2, { button: 'right' })
-  await page.getByRole('menuitem', { name: entry }).click()
+  await (await menuRow(page, entry)).click()
 }
 
 test.describe('Make a task', () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
@@ -268,7 +269,7 @@ test('notes typed in the popover are kept when it closes, by Esc or a click off'
 test('a box numbered from its menu (Number the items) numbers its children', async ({ page }) => {
   await openMaps(page, [mapRow(1, 'Map', SAMPLE)])
   await row(page, 'Plan').click({ button: 'right' })
-  await page.getByRole('menuitemcheckbox', { name: 'Number the items' }).click()
+  await (await menuRow(page, 'Number the items')).click()
   await expect(row(page, 'p1').locator('[data-outline-step]')).toHaveText('1')
   await expect(row(page, 'p2').locator('[data-outline-step]')).toHaveText('2')
   await expect.poll(async () => (await storedMap(page)).nodes.find((n) => n.id === 'Plan')?.steps).toBe(true)

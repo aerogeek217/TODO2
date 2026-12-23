@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { newestUndoStep, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapLink, MapNode } from '../src/models/maps/map-doc'
@@ -121,8 +122,9 @@ test.describe('the bar over the selection', () => {
     await toPage(page).focus()
     await selectPart(page, 'P')
     await bar(page, 'Box').getByRole('button', { name: 'More…' }).click()
-    const menu = page.getByRole('menu', { name: 'Item P' })
-    await expect(menu.getByRole('menuitem', { name: 'Add tasks…' })).toBeVisible()
+    await expect(page.getByRole('menu', { name: 'Item P' })).toBeVisible()
+    await menuRow(page, 'Add tasks…')
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     // Link to…: pointing from the part; the next node clicked is its other end.
     await bar(page, 'Box').getByRole('button', { name: 'Connect to…' }).click()
@@ -316,7 +318,7 @@ test.describe('the date mark', () => {
     await openMap(page, () => [note('N', 300, 300, 0), timeline('TL', 300, 500, 1)])
     await expect(mark(page, 'N')).toHaveCount(0)
     await nodeEl(page, 'N').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Dates…' }).click()
+    await (await menuRow(page, 'Dates…')).click()
     const dates = page.getByRole('dialog', { name: 'Dates' })
     await dates.getByRole('textbox', { name: 'Start date' }).fill('1/18')
     await page.keyboard.press('Enter')

@@ -238,3 +238,30 @@ export function itemMenuEntries(node: MapNode, map: Pick<MapDoc, 'nodes'>, kinds
     { kind: 'item', label: 'Remove', icon: <TrashIcon />, danger: true, kbd: formatShortcut('Mod-Shift-Backspace'), onSelect: () => { store.removeNode(node.id) } },
   ]
 }
+
+/** The most entries a box's, a note's or an item's menu shows, More and Remove among them. */
+const MENU_ROWS = 10
+
+/** What goes under More first: what fewest items have, then what a key, a bar or a drag does too. */
+const MORE_FIRST: readonly string[] = [
+  'Copy link', 'Duplicate structure', 'Picture', 'Outdent', 'Indent', 'Number the items', 'Make it a box', 'Make it a note',
+  'Dates…', 'Duplicate', 'Focus on box', 'Add tasks…', 'Resolved', 'New view', 'Move to lane', 'Color',
+]
+
+/**
+ * `entries` cut to `MENU_ROWS`: past that, the ones least often wanted (`MORE_FIRST`, then the last ones) stand under
+ * **More**, in the menu's order, before Remove. A menu short enough is left as it is. The palette lists them all.
+ */
+export function shortMenu(entries: readonly MenuEntry[]): MenuEntry[] {
+  const rows = entries.filter((e) => e.kind === 'item')
+  if (rows.length <= MENU_ROWS) return [...entries]
+  const rank = (e: MenuEntry & { kind: 'item' }) => { const at = MORE_FIRST.indexOf(e.label); return at < 0 ? MORE_FIRST.length : at }
+  const last = rows.at(-1)
+  const under = new Set<MenuEntry>([...rows].reverse().filter((e) => e !== last)
+    .sort((a, b) => rank(a) - rank(b)).slice(0, rows.length - MENU_ROWS + 1))
+  const kept = entries.filter((e) => !under.has(e))
+  // No separator first or beside another one, now that what stood between them is gone.
+  const tidy = kept.filter((e, i) => e.kind !== 'separator' || (i > 0 && kept[i - 1]?.kind !== 'separator'))
+  const more: MenuEntry = { kind: 'item', label: 'More', childrenWidth: 220, children: rows.filter((e) => under.has(e)) }
+  return [...tidy.slice(0, -2), more, ...tidy.slice(-2)]
+}

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { drag, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
@@ -185,10 +186,10 @@ test.describe('selecting items', () => {
   test('the item menu uses the same indentation as Tab and Shift+Tab', async ({ page }) => {
     await openFair(page)
     await words(page, 'Cakes').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Indent', exact: true }).click()
+    await (await menuRow(page, 'Indent')).click()
     await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Lemonade')
     await page.keyboard.press('Shift+F10')
-    await page.getByRole('menuitem', { name: 'Outdent', exact: true }).click()
+    await (await menuRow(page, 'Outdent')).click()
     await stored(async () => (await nodeOf(page, 'Cakes'))?.parentId).toBe('Stalls')
   })
 
@@ -378,7 +379,7 @@ test.describe('what a selection of items does', () => {
     await expect(picked(page)).toHaveCount(3)
 
     await items.getByRole('button', { name: 'More…' }).click()
-    await page.getByRole('menuitem', { name: 'Dates…' }).click()
+    await (await menuRow(page, 'Dates…')).click()
     const dates = page.getByRole('dialog', { name: 'Dates' })
     await dates.getByRole('textbox', { name: 'Start date' }).fill('4/18')
     await page.keyboard.press('Enter')

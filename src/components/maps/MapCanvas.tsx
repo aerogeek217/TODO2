@@ -76,7 +76,7 @@ import { CompareGlyph, FocusGlyph, ScaleGlyph, ShowsGlyph, TypeGlyph } from './M
 import { CompareDialog, MoveRowsDialog } from './MapOrganizeDialogs'
 import { MapPickMenu } from './MapPickMenu'
 import { addOption, moveBranches, compareOptions, groupRows, rowDestination } from '../../utils/maps/organize'
-import { colorEntries, itemMenuEntries, kindEntries, formEntries, numberEntry } from './map-item-menu'
+import { colorEntries, itemMenuEntries, kindEntries, formEntries, numberEntry, shortMenu } from './map-item-menu'
 import { CanvasTop } from './CanvasNodes'
 import { sideBySide } from './canvas-shape'
 import { columnsOf, gridOwnerOf } from '../../utils/maps/map-grid'
@@ -3481,7 +3481,9 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       })
     }
     entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveIds([node.id]) })
-    if (!collapse || !kids.has(node.id)) return entries
+    // The palette (`collapse`) lists every one.
+    if (!collapse) return shortMenu(entries)
+    if (!kids.has(node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => store().setNodeFolded(node.id, !node.folded) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
   }
@@ -3950,7 +3952,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
         )}
         {map.nodes.length === 0 && !toolDrag && (
           <div className={styles.emptyHint} data-canvas-hint="">
-            <p>Double-click anywhere to write a note.</p>
+            <p>Double-click anywhere to write a note, or just start typing to capture an item.</p>
             <p>Press B for a box, or paste notes you already have: each heading becomes a box.</p>
           </div>
         )}

@@ -19,12 +19,12 @@ const note = (id: string, x: number, y: number, order: number): MapNode => ({ id
 const item = (id: string, parentId: string, order: number): MapNode => ({ id, parentId, order, role: 'item', text: id })
 const timeline = (id: string, x: number, y: number, order: number): MapNode => ({ id, parentId: null, order, role: 'timeline', text: id, at: { x, y } })
 
-async function openMap(page: Page, nodes: MapNode[], links: MapLink[] = []): Promise<void> {
+async function openMap(page: Page, nodes: MapNode[], links: MapLink[] = [], kinds: Record<string, unknown>[] = []): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await seedTaskList(page, { tasks: [{ title: 'Order the bunting' }] })
   await writeStores(page, {
     clear: ['maps', 'mapKinds'],
-    add: { maps: [{ id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', nodes, links, createdAt: AT, modifiedAt: AT }], mapKinds: [] },
+    add: { maps: [{ id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', nodes, links, createdAt: AT, modifiedAt: AT }], mapKinds: kinds },
   })
   await page.evaluate(() => { for (let i = 1; i < 10; i++) localStorage.setItem(`todo2-maps-view-${i}`, '{"x":0,"y":0,"zoom":1}') })
   await page.goto('/#/maps')
@@ -98,9 +98,7 @@ test.describe('the Maps words', () => {
     // A box: its menu, with Show as ›.
     await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
     const box = await entries(page, 'Item Stalls')
-    expect(box).toEqual(expect.arrayContaining(['Add tasks…', 'Type', 'Color', 'Show as', 'Add details…', 'Dates…', 'Connect', 'New view', 'Duplicate', 'Picture', 'Move to…', 'Remove']))
-    // Short enough to read: what belongs together opens under one row.
-    expect(box.length).toBeLessThanOrEqual(14)
+    expect(box).toEqual(['Type', 'Status', 'Color', 'Show as', 'Add details…', 'Connect', 'New view', 'Move to…', 'More', 'Remove'])
     noOldWords(box)
     await page.getByRole('menu', { name: 'Item Stalls' }).getByRole('menuitem', { name: 'Show as' }).click()
     await expect.poll(() => page.getByRole('menuitemradio').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-label')))).toEqual(['Box', 'Note', 'Table', 'Comparison'])
@@ -110,7 +108,7 @@ test.describe('the Maps words', () => {
     // A note: its lines under Connect.
     await rightClick(page, page.locator('[data-canvas-note="Raffle"]'), 0.9, 0.85)
     const raffle = await entries(page, 'Item Raffle')
-    expect(raffle).toEqual(expect.arrayContaining(['Make a task', 'Type', 'Color', 'Add details…', 'Show as', 'Dates…', 'Connect', 'Remove']))
+    expect(raffle).toEqual(['Make a task', 'Type', 'Status', 'Color', 'Show as', 'Add details…', 'Connect', 'Move to…', 'More', 'Remove'])
     noOldWords(raffle)
     await page.keyboard.press('Escape')
 
@@ -146,4 +144,48 @@ test.describe('the Maps words', () => {
     await page.keyboard.press('b')
     await expect(page.getByRole('button', { name: 'Box', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
+})
+
+test('the longest menus show ten entries at most, the rest under More, none lost: a box, a table, a note, an item and a row', async ({ page }) => {
+  const full = { notes: 'See https://example.com/plan', start: '2026-12-10', end: '2026-12-20' }
+  await openMap(page, [
+    { ...part('Stalls', 60, 60, 0), ...full }, { ...item('Cakes', 'Stalls', 0), ...full, kindId: 5 }, { ...item('Icing', 'Cakes', 0) }, item('Books', 'Stalls', 1), item('Jams', 'Stalls', 2),
+    { ...part('Costs', 500, 60, 1), ...full, form: 'grid', columns: [{ id: 'c1', name: 'Lane', options: ['Now', 'Later'] }] }, { ...item('Tent', 'Costs', 0), ...full, kindId: 5 }, item('Pegs', 'Tent', 0),
+    { ...note('Raffle', 60, 480, 2), ...full }, item('Prizes', 'Raffle', 0),
+    { id: 'Board', parentId: null, order: 3, role: 'board', text: 'Board', at: { x: 900, y: 480 }, reads: 'Costs', board: { lanes: 'c1' } },
+  ], [{ id: 'l1', from: 'Stalls', to: 'Raffle' }], [{ id: 5, name: 'Question', icon: 'question', meaning: 'question', color: '#7ec4bc', sortOrder: 0 }])
+  const read = async (id: string) => {
+    const top = await entries(page, `Item ${id}`)
+    await page.getByRole('menuitem', { name: 'More', exact: true }).click()
+    const more = await entries(page, 'More')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    expect(top.length).toBeLessThanOrEqual(10)
+    expect(top.slice(-2)).toEqual(['More', 'Remove'])
+    return [...top.filter((l) => l !== 'More'), ...more].sort()
+  }
+  const all = (...labels: string[]) => ['Type', 'Status', 'Details…', 'Copy link', 'Dates…', 'Connect', 'Move to…', 'Remove', ...labels].sort()
+  const onCanvas = ['Color', 'Show as', 'Duplicate', 'Picture']
+
+  await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
+  expect(await read('Stalls')).toEqual(all(...onCanvas, 'Add tasks…', 'Focus on box', 'New view'))
+  await rightClick(page, page.locator('[data-canvas-box="Costs"] > header'), 0.9, 0.5)
+  expect(await read('Costs')).toEqual(all(...onCanvas, 'Add tasks…', 'Focus on box', 'New view', 'Duplicate structure'))
+  await page.locator('[data-canvas-note="Raffle"] [data-map-words]').first().click({ button: 'right' })
+  expect(await read('Raffle')).toEqual(all(...onCanvas, 'Make a task'))
+  await page.locator('[data-canvas-item="Cakes"] [data-map-words]').click({ button: 'right' })
+  expect(await read('Cakes')).toEqual(all('Make a task', 'Number the items', 'Resolved', 'Outdent'))
+  await page.locator('[data-canvas-item="Tent"] [data-map-words]').click({ button: 'right' })
+  expect(await read('Tent')).toEqual(all('Make a task', 'Number the items', 'Resolved', 'Move to lane'))
+
+  // Under More an entry works as it did, its own list too.
+  await rightClick(page, page.locator('[data-canvas-box="Stalls"] > header'), 0.9, 0.5)
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Picture', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Save as picture' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('menuitem', { name: 'Focus on box' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Exit focus' })).toBeVisible()
 })

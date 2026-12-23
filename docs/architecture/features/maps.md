@@ -54,7 +54,7 @@ A map is one row of the `maps` table holding its nodes and lines (`models/maps/m
 
 ## An item's menu
 
-`components/maps/map-item-menu.itemMenuEntries` is one menu for both drawings: right-click, Shift+F10 or the menu key on a line of the Outline, or on an item, a box's title or a note on the Canvas. Its entries, each where it applies:
+`components/maps/map-item-menu.itemMenuEntries` is one menu for both drawings: right-click, Shift+F10 or the menu key on a line of the Outline, or on an item, a box's title or a note on the Canvas. It shows ten entries at most: past that, those least often wanted stand under **More** before Remove (`shortMenu`, `MORE_FIRST`); the palette lists them all. Its entries, each where it applies:
 
 - **Make a task** (a plain item), **Open** (F2, a task item) or **Add tasks…** (a box) ([maps-tasks](maps-tasks.md)).
 - **Type ›**: None, the types, then **Edit types…**, which opens Settings on Maps. The type button before an item's words opens the same list (`MapKindPicker`).

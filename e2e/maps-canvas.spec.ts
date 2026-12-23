@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { menuRow } from './fixtures/maps-menu'
 import { readStores, writeStores } from './fixtures/db'
 import { drag, newestUndoStep, seedTaskList } from './fixtures/workspace'
 import type { MapDoc, MapNode } from '../src/models/maps/map-doc'
@@ -141,7 +142,7 @@ test('Unresolved and Find in map: resolve from the panel and the menu, find fold
   await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBeUndefined()
   // And from the item's own menu.
   await page.locator('[data-outline-field="Weather"]').click({ button: 'right' })
-  await page.getByRole('menuitemcheckbox', { name: 'Resolved' }).click()
+  await (await menuRow(page, 'Resolved')).click()
   await stored(async () => (await nodeOf(page, 'Weather'))?.resolved).toBe(true)
   await expect(results).toHaveCount(1)
 })
@@ -216,7 +217,7 @@ test('Alt+I and a pasted outline keep nesting; Group into a box and Move to… k
 test('an empty map says how to start; a double-click through the words writes a note, and they go', async ({ page }) => {
   await openCanvas(page, [])
   const hint = page.locator('[data-canvas-hint]')
-  await expect(hint).toContainText('Double-click anywhere to write a note.')
+  await expect(hint).toContainText('Double-click anywhere to write a note, or just start typing to capture an item.')
   const b = await hint.locator('p').first().boundingBox()
   if (!b) throw new Error('no hint')
   await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2)
@@ -224,6 +225,47 @@ test('an empty map says how to start; a double-click through the words writes a 
   await page.keyboard.type('A first thought')
   await page.keyboard.press('Escape')
   await stored(async () => (await storedMap(page)).nodes.map((n) => [n.text, n.role])).toEqual([['A first thought', 'item']])
+})
+
+test('typing on an empty map captures an item, as its hint says; the hint is never in a picture or a print', async ({ page }) => {
+  await openCanvas(page, [])
+  const hint = page.locator('[data-canvas-hint]')
+  await expect(hint).toBeVisible()
+  // An empty map offers no picture; it prints, from a copy with no hint, the page's own hidden.
+  await page.evaluate(() => { window.print = () => { window.dispatchEvent(new Event('beforeprint')) } })
+  await page.getByRole('tab').first().click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Save picture' })).toBeDisabled()
+  await page.getByRole('menuitem', { name: 'Print / Save as PDF…' }).click()
+  const copy = page.locator('[data-map-print]')
+  await expect(copy).toHaveCount(1)
+  await page.emulateMedia({ media: 'print' })
+  await expect(hint).toHaveCount(1)
+  await expect(hint).toBeHidden()
+  await expect(copy).not.toContainText(/start typing|Double-click/)
+  await page.emulateMedia({ media: 'screen' })
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(hint).toBeVisible()
+
+  await page.mouse.click(400, 300)
+  await page.keyboard.type('Rain barrels')
+  await page.keyboard.press('Escape')
+  await expect(hint).toHaveCount(0)
+  await stored(async () => (await storedMap(page)).nodes.map((n) => [n.text, n.role])).toEqual([['Rain barrels', 'item']])
+  // A picture of what was typed: the drawing it is made from has no hint either.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { copies: string[] }).copies = seen
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('[data-map-export]')) seen.push(el.textContent ?? '')
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  const download = page.waitForEvent('download')
+  await page.getByRole('tab').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Save picture' }).click()
+  await download
+  const copies = await page.evaluate(() => (window as unknown as { copies: string[] }).copies)
+  expect(copies.length).toBeGreaterThan(0)
+  for (const words of copies) expect(words).not.toMatch(/start typing|Double-click/)
 })
 
 test('Show as › Comparison on a box and back, a reason under an option, Focus on box and the view put back', async ({ page }) => {
@@ -253,7 +295,7 @@ test('Show as › Comparison on a box and back, a reason under an option, Focus 
   const world = page.locator('[data-canvas-world]')
   const transform = await world.evaluate((el) => el.style.transform)
   await head(page, 'Where').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Focus on box' }).click()
+  await (await menuRow(page, 'Focus on box')).click()
   await expect(page.locator('[data-focused-box="Where"]')).toBeVisible()
   await expect.poll(() => world.evaluate((el) => el.style.transform)).not.toEqual(transform)
   await page.getByRole('button', { name: 'Connected items' }).click()

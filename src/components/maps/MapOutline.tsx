@@ -44,7 +44,7 @@ import { MapNotesPopover } from './MapNotesPopover'
 import { TaskNotePopover } from '../task/TaskNotePopover'
 import { MapDatesPopover } from './MapDatesPopover'
 import { MapKindPicker } from './MapKindPicker'
-import { itemMenuEntries, kindEntries } from './map-item-menu'
+import { itemMenuEntries, kindEntries, shortMenu } from './map-item-menu'
 import { MapStatusMark } from './MapStatusMark'
 import { statusEntries } from './map-status'
 import { menuToPalette } from './map-palette'
@@ -469,7 +469,8 @@ export function MapOutline({ map, rootRef, onMenuFallback }: {
       },
     }, taskMenuOf(node), openDates, undefined, (ids) => { if (ids[0] !== undefined) setNodeColorFor(ids[0]) })
     entries.splice(-2, 0, { kind: 'item', label: 'Move to…', onSelect: () => setMoveId(node.id) })
-    if (!collapse || !map.nodes.some((n) => n.parentId === node.id)) return entries
+    if (!collapse) return shortMenu(entries)
+    if (!map.nodes.some((n) => n.parentId === node.id)) return entries
     const fold: MenuEntry = { kind: 'item', label: node.folded ? 'Expand' : 'Collapse', onSelect: () => toggleFold(node) }
     return [...entries.slice(0, -2), fold, ...entries.slice(-2)]
   }
