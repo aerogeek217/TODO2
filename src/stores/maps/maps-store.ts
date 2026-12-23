@@ -51,7 +51,9 @@ import {
 } from '../../utils/maps/map-edits'
 import { setPlaces } from '../../utils/maps/canvas-edits'
 import { mapBeside } from '../../utils/maps/map-tabs'
-import { leftReading, moveToMap } from '../../utils/maps/map-transfer'
+import { leftReading, linesGone, moveToMap } from '../../utils/maps/map-transfer'
+import { itemRoots } from '../../utils/maps/item-selection'
+import { plural } from '../../utils/text'
 import { addComparison, setCompareBest, setCompareColumn, setCompareRows, setCompareTable } from '../../utils/maps/compare-edits'
 import { addBoard, moveBoardCard, setBoardField, setBoardLanes, setBoardRows, setBoardTable, setBoardTotal, setBoardUnassigned, type BoardRows } from '../../utils/maps/board-edits'
 import { addChart, setChartAxes, setChartBands, setChartColumn, setChartCorner, setChartTable, type ChartColumnKey } from '../../utils/maps/chart-edits'
@@ -261,8 +263,8 @@ interface MapsState {
   duplicateMap: (id: number, name: string, look?: MapLook) => Promise<number | null>
   /** Renames a map, and with `look` sets its icon and color in the same write (Name, icon and color…): one step. */
   renameMap: (id: number, name: string, look?: MapLook) => boolean
-  /** Moves things or items of the open map to another map, tasks staying tasks: one step over both. */
-  moveToMap: (ids: readonly string[], toId: number) => boolean
+  /** Moves things or items of the open map to another map, into its box `into` when given, tasks staying tasks: one step over both. */
+  moveToMap: (ids: readonly string[], toId: number, into?: string) => boolean
   /** Archives a map (its tab goes; open, the map beside it opens) or restores it: one step. */
   setMapArchived: (id: number, archived: boolean) => boolean
   /** Removes a map: one step (its undo puts the map back). */
@@ -399,6 +401,8 @@ interface MapsState {
   setNodeSteps: (id: string, on: boolean) => boolean
   moveNode: (id: string, to: MapNodeTarget) => boolean
   removeNode: (id: string) => boolean
+  /** Takes `ids` off the map after they were copied (Cut): one step, saying how many lines to what stays went. */
+  cutNodes: (ids: readonly string[]) => boolean
   /**
    * Joins two nodes of the open map (items, notes, parts) with a cross-link
    * or an arrow (from `from` to `to`), keeping to the sides asked for: one
@@ -768,7 +772,7 @@ export const useMapsStore = create<MapsState>((set, get) => {
       return true
     },
 
-    moveToMap(ids, toId) {
+    moveToMap(ids, toId, into) {
       const from = openMapForEdit()
       const to = get().maps.find((m) => m.id === toId)
       if (!from || !to || to.id === from.id) return false
@@ -778,13 +782,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
         return false
       }
       const first = ids.length === 1 ? nodeName(ids[0] ?? '') : `${ids.length} items`
-      const out = moveToMap(from, to, ids)
+      const out = moveToMap(from, to, ids, into)
       if (!out) {
         useUndoStore.getState().notify(`Map “${to.name}” has no room for ${first}.`)
         return false
       }
       if (refusedAsFull(to, out.to)) return false
-      commitStep(`Moved ${first} to map “${to.name}”`, [from, to], [out.from, out.to], undefined)
+      const box = into === undefined ? '' : `${quoted(to.nodes.find((n) => n.id === into)?.text ?? '')} on `
+      commitStep(`Moved ${first} to ${box}map “${to.name}”${linesGone(from, ids)}`, [from, to], [out.from, out.to], undefined)
       return true
     },
 
@@ -1180,6 +1185,14 @@ export const useMapsStore = create<MapsState>((set, get) => {
 
     removeNode(id) {
       return get().edit(`Removed ${nodeName(id)}`, (doc) => removeNode(doc, id))
+    },
+
+    cutNodes(ids) {
+      const doc = openMapForEdit()
+      if (!doc) return false
+      const roots = itemRoots(doc, ids)
+      const what = roots.length === 1 ? nodeName(roots[0] ?? '') : plural(roots.length, 'item')
+      return get().edit(`Cut ${what}${linesGone(doc, roots)}`, (d) => roots.reduce<MapDoc>((next, id) => removeNode(next, id), d))
     },
 
     linkItems(spec) {

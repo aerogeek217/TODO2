@@ -9,12 +9,13 @@ import { Dialog, DialogActions } from '../shared/Dialog'
 import { SegmentedControl, type SegmentOption } from '../shared/SegmentedControl'
 import styles from './MapDialogs.module.css'
 
-type Destination = { id: string | null; name: string } | { mapId: number; name: string }
+/** A box of this map or Unsorted; another map, or a box of it (`boxId`, `name` its path there). */
+type Destination = { id: string | null; name: string } | { mapId: number; map: string; boxId?: string; name: string }
 
 /**
  * Move to…: a box of this map, Unsorted, or another map (those with a tab;
- * the things go to its canvas, items to its Unsorted), found by name, or a
- * new box of the name typed. Objects of the canvas go to another map only.
+ * the things go to its canvas, items to its Unsorted) or a box of it, listed
+ * under the map, found by name, or a new box of the name typed. Objects of the canvas go to another map only.
  */
 export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
   map: PersistedMapDoc
@@ -35,12 +36,19 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
     const rank = (id: string) => recent?.includes(id) ? recent.indexOf(id) : Infinity
     return [...moveChoices(map, ids).sort((a, b) => rank(a.id) - rank(b.id)), { id: null, name: 'Unsorted' }]
   }, [map, ids, recent])
+  const elsewhere = useMemo((): Extract<Destination, { mapId: number }>[] => allMaps
+    .filter((m) => m.id !== map.id && m.archived !== true)
+    .flatMap((m) => [
+      { mapId: m.id, map: m.name, name: m.name },
+      // Boxes only where this map's are offered: an object of the canvas is never in one.
+      ...(boxes.length > 0 ? moveChoices(m, []).map((b) => ({ mapId: m.id, map: m.name, boxId: b.id, name: b.name })) : []),
+    ]), [allMaps, map.id, boxes])
   const name = query.trim()
   const typed = name.toLowerCase()
   const inMap = boxes.filter((b) => b.name.toLowerCase().includes(typed))
   const choices: Destination[] = [
     ...inMap,
-    ...allMaps.filter((m) => m.id !== map.id && m.archived !== true && m.name.toLowerCase().includes(typed)).map((m) => ({ mapId: m.id, name: m.name })),
+    ...elsewhere.filter((d) => ('boxId' in d ? `${d.map} › ${d.name}` : d.map).toLowerCase().includes(typed)),
   ]
   // A Create row below the matches, as Quick Add has; none when a destination is already named just this.
   const taken = inMap.some((b) => b.name.toLowerCase() === typed || b.name.toLowerCase().endsWith(` › ${typed}`))
@@ -53,7 +61,7 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
     if (!target && !creating) return
     if (target && 'mapId' in target) {
       onClose()
-      if (useMapsStore.getState().moveToMap(ids, target.mapId)) onMoved?.()
+      if (useMapsStore.getState().moveToMap(ids, target.mapId, target.boxId)) onMoved?.()
       return
     }
     const at = creating ? newPlace() : null
@@ -93,8 +101,13 @@ export function MoveRowsDialog({ map, ids, newPlace, onMoved, onClose }: {
         }} />
       <div ref={list} id={listId} className={styles.destinations} role="listbox" aria-label="Destinations">
         {choices.map((b, i) => (
-          <button key={'mapId' in b ? `map-${b.mapId}` : b.id ?? ''} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
-            aria-selected={active === i} onClick={() => pick(i)}>{b.name}{'mapId' in b && <>{' '}<span className={styles.destinationNote}>Map</span></>}</button>
+          <button key={'mapId' in b ? `map-${b.mapId}-${b.boxId ?? ''}` : b.id ?? ''} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
+            className={'mapId' in b && b.boxId !== undefined ? styles.destinationInside : undefined}
+            aria-selected={active === i} onClick={() => pick(i)}>
+            {'mapId' in b && b.boxId !== undefined && <span className={styles.destinationMap}>{b.map} › </span>}
+            {b.name}
+            {'mapId' in b && b.boxId === undefined && <>{' '}<span className={styles.destinationNote}>Map</span></>}
+          </button>
         ))}
         {create && <button type="button" role="option" tabIndex={-1} id={`${listId}-${choices.length}`}
           aria-selected={active === choices.length} onClick={() => pick(choices.length)}>Create “{name}” and move here</button>}

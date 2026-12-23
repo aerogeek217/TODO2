@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MapDoc, MapNode } from '../../../models/maps/map-doc'
 import { clipOf, homelessTasks } from '../../../utils/maps/map-clip'
-import { leftReading, moveToMap } from '../../../utils/maps/map-transfer'
+import { leftReading, linesGone, moveToMap } from '../../../utils/maps/map-transfer'
 
 const AT = new Date('2026-12-01T09:00:00.000Z')
 const mapOf = (id: number, nodes: MapNode[], links: MapDoc['links'] = []) => ({ id, name: `Map ${id}`, sortOrder: id, view: 'canvas' as const, nodes, links, createdAt: AT, modifiedAt: AT })
@@ -21,6 +21,26 @@ describe('moveToMap', () => {
     expect(there.map((n) => [n.text, n.at?.x])).toEqual([['n1', 100], ['Beds', 360], ['Mulch', undefined], ['Paths', 760]])
     expect(there.find((n) => n.text === 'Mulch')).toMatchObject({ taskId: 7, notes: 'Two bags', parentId: there[1]?.id })
     expect(out?.to.links).toHaveLength(1)
+  })
+
+  it('goes last into a box there, which opens with what it is in; a placed box or note loses its place and width', () => {
+    const to = mapOf(2, [box('Yard', 100, { folded: true }), { ...box('Back', 0, { folded: true }), parentId: 'Yard', at: undefined }, item('Gate', 'Back')])
+    const out = moveToMap(garden, to, ['Beds', 'Mulch'], 'Back')
+    const there = out?.to.nodes ?? []
+    const beds = there.find((n) => n.text === 'Beds')
+    expect(beds).toMatchObject({ parentId: 'Back', order: 1, role: 'part' })
+    expect(beds && ('at' in beds || 'width' in beds)).toBe(false)
+    expect(there.find((n) => n.text === 'Mulch')).toMatchObject({ parentId: beds?.id, taskId: 7 })
+    expect(there.filter((n) => n.folded)).toEqual([])
+    expect(moveToMap(mapOf(1, [box('Chart', 0, { role: 'chart' })]), to, ['Chart'], 'Back')).toBeNull()
+    expect(moveToMap(garden, to, ['Beds'], 'Gate')).toBeNull()
+  })
+
+  it('counts the lines to what stays, not those that go along', () => {
+    expect(linesGone(garden, ['Beds'])).toBe(' (2 lines removed)')
+    expect(linesGone(garden, ['Beds', 'Paths'])).toBe(' (1 line removed)')
+    expect(linesGone(garden, ['Beds', 'Paths', 'Shed'])).toBe('')
+    expect(linesGone(garden, ['Mulch'])).toBe('')
   })
 
   it('items go last in Unsorted', () => {

@@ -64,8 +64,8 @@ backup the newer copy made.
     it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
   - **Paste your notes.** Markdown headings come in as boxes, with the bullets under them kept as they were nested. A
     link comes in as its words, with its address in the details; **Copy link** in the item's menu copies the address.
-  - **Move to…** can move boxes, notes and items to another map, in one step; tasks stay tasks. Ctrl+X (Cmd+X) cuts, to
-    paste on this map or another.
+  - **Move to…** can move boxes, notes and items to another map or into a box on it, in one step; tasks stay tasks. Ctrl+X (Cmd+X) cuts, to
+    paste on this map or another. The notice says how many lines to what stays were removed.
   - **All maps** (the arrow after +) lists every map and finds one by name. A map you are done with can be **archived**:
     its tab goes, and it stays in the list, in search and in your backups until you restore it.
   - **Dates** (an item's or a box's menu, a table's Start and End). A day typed without its year is the one nearest to

@@ -824,7 +824,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     requestAnimationFrame(() => { if (ids[0]) intoView(ids[0]) })
     return true
   }
-  useCanvasClipboard(rootRef, { copy: copySelected, cut: () => { const pk = latest.current.picks; if (pk) removePicks(pk); else removeSelection() }, paste: pasteCopied, picking: () => latest.current.picks !== null })
+  useCanvasClipboard(rootRef, { copy: copySelected, cut: () => { const pk = latest.current.picks; if (pk) removePicks(pk, true); else removeSelection(true) }, paste: pasteCopied, picking: () => latest.current.picks !== null })
 
   /**
    * Words begun with no field holding the caret (`typeOnCanvas`), kept where
@@ -968,7 +968,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   /** Removes the selected items: one step, with the undo bar; the caret to the line above the first of them, else below. */
-  const removePicks = (pk: ItemPicks) => {
+  const removePicks = (pk: ItemPicks, cut = false) => {
     const doc = docNow()
     const roots = itemRoots(doc, pk.ids)
     const container = itemContainer(doc, pk.head)
@@ -978,7 +978,8 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     const first = rows.findIndex((r) => !left.has(r))
     const keep = [...rows.slice(0, Math.max(0, first)).reverse(), ...rows.slice(first + 1)].find((r) => left.has(r))
     const only = roots.length === 1 ? roots[0] : undefined
-    if (only !== undefined) store().removeNode(only)
+    if (cut) store().cutNodes(roots)
+    else if (only !== undefined) store().removeNode(only)
     else store().edit(`Removed ${plural(roots.length, 'item')}`, (d) => removeItems(d, roots))
     setPicks(null)
     if (keep !== undefined) edit(keep)
@@ -2770,11 +2771,12 @@ export function MapCanvas({ map, rootRef, onSelection }: {
   }
 
   /** Removes the selected things: one step, with the undo bar. */
-  const removeSelection = () => {
+  const removeSelection = (cut = false) => {
     const ids = [...latest.current.selection]
     if (ids.length === 0) return
     const only = ids.length === 1 ? ids[0] : undefined
-    if (only !== undefined) store().removeNode(only)
+    if (cut) store().cutNodes(ids)
+    else if (only !== undefined) store().removeNode(only)
     else store().edit(`Removed ${plural(ids.length, 'item')}`, (doc) => ids.reduce<MapDoc>((d, id) => removeNode(d, id), doc))
     setSelection(new Set())
   }

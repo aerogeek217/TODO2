@@ -49,7 +49,7 @@ function childrenOf(doc: MapDoc, parentId: string | null): MapNode[] {
 }
 
 /** The ids of `id` and every node under it. */
-function branchIds(doc: MapDoc, id: string): Set<string> {
+export function branchIds(doc: Pick<MapDoc, 'nodes'>, id: string): Set<string> {
   const ids = new Set<string>([id])
   // Breadth first; a node already taken is not taken again, so a stored cycle can't loop.
   for (let grew = true; grew;) {

@@ -36,6 +36,15 @@
   color: var(--color-text-muted);
 }
 
+/* A box of another map, under it. */
+.destinations .destinationInside {
+  padding-left: 24px;
+}
+
+.destinationMap {
+  color: var(--color-text-muted);
+}
+
 .destinations button[aria-selected="true"] {
   background: var(--color-accent-bg-medium);
 }

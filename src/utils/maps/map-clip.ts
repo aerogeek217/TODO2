@@ -133,8 +133,9 @@ export function pasteClip(doc: MapDoc & { id: number }, clip: MapClip, to: { at:
   const nodes = out.doc.nodes.map((n) => {
     const i = made.get(n.id)
     if (i === undefined) return n
-    const { at: _at, cells: _cells, ...rest } = n
+    const { at: _at, width: _width, cells: _cells, ...rest } = n
     void _at
+    void _width
     void _cells
     const held = clip.cells[clip.roots[i] ?? ''] ?? {}
     const cells = Object.fromEntries(columns.flatMap((c) => (held[c.id] ? [[c.id, held[c.id] ?? '']] : [])))

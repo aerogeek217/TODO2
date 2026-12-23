@@ -115,6 +115,53 @@ test('a box moved to another map, and one cut and pasted there, keep their tasks
   await taskOn(2).toEqual([taskId])
 })
 
+test('Move to… lists another map’s boxes under it; picked, the box goes in there, one step undone from either map, and the notice counts the lines removed', async ({ page }) => {
+  await openCanvas(page)
+  const link = (id: string, from: string, to: string) => ({ id, from, to })
+  const map = (id: number, name: string, nodes: MapNode[], links: MapDoc['links'] = []) => ({ id, name, sortOrder: id, view: 'canvas', nodes, links, createdAt: AT, modifiedAt: AT })
+  const house: MapNode[] = [
+    { id: 'Attic', parentId: null, order: 0, role: 'part', text: 'Attic', at: { x: 100, y: 100 } },
+    { id: 'Shelf', parentId: 'Attic', order: 0, role: 'part', text: 'Shelf' },
+  ]
+  await writeStores(page, { clear: ['maps'], add: { maps: [map(1, 'Garden', NODES, [link('l1', 'Mulch', 'Paths'), link('l2', 'Beds', 'Paths')]), map(2, 'House', house)] } })
+  await page.reload()
+  await page.locator('[data-map-canvas]').waitFor()
+  const seeded = [' › Beds', 'Beds › Mulch', 'Beds › Straw', ' › Paths']
+  const notice = page.locator('[data-snackbar-live]')
+
+  await words(page, 'Beds').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Move to…' }).click()
+  await expect(page.getByRole('option')).toHaveText(['Unsorted', 'House Map', 'House › Attic', 'House › Attic › Shelf'])
+  await page.keyboard.type('shelf')
+  await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await listed(page, 1).toEqual([' › Paths'])
+  await listed(page, 2).toEqual([' › Attic', 'Attic › Shelf', 'Shelf › Beds', 'Beds › Mulch', 'Beds › Straw'])
+  await expect(notice).toContainText('Moved “Beds” to “Shelf” on map “House” (2 lines removed)')
+
+  await page.getByRole('tab', { name: 'House' }).click()
+  await page.locator('[data-map-canvas]').focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await listed(page, 1).toEqual(seeded)
+  await listed(page, 2).toEqual([' › Attic', 'Attic › Shelf'])
+
+  await page.getByRole('tab', { name: 'Garden' }).click()
+  await words(page, 'Mulch').click()
+  await words(page, 'Straw').click({ modifiers: ['ControlOrMeta'] })
+  await page.keyboard.press('ControlOrMeta+x')
+  await expect(notice).toContainText('Cut 2 items (1 line removed)')
+  await listed(page, 1).toEqual([' › Beds', ' › Paths'])
+  // Nothing joined to it: no word of lines.
+  await page.keyboard.press('ControlOrMeta+z')
+  await listed(page, 1).toEqual(seeded)
+  await page.keyboard.press('Escape')
+  await words(page, 'Straw').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Move to…' }).click()
+  await page.getByRole('option', { name: 'House Map' }).click()
+  await expect(notice).toContainText('Moved “Straw” to map “House”')
+  await expect(notice).not.toContainText('removed')
+})
+
 test('notes with headings are pasted as boxes in view, nested as written, clear of what is there; one undo step', async ({ page }) => {
   await openCanvas(page)
   await page.locator('[data-map-canvas]').focus()
