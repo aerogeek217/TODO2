@@ -190,7 +190,10 @@ test('a row dropped on the day its own date puts it loses its plan', async ({ pa
   expect(await stored(page, 'Write the brief')).toEqual({ doDate: null, dueDate: [5, 0, 0], followup: null, modifiedAt: STAMP_MS })
 
   // A row planned away from its follow-up's day and dropped back into that day's group: the same.
-  await drag(page, await grip(rowOf(group(page, inTwo), 'Call the caterer')), await pointIn(tile(page, inFive)))
+  await drag(page, await grip(rowOf(group(page, inTwo), 'Call the caterer')), await pointIn(tile(page, inFive)), {
+    // Let go only once the tile is the target: on a busy machine the mouse gets there first.
+    during: async () => { await expectMarked(tile(page, inFive)) },
+  })
   await expect.poll(async () => (await stored(page, 'Call the caterer')).doDate).toEqual([5, 0, 0])
   const venue = await box(rowOf(group(page, inTwo), 'Book the venue'))
   // Over the lower half of the day's one row: after it.
@@ -703,7 +706,9 @@ test('the medium face: one column takes the same drops', async ({ page }) => {
   expect((await stored(page, 'Chase the invoice')).followup).toEqual([0, 0, 0])
 
   // A day ahead → a tile; then a late row of Today onto its Planned part.
-  await drag(page, await grip(rowOf(group(page, inTwo), 'Call the caterer')), await pointIn(tile(page, inOne)))
+  await drag(page, await grip(rowOf(group(page, inTwo), 'Call the caterer')), await pointIn(tile(page, inOne)), {
+    during: async () => { await expectMarked(tile(page, inOne)) },
+  })
   // Dropped on a tile it has no place of its own: it keeps the one the hand order (written by the drop before) gives it.
   await expect(titles(group(page, inOne))).toHaveText(['Planned focus', 'Call the caterer'])
   await expect.poll(async () => (await stored(page, 'Call the caterer')).doDate).toEqual([1, 0, 0])
