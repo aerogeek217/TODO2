@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-30
+
 Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
 backup the newer copy made.
 

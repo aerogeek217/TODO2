@@ -64,7 +64,6 @@ A todo web app with two spaces and local-first storage: **Tasks**, a workspace o
 ## Git Workflow
 - Default branch: `main` — the stable, deployed version (pushes to `main` deploy to GitHub Pages). No PR flow.
 - **Active effort: `feature/canvas-replacement`** (canvas replacement + enhancements + bug fixes). All work for it commits here, not to `main`. Baseline tag: `pre-canvas-replacement-2026-10-10`.
-- Maps is on `feature/maps` (cut from `feature/canvas-replacement`) until the owner merges it. That branch's schema is ahead: serve it only with the `dev-maps` preview (port 5189), never on 5180
 - Only urgent hotfixes go to `main`; merge `main` into the feature branch afterwards. The effort lands on `main` via `git merge --no-ff` when done.
 - Push the feature branch regularly — `origin` is the only off-machine backup, and every push runs the gate there.
 - **Green on the branch first.** Merge into `main` only a commit whose gate run on the feature branch passed; a red run there costs nothing, a red run on `main` is a failed deployment.
