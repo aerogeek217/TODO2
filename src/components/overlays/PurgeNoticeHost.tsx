@@ -13,7 +13,7 @@ import { PurgeCompletedDialog } from './PurgeCompletedDialog'
  * database — not `useTodoStore.todos`, which may not be loaded (the phone's
  * Settings page) — and read again whenever the store reloads or the
  * retention changes; how many are still expired goes to the store, which the
- * storage pill and the phone's status sheet show (none left: the notice hides).
+ * storage status and the phone's status sheet show (none left: the notice hides).
  *
  * Review… in the notice opens the dialog with those tasks; opening it stamps
  * the setting the interval counts from (`recordPurgePromptShown`), whatever

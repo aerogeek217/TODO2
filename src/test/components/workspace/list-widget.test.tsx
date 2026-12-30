@@ -258,27 +258,26 @@ describe('ListWidget', () => {
     expect(screen.getByTestId('list-filter-row')).toBeInTheDocument()
   })
 
-  it('grouped by Priority: Focus, Urgent, Important, No priority; a task in each of its groups', () => {
+  it('grouped by Priority: Urgent, Important, No priority; a task in each of its groups', () => {
     useTodoStore.setState({
       todos: [
-        makeTodo({ id: 1, title: 'Focus urgent', sortOrder: 1, focus: true, urgent: true }),
+        makeTodo({ id: 1, title: 'Both', sortOrder: 1, important: true, urgent: true }),
         makeTodo({ id: 2, title: 'Important', sortOrder: 2, important: true }),
         makeTodo({ id: 3, title: 'Plain', sortOrder: 3 }),
       ],
     })
     setup(def({ grouping: 'priority' }))
     const groups = Array.from(document.querySelectorAll('[data-testid="list-group-name"]')).map((g) => g.textContent)
-    expect(groups).toEqual(['Focus', 'Urgent', 'Important', 'No priority'])
+    expect(groups).toEqual(['Urgent', 'Important', 'No priority'])
     const rowsIn = (key: string) => Array.from(document.querySelector(`[data-list-group="${key}"]`)!.querySelectorAll('[data-todo-id]')).map((el) => el.getAttribute('data-todo-id'))
-    expect(rowsIn('priority-focus')).toEqual(['1'])
     expect(rowsIn('priority-urgent')).toEqual(['1'])
-    expect(rowsIn('priority-important')).toEqual(['2'])
+    expect(rowsIn('priority-important')).toEqual(['1', '2'])
     expect(rowsIn('no-priority')).toEqual(['3'])
     expect(screen.getByTestId('list-summary')).toHaveTextContent(/^Priority · Manual$/)
     // Each group collapses on its own.
-    fireEvent.click(document.querySelector('[data-list-group="priority-focus"] button[aria-expanded]')!)
-    expect(rowsIn('priority-focus')).toEqual([])
-    expect(rowsIn('priority-urgent')).toEqual(['1'])
+    fireEvent.click(document.querySelector('[data-list-group="priority-urgent"] button[aria-expanded]')!)
+    expect(rowsIn('priority-urgent')).toEqual([])
+    expect(rowsIn('priority-important')).toEqual(['1', '2'])
   })
 
   it('an empty list without filters offers Add task: a new task lands in it', () => {
@@ -605,13 +604,13 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
       .toEqual(['Set due date', 'Set follow-up', 'Assign people', 'Add tag', 'Complete', 'More', 'Delete', 'Clear selection'])
     const menu = openMore()
     expect(Array.from(menu.querySelectorAll('[role^="menuitem"]')).map((b) => b.getAttribute('data-menu-label')))
-      .toEqual(['Mark followed up', 'Focus', 'Urgent', 'Important'])
+      .toEqual(['Mark followed up', 'Urgent', 'Important'])
   })
 
-  it('⋯ More › Focus puts every selected task in focus, then takes them out', async () => {
+  it('⋯ More › Important marks every selected task, then clears them', async () => {
     useTodoStore.setState({
       todos: [
-        makeTodo({ id: 1, title: 'Alice task', sortOrder: 1, focus: true }),
+        makeTodo({ id: 1, title: 'Alice task', sortOrder: 1, important: true }),
         makeTodo({ id: 2, title: 'Bob task', sortOrder: 2 }),
       ],
     })
@@ -619,16 +618,16 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     clickTitle('all|1')
     clickTitle('all|2', { shiftKey: true })
     openMore()
-    const focus = moreItem('Focus')
-    expect(focus).toHaveAttribute('aria-checked', 'mixed')
-    expect(focus).toHaveTextContent('1 of 2')
-    await act(async () => { fireEvent.click(focus) })
-    expect(useTodoStore.getState().todos.map((t) => t.focus)).toEqual([true, true])
+    const important = moreItem('Important')
+    expect(important).toHaveAttribute('aria-checked', 'mixed')
+    expect(important).toHaveTextContent('1 of 2')
+    await act(async () => { fireEvent.click(important) })
+    expect(useTodoStore.getState().todos.map((t) => t.important)).toEqual([true, true])
     openMore()
-    const remove = moreItem('Focus')
+    const remove = moreItem('Important')
     expect(remove).toHaveAttribute('aria-checked', 'true')
     await act(async () => { fireEvent.click(remove) })
-    expect(useTodoStore.getState().todos.map((t) => t.focus)).toEqual([undefined, undefined])
+    expect(useTodoStore.getState().todos.map((t) => t.important)).toEqual([undefined, undefined])
   })
 
   it('⋯ More › Urgent / Important are tri-state by flag; a due date is Urgent’s hint, never a prompt', async () => {
@@ -695,10 +694,10 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
   const addTaskBtn = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => /Add task/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
 
   it('a Markers list offers + Add task (new tasks start with those markers)', () => {
-    setup(def({}, { markers: [{ values: ['focus'] }, { values: ['important'] }] }))
+    setup(def({}, { markers: [{ values: ['urgent'] }, { values: ['important'] }] }))
     expect(addTaskBtn()).toBeInTheDocument()
     fireEvent.click(addTaskBtn()!)
-    expect(useUIStore.getState().quickAddDraft?.defaults?.markers).toEqual({ important: true, focus: true })
+    expect(useUIStore.getState().quickAddDraft?.defaults?.markers).toEqual({ urgent: true, important: true })
   })
 
   it('a list of several priorities offers + Add task, seeding none of them (as Status)', () => {
@@ -714,7 +713,7 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
   })
 
   it('a list written as an expression offers + Add task; only its top-level chips seed', () => {
-    const either = { kind: 'or' as const, items: [{ kind: 'person' as const, id: 1 }, { kind: 'priority' as const, value: 'focus' as const }] }
+    const either = { kind: 'or' as const, items: [{ kind: 'person' as const, id: 1 }, { kind: 'priority' as const, value: 'important' as const }] }
     setup(def({}, { expression: either }))
     fireEvent.click(addTaskBtn()!)
     const defaults = useUIStore.getState().quickAddDraft?.defaults
@@ -732,12 +731,12 @@ describe('ListWidget rows: occurrences, selection, manual order', () => {
     tomorrow.setDate(tomorrow.getDate() + 1)
     useTodoStore.setState({
       todos: [
-        makeTodo({ id: 1, title: 'Alice task', sortOrder: 1, important: true, dueDate: tomorrow }),
-        makeTodo({ id: 2, title: 'Bob task', sortOrder: 2, focus: true }),
-        makeTodo({ id: 3, title: 'Shared task', sortOrder: 3, important: true }),
+        makeTodo({ id: 1, title: 'Alice task', sortOrder: 1, dueDate: tomorrow }),
+        makeTodo({ id: 2, title: 'Bob task', sortOrder: 2, important: true }),
+        makeTodo({ id: 3, title: 'Shared task', sortOrder: 3 }),
       ],
     })
-    setup(def({}, { markers: [{ values: ['urgent', 'focus'] }] }))
+    setup(def({}, { markers: [{ values: ['urgent', 'important'] }] }))
     expect(titles()).toEqual(['Alice task', 'Bob task'])
     act(() => useSettingsStore.setState({ urgentDueWithinDays: null }))
     expect(titles()).toEqual(['Bob task'])

@@ -20,6 +20,246 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-30
+
+Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
+backup the newer copy made.
+
+### Added
+
+- **Maps**, a second space beside Tasks for laying out a large problem and turning it into pieces you can act on
+  (desktop only). Two buttons at the start of the top bar pick between Tasks and Maps. A map holds boxes (titled
+  frames), the items inside them and items inside items, notes, lines between them, and an Unsorted list for
+  thoughts not yet placed, which always ends with a New item line to type into. Maps are tabs in Maps' own top
+  bar, each with a name, an icon and a color of its own as a layout has (Name, icon and color… in its tab's menu,
+  and in New map… and Duplicate map…); the open map's tab glows in its color.
+  - Type on the Canvas to add to the selected box or note or, with nothing selected, to Unsorted (Alt+I goes there from
+    anywhere). Paste a list to keep its
+    indentation. Select items across boxes and Unsorted. Group them with Ctrl+G or Move to… a recent, existing or
+    new box. Move to… also works in Outline. Drag a row sideways to nest it or back out, or drop a box in the center
+    of another list box to nest the whole branch.
+  - An empty map says how to start: double-click for a note, just type to capture an item, B for a box, or paste the
+    notes you have.
+  - The menu of a box, a table, a note or an item shows ten entries at most; the rest are under **More**.
+  - **Status** on an idea: give an item, a box or a note one of your statuses from its menu. Its icon shows after the
+    words; a task on a map shows its task's.
+  - **Status and Type as columns of a table**: show them from a column header's menu, and pick a row's in its cell. Find in
+    map narrows by status too.
+  - **A board of any box**: New view › Board in a box's menu lays its items out in lanes by status. Lanes from › switches
+    to type or to a table's column. Drag a card to a lane to give it that status or type.
+  - **Show as ›** in the menu of a box or a note turns it into a box, a note, a table or a comparison. As a comparison,
+    it becomes a table with its rows side by side, as options, beside it; point at an option for buttons that add a
+    For, Against, Risk or Question item under it. New › Comparison… makes the same from options you type. A box
+    already drawn side by side stays so until you pick Comparison beside it.
+  - **Focus on box** (a box's menu) enlarges a box and lists what it connects to; leaving focus puts the view back.
+  - **Unresolved** counts open questions, risks and comparisons. Find and Unresolved dim unrelated items and
+    lines and show hidden matches on collapsed boxes. Mark one resolved in the panel or
+    with Resolved in the item's menu; a resolved item shows a check after its words. **Find in map** (Ctrl+F)
+    searches words, details, connections and table cells, with type and color filters.
+  - Switching between Canvas and Outline continues at the same item. **Outline’s own order** (the map tab's
+    menu) lets Alt+Shift+↑ or ↓ reorder the Outline without moving the boxes on the Canvas.
+  - **Canvas and Outline**, two drawings of the same map. On the Canvas you place boxes and notes anywhere, and a
+    box that grows moves its neighbors out of the way; those an expanded box moved go back when you collapse it. The Outline is an indented list you type like a document
+    (Enter, Tab, Shift+Tab), whose lines collapse and expand; paste a bulleted or indented list to add it as a branch.
+    The Outline is the drawing for the keyboard and screen readers: the first Tab into the Canvas offers it.
+    A new map opens on the Canvas with a first box ready to type into.
+  - **On the Canvas** a tool palette makes boxes, notes, tables, timelines, charts, boards and lines: click a tool, then
+    the canvas, or drag it out (keys V, H, B, N, G, T, C, K, L). The Line tool says over the palette what to click next. A tool places its thing in free room beside the click rather
+    than moving what is there, and a box shows a + to add an item. Drag on the empty canvas to select, Space-drag or
+    Hand to pan; a click selects, a double-click, Enter or F2 edits, and Esc after typing keeps the thing selected
+    (Esc again lets go). Delete removes, the arrows nudge, Ctrl+A selects all, Shift+1 fits the map and Shift+0 shows
+    it at 100%. A right-click anywhere opens the menu of what is under the pointer; Unsorted collapses to a pill.
+  - **Paste your notes.** Markdown headings come in as boxes, with the bullets under them kept as they were nested. A
+    link comes in as its words, with its address in the details; **Copy link** in the item's menu copies the address.
+  - **Move to…** can move boxes, notes and items to another map or into a box on it, in one step; tasks stay tasks. Ctrl+X (Cmd+X) cuts, to
+    paste on this map or another. The notice says how many lines to what stays were removed.
+  - **All maps** (the arrow after +) lists every map and finds one by name. A map you are done with can be **archived**:
+    its tab goes, and it stays in the list, in search and in your backups until you restore it.
+  - **Dates** (an item's or a box's menu, a table's Start and End). A day typed without its year is the one nearest to
+    the date it replaces, so past dates can be put right as easily as coming ones.
+    An End with no Start stays an End, as a one-day date, and a day of another year is written with its year.
+  - **Copy and paste.** Ctrl+C on selected boxes, notes, tables or items and Ctrl+V paste them whole, on the same map or
+    another; in another app they paste as an outline.
+  - **Alignment.** A box, note or timeline you drag snaps to the edges, centers and even spacing of the things around
+    it, with thin guide lines; hold Alt to place it freely. Two or more selected things can be lined up or spaced
+    evenly from their menu (Align, Distribute). Drag the handle on the right edge of a selected box or note to set
+    its width (it snaps too); double-click the handle for the automatic width.
+  - **Bars.** Select several items to replace the bottom tools with Group, Move to…, Type and More… where
+    applicable. Insert reveals Timeline, Chart and Board. The bar over a single box or note offers Type, Color,
+    Dates…, Connect to… and More… (Make a task too for a note). While you type in an item, a
+    slim bar offers Type, Dates…, Connect to…, Make a task and More…. Tab (Alt+F10 from an item's words) reaches a
+    bar, the arrows move inside it, Esc goes back.
+  - **Several items.** Ctrl-click (⌘-click on Mac) collects items across boxes, notes, tables and Unsorted.
+    Shift-click or Shift+Up / Down selects a range within one list. Drag them together to another box,
+    Unsorted or the canvas. Delete, Tab, Shift+Tab and Alt+Shift+Up / Down act on the selection.
+    Set their type on the bar or choose Dates… in More….
+  - **Types, colors and details.** Give an item a type (idea, goal, question, decision, risk, option,
+    for, against), details behind it (Markdown, in the editor a task's notes have), and number a box's items (Number the items). A box or a note takes its type's color,
+    or any color of its own from the app's color picker (Color in its bar or menu). Settings › Maps edits the types
+    (name, icon, color, order) the way statuses are edited; a type's icon comes from the same icon picker as a
+    status's: one of the types' own glyphs, any of the app's icons, or an emoji. What For, Against, Question and
+    Option mean (+ and – in Copy as text, options side by side) stays with the type whatever icon it has. Every
+    Type list ends with Edit types…, which opens Settings › Maps.
+  - **Lines.** Connect items, notes and boxes with a line or an arrow by dragging from a handle on any side (Shift
+    for an arrow; let go on a handle to land on that side), or with Connect › in a menu. Pointing at
+    an item lights its lines. Click a line to select it: its bar sets its style (solid, dashed, dotted), its
+    arrowheads (none, one, both), its color and its label, and has Reverse and Remove, as its right-click menu does.
+    Double-click a line to label it, press Delete to remove it, and drag a selected line's end onto another side or
+    another item. A label on a line without an arrowhead reads both ways, so its field offers to make the line an
+    arrow, in either direction.
+  - **Dates and the timeline.** Dates… in a menu gives an item or a box a Start and an End, typed as in the task
+    details (`1/18`, `fri`, `2w`) or picked from the calendar; one date alone is a single day. A dated thing shows a
+    small calendar and its dates after its words, written as your task rows write dates; a click opens Dates…. A
+    timeline on the canvas draws the dated items of the boxes chosen under Boxes shown ›: a bar from start to end, a
+    diamond for a single day, grouped by box, with a line for today. Pointing at a row lights its item, a click on its
+    words takes you there, and dragging a bar, one of its ends, a diamond or a box's bracket changes the dates.
+    **Scale** on a timeline's bar or menu shows Weeks, Months or Quarters instead of fitting every date: drag the
+    date header to move through time, Today brings today back, and an arrow at the edge of a row brings dates
+    outside the window into view.
+  - **Show as › Table** draws a box as a table: a row per item with its Start and End and columns of your own (the +
+    at the end of the header row), typed into like a spreadsheet (click a cell and type, Enter or F2 to edit, the
+    arrows and Tab to move), plus **+ Add row** below open tables and **resizable columns** (drag, keyboard,
+    double-click to fit the widest entry, or Column width…). Back to a list, the columns and widths are kept.
+  - **Tables that start plain.** A new table (the Table tool, G) opens ready to type in: Item, a column of your own
+    and three blank rows, which Enter fills in turn. Any column but Item can be hidden, as in a spreadsheet: Hide
+    column in its menu. A small mark where it was, **N hidden** under the table, or Show in any header's menu brings
+    it back, one column at a time or all; a box with no dates shown as a table starts without Start and End. Item,
+    Start and End can be renamed like any column (double-click the header). A date cell has a calendar button (or
+    Alt+↓) for the date picker, and a date that can't be read says why under the cell.
+  - **Tables that compute.** Type `=` in a cell for a formula over the row's other columns, by name (`=Hours * Rate`),
+    or give a whole column one with Formula… in its menu; the column then shows an fx, and a value typed over a
+    result holds for that row. A box inside a table is a heading row, where `=sum(Hours)` adds up the rows under
+    it. Numbers line up on the right, and a formula that can't be worked out leaves a small mark that says why.
+  - **Options, colors and sorting** in a column's menu. Options… gives a column a list to pick from in each cell
+    (add, rename, reorder, remove; renaming rewrites the cells). Color rules… tints the cells by rules (is, at least,
+    under…, the first that fits) or along a scale from the lowest value to the highest. Sort ascending and Sort
+    descending reorder the rows, on Item, Start and End too, each box's rows among themselves.
+  - **Formulas and bulk table editing.** Formula editing offers column and function autocomplete, header-click column
+    reference insertion, live result previews and diagnostics, override indicators with **Restore column formula**, and
+    a confirmation dialog before removing a column referenced by formulas. Drag or use Shift+Click / Shift+Arrows across
+    cells to fill values, set options, clear ranges, or copy and paste tab-separated values from spreadsheets (or copy
+    explicit formulas between Maps tables) in one undo step. Rows pasted past the last one, or into the Item
+    column, are added to the table. A formula's suggestions stay under their cell while the
+    canvas pans or zooms.
+  - **A chart** (the Chart tool, C) draws a table's rows as dots, one column across and one up, colored by box or by a
+    column's colors. Bands cut it into a grid (2 by 2 up to 12 by 12) that a column's rules can shade; at 2 by 2 each
+    corner takes a name. Pointing at a dot lights its row and a click takes you to it.
+  - **A board** (the Board tool, K) lays a table's rows out as cards in lanes, a lane for each option of a column, in
+    rows by box. Dragging a card to another lane sets that row's cell, as Move to lane › in its menu does; a task's
+    card has its checkbox.
+  - **A comparison of a table's rows** sets rows side by side as options, with each one's values, dates and the rows
+    under it as its points. Make one with **New view › Comparison** in a table's menu, **Compare rows** on rows picked in a
+    table, or **Rows of a table** in New › Comparison…. It stays linked to the table: a row renamed, a cell typed or
+    a row added there shows at once, and a value typed in the comparison is typed in the table, with the same keys,
+    option lists and calendar. A click on an option takes you to its row, and its reason buttons add a For, Against,
+    Risk or Question row under it in the table. Click a column's name to star its best value: the highest or lowest
+    number, or the latest or earliest date. Its menu picks the table, the rows, the columns and the best values.
+  - **Charts, boards and timelines from your data.** **New view ›** in the menu of a table or a box makes a chart, a comparison,
+    a board or a timeline of it (and **Create board from this column** on options columns), binding directly to the chosen
+    source and placing beside it. Named charts, boards, comparisons and timelines are searchable in **Find in map** and
+    the command palette. A chart or a board on a map with no table offers **New table**, which makes one beside it; the
+    same entry ends its Table menu.
+  - **Board totals, Unassigned lane and chart axes.** Boards can show an optional **Unassigned** lane (keeping
+    unmatched cell text until moved to a valid lane) and **Lane total** (Sum or Average of a numeric column). Charts
+    report coverage (`N of M items shown`) with a clickable list of omitted items and reasons, and **Axes…** configures
+    Auto or fixed min/max bounds and independent axis reversal; a reversed axis takes the corner names with it. Axes…,
+    Column width…, Fill… and the list of omitted items keep Tab inside while open and give the focus back when closed;
+    the board's count of unassigned rows is reached with Tab.
+  - **Items that are tasks.** Make a task opens Quick Add on an item's words — carrying the item's map dates into Planned
+    and Due (with a single-day Planned/Due switch and editing or clearing before creating, while `/plan` and `/due` in
+    Quick Add take precedence) — and Add tasks… brings existing tasks onto the map, found by a filter typed as in the
+    top bar. A task item is drawn as a task row: its checkbox where a plain item has its dot, a done task struck
+    through, its due date colored as in Tasks. Checking it off checks off the task, typing over its words renames the
+    task, and a double-click (or Open, F2) opens it; its details are the task's notes. A task is on one map at most, and
+    a task's menu in Tasks has Show on map, which opens the map at the item. A task deleted in Tasks leaves the item on
+    the map with the same words.
+  - **The command palette on Maps** has Maps' own commands under a Maps heading (new boxes, notes, timelines, charts,
+    boards and Unsorted items, everything the menu of the item with the caret offers, the map's name, icon and color,
+    the drawing, zoom, the exports, Add tasks…, Map Types…) and Go to Tasks; the Tasks side has Go to Maps. Typing
+    finds items and named charts, boards and timelines on every map (the open map's first, each naming its map) and
+    tasks on no map; picking an item or object opens its map at it, picking a task opens its details.
+  - **Duplicating, presenting and exporting.** **Duplicate** (`Ctrl+D`) clones selected boxes, notes, tables, charts,
+    boards and timelines in one undo step (remapping internal links and linked views copied together with their source),
+    **Duplicate structure** clones a table without its rows, and columns support **Duplicate column** (its values
+    too), **Copy column settings**, **Paste column settings** and **Add copied column**. Collapse all for walking through a map on a shared
+    screen; Copy as text, Save picture (a light PNG) and Print / Save as PDF from a map's tab or the palette, plus
+    **Copy as picture** and **Save as picture** for individual or multi-selected objects on the canvas.
+- The icon picker for layouts and tabs offers eight more icons at the end of its list: question, diamond, diamond
+  with a tick, plus, minus, warning, light bulb and arrow.
+- Planner: select several tasks with Ctrl-click (⌘-click on a Mac) or Shift-click. A bar at the foot of the Planner
+  then plans them for a day, snoozes them, sets their due date or follow-up, or completes them, all at once.
+- Planner: Today has a Review button that goes through your late tasks one by one. Late tasks you have planned for
+  today are left out.
+
+### Changed
+
+- A calmer top bar. The layout tabs no longer glow: the open one is bright with a line under it in its color, and
+  the tabs, the buttons and the filter all sit on one line. The filter field is narrower, and New task (now a soft
+  blue +) and History sit right after it in the middle.
+- The Settings gear ends every top row, in the same place while you edit a layout and on Maps.
+- The storage status moved onto the gear. While all is well the gear is plain and a click opens Settings; how your
+  data is stored and backed up is in Settings › Database. A backup error (red), a backup warning or a backup due
+  (amber) or old completed tasks to review (gray) puts a small mark on the gear and its words in the tooltip. A
+  click then opens the status under the gear, with its actions and a Settings… row. `G` then `S` and the command
+  palette still open Settings directly.
+- The screen filter stays on when you go to Maps and come back.
+- When an export (or a map's picture) goes to the browser as a download, the message now says "Downloading …"
+  rather than "Downloaded …": the browser may still ask before it saves the file.
+- The command palette (Ctrl+K) lists first the results whose name contains exactly what you typed, so Enter opens
+  that task or map item instead of a command that only loosely matches the letters.
+- Planner: Today shows the tasks you planned for today first, then a separate Also today part, which you can fold, for
+  tasks that are there because they are due, need a follow-up or are late. Drag a task to Planned to plan it for today,
+  or back to Also today to clear its plan.
+- Task editor and review card: Due and Planned are joined in one block of dates at the right, and the follow-up dates
+  below them are grouped the same way. Each date has the color bar it has in a list.
+- Quick Add: the / menu starts with /plan, then the other dates and /repeat, and ends with the priorities.
+- The Planner's Unplanned holds Important tasks to begin with, where it held Focus tasks.
+
+### Removed
+
+- The Focus priority: the priorities are now Urgent and Important. Every task that was in Focus is marked Important.
+  Lists, charts, numbers and other filters that asked for Focus ask for Important instead, and /focus is gone from
+  Quick Add, notes and filters. A list you named Focus keeps its name.
+
+### Fixed
+
+- A widget opened larger from the keyboard gives the focus back to its own button when it closes, also right after it
+  was opened and closed once before.
+- A map copied as text and pasted back keeps numbers in box titles ("1. Discovery"), words before a colon
+  ("Decision: paint it"), brackets in a line's label, and the right end of a line where several items share the same
+  words.
+- In a map, Shift+Tab on a task takes it out as a note, never as a box.
+- A duplicated map keeps the order you gave its Outline.
+- In a map's tables: two columns can no longer share a name (the second becomes "Cost 2"), a column whose name has
+  brackets works in formulas, and $500 and 50% count as numbers in formulas, sorting, boards and charts (50% as 0.5).
+- A map never gives a new column, item or line the name inside the file that a removed one had, so a chart or a board
+  can't quietly start reading a new column in its place.
+- A card on a map's board can be dragged, or moved from its menu, back to Unassigned.
+- In a map, Edit… and Delete… in a person's or a tag's menu open right there, over the task you have open. They did
+  nothing before. Show tasks and Review, which belong to Tasks, are left out of that menu in Maps.
+- A map's chart: Axes… keeps what you typed however it closes, and takes 1,200, $500 and 50%.
+- On a map's Canvas, scrolling or zooming in the middle of a drag keeps the item under the pointer, and a selection box
+  keeps the corner it began from.
+- On a map's Canvas, a pinch on a trackpad zooms as far as the fingers spread, in Safari too.
+- On a Mac, Ctrl-click on a map's Canvas opens the menu and no longer changes the selection; ⌘-click still adds and
+  takes out.
+- Joining items with Backspace keeps details, dates, types and connections. When a join would lose information, both
+  items stay in place.
+- On a map's Canvas, a new item made by Enter and left without typing (Esc, or a click elsewhere) is removed, as a
+  blank box or note is, instead of staying as an empty "Item".
+- In Safari, a timeline on a map's Canvas is now as wide as its dates, instead of drawing them past its box and over
+  its neighbors.
+- In Safari, a table's Item column on a map's Canvas is now as wide as its items' names, instead of cutting them short
+  ("Row…" for "Row A"), on the canvas and in a saved picture; a box's longest line no longer wraps its last word.
+- On a map's Canvas, an item or a box's title typed past the width of its box wraps onto more lines as it is
+  typed, as it is drawn afterward, instead of staying one line high with its start scrolled out of sight.
+- On a map's Canvas, the bar over a selected box (a board, a table, a note) no longer covers the Unsorted strip when
+  the box sits under it: the bar moves left of the strip, so what was just added to Unsorted stays in sight.
+- Typing six hex digits without # in a color field (a status's, a tag's, a person's or a layout's color) now gives
+  that color instead of cutting it short after three.
+- American spelling: the color picker's names for screen readers (Preset colors, Custom color), and "canceled" in
+  the messages after a canceled import, restore, phone download or subtask drag.
+
 ## 2026-12-19
 
 ### Added

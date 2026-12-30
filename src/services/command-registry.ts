@@ -21,7 +21,7 @@ import { WIDGET_KIND_GROUPS, WIDGET_KIND_SPECS, widgetKindAddLabel, widgetKindsO
  * goes in them (Go to Layout ›, Add Widget ›); `search-results` = tasks found
  * by the palette's search.
  */
-export type CommandCategory = 'navigation' | 'layout' | 'task' | 'bulk' | 'filter' | 'search-results'
+export type CommandCategory = 'maps' | 'navigation' | 'layout' | 'task' | 'bulk' | 'filter' | 'search-results'
 
 export interface Command {
   id: string

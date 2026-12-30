@@ -22,7 +22,7 @@ function envOf(todos: PersistedTodoItem[]): ReviewOrderEnv {
 const TODOS = [
   makeTodo({ id: 1, title: 'Delta', dueDate: day(3), nextFollowupAt: day(1), lastFollowupAt: day(-2) }),
   makeTodo({ id: 2, title: 'alpha', dueDate: day(1), lastFollowupAt: day(-10), important: true }),
-  makeTodo({ id: 3, title: 'Charlie', nextFollowupAt: day(-1), focus: true }),
+  makeTodo({ id: 3, title: 'Charlie', nextFollowupAt: day(-1), important: true }),
   makeTodo({ id: 4, title: 'Bravo', dueDate: day(1), nextFollowupAt: day(1), urgent: true, important: true }),
   makeTodo({ id: 5, title: 'Echo', lastFollowupAt: day(-5), urgent: true }),
 ]
@@ -44,7 +44,7 @@ describe('reviewOrder (item 7)', () => {
     expect(reviewOrder(IDS, 'last', env)).toEqual([2, 5, 1, 3, 4])
   })
 
-  it('Priority: the list ladder — Urgent, then Important, then Focus', () => {
+  it('Priority: the list ladder — Urgent + Important, Urgent, Important', () => {
     expect(reviewOrder(IDS, 'priority', env)).toEqual([4, 5, 2, 3, 1])
   })
 

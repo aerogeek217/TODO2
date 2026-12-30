@@ -120,7 +120,6 @@ const CUE_SEED = {
   listDefinitions: [{ name: 'Everything' }],
   tasks: [
     { title: 'Plain' },
-    { title: 'In focus', focus: true },
     { title: 'Urgent one', urgent: true },
     { title: 'Important one', important: true },
     { title: 'Both', urgent: true, important: true },
@@ -140,12 +139,11 @@ test.describe('priority row cues', () => {
   test('the default cues: Important and both semibold, the others regular; no row is painted; the ring stays', async ({ page }) => {
     await seedWorkspace(page, CUE_SEED)
     await expect(taskRowByTitle(page, 'Plain')).toBeVisible()
-    for (const title of ['Plain', 'In focus', 'Urgent one', 'Important one', 'Both']) {
+    for (const title of ['Plain', 'Urgent one', 'Important one', 'Both']) {
       expect(await backgroundImage(rowOf(page, title))).toBe('none')
     }
     expect(await titleWeight(page, 'Important one')).toBe('600')
     expect(await titleWeight(page, 'Urgent one')).not.toBe('600')
-    expect(await titleWeight(page, 'In focus')).not.toBe('600')
     expect(await titleWeight(page, 'Both')).toBe('600')
     await expect(taskRowByTitle(page, 'Both').locator('[data-priority-ring="split"]')).toBeVisible()
   })
@@ -155,15 +153,15 @@ test.describe('priority row cues', () => {
     // Priority cues are how a row looks: Settings › Appearance › Task rows (the Settings regroup).
     const settings = await openSettings(page, 'Task rows')
     // One switch per priority: its semibold.
-    await expect(settings.getByRole('switch', { name: /^(Focus|Urgent|Important) / })).toHaveCount(3)
-    await settings.getByRole('switch', { name: 'Focus semibold' }).click()
+    await expect(settings.getByRole('switch', { name: /^(Urgent|Important) / })).toHaveCount(2)
+    await settings.getByRole('switch', { name: 'Urgent semibold' }).click()
     await settings.getByRole('switch', { name: 'Important semibold' }).click()
-    await expect.poll(() => titleWeight(page, 'In focus')).toBe('600')
+    await expect.poll(() => titleWeight(page, 'Urgent one')).toBe('600')
     await expect.poll(() => titleWeight(page, 'Important one')).not.toBe('600')
 
     await page.reload()
-    await expect(taskRowByTitle(page, 'In focus')).toBeVisible()
-    expect(await titleWeight(page, 'In focus')).toBe('600')
+    await expect(taskRowByTitle(page, 'Urgent one')).toBeVisible()
+    expect(await titleWeight(page, 'Urgent one')).toBe('600')
     expect(await titleWeight(page, 'Important one')).not.toBe('600')
   })
 })

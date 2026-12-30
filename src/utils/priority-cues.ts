@@ -10,7 +10,6 @@ interface PriorityCue {
 export type PriorityCues = Record<MarkerKey, PriorityCue>
 
 export const DEFAULT_PRIORITY_CUES: PriorityCues = {
-  focus: { semibold: false },
   urgent: { semibold: false },
   important: { semibold: true },
 }
@@ -38,12 +37,12 @@ export function parsePriorityCues(value: unknown): PriorityCues | undefined {
 
 /** Whether `cues` make a task's title semibold: one of its priorities says so. A completed task's never is. */
 export function rowSemibold(
-  todo: Pick<TodoItem, 'isCompleted' | 'focus' | 'urgent' | 'important' | 'dueDate'>,
+  todo: Pick<TodoItem, 'isCompleted' | 'urgent' | 'important' | 'dueDate'>,
   cues: PriorityCues,
   today: Date,
   range: UrgentDueWithinDays,
 ): boolean {
   if (todo.isCompleted) return false
-  const on: Record<MarkerKey, boolean> = { focus: todo.focus === true, urgent: urgentMark(todo, today, range) != null, important: todo.important === true }
+  const on: Record<MarkerKey, boolean> = { urgent: urgentMark(todo, today, range) != null, important: todo.important === true }
   return MARKER_KEYS.some((key) => on[key] && cues[key].semibold)
 }

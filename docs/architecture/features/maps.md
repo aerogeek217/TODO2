@@ -1,0 +1,145 @@
+# Maps
+
+Maps is a second space beside Tasks for laying out a problem: boxes that hold items, items that hold items, notes, and lines between them. A map is drawn on a free canvas (Canvas) or as an outline whose lines collapse (Outline). Any item can be a task. Maps is desktop only.
+
+Maps is kept apart from the task side so it can be changed or removed without editing it: its code is a `maps` folder in each layer, a test holds every import across that line ([The boundary](#the-boundary)), and [Removing Maps](#removing-maps) lists what goes. The other Maps files:
+
+- [maps-outline](maps-outline.md): the Outline, its keys, paste and references.
+- [maps-canvas](maps-canvas.md): the Canvas, placing and the push, alignment guides, the tool palette, keys, pan and zoom.
+- [maps-selection](maps-selection.md): selecting boxes, notes and items, the width grip, the selection's and the item's bars.
+- [maps-lines](maps-lines.md): lines and handles.
+- [maps-objects](maps-objects.md): dates, the timeline, and finding an object by its name.
+- [maps-chart-board](maps-chart-board.md): the chart and the board, which read a table; [maps-comparison](maps-comparison.md): the comparison, which reads one too.
+- [maps-tables](maps-tables.md): a box shown as a table, its columns, cells and formulas; [maps-table-columns](maps-table-columns.md): a column's options and colors.
+- [maps-tasks](maps-tasks.md): items that are tasks, and Show on map.
+
+## The two spaces
+
+Every desktop top row starts with one group, `components/layout/SpaceNav` (`nav` named Spaces): **Tasks**, **Maps**, then a hairline rule. It ends with the **Settings gear** (`SpaceGear`, in the same file). Both are in the same place in the Tasks bar, the layout edit bar and Maps' row. The phone keeps its bottom tab bar.
+
+- **Tasks** and **Maps** pick the space: a route change (`/` and `/maps`, `routes.ROUTE_MAPS`), so an editor holding changes asks first (`WorkspacePage`'s blocker). The current one's icon is in the accent, with no fill, and has `aria-current="page"`. The Tasks icon is a task's square with its check; the Maps icon is branches, one point leading to two.
+- **The gear** opens Settings, a modal over either space, and carries the storage status ([settings](settings.md#the-gear-and-the-storage-status)).
+- `TopBar` hands the group and the gear to Maps' row (`MapsTopBar`'s `start` and `end`), so Maps imports nothing of them. There their buttons are the row's controls: Enter and Space press them, and a right-click on them opens nothing.
+- `App.tsx` renders `/maps` through `MapsRoute`: a lazy `views/MapsPage` inside an `ErrorBoundary` scoped "Maps". A phone there is sent to `/`.
+- `TopBar` renders Maps' own top row on `/maps` (`components/maps/MapsTopBar`): the Tasks bar's glass and sky (`AmbienceSky`), the map tabs, then at the right the drawing switch (**Canvas · Outline**, `MapDrawingSwitch`, drawn as the Calendar's Month · Week), **Collapse all** and the gear. No screen filter, no History, no New task: a task is made with the Quick Add shortcut.
+- **The screen filter is kept between the two spaces.** `App.tsx` clears it on a route change except between `/` and `/maps` (`SPACE_ROUTES`). Entering `/maps` closes the filtered-tasks panel and History, which hang from the Tasks bar.
+
+## A map
+
+A map is one row of the `maps` table holding its nodes and lines (`models/maps/map-doc.MapDoc`), as a layout is one row holding its cells: `name`, optional `icon` and `hue` (its own icon and color, as a layout's: an `IconValue`, a preset hue's name or a hex; absent, the map glyph and the accent), `sortOrder` (the tabs' order), `view` (`canvas` or `outline`; one that does not read opens on `canvas`), `nodes`, `links`, `createdAt`, `modifiedAt`.
+
+- **A node** (`MapNode`) has an `id` unique in its map, a `parentId` (null at the top level), an `order` among its siblings, a `role` (`part`: a box; `item`: a line of words, a note when placed; `timeline`, `chart`, `board` and `comparison`: objects on the canvas), `text`, and optional `kindId` (its type), `color` (its own hex; absent, its type's), `notes` (its details), `taskId`, `at` (a place on the canvas), `folded`, `steps` (Number the items), `start` and `end` (its dates), `width` (a placed box's or note's, set by its width grip: [maps-selection](maps-selection.md#boxes-notes-and-timelines)), `form` (`grid`: a box shown as a table), `columnWidths` (the widths set for Item, Start and End), `columns` (a box's added columns, each with an optional `width`, `formula`, `options` and `colors`), `cells` (a table row's cells) and, for a timeline, `shows`; for a chart, `reads` and `chart`; for a board, `reads` and `board`; for a comparison, `reads` and `compare`. A top-level node with `at` sits on the canvas; one without `at` is in **Unsorted**. Dates and timelines are in [maps-objects](maps-objects.md), tables in [maps-tables](maps-tables.md), charts, boards and comparisons in [maps-chart-board](maps-chart-board.md).
+- **A line** (`MapLink`) joins two items, notes or boxes (never a timeline, a chart, a board or a comparison, nor a box and what is inside it): `from`, `to`, an optional `label`, `arrow` for an arrow from `from` to `to`, and an optional look and sides ([maps-lines](maps-lines.md#lines)). Two nodes are joined by one line at most when a line is made or moved (`utils/maps/map-links.checkLink`).
+- **Types** (kinds in the code) are rows of `mapKinds` (`models/maps/map-kind.MapKind`): a name, one of eight glyphs (`icon`: question, option, for, against, risk, decision, idea, action), a hex color, an order and a `meaning`.
+- **A type's icon is stored as a status's is**: an app line icon (`lineIcon`) or an emoji (`emoji`, `emojiShow`) is drawn over the glyph, which stays underneath. The glyphs are app line icons (`MAP_KIND_LINE_ICON`). A glyph pick drops the line icon and the emoji; a line icon drops the emoji and an emoji the line icon, the glyph staying underneath (`mapKindLookAfterPick`, `withMapKindLook`). Every type mark, pictures and print too, is `MapKindMark` (an `AppIcon`; its caller sets the type's color).
+- **What a type means** is its own `meaning` (`for`, `against`, `question`, `option`, or null), apart from its icon: Copy as text's and a paste's `+` / `–`, and a box drawn side by side (a question, or all options). The starters of those names carry it; a type the user adds has none; one stored without it reads its glyph's (`meaningOfGlyph`), kept from its next write. No icon change alters it; a starter removed and added again by hand has none.
+- The eight starters (`MAP_STARTER_KINDS`: Idea, Goal, Question, Decision, Risk, Option, For, Against; none for what is to be done, which is a task) are written when there are no types and no maps (`mapRepository.getKinds`, in one transaction); with a map there, no types is the user's choice and stays.
+- The task reference is `taskId`, optional, never `todoId`: the table registry treats a row type with a required `todoId` as a task's own rows, which a task's delete takes with it.
+- **Limits**: 2,000 nodes and 2,000 lines a map; words 2,000 characters, details 100,000, a line's label 200, a map's name 200, a type's name 100; 50 columns a box, a column's name 100, its formula 500, a cell 2,000.
+
+`data/maps/map-repository.mapRepository` reads and writes the two tables only: every map read through the repair (`readMap`), kinds through `pickMapKind` (an absent line icon or emoji stays absent), a map written whole (`putAll`), kinds added, changed, removed (with the maps that held them, in one transaction) and reordered. A map's icon or color that does not read is dropped on read (`icon dropped`, `color dropped`).
+
+## Writes and undo
+
+`stores/maps/maps-store.useMapsStore` holds the maps, the types, the open map (`openMapId`) and `loaded`.
+
+- **Every edit is a pure function over the open map's document** (`utils/maps/map-edits`, `outline-edits`, `canvas-edits`, `item-selection`, `map-grid`, `fold-all`), returning the same document when nothing changes. `edit(description, fn, { mergeKey?, quiet? })` applies it, writes the result at once and records it with `undoable` as one step holding the documents before and after. `quiet` shows no undo bar. One that takes the map past `MAP_NODE_LIMIT` or `MAP_LINK_LIMIT` is refused with a notice.
+- An undo or redo writes those documents back, with the drawing and collapses of now. It is refused while another map is open (`Open map “…” to undo: …`) and dropped once its map is gone (`UndoGone`).
+- **Map edits are not History rows**: History reads the task log. Ctrl+Z and the undo bar undo them.
+- **View state is never a step**: the drawing (`setView`), a node's collapse (`setNodeFolded`), Collapse all, and places written by the canvas's push when no step is waiting for them.
+- New and Duplicate map are not steps. Rename, Remove and the tabs' order are; Remove asks first though its undo puts the map back. A duplicate's items are plain items (a task sits in one place).
+- Writes run one at a time in the order made (a write queue), and a load waits for them, reading again while writes keep landing. A failed write says `Couldn’t save the map. It is shown as last saved.` and reloads the maps. When the page closes, the field being typed in is left (`page-hide.beforePageClose`) and what the queue holds is written at once (`putAllOnClose`).
+- **A data replace.** Map writes put whole rows, so they are held as layout writes are (`stores/replace-hold`: an edit is refused, an undo throws `UndoRefused`) and the queue is settled first (`registerReplaceSettle`). Then `services/maps/maps-reload.reloadMapsOnReplace` (an `onDataReplaced` listener) reads again, if the store had read; Maps keeps out of the replace's own reload roster.
+- Typing is merged a line at a time (`mergeKey` per node), so one Ctrl+Z takes back a line's typing.
+
+## An item's menu
+
+`components/maps/map-item-menu.itemMenuEntries` is one menu for both drawings: right-click, Shift+F10 or the menu key on a line of the Outline, or on an item, a box's title or a note on the Canvas. It shows ten entries at most: past that, those least often wanted stand under **More** before Remove (`shortMenu`, `MORE_FIRST`); the palette lists them all. Its entries, each where it applies:
+
+- **Make a task** (a plain item), **Open** (F2, a task item) or **Add tasks…** (a box) ([maps-tasks](maps-tasks.md)).
+- **Type ›**: None, the types, then **Edit types…**, which opens Settings on Maps. The type button before an item's words opens the same list (`MapKindPicker`).
+- **Color ›** (a box at any depth, or a placed note): **Same as type**, the six preset hues, then **Custom color…**, checked with its swatch while the color is no preset; each one step. Custom color… opens the app's `ColorPicker` (`MapNodeColorPopover`: Same as type first, the swatches, a custom hex) under the line in the Outline, under the selection bar's Color on the Canvas, else at the thing; a custom color dragged or typed while it stays open is one step. Unsorted items and items under a box, an item or a note take no color.
+- **Show as ›** (a box or a note on the Canvas): Box, Note, Table or Comparison ([maps-canvas](maps-canvas.md#show-as)), then **Number the items**.
+- **Details…** (Shift+Enter; **Add details…** while it has none): `MapNotesPopover`, Markdown in the notes editor and toolbar a task's notes have (no `@ # ! /` popup, no Convert; an address is not a link), its × after it, written as it is typed (`use-typed-draft`), one quiet step. A task item's open the app's own `TaskNotePopover`.
+- **Copy link** (an item whose words or details hold an address; several: a submenu of them): the address on the clipboard (`map-export.copyAddress`, `utils/maps/web-addresses`). Maps opens no address: the app never navigates away.
+- **Dates…** (not for a task item: [maps-objects](maps-objects.md#dates)).
+- **Connect ›**: **Connect to…** and **Arrow to…** (not on a timeline), then on the Canvas the item's lines ([maps-lines](maps-lines.md#making-a-line)).
+- **Number the items** (where there is no Show as ›: a box, or a node with children): its children numbered as a sequence.
+- **Status ›**: No Status, then the app's statuses ([An item's status](#an-items-status)), and **Edit statuses…**.
+- **Resolved** (an item or box Unresolved lists, or one resolved already; not a task item): a check row ([maps-outline](maps-outline.md#unresolved-and-find-in-map)).
+- **Make it a box** / **Make it a note** (the Outline: a placed node that is not a task).
+- On the Canvas, a box's **New view ›**: a Chart and a Comparison (a table), a Board, a Timeline, made beside it; and for anything selected there, **Duplicate** and **Picture ›** (Copy as picture, Save as picture). The palette offers what Connect ›, New view › and Picture › hold as commands of their own (`map-palette`).
+- **Remove** (Ctrl+Shift+Backspace; Del for a box or note on the Canvas): the item and what is under it, with the undo bar; a task stays in Tasks.
+
+## An item's status
+
+An item, a box or a note can have one of the app's own statuses (`MapNode.statusId`, Settings › People, tags, statuses), so an idea can be open, waiting or settled as a task can. A task item stores none: its status is its task's, and becoming a task gives the task the item's status unless Quick Add's text names one.
+
+- **The mark** (`components/maps/MapStatusMark`) stands after the words on the Canvas and in the Outline, before the date mark: the status's icon in its color, its name in the tooltip. A click opens the Status list. Without a status nothing is drawn.
+- **Status ›** is in the menu of an item, a box, a note and a selection of them. A pick is one undo step (`services/maps/map-status.setMapStatus`): the map's for plain items, the tasks' for task items, both in one when the selection holds both.
+- A status deleted in Settings leaves its id on the map, drawn as no status, so undoing the delete brings it back.
+- A board shows items in lanes by status ([maps-chart-board](maps-chart-board.md#the-board)).
+
+## Keys on the Maps side
+
+`MapsPage`'s root and `MapsTopBar` carry `shortcutScope('none')`, and `hooks/maps/use-keep-focus-inside` keeps the focus inside the page: it takes it on mount, back whenever it falls to the body, and on a key pressed while it is nowhere; Tab past the page's last control goes round to its first. A popover closed puts the focus back where it was opened from (Dates… from a bar by the keys: that button; from the item's bar: the item's words), else on the page. So the app's shortcuts see a text field there, and only those allowed in one reach Maps (Quick Add, the palette, Close). Maps handles its own keys.
+
+- **Undo and Redo** run on the shared undo store from the page, its lines and fields, a selected table cell or comparison value, a button on the page and the top row's controls that take no typing (the tabs, `+`, the drawing switch, Collapse all), by their live keys, the user's own bindings included (`hooks/maps/map-undo-keys`, `settings-store.shortcutOverrides`). The details field keeps the browser's own text undo.
+- **A printable key with nothing focused** — on the page or a control of the top row that takes no typing — starts an Unsorted item holding it, one quiet step, as typing into Unsorted's New item line does (`use-start-unsorted` in the Outline; on the Canvas a selected box or note takes it, and a tool's letter arms its tool first: [maps-canvas](maps-canvas.md#capturing-items)). **Alt+I** puts the caret in Unsorted's New item line in either drawing. Space on a control of the top row is its press. A notice (a line refused) is dismissed when Settings opens.
+- `hooks/maps/map-key-target.isMapsKeyTarget` decides where these apply: never in a field being typed, a menu or dialog, nor while a modal is open.
+
+## Map tabs and types
+
+The maps' tabs, All maps, archiving a map, its dialogs, and Settings › Maps: [maps-tabs](maps-tabs.md).
+
+## The palette
+
+On `/maps` the command palette holds Maps' commands and finds the items of every map and the tasks on no map ([command-palette](command-palette.md#on-the-maps-side)).
+
+## Presenting and exporting
+
+- **Collapse all** (top row, `MapFoldAll`) collapses every top-level node that holds others and leaves inner ones as they were; once all is collapsed it reads **Expand all**, which opens every node (`utils/maps/fold-all`). It is off while it would change nothing. One quiet write, view state, in both drawings. A timeline is left as it is.
+- **Copy as text** writes the map as an indented outline a paste reads back ([maps-outline](maps-outline.md#copy-as-text)).
+- **Save picture** downloads the map as a PNG, drawn light and unfolded, and **Print / Save as PDF…** prints it, the canvas on one page or the outline as a document ([maps-canvas](maps-canvas.md#save-picture-and-print)). A selection's **Copy as picture** and **Save as picture** draw only what is selected ([maps-canvas](maps-canvas.md#duplicating-and-exporting-selected-objects)).
+
+## What is remembered where
+
+- In the data: the maps (with their drawing, collapses, colors, widths, dates and tables) and the types. They are in every export, backup, restore and audit through the table registry.
+- In this browser (`localStorage`), never exported: the open map (`todo2-maps-open-map`), each map's pan and zoom (`todo2-maps-view-<mapId>`, written after a 250 ms pause and when the map closes) whether its Unsorted strip is collapsed (`todo2-maps-unsorted-folded-<mapId>`) and what its expanded boxes pushed aside (`todo2-maps-pushed-aside-<mapId>`).
+- In memory: the dialogs, requests (Make a task, Add tasks, a reveal, a zoom, an export), the marked and current items and the drawing's palette commands (`stores/maps/map-dialogs-store`); the canvas's selection.
+
+## The boundary
+
+`src/test/architecture/maps-boundary.test.ts` scans every relative import in `src/` outside `src/test/` (static, type-only, side-effect, re-exports, dynamic, CSS `@import`, `composes`, `url(…)`, `?inline` assets). Maps files are `models/maps/`, `utils/maps/`, `data/maps/`, `stores/maps/`, `services/maps/`, `hooks/maps/`, `components/maps/` and `views/MapsPage`.
+
+- **Inbound.** A file outside Maps that imports a Maps file must be listed in `INBOUND_SEAMS` with why. The six seams: `App` (the `/maps` route, the reload after a data replace, Show on map's task menu entries, the Maps palette and its search), `components/layout/TopBar` (`MapsTopBar` on `/maps`), `data/database` (the two tables), `data/tables` (the registry), `data/import-validation` (the import rules) and `components/settings/sections/settings-sections` (the Maps section).
+- **Outbound.** A Maps file imports freely from `models/`, `utils/`, `styles/`, `components/shared/` and `routes`. The type icons use the shared icon set as it is (`models/icon`, `shared/icons`, `IconPicker`, `AppIcon`). Controls the task side draws too are shared, never copied. Anything else must be listed in `OUTBOUND_ALLOWED` with why:
+  - the data: `data/database` (its own two tables only);
+  - stores: `undoable` and the undo store, the replace hold and `services/replace-data` (`onDataReplaced`), the note store (its replace hold), the settings store (undo keys, the default status, row dates, the week's start, the due-soon range), the task store, the person, status and tag stores (Make a task's draft), the status-update and subtask stores (the task details popup), `ui-store`;
+  - services: `create-task` and `task-draft` (Make a task), `task-dialog` (Add tasks), `command-registry` (the `Command` type only);
+  - hooks: `use-entity-assignments-for-todos` (the people and tag joins), `use-expression-field` and `use-nlp-popup-anchor` (Add tasks' filter field), `use-sortable-row` (the types' order), `use-recent-emoji` (the icon picker's Recent), `use-followup-input` (the date field's placeholder);
+  - task components: `QuickAddBar`, `row-cells` (`RowCheckbox`), `TaskNotePopover`, `TaskEditPopupHost`, `task-menu-extras`, `plan-menu`, `TypedDateField` and `use-typed-date` (Dates…);
+  - `components/ambience/AmbienceSky`, `constants`, and the two font files (`?inline`).
+- An entry with no import behind it fails, as does a `maps` folder or `views/Maps…` page the test does not list.
+- `components/layout/SpaceNav` is the shell, not Maps: it names the Maps route and draws its own Maps icon, and imports nothing of Maps. `TopBar` passes it and the gear to `MapsTopBar` as nodes.
+- Other existing files that know Maps without importing it: `routes.ts` (`ROUTE_MAPS`), `stores/ui-store` (`'maps'` among the Settings sections), `services/command-registry` (`'maps'` in `CommandCategory`), `components/overlays/CommandPalette` (the `maps` category first in its order, labeled Maps), `scripts/dev-seed.ts` (one sample map), `e2e/fixtures/workspace.ts` (a seeded database declares the two stores), `src/test/architecture/test-seams.ts` (an entry for `utils/maps/item-selection`), the tests that pin the schema, and tests of the shell that name Maps (`space-nav`, `top-bar-shell`, `settings-modal`, and `command-palette` and `palette-order`, which use the `maps` category).
+
+## Removing Maps
+
+No file of the task core changes: none was changed to add Maps, and the task menu's own Plan for day › returns once Maps' provider goes. Done as below, the build and tests pass.
+
+What Maps brought that the app keeps, since the task side uses it too:
+
+- The shared controls: the entity rows' styles (`shared/EntityRows.module.css`, the status, tag and people editors' rows), `EntityIconButton` and `SegmentedControl`.
+- The eight line icons appended to the shared icon set (`question`, `option`, `plus`, `minus`, `warning`, `decision`, `idea`, `action`, last in `LINE_ICON_KEYS`, drawn in `shared/icons`): a layout or a tab may have picked one.
+- The palette's ordering rule (`components/overlays/palette-order`), which orders the Tasks side's rows too.
+- The color field's fixes (`shared/ColorInput`: six digits without `#`, what is typed never cut short) and the color picker's wording.
+
+1. **Delete** `src/{models,utils,data,stores,services,hooks,components}/maps/`, `src/views/MapsPage.*`, `src/test/architecture/maps-boundary.test.ts`, the Maps tests (`src/test/{data,stores,utils}/maps/`, `src/test/**/maps-*.test.*`, `src/test/services/map-export.test.ts`) and `e2e/maps-*.spec.ts`; take `utils/maps/item-selection` out of `src/test/architecture/test-seams.ts`. The Neglect map's `task-maps` tests are not Maps'.
+2. **`App.tsx`**: the three Maps imports; the lazy `MapsPage`; `MapsCommandPalette`, and `PaletteHost` back to the one `AppCommandPalette` (its `extra` prop, Go to Maps and Go to Tasks go, and the `Command`, `shortcutLabel` and `useNavigate` imports with them); `MapsRoute` and its `<Route>`; `SPACE_ROUTES` and the closing of the panel and History on entering `/maps`, so the screen filter is cleared on every route change again; the `reloadMapsOnReplace` effect; the `<MapsTaskMenu>` wrapper. The `maps` category (`command-registry.CommandCategory`, `CommandPalette`'s order and label) and the palette's `placeholder` prop can stay unused or go; if the category goes, so do its cases in `command-palette.test.tsx` and `palette-order.test.ts`.
+3. **`routes.ts`**: `ROUTE_MAPS`. **`TopBar.tsx`**: the `MapsTopBar` import and its branch, which hands it the group.
+4. **`stores/ui-store.ts`**: `'maps'` in `SettingsSectionId` and `SETTINGS_SECTION_IDS`. **`settings-sections.ts`**: its import and entry.
+5. **The group** (`layout/SpaceNav`): drop `MapIcon`, the Maps entry and `ROUTE_MAPS`, and the Tasks button with them (one space needs no switch), leaving the gear and the rule; its test (`space-nav`), `top-bar-shell` and `e2e/gear-status` follow, and the group's width changes the top bar's fold and centering: check them in a real browser.
+6. **The data.** `data/database.ts`: the two table fields and their model imports go; v93 stays, and a new step `this.version(95).stores({ maps: null, mapKinds: null })` drops the tables, `CURRENT_DB_VERSION = 95`. `data/tables.ts` and `data/import-validation.ts`: their entries and imports. No `SCHEMA_UPGRADES` entry: an import ignores an older file's `maps` and `mapKinds`, which are keys outside the registry.
+7. **What pins the schema**: `database-floor-layout` (v95, `950`; add a v94 database opening with the two tables dropped), `database-schema-parity`, `export-data`, `export-roundtrip`, `restore`, `dev-seed` and `settings-modal` drop the Maps parts; `older-reader-refuses-newer` adds a v94 reader refusing v95; `top-bar-shell` loses its `/maps` case. `scripts/dev-seed.ts` loses the map and its types (`DEV_SEED_SCHEMA_VERSION = 95`; the file name follows it), `scripts/generate-dev-seed.ts` the map in its summary, and `e2e/fixtures/workspace.ts` the two stores above the floor.
+8. **The docs**: the nine Maps feature files, their Features rows and the Maps parts of `docs/ARCHITECTURE.md`, `command-palette.md` and the layer tables, the Maps lines in other feature files, and `CHANGELOG.md`. The gate's branch list (`.github/workflows/deploy.yml`) names the Maps branch: a change of its own.

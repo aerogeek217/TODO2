@@ -43,7 +43,7 @@ const ASSIGNED = new Map<number, Person[]>([[1, [ada]], [2, [ada, bob]], [3, [ad
 const REVIEWS: TodoPredicate = {
   showCompleted: false, personIds: null, statusIds: null, searchText: 'review', dates: {}, markers: null, tags: null,
 }
-const HOT: TodoPredicate = { ...REVIEWS, searchText: '', markers: [{ values: ['focus'] }] }
+const HOT: TodoPredicate = { ...REVIEWS, searchText: '', markers: [{ values: ['important'] }] }
 
 let events: string[]
 let clipboardOk: boolean
@@ -273,11 +273,11 @@ describe('CheckinDialog — Which tasks', () => {
     expect([count(1), count(2)]).toEqual(['3 tasks', '2 tasks'])
     fireEvent.click(within(filterLine()).getByRole('button', { name: 'Filter' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Priority' }))
-    await act(async () => { fireEvent.click(screen.getByRole('option', { name: /Focus/ })) })
-    expect(useSettingsStore.getState().checkinTaskFilter.markers).toEqual([{ values: ['focus'] }])
+    await act(async () => { fireEvent.click(screen.getByRole('option', { name: /Important/ })) })
+    expect(useSettingsStore.getState().checkinTaskFilter.markers).toEqual([{ values: ['important'] }])
     expect(await db.settings.get('checkinTaskFilter')).toBeTruthy()
     expect([count(1), count(2)]).toEqual(['0 tasks', '0 tasks'])
-    expect(within(filterLine()).getAllByTestId('list-filter-chip').map((c) => c.textContent)).toEqual(['PriorityFocus'])
+    expect(within(filterLine()).getAllByTestId('list-filter-chip').map((c) => c.textContent)).toEqual(['PriorityImportant'])
     expect(copyButton()).toHaveProperty('disabled', true)
   })
 
@@ -298,9 +298,9 @@ describe('CheckinDialog — Which tasks', () => {
     open([1])
     fireEvent.click(within(filterLine()).getByRole('button', { name: 'Filter' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Priority' }))
-    const focus = screen.getByRole('option', { name: /Focus/ })
+    const focus = screen.getByRole('option', { name: /Important/ })
     fireEvent.keyDown(focus, { key: 'Escape' })
-    expect(screen.queryByRole('option', { name: /Focus/ })).toBeNull()
+    expect(screen.queryByRole('option', { name: /Important/ })).toBeNull()
     expect(dialog()).toBeTruthy()
   })
 })

@@ -11,7 +11,6 @@ import {
 
 const today = new Date(2026, 0, 12)
 const ctx: PriorityGroupContext = { today, urgentRange: 3 }
-const FOCUS = priorityGroupKey('focus')
 const URGENT = priorityGroupKey('urgent')
 const IMPORTANT = priorityGroupKey('important')
 
@@ -21,13 +20,13 @@ function task(over: Partial<PersistedTodoItem> = {}): PersistedTodoItem {
 
 describe('priorityGroupsOf', () => {
   it('lists the groups in order; Urgent by due date counts; none = No priority', () => {
-    expect(priorityGroupsOf(task({ focus: true, urgent: true }), ctx)).toEqual(['focus', 'urgent'])
+    expect(priorityGroupsOf(task({ urgent: true, important: true }), ctx)).toEqual(['urgent', 'important'])
     expect(priorityGroupsOf(task({ dueDate: new Date(2026, 0, 13) }), ctx)).toEqual(['urgent'])
     expect(priorityGroupsOf(task(), ctx)).toEqual([])
   })
 
   it('a completed task keeps its flags’ groups', () => {
-    expect(priorityGroupsOf(task({ focus: true, isCompleted: true }), ctx)).toEqual(['focus'])
+    expect(priorityGroupsOf(task({ important: true, isCompleted: true }), ctx)).toEqual(['important'])
   })
 })
 
@@ -38,12 +37,12 @@ describe('resolvePriorityDrop', () => {
   })
 
   it('out of No priority clears nothing', () => {
-    expect(resolvePriorityDrop(task(), NO_PRIORITY_KEY, FOCUS, ctx)).toMatchObject({ kind: 'write', flags: { focus: true } })
+    expect(resolvePriorityDrop(task(), NO_PRIORITY_KEY, IMPORTANT, ctx)).toMatchObject({ kind: 'write', flags: { important: true } })
   })
 
-  it('into No priority clears all three flags (only the ones set are written)', () => {
-    const drop = resolvePriorityDrop(task({ focus: true, important: true }), FOCUS, NO_PRIORITY_KEY, ctx)
-    expect(drop).toMatchObject({ kind: 'write', flags: { focus: false, important: false } })
+  it('into No priority clears both flags (only the ones set are written)', () => {
+    const drop = resolvePriorityDrop(task({ urgent: true, important: true }), IMPORTANT, NO_PRIORITY_KEY, ctx)
+    expect(drop).toMatchObject({ kind: 'write', flags: { urgent: false, important: false } })
   })
 
   it('out of Urgent is refused while the due date keeps the task urgent, with why', () => {
@@ -57,15 +56,15 @@ describe('resolvePriorityDrop', () => {
       ],
     })
     const overdue = task({ dueDate: new Date(2026, 0, 10) })
-    expect(resolvePriorityDrop(overdue, URGENT, FOCUS, ctx)).toMatchObject({
+    expect(resolvePriorityDrop(overdue, URGENT, IMPORTANT, ctx)).toMatchObject({
       kind: 'refused',
-      lines: ['Can’t move to Focus', expect.stringMatching(/^Plan is overdue \(.+\), so it counts as urgent\.$/), expect.any(String)],
+      lines: ['Can’t move to Important', expect.stringMatching(/^Plan is overdue \(.+\), so it counts as urgent\.$/), expect.any(String)],
     })
   })
 
   it('into No priority is refused while the due date keeps the task urgent', () => {
-    const due = task({ focus: true, dueDate: today })
-    expect(resolvePriorityDrop(due, FOCUS, NO_PRIORITY_KEY, ctx)).toMatchObject({
+    const due = task({ important: true, dueDate: today })
+    expect(resolvePriorityDrop(due, IMPORTANT, NO_PRIORITY_KEY, ctx)).toMatchObject({
       kind: 'refused',
       lines: ['Can’t move to No priority', 'Plan is due today, so it counts as urgent.', expect.any(String)],
     })
@@ -73,11 +72,11 @@ describe('resolvePriorityDrop', () => {
 
   it('the due date doesn’t block a drop out of another group', () => {
     const due = task({ important: true, dueDate: today })
-    expect(resolvePriorityDrop(due, IMPORTANT, FOCUS, ctx)).toMatchObject({ kind: 'write', flags: { important: false, focus: true } })
+    expect(resolvePriorityDrop(due, IMPORTANT, URGENT, ctx)).toMatchObject({ kind: 'write', flags: { important: false, urgent: true } })
   })
 
   it('nothing to do: same group, unknown keys, flags already so', () => {
     expect(resolvePriorityDrop(task({ urgent: true }), URGENT, URGENT, ctx)).toBeNull()
-    expect(resolvePriorityDrop(task(), 'tag-1', FOCUS, ctx)).toBeNull()
+    expect(resolvePriorityDrop(task(), 'tag-1', IMPORTANT, ctx)).toBeNull()
   })
 })

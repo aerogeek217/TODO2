@@ -170,11 +170,6 @@
   color: var(--color-marker-important);
 }
 
-.host :global(.cm-nlp-tint[data-tint="focus"]) {
-  background: var(--color-marker-focus-bg);
-  color: var(--color-marker-focus-text);
-}
-
 .host :global(.cm-nlp-tint[data-tint="followup"]) {
   background: var(--color-followup-bg);
   color: var(--color-followup);

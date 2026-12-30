@@ -409,20 +409,15 @@ describe('listSortComparator', () => {
     const order = (todos: PersistedTodoItem[], c: Parameters<typeof listSortComparator>[1] = ctx) =>
       [...todos].sort(listSortComparator('priority', c)).map((t) => t.title)
 
-    it('a ladder: Urgent, then Important, then Focus, each splitting the rung above', () => {
+    it('a ladder: Urgent + Important, then Urgent, then Important, then none', () => {
       const todos = [
         makeTodo({ id: 1, title: 'none', sortOrder: 1 }),
-        makeTodo({ id: 2, title: 'focus', focus: true, sortOrder: 2 }),
         makeTodo({ id: 3, title: 'important', important: true, sortOrder: 3 }),
-        makeTodo({ id: 4, title: 'important + focus', important: true, focus: true, sortOrder: 4 }),
         makeTodo({ id: 5, title: 'urgent', urgent: true, sortOrder: 5 }),
-        makeTodo({ id: 6, title: 'urgent + focus', urgent: true, focus: true, sortOrder: 6 }),
         makeTodo({ id: 7, title: 'urgent + important', urgent: true, important: true, sortOrder: 7 }),
-        makeTodo({ id: 8, title: 'all three', urgent: true, important: true, focus: true, sortOrder: 8 }),
       ]
       expect(order(todos)).toEqual([
-        'all three', 'urgent + important', 'urgent + focus', 'urgent',
-        'important + focus', 'important', 'focus', 'none',
+        'urgent + important', 'urgent', 'important', 'none',
       ])
     })
 
@@ -631,7 +626,7 @@ describe('listSortComparator — descending', () => {
   it('reverses the priority rank only: ties still by due date (undated last), then manual order', () => {
     const today = new Date(2026, 0, 12)
     const todos = [
-      makeTodo({ id: 1, title: 'focus', focus: true, sortOrder: 1 }),
+      makeTodo({ id: 1, title: 'urgent', urgent: true, sortOrder: 1 }),
       makeTodo({ id: 2, title: 'undated b', sortOrder: 3 }),
       makeTodo({ id: 3, title: 'undated a', sortOrder: 2 }),
       makeTodo({ id: 4, title: 'due 30th', dueDate: new Date(2026, 0, 30), sortOrder: 5 }),
@@ -639,7 +634,7 @@ describe('listSortComparator — descending', () => {
       makeTodo({ id: 6, title: 'important', important: true, sortOrder: 6 }),
     ]
     const order = [...todos].sort(listSortComparator('priority', { today, urgentRange: null, direction: 'desc' })).map((t) => t.title)
-    expect(order).toEqual(['due 25th', 'due 30th', 'undated a', 'undated b', 'focus', 'important'])
+    expect(order).toEqual(['due 25th', 'due 30th', 'undated a', 'undated b', 'important', 'urgent'])
   })
 
   it('every sort ties by the list’s manual order, or by tieBreak when given', () => {
@@ -796,28 +791,26 @@ describe('buildListSections — a list grouped by Priority', () => {
     build(todos, 'priority', { today, urgentRange: 3, ...over })
   const titles = (sections: Section[]) => sections.map((s) => [s.label, s.todos.map((t) => t.id)])
 
-  it('groups Focus, Urgent, Important, then No priority; a task shows in each of its groups', () => {
+  it('groups Urgent, Important, then No priority; a task shows in each of its groups', () => {
     const todos = [
-      makeTodo({ id: 1, focus: true, urgent: true }),
+      makeTodo({ id: 1, urgent: true }),
       makeTodo({ id: 2, important: true }),
       makeTodo({ id: 3 }),
       makeTodo({ id: 4, urgent: true, important: true }),
     ]
     expect(titles(priority(todos))).toEqual([
-      ['Focus', [1]],
       ['Urgent', [1, 4]],
       ['Important', [2, 4]],
       ['No priority', [3]],
     ])
     expect(priority(todos).map((s) => s.key)).toEqual([
-      'priority-focus', 'priority-urgent', 'priority-important', 'no-priority',
+      'priority-urgent', 'priority-important', 'no-priority',
     ])
   })
 
   it('colours each group as its marker and No priority muted', () => {
-    const todos = [makeTodo({ id: 1, focus: true, urgent: true, important: true }), makeTodo({ id: 2 })]
+    const todos = [makeTodo({ id: 1, urgent: true, important: true }), makeTodo({ id: 2 })]
     expect(priority(todos).map((s) => s.accentColor)).toEqual([
-      'var(--color-marker-focus)',
       'var(--color-marker-urgent)',
       'var(--color-marker-important)',
       'var(--color-text-muted)',

@@ -136,7 +136,7 @@ describe('TaskEditPopup — Subtasks (create mode)', () => {
 
   it('a draft’s subtasks show as pending (a note’s indented lines)', () => {
     renderCreate({
-      title: 'Budget', urgent: false, important: false, focus: false, personIds: [], newPeople: [], tagIds: [], newTags: [],
+      title: 'Budget', urgent: false, important: false, personIds: [], newPeople: [], tagIds: [], newTags: [],
       subtasks: [{ title: 'Collect numbers', isCompleted: false }, { title: 'Template out', isCompleted: true }],
     })
     expect(shown()).toEqual([['Collect numbers', false], ['Template out', true]])
@@ -151,7 +151,7 @@ describe('TaskEditPopup — Subtasks (create mode)', () => {
 
   it('+ Add subtask is the checklist’s last line, not a heading button', () => {
     renderCreate({
-      title: 'Budget', urgent: false, important: false, focus: false, personIds: [], newPeople: [], tagIds: [], newTags: [],
+      title: 'Budget', urgent: false, important: false, personIds: [], newPeople: [], tagIds: [], newTags: [],
       subtasks: [{ title: 'Collect numbers', isCompleted: false }],
     })
     expect(within(section()).queryByRole('button', { name: /Add subtask/ })).toBeNull()

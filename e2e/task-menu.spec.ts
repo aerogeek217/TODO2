@@ -143,7 +143,7 @@ test.describe('task menu', () => {
 test('list bulk bar fits 320px; ⋯ More holds Mark followed up and the markers (mixed)', async ({ page }) => {
   await seedWorkspace(page, {
     listDefinitions: [{ name: 'Tasks' }],
-    tasks: [{ title: 'one', focus: true }, { title: 'two' }],
+    tasks: [{ title: 'one', important: true }, { title: 'two' }],
     layouts: [{ name: 'Main', columns: [{ id: 'col', rows: [wsRow({ id: 'cell', tabs: [{ id: TASK_LIST_TAB, kind: 'lens', listDefIdx: 0 }] })] }] }],
   })
   await wsListWidget(page, TASK_LIST_TAB).waitFor({ state: 'visible' })
@@ -158,13 +158,13 @@ test('list bulk bar fits 320px; ⋯ More holds Mark followed up and the markers 
   const menu = page.getByRole('menu', { name: 'More actions' })
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('menuitem', { name: /^Mark followed up/ })).toBeFocused()
-  const focus = menu.getByRole('menuitemcheckbox', { name: /Focus/ })
+  const focus = menu.getByRole('menuitemcheckbox', { name: /Important/ })
   await expect(focus).toHaveAttribute('aria-checked', 'mixed')
   await expect(focus).toContainText('1 of 2')
   await focus.click()
   await expect(menu).toHaveCount(0)
   await more.click()
-  await expect(page.getByRole('menuitemcheckbox', { name: /Focus/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('menuitemcheckbox', { name: /Important/ })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
   await expect(more).toBeFocused()
 })

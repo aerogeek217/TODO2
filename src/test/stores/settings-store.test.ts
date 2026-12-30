@@ -127,21 +127,20 @@ describe('useSettingsStore', () => {
     it('a priority follows the colour it follows again, its token tint with it', async () => {
       await s().setColor('dark', 'danger', '#ff0000')
       await s().setColor('dark', 'urgent', '#00ff00')
-      await s().setColor('dark', 'focus', '#3b82f6')
+      await s().setColor('dark', 'important', '#3b82f6')
       expect(inline('--color-marker-urgent')).toBe('#00ff00')
       await s().resetColor('dark', 'urgent')
       // Nothing of Urgent's own is left: the stylesheet's `var(--color-danger)` applies, Danger's override included.
       expect(inline('--color-marker-urgent')).toBe('')
       expect(inline('--color-marker-urgent-bg')).toBe('')
-      expect(s().customizedColors.dark).toEqual(['danger', 'focus'])
+      expect(s().customizedColors.dark).toEqual(['danger', 'important'])
       expect(await db.settings.get('color.dark.urgent')).toBeUndefined()
       expect(inline('--color-danger')).toBe('#ff0000')
-      // Focus keeps its own.
-      expect(inline('--color-marker-focus')).toBe('#3b82f6')
-      await s().resetColor('dark', 'focus')
-      expect(inline('--color-marker-focus')).toBe('')
-      expect(inline('--color-marker-focus-bg')).toBe('')
-      expect(inline('--color-marker-focus-text')).toBe('')
+      // Important keeps its own.
+      expect(inline('--color-marker-important')).toBe('#3b82f6')
+      await s().resetColor('dark', 'important')
+      expect(inline('--color-marker-important')).toBe('')
+      expect(inline('--color-marker-important-bg')).toBe('')
     })
 
     it('a colour with no override: nothing is written; no undo step either way', async () => {
@@ -177,22 +176,6 @@ describe('useSettingsStore', () => {
     expect(document.documentElement.style.getPropertyValue('--color-app-bg')).toBe('#aabbcc')
     await useSettingsStore.getState().setThemeMode('light')
     expect(document.documentElement.style.getPropertyValue('--color-app-bg')).toBe('#ddeeff')
-  })
-
-  it('light theme: Focus’s own colour is darkened for its typed token’s text, as the accent is (cr34 U6)', async () => {
-    const inline = (name: string) => document.documentElement.style.getPropertyValue(name)
-    await useSettingsStore.getState().setColor('light', 'focus', '#3b82f6')
-    await useSettingsStore.getState().setColor('dark', 'focus', '#8ab4f8')
-    // Dark: the colour as it is (the dark theme's `--color-accent-text` is the accent itself).
-    expect(inline('--color-marker-focus')).toBe('#8ab4f8')
-    expect(inline('--color-marker-focus-text')).toBe('#8ab4f8')
-    await useSettingsStore.getState().setThemeMode('light')
-    // Light: the ring and glow take the colour as picked; the token's text is darkened.
-    expect(inline('--color-marker-focus')).toBe('#3b82f6')
-    expect(inline('--color-marker-focus-text')).toBe('color-mix(in srgb, #3b82f6 76%, black)')
-    expect(inline('--color-marker-focus-bg')).toBe('color-mix(in srgb, #3b82f6 12%, transparent)')
-    await useSettingsStore.getState().setThemeMode('dark')
-    expect(inline('--color-marker-focus-text')).toBe('#8ab4f8')
   })
 
   it('the accent as text follows an accent override: darkened in light, as it is in dark', async () => {
@@ -326,7 +309,7 @@ describe('useSettingsStore', () => {
   })
 
   it('the check-in filter defaults to none, is kept without people (none = the row removed), and reads leniently', async () => {
-    useSettingsStore.setState({ checkinTaskFilter: { ...emptyPredicate(), markers: [{ values: ['focus' as const] }] } })
+    useSettingsStore.setState({ checkinTaskFilter: { ...emptyPredicate(), markers: [{ values: ['important' as const] }] } })
     await useSettingsStore.getState().load()
     expect(useSettingsStore.getState().checkinTaskFilter).toEqual(emptyPredicate())
 
@@ -574,7 +557,7 @@ describe('useSettingsStore', () => {
     await useSettingsStore.getState().setTabBadges({ due: 7, followup: 'off' })
     expect(useUndoStore.getState().undoStack).toHaveLength(1)
 
-    const cues = { focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }
+    const cues = { urgent: { semibold: true }, important: { semibold: false } }
     await useSettingsStore.getState().setPriorityCues(cues)
     expect(useUndoStore.getState().undoStack.map((e) => e.description)).toEqual(['Changed the tab badges', 'Changed the priority cues'])
 
@@ -612,7 +595,7 @@ describe('useSettingsStore', () => {
     useUndoStore.getState().clear()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(settingsRepository, 'put').mockRejectedValue(new Error('disk full'))
-    await useSettingsStore.getState().setPriorityCues({ ...DEFAULT_PRIORITY_CUES, focus: { semibold: true } })
+    await useSettingsStore.getState().setPriorityCues({ ...DEFAULT_PRIORITY_CUES, urgent: { semibold: true } })
     expect(useSettingsStore.getState().priorityCues).toEqual(DEFAULT_PRIORITY_CUES)
     expect(useUndoStore.getState().undoStack).toHaveLength(0)
     expect(useUndoStore.getState().snackbar).toMatchObject({ description: 'Couldn’t save the priority cues.', notice: true })

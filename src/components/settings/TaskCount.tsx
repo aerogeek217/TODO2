@@ -1,4 +1,4 @@
-import styles from './EntityEditor.module.css'
+import styles from '../shared/EntityRows.module.css'
 
 /** A People / Tags editor row's task count (open and completed): blank at 0, `N tasks` in its tooltip. */
 export function TaskCount({ count }: { count: number }) {

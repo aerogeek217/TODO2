@@ -38,7 +38,7 @@ import { expressionDepth, expressionSize, normalizeExpression } from './tree'
  *   one phrase, read as if quoted; inside quotes nothing is a keyword, and
  *   `\"` is a quote — `utils/name-tokens.readQuoted`, names alike);
  * - `@Aisha` `@"Aisha Rahman"` · `#q4` `#"R&D"` · `!Waiting` `!"On Hold"` ·
- *   `/urgent` `/important` `/focus`;
+ *   `/urgent` `/important`;
  * - `no person|tag|status|priority`, `any person|tag|status|priority`;
  * - a date type (`due`, `planned`, `followup`, `followed`, `created`,
  *   `modified`, `completed`) with `any` / `none`, a day, a period (`this week`), a
@@ -80,7 +80,7 @@ interface ExpressionParseOptions {
    * `true`: the search box's forms read too (the top bar's field, which took
    * them before it took expressions — `services/search-tokens`): two terms
    * side by side are an `and` — but side-by-side names of one kind (`@a @b`,
-   * `!x !y`) or priorities (`/urgent /focus`) are an `or`, as the box made
+   * `!x !y`) or priorities (`/urgent /important`) are an `or`, as the box made
    * one chip of them —; `completed` with no day after it is `done`; `/due
    * ⟨day⟩` and `/followup ⟨day | none⟩` are `due ⟨day⟩` / `followup ⟨…⟩`.
    */
@@ -90,7 +90,7 @@ interface ExpressionParseOptions {
 /** What a span of the text is, for tinting. */
 export type ExpressionSpanKind =
   | 'operator' | 'paren' | 'person' | 'tag' | 'status'
-  | 'urgent' | 'important' | 'focus' | 'priority'
+  | 'urgent' | 'important' | 'priority'
   | 'due' | 'followup' | 'date' | 'text' | 'done' | 'none'
 
 export interface ExpressionSpan {
@@ -209,7 +209,7 @@ function lex(text: string): Lex[] {
 /** Words that end a text phrase: they start a term or join terms. */
 export const KEYWORDS: ReadonlySet<string> = new Set(['and', 'or', 'not', 'no', 'any', 'never', 'overdue', 'stale', 'done', ...DATE_WORDS.keys()])
 
-const PRIORITIES: ReadonlyMap<string, MarkerKey> = new Map([['urgent', 'urgent'], ['important', 'important'], ['focus', 'focus']])
+const PRIORITIES: ReadonlyMap<string, MarkerKey> = new Map([['urgent', 'urgent'], ['important', 'important']])
 
 const ENTITY_KINDS: ReadonlyMap<string, IdAtomKind> = new Map([
   ['person', 'person'], ['people', 'person'], ['tag', 'tag'], ['tags', 'tag'], ['status', 'status'],
@@ -440,7 +440,7 @@ class Parser {
       return this.dateTerm(t, command === 'due' ? 'deadline' : 'followup')
     }
     const key = PRIORITIES.get(command)
-    if (!key) fail(t.start, t.end, `Unknown /${t.value}`, 'Use /urgent, /important or /focus')
+    if (!key) fail(t.start, t.end, `Unknown /${t.value}`, 'Use /urgent or /important')
     this.span(t, key)
     return { kind: 'priority', value: key }
   }

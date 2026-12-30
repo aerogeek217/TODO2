@@ -95,17 +95,17 @@ function makePredicate(overrides: Partial<TodoPredicate> = {}): TodoPredicate {
 describe('getFilterDefaults — Priority', () => {
   it('a one-value "is" sets its flag, an "is not" clears its flags; several values or No priority seed nothing', () => {
     expect(getFilterDefaults(makeFilters({ markers: [{ values: ['urgent'] }, { values: ['important'], not: true }] })).markers).toEqual({ urgent: true, important: false })
-    expect(getFilterDefaults(makeFilters({ markers: [{ values: ['focus', 'urgent'], not: true }] })).markers).toEqual({ focus: false, urgent: false })
-    expect(getFilterDefaults(makeFilters({ markers: [{ values: ['focus', 'urgent'] }] })).markers).toBeUndefined()
+    expect(getFilterDefaults(makeFilters({ markers: [{ values: ['important', 'urgent'], not: true }] })).markers).toEqual({ important: false, urgent: false })
+    expect(getFilterDefaults(makeFilters({ markers: [{ values: ['important', 'urgent'] }] })).markers).toBeUndefined()
     expect(getFilterDefaults(makeFilters({ markers: [{ values: ['none'] }] })).markers).toBeUndefined()
   })
 })
 
 describe('withoutRemoved — markers only', () => {
   it('drops the named marker seeds and keeps the rest', () => {
-    const fd = { personIds: [1], tagIds: [2], statusId: 3, markers: { urgent: true as const, focus: true as const } }
-    expect(withoutRemoved(fd, { markers: ['urgent'] })).toEqual({ personIds: [1], tagIds: [2], statusId: 3, markers: { focus: true } })
-    expect(withoutRemoved(fd, { markers: ['urgent', 'focus'] })).toEqual({ personIds: [1], tagIds: [2], statusId: 3 })
+    const fd = { personIds: [1], tagIds: [2], statusId: 3, markers: { urgent: true as const, important: true as const } }
+    expect(withoutRemoved(fd, { markers: ['urgent'] })).toEqual({ personIds: [1], tagIds: [2], statusId: 3, markers: { important: true } })
+    expect(withoutRemoved(fd, { markers: ['urgent', 'important'] })).toEqual({ personIds: [1], tagIds: [2], statusId: 3 })
     expect(withoutRemoved(fd, { markers: [] })).toBe(fd)
   })
 })
@@ -131,11 +131,11 @@ describe('predicateToFilterDefaults', () => {
 })
 
 describe('withoutRemoved', () => {
-  const fd = { personIds: [1, 2], tagIds: [7, 8], statusId: 5, markers: { urgent: true, focus: true } }
+  const fd = { personIds: [1, 2], tagIds: [7, 8], statusId: 5, markers: { urgent: true, important: true } }
 
   it('drops the people, tags, status and markers whose chip was removed; keeps the rest', () => {
     expect(withoutRemoved(fd, { personIds: [1], tagIds: [8], status: true, markers: ['urgent'] })).toEqual({
-      personIds: [2], tagIds: [7], statusId: undefined, markers: { focus: true },
+      personIds: [2], tagIds: [7], statusId: undefined, markers: { important: true },
     })
   })
 

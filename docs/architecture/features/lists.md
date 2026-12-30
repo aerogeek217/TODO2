@@ -69,7 +69,6 @@ The desktop rows are quiet.
 | Urgent or Important | an outline: a thin ring in the marker's color, nothing filled inside |
 | Urgent + Important | a split ring: top-right urgent, bottom-left important |
 | Urgent only by its due date | the ring finely dashed |
-| Focus | a thin solid ring just outside the box under a tight glow, both in the Focus color (4px blur at 18px), with a priority's ring or around the box's own plain border |
 | A completed row | none |
 
 - The phone row draws the same.
@@ -99,7 +98,6 @@ An open task delayed Settings' Often delayed after times since it was last done 
 - **How it is drawn.** Nothing clips or masks the checkbox input, so its hit target stays whole.
   - A plain box: the row's `checkWrap` hides the box's own border while a `[data-dog-ear]` shows, and `task/DogEar` draws the box's outline in SVG with the corner cut by the fold and a faint flap over the box, 6.5px up each side. It lightens with the box on hover.
   - A priority ring draws its own fold (`PriorityRing`'s `dogEar`): the outline cut at the same corner, the flap in the ring's color. A split ring's flap is urgent's. On a dashed ring the fold is drawn solid.
-  - A Focus glow follows the fold: `PriorityRing` draws it in SVG round the folded edge (blurred, the box's inside masked out) instead of the rounded shadow span.
 - **The words**: `Delayed 4 times since Nov 3`. On desktop they are a line of the title's tooltip, which then always shows (after the stale line on a stale row), and the checkbox's accessible description, before the Planner's flag words. On the phone they join the row's description.
 - The words stay while the switch is off, as a stale row's do.
 
@@ -144,7 +142,7 @@ The selected tasks are in `ui-store`: `selectedTodoIds`, a Set of task ids, with
 
 A Lines row in detail:
 
-- The small box stands where the checkbox was. Its ring is the priority as on a row's checkbox, Focus's glow too. Its fill is the date state: late, due soon, follow-up late, stale. A plain task's box is empty with a neutral border.
+- The small box stands where the checkbox was. Its ring is the priority as on a row's checkbox. Its fill is the date state: late, due soon, follow-up late, stale. A plain task's box is empty with a neutral border.
 - At the line's end is the one date that matters: the follow-up while today or late, else the due date, else the next follow-up. It is colored as the Rows date cells.
 - A click opens the editor, the hover shows the row's details, and a right-click opens the task menu. Shift+F10 on the focused line does too: a line is a tab stop.
 

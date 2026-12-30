@@ -24,6 +24,7 @@ import { checkLayoutBody, pickLayoutBody } from './layout-shape'
 import { formatCheckinFilterSetting, readCheckinFilterSetting } from './checkin-filter-shape'
 import { normalizeInitials } from '../utils/person'
 import { MAX_INTERVAL_COUNT } from '../utils/interval'
+import { checkMap, checkMapKind, mapFixLead, mapFixes, mapKindFixLead, mapKindFixes, pickMap, pickMapKind, readMap } from './maps/map-rules'
 import type { IntervalUnit } from '../models/interval'
 
 /** A repeat's interval as stored (schema v84): a whole count 1–999 and a unit (`models/interval`). */
@@ -153,7 +154,6 @@ function checkTodo(v: unknown): CheckResult {
     ['nextFollowupAt', isOptDateLike(v.nextFollowupAt)],
     ['doDate', isOptDateLike(v.doDate)],
     ['recurrenceRule', isOptRecurrenceRule(v.recurrenceRule)],
-    ['focus', isOptTriBool(v.focus)],
     ['urgent', isOptTriBool(v.urgent)],
     ['important', isOptTriBool(v.important)],
     ['createdAt', isDateLike(v.createdAt)],
@@ -591,8 +591,7 @@ function pickTodo(v: Raw): AllFields<TodoItem> {
     // A repeat needs a due date (the UI offers it only with one; any later
     // write drops it — `withOrphanedRuleDropped`): without one it is dropped.
     recurrenceRule: v.dueDate != null ? pickRecurrenceRule(v.recurrenceRule) : undefined,
-    // Only `true` is stored; `false` / absent both mean "not in focus".
-    focus: v.focus === true ? true : undefined,
+    // Only `true` is stored; `false` / absent both mean the flag is off.
     urgent: v.urgent === true ? true : undefined,
     important: v.important === true ? true : undefined,
     statusId: optNum(v.statusId),
@@ -949,6 +948,9 @@ export const IMPORT_TABLES: { readonly [K in DataTableName]: ImportTableRules<K>
     read: readLayout,
   },
   listOrders: { check: checkListOrder, pick: pickListOrder },
+  // Maps' rules live with Maps (`data/maps/map-rules`): a map is repaired, never refused, once its id reads.
+  maps: { check: checkMap, pick: pickMap, fixer: { fixes: mapFixes, lead: mapFixLead }, read: readMap },
+  mapKinds: { check: checkMapKind, pick: pickMapKind, fixer: { fixes: mapKindFixes, lead: mapKindFixLead } },
 }
 
 /**

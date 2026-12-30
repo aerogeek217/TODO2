@@ -100,7 +100,7 @@ beforeEach(() => {
   useTodoStore.setState({
     todos: [
       makeTodo({ id: 1, title: 'Buy stamps', sortOrder: 1, modifiedAt: day(-1) }),
-      makeTodo({ id: 2, title: 'Call Acme', dueDate: day(-1), sortOrder: 2, statusId: 5, modifiedAt: day(-1), focus: true }),
+      makeTodo({ id: 2, title: 'Call Acme', dueDate: day(-1), sortOrder: 2, statusId: 5, modifiedAt: day(-1), important: true }),
       makeTodo({ id: 3, title: 'Send invoice', sortOrder: 3, statusId: 5, modifiedAt: day(-40) }),
       makeTodo({ id: 4, title: 'Renew lease', sortOrder: 4, statusId: 5, nextFollowupAt: day(-2), modifiedAt: day(-1) }),
       makeTodo({ id: 5, title: 'Plan offsite', sortOrder: 5, statusId: 5, dueDate: day(2), modifiedAt: day(-1) }),
@@ -184,9 +184,9 @@ describe('a tile’s squares', () => {
     const open = vi.spyOn(useUIStore.getState(), 'openEditPopup')
     render(<Live />)
     const square = within(tile(2)!).getByRole('button', { name: /^Call Acme: / })
-    expect(square).toHaveAccessibleName('Call Acme: Overdue · Priority: Focus, Urgent (due soon)')
-    expect(square.querySelector('[data-focus-glow]')).not.toBeNull()
-    expect(within(tile(2)!).getByRole('button', { name: 'Send invoice: Stale' }).querySelector('[data-priority-ring], [data-focus-glow]')).toBeNull()
+    expect(square).toHaveAccessibleName('Call Acme: Overdue · Priority: Urgent (due soon), Important')
+    expect(square.querySelector('[data-priority-ring]')).toHaveAttribute('data-priority-ring', 'split')
+    expect(within(tile(2)!).getByRole('button', { name: 'Send invoice: Stale' }).querySelector('[data-priority-ring]')).toBeNull()
     fireEvent.click(within(tile(2)!).getByRole('button', { name: 'Renew lease: Follow-up late' }))
     expect(open).toHaveBeenCalledWith(4)
     // The square opened its task, not the list.

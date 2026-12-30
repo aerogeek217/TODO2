@@ -72,7 +72,7 @@ function plannerUnplannedJoins(filter: TodoPredicate, lookups: TodoNameLookups, 
 
 /**
  * The rules' Unplanned filter for a Planner whose config holds `filter`:
- * none while it holds none (Focus, the rules' own default), else
+ * none while it holds none (Important, the rules' own default), else
  * `plannerUnplannedJoins` over the shared base's names and settings.
  */
 function useUnplannedJoins(filter: TodoPredicate | undefined): PlannerJoins | undefined {
@@ -112,7 +112,7 @@ function useUnplannedCompare(sort: PlannerUnplannedSort | undefined): ((a: Task,
  * (`useScreenTasks`) placed for the tab's window
  * (`stores/planner-store`, by the open layout and the tab) in its hand order (`order`, the tab's view
  * state), an open task with no day joining Unplanned when it matches the
- * tab's Unplanned filter (`config.unplanned`; absent: Focus), Unplanned
+ * tab's Unplanned filter (`config.unplanned`; absent: Important), Unplanned
  * sorted as the tab sorts it (`config.unplannedSort`) — `tab` as
  * drawn, its editor's unsaved filter included. With `linger`, a row completed here lingers, then folds, as a
  * list's does (`useLeavingRows`): the view is built with it as it was just

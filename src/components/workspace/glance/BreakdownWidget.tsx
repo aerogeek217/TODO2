@@ -38,7 +38,7 @@ const DUE_COLORS: Record<string, string> = {
 /** A row's colour in a donut or stacked bar. */
 function rowColor(row: BreakdownRow, i: number): string {
   if (row.entity.kind === 'none') return 'var(--color-text-muted)'
-  if (row.entity.kind === 'priority') return row.entity.group === 'important' ? 'var(--color-marker-important)' : row.entity.group === 'focus' ? 'var(--color-marker-focus)' : 'var(--color-marker-urgent)'
+  if (row.entity.kind === 'priority') return row.entity.group === 'important' ? 'var(--color-marker-important)' : 'var(--color-marker-urgent)'
   if (row.entity.kind === 'due') return DUE_COLORS[row.entity.bucket] ?? 'var(--color-text-secondary)'
   return row.color || PALETTE[i % PALETTE.length] || 'var(--color-text-secondary)'
 }

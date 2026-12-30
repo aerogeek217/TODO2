@@ -2,7 +2,7 @@
 // urgent range 3 days, the default Hot rule, weeks starting Sunday. 19 open
 // tasks + 14 completed ones, with the created / completed / reopened history
 // of the last 14 days (27 Sep … 10 Oct). The design's numbers (Open 19, Hot
-// 4, Urgent 8 = 3 flagged + 5 by date, Overdue 2, Follow-up due 2, Focus 3,
+// 4, Urgent 8 = 3 flagged + 5 by date, Overdue 2, Follow-up due 2, Important 4,
 // statuses 11 / 5 / 2 / 1, trend 17 created / 14 completed, …) follow from it.
 import type { PersistedTodoItem, Person, Status, Tag, TodoEvent, TodoPredicate } from '../../models'
 import type { PersistedListDefinition } from '../../models/list-definition'
@@ -57,15 +57,14 @@ interface SampleTask {
   followup?: Date
   urgent?: true
   important?: true
-  focus?: true
 }
 
 const SAMPLE: SampleTask[] = [
   // Open (19)
-  { id: 1, title: 'Fix checkout outage', created: 13, status: DOING, people: [DANA], due: oct(10), urgent: true, important: true, focus: true },
+  { id: 1, title: 'Fix checkout outage', created: 13, status: DOING, people: [DANA], due: oct(10), urgent: true, important: true },
   { id: 2, title: 'Headcount request', created: 10, status: DOING, people: [SAM], due: oct(10), urgent: true, important: true },
-  { id: 3, title: 'Draft homepage copy', created: 10, status: DOING, people: [PRIYA], tags: [PLANNING], due: oct(10), important: true, focus: true },
-  { id: 4, title: 'Book venue for offsite', created: 1, status: TODO, tags: [Q4], followup: oct(15), important: true, focus: true },
+  { id: 3, title: 'Draft homepage copy', created: 10, status: DOING, people: [PRIYA], tags: [PLANNING], due: oct(10), important: true },
+  { id: 4, title: 'Book venue for offsite', created: 1, status: TODO, tags: [Q4], followup: oct(15), important: true },
   { id: 5, title: 'Review analytics dashboard', created: 1, status: TODO, people: [BEN], due: oct(7), urgent: true },
   { id: 6, title: 'Call plumber about water heater', created: 0, status: BLOCKED, tags: [HOME], due: oct(8) },
   { id: 7, title: 'Budget review with finance', created: 3, status: TODO, tags: [Q4], due: oct(11) },
@@ -83,7 +82,7 @@ const SAMPLE: SampleTask[] = [
   { id: 19, title: 'Clean up shared drive', created: null, status: TODO },
   // Completed (14), all created before the window. Their markers, dates and
   // people must never count anywhere but in the trend.
-  { id: 101, title: 'Q4 kickoff notes', created: null, completed: 3, status: DOING, tags: [Q4], due: oct(1), urgent: true, important: true, focus: true },
+  { id: 101, title: 'Q4 kickoff notes', created: null, completed: 3, status: DOING, tags: [Q4], due: oct(1), urgent: true, important: true },
   { id: 102, title: 'Q4 hiring plan', created: null, completed: 5, status: TODO, tags: [Q4], followup: oct(5) },
   { id: 103, title: 'Q4 OKR draft', created: null, completed: 9, status: TODO, tags: [Q4] },
   { id: 104, title: 'Send invoice', created: null, completed: 1, status: TODO, people: [DANA], followup: oct(9) },
@@ -94,7 +93,7 @@ const SAMPLE: SampleTask[] = [
   { id: 109, title: 'Team lunch booking', created: null, completed: 7, status: TODO, people: [PRIYA] },
   { id: 110, title: 'Fix login bug', created: null, completed: 8, status: WAITING },
   { id: 111, title: 'Car service', created: null, completed: 9, status: TODO },
-  { id: 112, title: 'Interview debrief', created: null, completed: 10, status: TODO, focus: true },
+  { id: 112, title: 'Interview debrief', created: null, completed: 10, status: TODO, important: true },
   { id: 113, title: 'Order team swag', created: null, completed: 12, status: TODO },
   { id: 114, title: 'Ship release notes', created: null, completed: 13, status: TODO, people: [SAM] },
 ]
@@ -118,7 +117,6 @@ export const SAMPLE_TASKS: PersistedTodoItem[] = SAMPLE.map((s) => {
     ...(s.followup ? { nextFollowupAt: s.followup } : {}),
     ...(s.urgent ? { urgent: true } : {}),
     ...(s.important ? { important: true } : {}),
-    ...(s.focus ? { focus: true } : {}),
   }
 })
 
@@ -167,7 +165,8 @@ export const DESIGN_TREND_Q4 = {
 export const SAMPLE_CTX: StatsContext = {
   today: SAMPLE_TODAY,
   weekStartsOn: 0,
-  urgentRange: 3,  assignedPeopleMap: ASSIGNED_PEOPLE,
+  urgentRange: 3,
+  assignedPeopleMap: ASSIGNED_PEOPLE,
   assignedTagsMap: ASSIGNED_TAGS,
   statuses: STATUSES,
 }

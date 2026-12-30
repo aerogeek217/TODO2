@@ -260,6 +260,8 @@ test.describe('desktop', () => {
         : page.getByRole('group', { name: 'Priority', exact: true })
       await expect(picker).toBeVisible()
       expect(await onTop(picker)).toBe(true)
+      // The focus in it: Esc is its own from then on.
+      await expect.poll(() => picker.evaluate((el) => el.contains(document.activeElement))).toBe(true)
       await page.keyboard.press('Escape')
       await expect(row).toHaveAttribute('aria-expanded', 'false')
       await expect(panel(page)).toBeVisible()
@@ -332,12 +334,12 @@ test.describe('desktop', () => {
     await expect(panel(page)).toHaveCount(0)
     await expect.poll(() => workspaceTitles(page)).toEqual(['Ann plan', 'Ann call'])
 
-    // The gear: closes the panel, then opens Settings.
+    // History: closes the panel, then opens History.
     await tray(page).getByRole('button', { name: '2 of 4 open tasks shown. Show them' }).click()
     await expect(panel(page)).toBeVisible()
-    await header(page).getByRole('button', { name: 'Settings' }).click()
+    await header(page).getByRole('button', { name: 'History' }).click()
     await expect(panel(page)).toHaveCount(0)
-    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'History' })).toBeVisible()
   })
 
   test('Clear all keeps it open on every open task; rows stay fixed between filter changes; the field narrows them with no dropdown', async ({ page }) => {

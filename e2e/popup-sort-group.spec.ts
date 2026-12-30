@@ -126,9 +126,9 @@ test('what the control and each choice mean are tooltips, as in Settings, not li
   const priority = menu.getByRole('menuitemradio', { name: 'Priority', exact: true })
   await expect(priority).toHaveText('Priority')
   await expect(menu).not.toContainText('ties by due date', { useInnerText: true })
-  await expect(priority).toHaveAccessibleDescription('Focus first, then Urgent + Important, Urgent, Important, the rest · ties by due date')
+  await expect(priority).toHaveAccessibleDescription('Urgent + Important first, then Urgent, Important, the rest · ties by due date')
   await priority.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('Focus first, then Urgent + Important, Urgent, Important, the rest · ties by due date')
+  await expect(page.getByRole('tooltip')).toHaveText('Urgent + Important first, then Urgent, Important, the rest · ties by due date')
   // A choice with no note has no tooltip.
   await menu.getByRole('menuitemradio', { name: 'Due date', exact: true }).hover()
   await expect(page.getByRole('tooltip')).toHaveCount(0)

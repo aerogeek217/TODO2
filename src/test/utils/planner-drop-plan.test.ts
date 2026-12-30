@@ -206,7 +206,7 @@ describe('plannerMovePlan', () => {
   it('plans a row for the day it is dropped on — by its follow-up, its due date or no date — and the row leaves its group', () => {
     expect(plannerMovePlan(task({ nextFollowupAt: day(0, 12) }), WINDOW, on(3))).toEqual({ drop: { kind: 'plan', day: day(3) }, moves: true })
     expect(plannerMovePlan(task({ dueDate: day(1) }), WINDOW, on(3))).toEqual({ drop: { kind: 'plan', day: day(3) }, moves: true })
-    expect(plannerMovePlan(task({ focus: true }), WINDOW, on(0))).toEqual({ drop: { kind: 'plan', day: day(0) }, moves: true })
+    expect(plannerMovePlan(task({ important: true }), WINDOW, on(0))).toEqual({ drop: { kind: 'plan', day: day(0) }, moves: true })
   })
 
   it('a plan that takes the task out of view says so: `hidden`, the day it is planned for', () => {
@@ -217,7 +217,7 @@ describe('plannerMovePlan', () => {
     expect(plannerMovePlan(task({ dueDate: day(6) }), WINDOW, on(7)).hidden).toBeUndefined()
     expect(plannerMovePlan(task({ doDate: day(6), nextFollowupAt: day(-1) }), WINDOW, on(7)).hidden).toBeUndefined()
     // A day of the window: never hidden.
-    expect(plannerMovePlan(task({ focus: true }), WINDOW, on(6)).hidden).toBeUndefined()
+    expect(plannerMovePlan(task({ important: true }), WINDOW, on(6)).hidden).toBeUndefined()
     // Next week's window: a plan for tomorrow, between today and the window, shows in no group.
     const next = { today: TODAY, last: day(13) }
     expect(plannerMovePlan(task({ dueDate: day(0) }), next, on(1)).hidden).toEqual(day(1))
@@ -231,13 +231,13 @@ describe('plannerMovePlan', () => {
 
   it('clears the plan on the task’s own date’s day, and unplans on Unplanned', () => {
     expect(plannerMovePlan(task({ doDate: day(4), dueDate: day(2) }), WINDOW, on(2))).toEqual({ drop: { kind: 'own', day: day(2) }, moves: true })
-    // Back to its natural day, or kept in Unplanned by the filter (Focus): it stays in the Planner.
+    // Back to its natural day, or kept in Unplanned by the filter (Important): it stays in the Planner.
     expect(plannerMovePlan(task({ doDate: day(2), dueDate: day(1) }), WINDOW, UNPLANNED)).toEqual({ drop: { kind: 'unplan' }, moves: true })
-    expect(plannerMovePlan(task({ doDate: day(2), focus: true }), WINDOW, UNPLANNED)).toEqual({ drop: { kind: 'unplan' }, moves: true })
+    expect(plannerMovePlan(task({ doDate: day(2), important: true }), WINDOW, UNPLANNED)).toEqual({ drop: { kind: 'unplan' }, moves: true })
   })
 
   it('an Unplan that takes the task out of the Planner says so: `leaves`', () => {
-    // Planned, no date in the window, not in Focus: with its plan cleared the Planner shows it nowhere.
+    // Planned, no date in the window, not Important: with its plan cleared the Planner shows it nowhere.
     expect(plannerMovePlan(task({ doDate: day(2) }), WINDOW, UNPLANNED)).toEqual({ drop: { kind: 'unplan' }, moves: true, leaves: true })
     expect(plannerMovePlan(task({ uid: 'a', doDate: day(-2) }), WINDOW, UNPLANNED, at(['f'], 0))).toMatchObject({ drop: { kind: 'unplan' }, moves: true, leaves: true })
     // A date past the window is no natural day: it leaves too.
@@ -288,14 +288,14 @@ describe('plannerMovePlan', () => {
     // A late task sits in Today: a drop there is a reorder too.
     const late = task({ uid: 'a', dueDate: day(-4) })
     expect(plannerMovePlan(late, WINDOW, on(0), at(['a', 'b', 'c'], 2)).order).toEqual(['b', 'c', 'a', 'd', 'e', 'f'])
-    // Unplanned among its own: Focus rows, either moved past the other.
-    const focus = task({ uid: 'f', focus: true })
+    // Unplanned among its own: Important rows, either moved past the other.
+    const focus = task({ uid: 'f', important: true })
     expect(plannerMovePlan(focus, WINDOW, UNPLANNED, at(['f', 'g'], 1, [...SHOWN, 'g']))).toEqual({
       drop: { kind: 'none' },
       order: ['a', 'b', 'c', 'd', 'e', 'g', 'f'],
       moves: false,
     })
-    const other = task({ uid: 'g', focus: true })
+    const other = task({ uid: 'g', important: true })
     expect(plannerMovePlan(other, WINDOW, UNPLANNED, at(['f', 'g'], 0, [...SHOWN, 'g']))).toEqual({
       drop: { kind: 'none' },
       order: ['a', 'b', 'c', 'd', 'e', 'g', 'f'],
@@ -330,8 +330,8 @@ describe('plannerMovePlan', () => {
   })
 
   it('unplans a list’s row planned past the window that the filter takes in, at its place in Unplanned', () => {
-    // Planned past the window, no date: the Planner doesn't show it; cleared, Focus puts it in Unplanned.
-    const plan = plannerMovePlan(task({ uid: 'new', doDate: day(9), focus: true }), WINDOW, UNPLANNED, at(['f'], 0))
+    // Planned past the window, no date: the Planner doesn't show it; cleared, Important puts it in Unplanned.
+    const plan = plannerMovePlan(task({ uid: 'new', doDate: day(9), important: true }), WINDOW, UNPLANNED, at(['f'], 0))
     expect(plan).toMatchObject({ drop: { kind: 'unplan' }, moves: true })
     expect(plan.leaves).toBeUndefined()
     expect(plan.order?.slice(-2)).toEqual(['new', 'f'])

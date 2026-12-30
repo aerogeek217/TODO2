@@ -1,0 +1,108 @@
+/* The bar at a Planner's foot while rows are selected: a flex child after the rows' panes, so it covers none.
+ * Its narrow look is a container query against the Planner (`PlannerWidget.module.css` `.host`). */
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 6px 8px 8px;
+  padding: 5px 6px 5px 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--color-popover-bg);
+  box-shadow: var(--shadow-dropdown);
+}
+
+.count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action:hover,
+.action[data-open] {
+  background: var(--color-tint-14);
+}
+
+.primary {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.primary:hover,
+.primary[data-open] {
+  background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text-primary));
+}
+
+.clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* A narrow Planner: the icons alone (their names and tooltips say them), Plan for… keeping its words. */
+@container (max-width: 599px) {
+  .action:not(.primary) {
+    padding: 0 7px;
+  }
+
+  .action:not(.primary) .words {
+    display: none;
+  }
+}
+
+@container (max-width: 379px) {
+  .bar {
+    gap: 3px;
+    padding-left: 10px;
+  }
+
+  .primary {
+    padding: 0 7px;
+  }
+
+  .primary .words {
+    display: none;
+  }
+}

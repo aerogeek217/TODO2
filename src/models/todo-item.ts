@@ -50,12 +50,6 @@ export interface TodoItem {
   doDate?: Date
   recurrenceRule?: RecurrenceRule
   /**
-   * On the user's short list of tasks to work on now. Shown as a marker on
-   * the row; lists filter on it through the Markers filter (`markers.focus`;
-   * the "Focus" list made from the old taskboard is one). Absent = not in focus.
-   */
-  focus?: boolean
-  /**
    * Flagged urgent (red exclamation). Only `true` is stored. A task also
    * counts as urgent when its due date is within the Settings range
    * (`utils/urgency.ts` `isEffectivelyUrgent`) — that never sets this flag.

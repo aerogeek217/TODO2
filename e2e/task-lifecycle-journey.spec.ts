@@ -68,7 +68,7 @@ test.describe('@smoke task lifecycle journeys', () => {
 
   test('reschedule task in Planner and undo the change @smoke', async ({ page }) => {
     await seedWorkspace(page, {
-      tasks: [{ title: 'Plan review item', focus: true }],
+      tasks: [{ title: 'Plan review item', important: true }],
       listDefinitions: [{ name: 'All', sort: 'manual' }],
       layouts: [{
         name: 'Planner',

@@ -3,15 +3,16 @@ import { useSettingsStore, type ThemeMode } from '../../../stores/settings-store
 import { useIsMobile } from '../../../hooks/use-is-mobile'
 import { ThemeColorsEditor } from '../ThemeColorsEditor'
 import { NlpSyntaxModal } from '../NlpSyntaxModal'
+import { SegmentedControl, type SegmentOption } from '../../shared/SegmentedControl'
 import { SettingRow } from './SettingRow'
 import { SettingSwitch } from './SettingSwitch'
 import { useStackedLayer } from './settings-layer'
 import styles from './sections.module.css'
 
-const THEME_OPTIONS: ReadonlyArray<{ mode: ThemeMode; label: string }> = [
-  { mode: 'system', label: 'System' },
-  { mode: 'light', label: 'Light' },
-  { mode: 'dark', label: 'Dark' },
+const THEME_OPTIONS: readonly SegmentOption<ThemeMode>[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ]
 
 /**
@@ -32,20 +33,13 @@ export function ThemeSection() {
   return (
     <div className={styles.section}>
       <SettingRow label="Theme" help="System follows your OS setting.">
-        <div className={styles.segmented} role="radiogroup" aria-label="Theme">
-          {THEME_OPTIONS.map(({ mode, label }) => (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={themeMode === mode}
-              className={`${styles.segment} ${themeMode === mode ? styles.segmentActive : ''}`}
-              onClick={() => setThemeMode(mode)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={THEME_OPTIONS}
+          value={themeMode}
+          onChange={setThemeMode}
+          look="setting"
+          aria-label="Theme"
+        />
       </SettingRow>
       <SettingRow label="Theme colors" help="Override accent, surface and priority colors per theme.">
         <button type="button" className={`${styles.button} ${styles.buttonSecondary}`} onClick={() => setShowThemeColors(true)}>

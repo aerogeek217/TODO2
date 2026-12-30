@@ -45,7 +45,7 @@ const bd = (splitBy: BreakdownSplit, over: Partial<BreakdownConfig> = {}): Glanc
   const name = { people: 'People', tags: 'Tags', status: 'Status' }[splitBy as 'people'] ?? 'Breakdown'
   return createTab('breakdown', splitBy, { breakdown: { name, splitBy, ...over } })
 }
-const DEFAULT_TILES: V77NumberMetric[] = ['open', 'focus', 'urgent', 'overdue', 'followupDue']
+const DEFAULT_TILES: V77NumberMetric[] = ['open', 'important', 'urgent', 'overdue', 'followupDue']
 /** A new Dashboard's parts, as widgets: its tiles and its sections still kept (D26 retired Needs follow-up and Next 7 days; People and Status are Breakdowns). */
 const defaults = (): GlanceTab[] => [...DEFAULT_TILES.map(num), of('trend'), bd('status'), bd('people')]
 
@@ -102,20 +102,20 @@ describe('glance widgets — the design sample', () => {
   it('renders the default tiles with the design numbers', () => {
     setup()
     expect(Array.from(document.querySelectorAll<HTMLElement>('[data-number]')).map((el) => el.dataset.number))
-      .toEqual(['open', 'focus', 'urgent', 'overdue', 'followupDue'])
-    expect(['open', 'urgent', 'overdue', 'followupDue', 'focus'].map(tileCount)).toEqual(['19', '8', '2', '2', '3'])
+      .toEqual(['open', 'important', 'urgent', 'overdue', 'followupDue'])
+    expect(['open', 'urgent', 'overdue', 'followupDue', 'important'].map(tileCount)).toEqual(['19', '8', '2', '2', '4'])
     expect(tile('open').querySelector('polyline')).not.toBeNull()
   })
 
   it('tiles are lit only when their number asks for action', () => {
     setup()
-    expect(['open', 'focus', 'urgent', 'overdue', 'followupDue'].filter((id) => tile(id).dataset.lit === 'true'))
+    expect(['open', 'important', 'urgent', 'overdue', 'followupDue'].filter((id) => tile(id).dataset.lit === 'true'))
       .toEqual(['urgent', 'overdue', 'followupDue'])
     const count = (id: string) => tile(id).querySelector<HTMLElement>('[data-testid="number-count"]')!.style.color
     // v78's overdue hex, drawn as the overdue token (its light twin in light, J21).
     expect(count('overdue')).toBe('var(--color-overdue)')
     expect(count('open')).toBe('var(--color-text-primary)')
-    expect(count('focus')).toBe('var(--color-text-primary)')
+    expect(count('important')).toBe('var(--color-text-primary)')
   })
 
   it('each section widget renders its section', () => {
@@ -168,8 +168,8 @@ describe('glance widgets — screen filter', () => {
   it('every count reads shown of total under the top-bar filter', () => {
     useFilterStore.setState((s) => ({ filters: { ...s.filters, tags: new Set([Q4]) } }))
     setup()
-    expect(['open', 'urgent', 'overdue', 'followupDue', 'focus'].map(tileCount))
-      .toEqual(['5of 19', '1of 8', '0of 2', '0of 2', '1of 3'])
+    expect(['open', 'urgent', 'overdue', 'followupDue', 'important'].map(tileCount))
+      .toEqual(['5of 19', '1of 8', '0of 2', '0of 2', '1of 4'])
     // At 0 a tile goes neutral, its count muted.
     expect(tile('overdue').dataset.lit).toBeUndefined()
     expect(tile('overdue').querySelector<HTMLElement>('[data-testid="number-count"]')!.style.color).toBe('var(--color-text-muted)')

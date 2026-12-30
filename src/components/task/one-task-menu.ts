@@ -25,8 +25,7 @@ export function oneTaskMenuHandlers(params: {
     onFollowedUp: () => { void store().markFollowedUp(ids) },
     onSetMarker: (marker, on) => {
       if (marker === 'urgent') void store().bulkSetUrgent(ids, on)
-      else if (marker === 'important') void store().bulkSetImportant(ids, on)
-      else void store().bulkSetFocus(ids, on)
+      else void store().bulkSetImportant(ids, on)
     },
     onAddSubtask: () => onOpen(todo.id),
     onMakeSubtaskOf: () => useUIStore.getState().openTaskPicker({ kind: 'make-subtask', todoId: todo.id }),

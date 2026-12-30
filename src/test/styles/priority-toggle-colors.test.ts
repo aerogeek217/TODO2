@@ -6,7 +6,7 @@ import { SRC, themeTokens } from './css-source'
 
 /**
  * cr34 U5 · the task layout's priority toggles (the editor's and the review
- * card's Focus / Urgent / Important): pressed, each is the priority's own
+ * card's Urgent / Important): pressed, each is the priority's own
  * color on the priority's own tint — the marker tokens, which a priority
  * given its own color in Settings › Theme colors sets (`settings-store`'s
  * `applyColorOverrides`) — never the accent's, Danger's or Follow up's tint
@@ -24,20 +24,20 @@ function pressedRule(marker: string): Map<string, string> {
   return new Map([...body.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]))
 }
 
-const DEFAULT_TINT = { focus: '--color-accent-bg-medium', urgent: '--color-danger-bg', important: '--color-followup-bg' } as const
+const DEFAULT_TINT = { urgent: '--color-danger-bg', important: '--color-followup-bg' } as const
 
 describe('the pressed priority toggles draw from the marker tokens', () => {
-  it.each(['focus', 'urgent', 'important'] as const)('%s: its own color on its own tint', (marker) => {
+  it.each(['urgent', 'important'] as const)('%s: its own color on its own tint', (marker) => {
     const rule = pressedRule(marker)
     expect(rule.get('color')).toBe(`var(${THEME_COLOR_VARS[marker]})`)
     // The token a priority's own color sets.
-    expect(rule.get('background')).toBe(`var(${PRIORITY_TINT_VARS[marker]!.fill})`)
+    expect(rule.get('background')).toBe(`var(${PRIORITY_TINT_VARS[marker]!})`)
   })
 
   it.each(['dark', 'light'] as const)('%s: with no color of its own, each tint is the one it was', (theme) => {
     const tokens = themeTokens(theme)
-    for (const marker of ['focus', 'urgent', 'important'] as const) {
-      expect(tokens.get(PRIORITY_TINT_VARS[marker]!.fill), marker).toBe(`var(${DEFAULT_TINT[marker]})`)
+    for (const marker of ['urgent', 'important'] as const) {
+      expect(tokens.get(PRIORITY_TINT_VARS[marker]!), marker).toBe(`var(${DEFAULT_TINT[marker]})`)
     }
   })
 })

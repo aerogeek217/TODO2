@@ -169,7 +169,7 @@ function sharedStatus(events: readonly TodoEvent[], todoIds: readonly number[]):
 
 const DATE_LABEL: Partial<Record<HistoryKind, string>> = { deadline: 'Due', followup: 'Follow-up', planned: 'Planned' }
 
-const FLAG_NAMES: readonly [keyof MarkerFlags, string][] = [['urgent', 'Urgent'], ['important', 'Important'], ['focus', 'Focus']]
+const FLAG_NAMES: readonly [keyof MarkerFlags, string][] = [['urgent', 'Urgent'], ['important', 'Important']]
 
 function dateWords(v: string | number | null): string {
   if (typeof v !== 'string') return 'none'
@@ -192,7 +192,7 @@ function changeWords(events: readonly TodoEvent[], words: (v: string | number | 
   return froms.size === 1 && from !== undefined ? ` ${from} → ${to}` : ` ${to}`
 }
 
-/** A marker event's flags turned on and off: `Focus on`, `Urgent off, Important on`. */
+/** A marker event's flags turned on and off: `Urgent on`, `Urgent off, Important on`. */
 function markerWords(events: readonly TodoEvent[]): string {
   const words = new Set<string>()
   for (const e of events) {
@@ -241,7 +241,7 @@ export type HistoryUndoWrite =
   | { kind: 'date'; field: 'deadline' | 'followup' | 'followedUp'; ids: number[]; date: Date | null }
   | { kind: 'plan'; plans: { id: number; day: Date | null }[] }
   | { kind: 'status'; ids: number[]; statusId: number | undefined }
-  | { kind: 'markers'; changes: { todoId: number; urgent?: boolean; important?: boolean; focus?: boolean }[] }
+  | { kind: 'markers'; changes: { todoId: number; urgent?: boolean; important?: boolean }[] }
   | { kind: 'assignment'; type: 'person' | 'tag'; ids: number[]; entityId: number; assign: boolean }
 
 function dateOf(v: string | number | null): Date | null {
@@ -290,7 +290,7 @@ export function historyUndoWrites(row: Pick<HistoryRow, 'events'>): HistoryUndoW
           changes: own.map((e) => {
             const from = decodeMarkerFlags(e.fromValue)
             const to = decodeMarkerFlags(e.toValue)
-            const change: { todoId: number; urgent?: boolean; important?: boolean; focus?: boolean } = { todoId: e.todoId }
+            const change: { todoId: number; urgent?: boolean; important?: boolean } = { todoId: e.todoId }
             for (const [flag] of FLAG_NAMES) if (from[flag] !== to[flag]) change[flag] = from[flag]
             return change
           }),

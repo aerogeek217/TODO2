@@ -100,9 +100,9 @@ test('an automatic or manual backup that cannot be stored warns instead of faili
   await page.goto('/')
   await page.locator('[data-ws-area]').waitFor({ state: 'visible' })
 
-  const pill = page.getByTestId('storage-pill')
-  await expect(pill).toHaveAttribute('data-state', 'backup')
-  await pill.click()
+  const gear = page.getByTestId('settings-button')
+  await expect(gear).toHaveAttribute('data-state', 'backup')
+  await gear.click()
   await expect(page.getByRole('dialog', { name: 'Backup warning' })).toContainText('The automatic backup could not be saved')
   await page.keyboard.press('Escape')
   expect(await dbBackups(page)).toEqual([])

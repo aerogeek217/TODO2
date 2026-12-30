@@ -20,7 +20,9 @@ The app has two builds: the online build (`vite.config.ts` → `dist/index.html`
 
 `e2e/built-csp.spec.ts` checks the policy whole, and that the page requests nothing outside its own folder.
 
-The lazy parts of `App.tsx` are chunks in `./assets`, which `script-src 'self'` allows: the workspace, Settings, and the command palette with Fuse, loaded the first time the palette opens. The offline file inlines them all, so it has nothing to load.
+The lazy parts of `App.tsx` are chunks in `./assets`, which `script-src 'self'` allows: the workspace, Maps, Settings, and the command palette with Fuse, loaded the first time the palette opens. The offline file inlines them all, so it has nothing to load.
+
+**Maps' Save picture** draws a map as an SVG `foreignObject` loaded as a `data:` image, which both policies' `img-src` allow, onto a canvas. The image loads nothing: the page's styles go in as text and the app's font files as `data:` URLs, bundled into the export chunk with `?inline` (`components/maps/map-picture`), so the offline file carries them a second time. Print uses the browser's own print with a print stylesheet. Neither changed a policy, the egress check or an ESLint rule ([maps](maps.md#presenting-and-exporting)).
 
 ## Offline single file
 

@@ -229,7 +229,7 @@ test('several people: the widget’s Check-in opens the dialog for all of them, 
 
 test('a person with no open tasks matching the saved check-in filter: the dialog opens for them and says so', async ({ page, context }) => {
   await setup(page, context)
-  await withCheckinFilter(page, JSON.stringify({ ...emptyPredicate(), markers: [{ values: ['focus'] }] }))
+  await withCheckinFilter(page, JSON.stringify({ ...emptyPredicate(), markers: [{ values: ['important'] }] }))
   await pickInReview(page, 'rv', 'Ada')
   await widgetCheckin(page).click()
   await expectOpenedFor(page, ['Ada Lovelace'])

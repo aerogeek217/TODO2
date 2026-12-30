@@ -9,14 +9,14 @@ import type { MarkerKey } from '../models/filter-predicate'
  *  - `new` — an `@name` that matches nobody (created with the task);
  *  - `due` / `followup` (`/followup …`) / `accent` (`/repeat …`) — the
  *    command's pill colour; `/plan …` is a `chip` (its chip's hollow bar is
- *    in the secondary text colour); `urgent` / `important` / `focus` — the priority's
+ *    in the secondary text colour); `urgent` / `important` — the priority's
  *    colour (Settings › Theme colors), as its ring;
  *  - `error` — an argument that can't be read, or a `!name` naming no status;
  *  - `ignored` — recognised but ignored (`/repeat` without `/due`, a repeat);
  *  - `operator` — a filter expression's `and` / `or` / `not` and parentheses.
  * Unknown commands get no tint: they are plain title text.
  */
-export type TokenTint = 'chip' | 'new' | 'due' | 'urgent' | 'important' | 'focus' | 'followup' | 'accent' | 'error' | 'ignored' | 'operator'
+export type TokenTint = 'chip' | 'new' | 'due' | 'urgent' | 'important' | 'followup' | 'accent' | 'error' | 'ignored' | 'operator'
 
 export interface TintSpan { start: number; end: number; tint: TokenTint }
 
@@ -33,7 +33,6 @@ export function markerTint(marker: MarkerKey): TokenTint {
 const COMMAND_TINT: Record<SlashCommandName, TokenTint> = {
   urgent: markerTint('urgent'),
   important: markerTint('important'),
-  focus: markerTint('focus'),
   due: 'due',
   followup: 'followup',
   repeat: 'accent',

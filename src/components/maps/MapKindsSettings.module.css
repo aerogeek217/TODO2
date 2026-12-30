@@ -1,0 +1,24 @@
+/*
+ * Settings › Maps: the types, drawn with the entity editors' rows
+ * (`shared/EntityRows.module.css`). Those rows are `--color-surface-high` on
+ * their modal's `--color-surface`, but here they sit on Settings' own
+ * background, which in the dark theme is `--color-surface-high` itself; so a
+ * row is a tint over what is under it — the same step lighter (dark) or
+ * darker (light) as in the editors, in both themes.
+ */
+.kinds {
+  --entity-row-bg: var(--color-tint-3);
+  --entity-row-hover-bg: var(--color-tint-6);
+
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+}
+
+/* The heading: a Settings part's (`sections.module.css` .partTitle). */
+.heading {
+  margin: 0 0 10px;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}

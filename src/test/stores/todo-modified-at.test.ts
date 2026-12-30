@@ -61,7 +61,7 @@ const writes: Array<[string, Write]> = [
   ['toggleComplete', ([a]) => useTodoStore.getState().toggleComplete(a!)],
   ['bulkSetCompleted', (ids) => useTodoStore.getState().bulkSetCompleted(ids, true)],
   ['bulkSetStatus', (ids) => useTodoStore.getState().bulkSetStatus(ids, 7)],
-  ['bulkSetFocus', (ids) => useTodoStore.getState().bulkSetFocus(ids, true)],
+  ['bulkSetImportant', (ids) => useTodoStore.getState().bulkSetImportant(ids, true)],
   ['setMarkerFlags', (ids) => useTodoStore.getState().setMarkerFlags(ids.map((todoId) => ({ todoId, urgent: true })), 'Urgent')],
   ['markFollowedUp', (ids) => useTodoStore.getState().markFollowedUp(ids)],
   // Writes the row and leaves the stamp: the two copies still agree.

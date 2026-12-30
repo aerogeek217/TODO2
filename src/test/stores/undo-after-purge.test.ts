@@ -83,12 +83,12 @@ describe('undo after a purge', () => {
   it('a bulk edit over a purged and a kept task still runs for the kept one', async () => {
     const kept = await addTask('Kept')
     const gone = await addTask('Gone')
-    await useTodoStore.getState().bulkSetFocus([kept, gone], true)
+    await useTodoStore.getState().bulkSetImportant([kept, gone], true)
     await useTodoStore.getState().toggleComplete(gone)
     await purge([gone])
     await useUndoStore.getState().undo() // the completion: dropped
-    await useUndoStore.getState().undo() // the focus: undone for Kept
-    expect(useTodoStore.getState().todos.find((t) => t.id === kept)?.focus).toBeUndefined()
-    expect(useUndoStore.getState().redoStack.map((e) => e.description)).toEqual(['Add 2 tasks to Focus'])
+    await useUndoStore.getState().undo() // the priority: undone for Kept
+    expect(useTodoStore.getState().todos.find((t) => t.id === kept)?.important).toBeUndefined()
+    expect(useUndoStore.getState().redoStack.map((e) => e.description)).toEqual(['Flag 2 tasks important'])
   })
 })

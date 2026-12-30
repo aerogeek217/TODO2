@@ -3,8 +3,8 @@ import { hasMarker, MARKER_COLOR, MARKER_LABELS, NO_PRIORITY_LABEL, type MarkerF
 import { URGENT_BY_DATE_HINT, urgentByDateSentence, type UrgentDueWithinDays } from './urgency'
 
 /**
- * A list grouped by Priority: the groups Focus, Urgent and Important,
- * then the tasks with none of them under No priority. A task shows in every
+ * A list grouped by Priority: the groups Urgent and Important, then
+ * the tasks with none of them under No priority. A task shows in every
  * group it belongs to (like tags or people). Urgent is effective Urgent —
  * flagged, or due within the urgent range.
  */
@@ -17,7 +17,7 @@ export const PRIORITY_GROUPS: readonly PriorityGroup[] = MARKER_KEYS
 
 const KEY_PREFIX = 'priority-'
 
-/** A group's section key (`priority-focus`, `priority-urgent`, …). */
+/** A group's section key (`priority-urgent`, `priority-important`). */
 export function priorityGroupKey(group: PriorityGroup): string {
   return `${KEY_PREFIX}${group}`
 }
@@ -56,7 +56,6 @@ export function priorityGroupsOf(todo: MarkerFields, ctx: PriorityGroupContext):
 export interface PriorityFlags {
   urgent?: boolean
   important?: boolean
-  focus?: boolean
 }
 
 /** A task as a Priority drop reads it. */
@@ -81,10 +80,10 @@ function groupOf(key: string): PriorityGroup | 'none' | null {
  * A Priority cross-group drop of `todo` from section `sourceKey` to
  * `targetKey` (the sections' keys; `NO_PRIORITY_KEY` = No priority):
  *
- * - into Focus / Urgent / Important: sets that flag, and clears the flag of
+ * - into Urgent / Important: sets that flag, and clears the flag of
  *   the group it came from (a row dragged out of No priority clears
  *   nothing);
- * - into No priority: clears all three flags;
+ * - into No priority: clears both flags;
  * - refused, too, when the task would stay in the group it came from, or
  *   not land in No priority, because its due date keeps it urgent.
  *
@@ -131,11 +130,10 @@ export function resolvePriorityDrop(
   return { kind: 'write', flags, description: flagsDescription(flags, todo.title) }
 }
 
-/** The undo step's text: `Marked urgent · Send board update`, `Marked focus, not urgent · Send board update`. */
+/** The undo step's text: `Marked urgent · Send board update`, `Marked important, not urgent · Send board update`. */
 function flagsDescription(flags: PriorityFlags, title: string): string {
   const words: string[] = []
   if (flags.urgent !== undefined) words.push(flags.urgent ? 'urgent' : 'not urgent')
   if (flags.important !== undefined) words.push(flags.important ? 'important' : 'not important')
-  if (flags.focus !== undefined) words.push(flags.focus ? 'focus' : 'not focus')
   return `Marked ${words.join(', ')} · ${title}`
 }

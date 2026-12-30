@@ -77,6 +77,6 @@ describe('saveTextFile', () => {
 
 describe('downloadedMessage', () => {
   it('names the file and where to look', () => {
-    expect(downloadedMessage('a.json')).toBe('Downloaded a.json — check your Downloads folder.')
+    expect(downloadedMessage('a.json')).toBe('Downloading a.json — check your Downloads folder.')
   })
 })

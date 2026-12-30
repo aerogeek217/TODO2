@@ -91,14 +91,14 @@ describe('command list', () => {
   it('lists every command, in order, with the footer', () => {
     const view = at('Call legal /')
     expect(view?.header).toBe('Commands')
-    expect(labels(view)).toEqual(['/focus', '/urgent', '/important', '/due', '/followup', '/repeat', '/plan'])
+    expect(labels(view)).toEqual(['/plan', '/due', '/followup', '/repeat', '/important', '/urgent'])
     expect(view?.footer).toBe(true)
     expect(view?.anchor).toBe(11)
   })
 
   it('filters by prefix, any case, marking the typed part; no footer', () => {
     const view = at('Draft agenda #q4 /FO')
-    expect(labels(view)).toEqual(['/focus', '/followup'])
+    expect(labels(view)).toEqual(['/followup'])
     expect(view?.rows[0]).toMatchObject({ kind: 'command', matchLength: 2 })
     expect(view?.footer).toBe(false)
   })
@@ -125,7 +125,7 @@ describe('command list', () => {
 
   it('keeps the text after the cursor', () => {
     const view = computeAutocomplete('a /fo b', 5, sources)!
-    expect(applyAutocompletePick('a /fo b', view, view.rows[0]!)?.value).toBe('a /focus b')
+    expect(applyAutocompletePick('a /fo b', view, view.rows[0]!)?.value).toBe('a /followup b')
   })
 })
 
@@ -473,10 +473,10 @@ describe('tokenTints', () => {
   }
 
   it('tints each recognised token in its colour', () => {
-    expect(tintsOf('Call #contracts @Priya @Marco /due fri /urgent /important /focus /followup 2w /repeat weekly !waiting'))
+    expect(tintsOf('Call #contracts @Priya @Marco /due fri /urgent /important /followup 2w /repeat weekly !waiting'))
       .toEqual([
         '#contracts:chip', '@Priya:chip', '@Marco:new', '/due fri:due', '/urgent:urgent', '/important:important',
-        '/focus:focus', '/followup 2w:followup', '/repeat weekly:accent', '!waiting:chip',
+        '/followup 2w:followup', '/repeat weekly:accent', '!waiting:chip',
       ])
   })
 
@@ -500,11 +500,11 @@ describe('carrySelection', () => {
     const a = at('x /')
     const b = at('x /f')
     if (!a || !b) throw new Error('no popup')
-    // /followup: 5th in the full list, 2nd under /f.
+    // /followup: third in the full list, the only one under /f.
     const followupAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'followup')
-    expect(followupAt).toBe(4)
-    expect(carrySelection(a, followupAt, b)).toBe(1)
-    const kept = b.rows[1]
+    expect(followupAt).toBe(2)
+    expect(carrySelection(a, followupAt, b)).toBe(0)
+    const kept = b.rows[0]
     expect(kept?.kind === 'command' && kept.command.name).toBe('followup')
     // Highlighted a command the narrower list drops: the best match.
     const dueAt = a.rows.findIndex((r) => r.kind === 'command' && r.command.name === 'due')

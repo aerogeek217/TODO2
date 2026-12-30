@@ -2,17 +2,21 @@ import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react'
 import Fuse, { type FuseResult, type FuseResultMatch } from 'fuse.js'
 import type { Command, CommandCategory } from '../../services/command-registry'
 import { DialogFrame } from '../shared/Dialog'
+import { orderByMatch } from './palette-order'
 import styles from './CommandPalette.module.css'
 
 interface CommandPaletteProps {
   commands: Command[]
   /** Lazy search for dynamic commands (tasks) — only called when query is non-empty */
   onSearchDynamic?: (query: string) => Command[]
+  /** The field's words at the top level (default: what the Tasks palette finds). */
+  placeholder?: string
   onClose: () => void
 }
 
-const CATEGORY_ORDER: CommandCategory[] = ['navigation', 'layout', 'task', 'bulk', 'filter', 'search-results']
+const CATEGORY_ORDER: CommandCategory[] = ['maps', 'navigation', 'layout', 'task', 'bulk', 'filter', 'search-results']
 const CATEGORY_LABELS: Record<CommandCategory, string> = {
+  maps: 'Maps',
   navigation: 'Navigation',
   layout: 'Layouts',
   task: 'Tasks',
@@ -186,14 +190,18 @@ interface OpenStep {
  * stepping; it goes back to what had it when a leaf runs or the palette
  * closes. At the top level the search also reaches into the steps
  * (`planning` → `Go to Layout › Planning`); at rest it lists the step
- * commands, not what is in them.
+ * commands, not what is in them. A typed query (not `>`) lists first the rows
+ * whose name contains it, a word's start before inside a word, then those
+ * matching only loosely (`palette-order`): the groups by their best row.
  */
-export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPaletteProps) {
+export function CommandPalette({ commands, onSearchDynamic, placeholder = 'Find tasks, commands… (> for commands only)', onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [steps, setSteps] = useState<OpenStep[]>([])
   // After a step back: the row to make active once the parent's rows are in.
   const [restoreId, setRestoreId] = useState<string | null>(null)
+  // The row an arrow key made active (until the query changes).
+  const [pickedId, setPickedId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const activeItemRef = useRef<HTMLDivElement>(null)
   const listboxId = 'command-palette-listbox'
@@ -277,10 +285,13 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
     return commandResults
   }, [searchQuery, fuseResults, commands, stepCommands, isCommandMode, onSearchDynamic])
 
-  const grouped = useMemo(
-    () => (step ? groupByStepGroup(results, step.name) : groupByCategory(results)),
-    [results, step],
-  )
+  // At the top level a typed query (not `>`) puts the rows whose name contains
+  // it above those matching only loosely, the groups by their best row.
+  const grouped = useMemo(() => {
+    if (step) return groupByStepGroup(results, step.name)
+    const byCategory = groupByCategory(results)
+    return isCommandMode ? byCategory : orderByMatch(byCategory, searchQuery)
+  }, [results, step, isCommandMode, searchQuery])
 
   // Flat list for keyboard navigation
   const flatResults = useMemo(() => grouped.flatMap((g) => g.items), [grouped])
@@ -289,6 +300,18 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
   if (restoreId != null) {
     setRestoreId(null)
     setActiveIndex(Math.max(0, flatResults.findIndex((c) => c.id === restoreId)))
+  }
+
+  // Once an arrow key has picked a row, the rows changing under the same query
+  // (the tasks or items read again) leave that row active where it went.
+  const [rowsSeen, setRowsSeen] = useState(flatResults)
+  if (rowsSeen !== flatResults) {
+    setRowsSeen(flatResults)
+    if (pickedId != null) {
+      const at = flatResults.findIndex((c) => c.id === pickedId)
+      if (at >= 0) setActiveIndex(at)
+      else setPickedId(null)
+    }
   }
 
   useEffect(() => {
@@ -307,6 +330,7 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
       setSteps((s) => [...s, { command: cmd, query }])
       setQuery('')
       setActiveIndex(0)
+      setPickedId(null)
       inputRef.current?.focus()
       return
     }
@@ -325,15 +349,18 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
     setSteps((s) => s.slice(0, -1))
     setQuery(last.query)
     setRestoreId(last.command.id)
+    setPickedId(null)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setActiveIndex((i) => Math.min(i + 1, flatResults.length - 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActiveIndex((i) => Math.max(i - 1, 0))
+      if (flatResults.length === 0) return
+      const next = e.key === 'ArrowDown'
+        ? Math.min(activeIndex + 1, flatResults.length - 1)
+        : Math.max(activeIndex - 1, 0)
+      setActiveIndex(next)
+      setPickedId(flatResults[next]?.id ?? null)
     } else if (e.key === 'Enter' && flatResults[activeIndex]) {
       e.preventDefault()
       executeCommand(flatResults[activeIndex])
@@ -376,9 +403,10 @@ export function CommandPalette({ commands, onSearchDynamic, onClose }: CommandPa
               setQuery(e.target.value)
               // A new query starts at its first result.
               setActiveIndex(0)
+              setPickedId(null)
             }}
             onKeyDown={handleKeyDown}
-            placeholder={step ? 'Type to filter…' : 'Find tasks, commands… (> for commands only)'}
+            placeholder={step ? 'Type to filter…' : placeholder}
             role="combobox"
             aria-expanded
             aria-controls={listboxId}

@@ -4,11 +4,11 @@ History lists the changes made to tasks, newest first, read from the stored log 
 
 ## The button
 
-`components/layout/HistoryButton` sits in the top bar's right zone, after the storage pill and before the gear, in the gear's shape (`HistoryIcon`: the Reset arrow with clock hands). Its tooltip is `History`.
+`components/layout/HistoryButton` sits right after New task, which follows the filter tray in the middle of the top bar, in the gear's shape (`HistoryIcon`: the Reset arrow with clock hands). Its tooltip is `History`. It is the Tasks side's: the Maps top row has none, and entering Maps closes History.
 
-- It is pressed, as the gear is while Settings is open, while History is open (`ui-store.historyOpen`) or the undo bar shows.
+- It is pressed, as the top row's gear is while Settings is open, while History is open (`ui-store.historyOpen`) or the undo bar shows.
 - A click opens or closes History. There is no shortcut and no palette command.
-- The right zone is one 28px button wider: the bar's fold (`use-top-bar-fold`) and the tally's room (`TallyMarks`) measure it like the rest.
+- The bar's fold (`use-top-bar-fold`) counts it and New task in its base, the centering centers them with the tray, and the tally's room (`TallyMarks`) starts after it.
 
 ## The popover
 
@@ -30,7 +30,7 @@ History is a popover like the app's menus (`PopoverRoot`, `usePopoverAnchor` `bo
   - `Added “Title”` (the new task's people and tags fold into it), `Completed “Title”`, `Reopened “Title”`.
   - `Due 12/04 → 12/09 · Title` (`none` for unset), `Follow-up …`, `Planned …`, `Followed up · Title`.
   - `Status Waiting → Follow-up · Title` (`No status`; a deleted status reads `a deleted status`).
-  - `Focus on · Title`, `Urgent off, Important on · Title`.
+  - `Important on · Title`, `Urgent off, Important on · Title`.
   - `@Ann added · Title`, `#docs removed · Title` (a deleted one reads `A deleted person` / `A deleted tag`).
   - Several tasks: a count instead of the title (`Completed 12 tasks`), and the values only when every task shares them (`Due 12/09 · 3 tasks` when only the new date is shared).
 - **Hidden**: a change an Undo took back and its undo, by the week load's rule (`task-history.withoutUndone`), and `scheduled` events (history only).
@@ -58,4 +58,4 @@ Undo shows on a row's hover and keyboard focus, and always on the newest row whe
 
 ## What is not listed
 
-- Deletes, title and notes edits, and layout changes are not in the log. Ctrl+Z and the undo bar undo them.
+- Deletes, title and notes edits, layout changes and map edits are not in the log. Ctrl+Z and the undo bar undo them.

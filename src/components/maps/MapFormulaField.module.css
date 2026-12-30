@@ -1,0 +1,28 @@
+/* A field a formula is typed in: the input over a mirror of its text that carries the tint of the column
+ * names (Quick Add's way). Both share font, line height and zero padding, so characters line up. */
+
+.wrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre;
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+/* The field's own text is not drawn while the mirror is; its caret and selection are. */
+.wrap .tinted {
+  position: relative;
+  color: transparent;
+  caret-color: var(--color-text-primary);
+}
+
+.name {
+  color: var(--color-accent-text);
+}

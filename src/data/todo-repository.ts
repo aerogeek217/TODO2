@@ -35,11 +35,10 @@ function withoutUndefinedCompletedAt<T extends Partial<TodoItem>>(row: T): T {
 }
 
 /** The priority flags `changes` writes (a key present as `undefined` clears its flag). */
-function pickMarkers(changes: Partial<TodoItem>): Pick<TodoItem, 'urgent' | 'important' | 'focus'> {
-  const out: Pick<TodoItem, 'urgent' | 'important' | 'focus'> = {}
+function pickMarkers(changes: Partial<TodoItem>): Pick<TodoItem, 'urgent' | 'important'> {
+  const out: Pick<TodoItem, 'urgent' | 'important'> = {}
   if ('urgent' in changes) out.urgent = changes.urgent
   if ('important' in changes) out.important = changes.important
-  if ('focus' in changes) out.focus = changes.focus
   return out
 }
 
@@ -74,7 +73,7 @@ function buildFieldChangeEvents(
   dateField('nextFollowupAt', 'followup')
   dateField('lastFollowupAt', 'followedUp')
   dateField('doDate', 'planned')
-  if ('urgent' in next || 'important' in next || 'focus' in next) {
+  if ('urgent' in next || 'important' in next) {
     const from = encodeMarkerFlags(prior ?? {})
     const to = encodeMarkerFlags({ ...prior, ...pickMarkers(next) })
     if (from !== to) out.push({ todoId, type: 'marker', fromValue: from, toValue: to, timestamp, ...mark })

@@ -13,9 +13,11 @@ import {
   movePlannerTask,
   planPlannerDrop,
   planPlannerTaskToday,
+  planPlannerTasks,
   planTaskForDay,
   resetPlannerPlan,
   snoozePlannerTask,
+  snoozePlannerTasks,
   unplanPlannerTask,
 } from '../../services/planner-drop'
 import { useListDefinitionStore } from '../../stores/list-definition-store'
@@ -158,7 +160,7 @@ function group(target: PlannerTarget, key: string, rows: string[], shown: string
 
 /** The drag preview a Planner shows over a group: the place in it. */
 const over = (key: string, index: number | null, tabId = 'plan'): PlannerDragPreview =>
-  ({ tabId, over: 'group', key, drop: { kind: 'none' }, index })
+  ({ tabId, over: 'group', key, group: key, drop: { kind: 'none' }, index })
 
 /** A drop as the page makes it: the dispatcher, then the Planner's plan (the place from `preview`) and its write. */
 async function drop(todo: PersistedTodoItem, target: PlannerDropData, preview: PlannerDragPreview | null = null, activeExtra: Record<string, unknown> = {}) {
@@ -297,7 +299,7 @@ describe('a drop on Unplanned', () => {
     expect(await plan(chase.id)).toMatchObject({ doDate: day(3), modifiedAt: STAMP })
   })
 
-  it('a planned task with no date, not in Focus, leaves the Planner: the snackbar says so — and its undo plans it again', async () => {
+  it('a planned task with no date, not Important, leaves the Planner: the snackbar says so — and its undo plans it again', async () => {
     const bare = await seed('From a list', { doDate: day(2) })
     const w = watchWrites()
     await drop(bare, unplanned())
@@ -314,8 +316,8 @@ describe('a drop on Unplanned', () => {
     expect(viewNow().placements.get(bare.uid)).toMatchObject({ where: 'day', day: day(2), reason: 'plan', placed: true })
   })
 
-  it('a Focus task with no date just loses its plan: Focus keeps it in Unplanned', async () => {
-    const task = await seed('Focus', { focus: true, doDate: day(1), dueDate: day(20) })
+  it('an Important task with no date just loses its plan: Important keeps it in Unplanned', async () => {
+    const task = await seed('Important', { important: true, doDate: day(1), dueDate: day(20) })
     const w = watchWrites()
     await drop(task, unplanned())
     expect(w.setPlan).toHaveBeenCalledWith([task.id], null)
@@ -325,8 +327,8 @@ describe('a drop on Unplanned', () => {
   })
 
   it('writes nothing for a row that is there already', async () => {
-    const focus = await seed('Focus', { focus: true })
-    const other = await seed('Other', { focus: true, nextFollowupAt: day(20) })
+    const focus = await seed('Important', { important: true })
+    const other = await seed('Other', { important: true, nextFollowupAt: day(20) })
     const w = watchWrites()
     await drop(focus, unplanned([focus.uid, other.uid], [focus.uid, other.uid]))
     await drop(other, unplanned([focus.uid, other.uid], [focus.uid, other.uid]))
@@ -336,7 +338,7 @@ describe('a drop on Unplanned', () => {
   })
 
   it('refuses a task with no plan: nothing is put in Unplanned by hand — no write, no order, no undo step', async () => {
-    const focus = await seed('Focus', { focus: true })
+    const focus = await seed('Important', { important: true })
     const plain = await seed('Plain')
     const dated = await seed('Dated', { dueDate: day(2) })
     const late = await seed('Late', { nextFollowupAt: day(-3) })
@@ -357,7 +359,7 @@ describe('a drop on Delayed, and a completed task', () => {
     const missed = await seed('Missed', { doDate: day(-1) })
     const due = await seed('Due', { dueDate: day(2) })
     const planned = await seed('Planned', { doDate: day(2) })
-    const focus = await seed('Focus', { focus: true })
+    const focus = await seed('Important', { important: true })
     const w = watchWrites()
     for (const t of [due, planned, focus]) await drop(t, delayed([missed.uid], [missed.uid, t.uid]), over(PLANNER_DELAYED_KEY, 0))
     expect(w.tasks()).toBe(0)
@@ -489,9 +491,9 @@ describe('the hand order', () => {
   })
 
   it('a planned row the filter keeps, dropped into Unplanned, lands where it was dropped among the tray’s rows', async () => {
-    const a = await seed('A', { focus: true, doDate: day(1) })
-    const f = await seed('F', { focus: true })
-    const g = await seed('G', { focus: true })
+    const a = await seed('A', { important: true, doDate: day(1) })
+    const f = await seed('F', { important: true })
+    const g = await seed('G', { important: true })
     const shown = [a.uid, f.uid, g.uid]
     await drop(a, group(UNPLANNED, PLANNER_UNPLANNED_KEY, [f.uid, g.uid], shown), over(PLANNER_UNPLANNED_KEY, 1))
     expect(await plan(a.id)).toMatchObject({ doDate: undefined, modifiedAt: STAMP })
@@ -499,9 +501,9 @@ describe('the hand order', () => {
   })
 
   it('a row moved within a sorted Unplanned: the order as it shows with the row moved, and the sort switched to manual — one undo step', async () => {
-    const f = await seed('F', { focus: true })
-    const g = await seed('G', { focus: true })
-    const h = await seed('H', { focus: true })
+    const f = await seed('F', { important: true })
+    const g = await seed('G', { important: true })
+    const h = await seed('H', { important: true })
     // A hand order from before the sort (G above F), then Unplanned sorted by name: F, G, H.
     await drop(g, group(UNPLANNED, PLANNER_UNPLANNED_KEY, [f.uid, g.uid, h.uid], [f.uid, g.uid, h.uid]), over(PLANNER_UNPLANNED_KEY, 0))
     expect(await storedOrder()).toEqual([g.uid, f.uid, h.uid])
@@ -521,8 +523,8 @@ describe('the hand order', () => {
   })
 
   it('a planned row unplanned into a sorted Unplanned keeps the sort: only a move within it switches', async () => {
-    const a = await seed('A', { focus: true, doDate: day(1) })
-    const f = await seed('F', { focus: true })
+    const a = await seed('A', { important: true, doDate: day(1) })
+    const f = await seed('F', { important: true })
     ws().patchTabConfig('plan', 'planner', { unplannedSort: { by: 'name' } }, 'Sorted Unplanned by Name')
     useUndoStore.getState().clear()
     await drop(a, group(UNPLANNED, PLANNER_UNPLANNED_KEY, [f.uid], [a.uid, f.uid]), over(PLANNER_UNPLANNED_KEY, 1))
@@ -533,7 +535,7 @@ describe('the hand order', () => {
 
   it('a row with no plan dropped into Unplanned is refused: no write, no order', async () => {
     const a = await seed('A', { dueDate: day(1) })
-    const f = await seed('F', { focus: true })
+    const f = await seed('F', { important: true })
     const w = watchWrites()
     await drop(a, group(UNPLANNED, PLANNER_UNPLANNED_KEY, [f.uid], [a.uid, f.uid]), over(PLANNER_UNPLANNED_KEY, 0))
     expect(w.tasks()).toBe(0)
@@ -565,7 +567,7 @@ describe('the hand order', () => {
     await drop(b, target, null)
     await drop(b, target, over('2026-11-21', 0))
     await drop(b, target, over('2026-11-20', 0, 'plan-2'))
-    await drop(b, target, { tabId: 'plan', over: 'tile', key: '2026-11-20', drop: { kind: 'none' }, index: 0 })
+    await drop(b, target, { tabId: 'plan', over: 'tile', key: '2026-11-20', group: null, drop: { kind: 'none' }, index: 0 })
     await drop(b, target, over('2026-11-20', null))
     expect(w.patch).not.toHaveBeenCalled()
     expect(await storedOrder()).toBeUndefined()
@@ -754,8 +756,8 @@ describe('Snooze', () => {
 
   it('a Delayed or Unplanned row goes to tomorrow', async () => {
     const delayed = await seed('Delayed', { doDate: day(-3) })
-    const focus = await seed('Focus', { focus: true })
-    const far = await seed('Far', { focus: true, dueDate: day(20) })
+    const focus = await seed('Important', { important: true })
+    const far = await seed('Far', { important: true, dueDate: day(20) })
     for (const t of [delayed, focus, far]) await snoozePlannerTask('plan', t.id, WINDOW)
     for (const t of [delayed, focus, far]) expect(await plan(t.id)).toMatchObject({ doDate: day(1), modifiedAt: STAMP })
     expect(await plan(far.id)).toMatchObject({ dueDate: day(20) })
@@ -783,8 +785,8 @@ describe('Snooze', () => {
 
 describe('Today (an Unplanned row’s button)', () => {
   it('is a pick: today planned outright, today its own date’s day too', async () => {
-    const loose = await seed('Loose', { focus: true })
-    const far = await seed('Far', { focus: true, nextFollowupAt: day(20) })
+    const loose = await seed('Loose', { important: true })
+    const far = await seed('Far', { important: true, nextFollowupAt: day(20) })
     const dueToday = await seed('Due today', { dueDate: day(0) })
     const w = watchWrites()
     for (const t of [loose, far, dueToday]) await planPlannerTaskToday('plan', t.id, WINDOW)
@@ -813,10 +815,57 @@ describe('Today (an Unplanned row’s button)', () => {
   })
 })
 
+describe('several tasks at once (the bulk bar)', () => {
+  it('Plan for… plans every open task for the day outright: one write, one undo step with its snackbar, no stamp, no real date', async () => {
+    const late = await seed('Late', { dueDate: day(-3) })
+    const own = await seed('Due that day', { dueDate: day(4) })
+    const there = await seed('Planned for it', { doDate: day(4) })
+    const done = await seed('Done', { dueDate: day(0), isCompleted: true })
+    const w = watchWrites()
+    await planPlannerTasks([late.id, own.id, there.id, done.id], day(4, 15), TODAY)
+    expect(await plan(late.id)).toMatchObject({ doDate: day(4), dueDate: day(-3), modifiedAt: STAMP })
+    expect(await plan(own.id)).toMatchObject({ doDate: day(4), dueDate: day(4), modifiedAt: STAMP })
+    expect((await plan(done.id)).doDate).toBeUndefined()
+    expect(w.tasks()).toBe(1)
+    expect(w.realDates()).toBe(0)
+    expect(steps()).toEqual(['Planned 2 tasks for Tue, Nov 24'])
+    expect(useUndoStore.getState().snackbar?.description).toBe('Planned 2 tasks for Tue, Nov 24')
+    await useUndoStore.getState().undo()
+    expect((await plan(late.id)).doDate).toBeUndefined()
+    expect((await plan(there.id)).doDate).toEqual(day(4))
+  })
+
+  it('Plan for… today says today; a day before today, or nothing to change, writes nothing', async () => {
+    const a = await seed('A', { dueDate: day(-1) })
+    const w = watchWrites()
+    await planPlannerTasks([a.id], day(0), TODAY)
+    expect(steps()).toEqual(['Planned 1 task for today'])
+    expect(w.tasks()).toBe(1)
+    await planPlannerTasks([a.id], day(0), TODAY)
+    await planPlannerTasks([a.id], day(-1), TODAY)
+    await planPlannerTasks([], day(2), TODAY)
+    expect(w.tasks()).toBe(1)
+  })
+
+  it('Snooze moves each to the day after its own, never before tomorrow: one write, one undo step', async () => {
+    const late = await seed('Late', { dueDate: day(-3) })
+    const monday = await seed('Monday', { doDate: day(3) })
+    const delayed = await seed('Delayed', { doDate: day(-2) })
+    const w = watchWrites()
+    await snoozePlannerTasks([late.id, monday.id, delayed.id], WINDOW)
+    expect((await plan(late.id)).doDate).toEqual(day(1))
+    expect((await plan(monday.id)).doDate).toEqual(day(4))
+    expect((await plan(delayed.id)).doDate).toEqual(day(1))
+    expect(w.tasks()).toBe(1)
+    expect(w.realDates()).toBe(0)
+    expect(steps()).toEqual(['Snoozed 3 tasks'])
+  })
+})
+
 describe('Unplan', () => {
-  it('is the Unplanned drop for one row: its plan cleared — back to its date, or kept in Unplanned by Focus', async () => {
+  it('is the Unplanned drop for one row: its plan cleared — back to its date, or kept in Unplanned by Important', async () => {
     const dated = await seed('Dated', { doDate: day(3), dueDate: day(1) })
-    const focus = await seed('Focus', { focus: true, doDate: day(2) })
+    const focus = await seed('Important', { important: true, doDate: day(2) })
     const missed = await seed('Missed', { doDate: day(-2), nextFollowupAt: day(2) })
     const w = watchWrites()
     for (const t of [dated, focus, missed]) await unplanPlannerTask('plan', t.id, WINDOW)
@@ -861,7 +910,7 @@ describe('Unplan', () => {
   })
 
   it('writes nothing for a row in Unplanned already, nor for a task with no plan', async () => {
-    const focus = await seed('Focus', { focus: true })
+    const focus = await seed('Important', { important: true })
     const dated = await seed('Dated', { dueDate: day(1) })
     const plain = await seed('Plain')
     const w = watchWrites()
@@ -872,10 +921,10 @@ describe('Unplan', () => {
 })
 
 describe('Clear Delayed plans', () => {
-  it('clears the plan of every Delayed task in one write and one undo step — each back to its date or Focus, or out of the Planner; nothing else changes', async () => {
+  it('clears the plan of every Delayed task in one write and one undo step — each back to its date or Important, or out of the Planner; nothing else changes', async () => {
     const dated = await seed('Dated', { doDate: day(-1), dueDate: day(2) })
     const late = await seed('Late', { doDate: day(-3), nextFollowupAt: day(-5) })
-    const focus = await seed('Focus', { doDate: day(-2), focus: true })
+    const focus = await seed('Important', { doDate: day(-2), important: true })
     const bare = await seed('Bare', { doDate: day(-4) })
     const today = await seed('Today', { doDate: day(0) })
     const view = viewNow()
@@ -949,7 +998,7 @@ describe('Reset plan', () => {
       byDate: await seed('By date', { dueDate: day(0) }),
       plannedMon: await seed('Planned Mon', { doDate: day(3) }),
       delayed: await seed('Delayed', { doDate: day(-2), nextFollowupAt: day(1) }),
-      focus: await seed('Focus', { focus: true }),
+      focus: await seed('Important', { important: true }),
       far: await seed('Far', { doDate: day(9) }),
     }
   }
@@ -1250,38 +1299,38 @@ describe('Unplan, Clear and Remove with the Unplanned filter', () => {
   const CUSTOM = { ...WINDOW, joins: (t: PlannerTask) => (t as PersistedTodoItem).title.startsWith('Errand') }
   const EMPTY = { ...WINDOW, joins: () => false }
 
-  it('Unplan: a planned task the filter keeps just loses its plan; Focus leaves once the filter isn’t Focus — the snackbar says so', async () => {
+  it('Unplan: a planned task the filter keeps just loses its plan; Important leaves once the filter isn’t Important — the snackbar says so', async () => {
     const errand = await seed('Errand: stamps', { doDate: day(2) })
-    const focus = await seed('Focus', { focus: true, doDate: day(2) })
+    const focus = await seed('Important', { important: true, doDate: day(2) })
     const w = watchWrites()
     await unplanPlannerTask('plan', errand.id, CUSTOM)
     await unplanPlannerTask('plan', focus.id, CUSTOM)
-    expect(w.setPlan.mock.calls).toEqual([[[errand.id], null], [[focus.id], null, 'Removed “Focus” from the Planner', true]])
+    expect(w.setPlan.mock.calls).toEqual([[[errand.id], null], [[focus.id], null, 'Removed “Important” from the Planner', true]])
     expect(await plan(errand.id)).toMatchObject({ doDate: undefined, modifiedAt: STAMP })
     expect(await plan(focus.id)).toMatchObject({ doDate: undefined, modifiedAt: STAMP })
   })
 
   it('Unplan with an empty filter: a task with no date in the window leaves the Planner; one with a date goes back to it', async () => {
-    const focus = await seed('Focus', { focus: true, doDate: day(2) })
+    const focus = await seed('Important', { important: true, doDate: day(2) })
     const dated = await seed('Dated', { doDate: day(3), dueDate: day(1) })
     const w = watchWrites()
     await unplanPlannerTask('plan', focus.id, EMPTY)
     await unplanPlannerTask('plan', dated.id, EMPTY)
-    expect(w.setPlan.mock.calls).toEqual([[[focus.id], null, 'Removed “Focus” from the Planner', true], [[dated.id], null]])
+    expect(w.setPlan.mock.calls).toEqual([[[focus.id], null, 'Removed “Important” from the Planner', true], [[dated.id], null]])
   })
 
   it('Clear plan is Remove from Planner (the snackbar) only when the filter doesn’t keep the task', async () => {
-    const focus = await seed('Focus', { focus: true, doDate: day(2) })
+    const focus = await seed('Important', { important: true, doDate: day(2) })
     const errand = await seed('Errand: keys', { doDate: day(2) })
     const replan = (id: number) => useTodoStore.setState({ todos: useTodoStore.getState().todos.map((t) => (t.id === id ? { ...t, doDate: day(2) } : t)) })
     const w = watchWrites()
-    // Focus, the default: Focus keeps it — a plain Clear.
+    // Important, the default: Important keeps it — a plain Clear.
     await clearPlannerTask(focus.id, WINDOW)
     expect(w.setPlan.mock.calls.at(-1)).toEqual([[focus.id], null])
     replan(focus.id)
-    // A custom filter that doesn't hold Focus: Remove from Planner.
+    // A custom filter that doesn't hold Important: Remove from Planner.
     await clearPlannerTask(focus.id, CUSTOM)
-    expect(w.setPlan.mock.calls.at(-1)).toEqual([[focus.id], null, 'Removed “Focus” from the Planner', true])
+    expect(w.setPlan.mock.calls.at(-1)).toEqual([[focus.id], null, 'Removed “Important” from the Planner', true])
     // The custom filter keeps the errand: a plain Clear; the empty one keeps nothing: Remove.
     await clearPlannerTask(errand.id, CUSTOM)
     expect(w.setPlan.mock.calls.at(-1)).toEqual([[errand.id], null])

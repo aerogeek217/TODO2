@@ -22,7 +22,7 @@ const confirmStackRef: RefObject<HTMLElement | null> = {
 }
 
 /**
- * The top bar's History button, before the gear, in the gear's shape: pressed
+ * The top bar's History button, first in its right zone, in the gear's shape: pressed
  * while History or the undo bar is open. A click opens History
  * (`HistoryPopover`); the undo bar and the New notice open under it too
  * (`overlays/ConfirmationStack`). `className` / `openClassName`: the gear's.

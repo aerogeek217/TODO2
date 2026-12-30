@@ -10,7 +10,7 @@ import { MAX_INTERVAL_COUNT, parseInterval, unitOfWord } from '../utils/interval
  * space. A status is named with `!`, not a command (`natural-language-parser`).
  */
 
-export type SlashCommandName = 'urgent' | 'important' | 'focus' | 'due' | 'followup' | 'repeat' | 'plan'
+export type SlashCommandName = 'urgent' | 'important' | 'due' | 'followup' | 'repeat' | 'plan'
 
 /** The commands that take a date: the same forms, read by `parseCommandDate`. */
 export type DateCommandName = 'due' | 'followup' | 'plan'
@@ -25,15 +25,14 @@ export interface SlashCommandSpec {
   argumentLabel?: string
 }
 
-/** The commands in menu order. */
+/** The commands in menu order: the dates (the planned day first) and the repeat, then the priorities. */
 export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
-  { name: 'focus', aliases: [], description: 'Add to Focus' },
-  { name: 'urgent', aliases: [], description: 'Mark urgent' },
-  { name: 'important', aliases: [], description: 'Mark important' },
+  { name: 'plan', aliases: [], description: 'Planned day…', argumentLabel: 'Planned day' },
   { name: 'due', aliases: [], description: 'Due date…', argumentLabel: 'Due date' },
   { name: 'followup', aliases: ['follow-up'], description: 'Next follow-up…', argumentLabel: 'Next follow-up' },
   { name: 'repeat', aliases: [], description: 'Repeat…', argumentLabel: 'Repeat' },
-  { name: 'plan', aliases: [], description: 'Planned day…', argumentLabel: 'Planned day' },
+  { name: 'important', aliases: [], description: 'Mark important' },
+  { name: 'urgent', aliases: [], description: 'Mark urgent' },
 ]
 
 /** Whether the command takes an argument. */

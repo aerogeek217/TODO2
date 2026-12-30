@@ -4,7 +4,7 @@ import { useToday } from '../../hooks/use-today'
 import { useSettingsStore } from '../../stores/settings-store'
 import { factDateWords, type FactDateKind } from '../../utils/fact-dates'
 import type { UrgentMark } from '../../utils/urgency'
-import { FocusIcon, ImportantIcon, UrgentIcon } from '../shared/MarkerIcons'
+import { ImportantIcon, UrgentIcon } from '../shared/MarkerIcons'
 import { StatusMark } from '../shared/StatusMark'
 import { useTooltip } from '../shared/use-tooltip'
 import { StatusMenuPopover } from './StatusMenuPopover'
@@ -124,21 +124,19 @@ export function FactDateField({ date, kind, tone, empty, words, showWords = true
 // ── Priority ───────────────────────────────────────────────────────────────
 
 interface PriorityFactsProps {
-  focusOn: boolean
   urgentOn: boolean
   importantOn: boolean
   /** `urgentMark`: `date` while urgent by its due date only (the Urgent mark tinted, not pressed). */
   urgentState: UrgentMark
   /** The due date's hint for the Urgent tooltip (`urgentToggleHint`). */
   urgentHint: string
-  onToggleFocus: () => void
   onToggleUrgent: () => void
   onToggleImportant: () => void
 }
 
 /**
- * Priority, first in the band: the marker toggles in display order (Focus ›
- * Urgent › Important), each the app's own mark alone (26 × 24px; the name in
+ * Priority, first in the band: the marker toggles in display order
+ * (Urgent › Important), each the app's own mark alone (26 × 24px; the name in
  * its accessible name and its tooltip) — off muted in a hairline, on the
  * marker's colour on its tint; Important's star filled when on. The Urgent
  * toggle shows and flips the flag only; a due date that makes the task urgent
@@ -147,21 +145,12 @@ interface PriorityFactsProps {
  * What the callbacks write is the host's.
  */
 export function PriorityFacts({
-  focusOn, urgentOn, importantOn, urgentState, urgentHint,
-  onToggleFocus, onToggleUrgent, onToggleImportant,
+  urgentOn, importantOn, urgentState, urgentHint,
+  onToggleUrgent, onToggleImportant,
 }: PriorityFactsProps) {
   return (
     <FactSection fact="priority">
       <div className={styles.markerRow}>
-        <MarkerToggle
-          pressed={focusOn}
-          marker="focus"
-          name="Focus"
-          onClick={onToggleFocus}
-          tooltip={focusOn ? 'Remove from Focus' : 'Add to Focus'}
-        >
-          <FocusIcon />
-        </MarkerToggle>
         <MarkerToggle
           pressed={urgentOn}
           marker="urgent"
@@ -186,10 +175,10 @@ export function PriorityFacts({
   )
 }
 
-/** A marker toggle (Focus / Urgent / Important): its mark, named `name`, with its tooltip. */
+/** A marker toggle (Urgent / Important): its mark, named `name`, with its tooltip. */
 function MarkerToggle({ pressed, marker, name, onClick, tooltip, children, ...rest }: {
   pressed: boolean
-  marker: 'focus' | 'urgent' | 'important'
+  marker: 'urgent' | 'important'
   /** The accessible name (the mark is decorative). */
   name: string
   onClick: () => void

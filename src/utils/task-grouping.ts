@@ -281,7 +281,7 @@ function orderGroupKeys(
  * - Group order: status by `sortOrder`, deadline/followup by
  *   bucket order (overdue → today → week → later; planned then its
  *   Unplanned group), people/tag
- *   alphabetically by label, priority Focus → Urgent → Important.
+ *   alphabetically by label, priority Urgent → Important.
  * - A todo with N keys (people/tag/priority) appears once per group — the same
  *   row reference, no clone.
  *

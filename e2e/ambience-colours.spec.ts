@@ -24,17 +24,17 @@ const SEED: WorkspaceSeed = {
 
 const CHICAGO = { lat: 41.88, lon: -87.63 }
 
-/** The moments sampled: every layer shows in at least one. */
+/** The moments sampled, in Chicago's time (its offset written, so the machine's own zone doesn't matter): every layer shows in at least one. */
 const SCENES: ReadonlyArray<readonly [string, string]> = [
-  ['autumn noon', '2026-11-07T12:00:00'],
-  ['autumn golden hour', '2026-11-07T15:55:00'],
-  ['autumn sunset', '2026-11-07T16:35:00'],
-  ['autumn dawn', '2026-11-07T06:50:00'],
-  ['autumn night', '2026-11-07T23:00:00'],
-  ['winter night', '2026-01-18T23:00:00'],
-  ['spring noon', '2026-04-12T12:00:00'],
-  ['summer noon', '2026-07-12T12:00:00'],
-  ['summer night', '2026-07-12T23:00:00'],
+  ['autumn noon', '2026-11-07T12:00:00-06:00'],
+  ['autumn golden hour', '2026-11-07T15:55:00-06:00'],
+  ['autumn sunset', '2026-11-07T16:35:00-06:00'],
+  ['autumn dawn', '2026-11-07T06:50:00-06:00'],
+  ['autumn night', '2026-11-07T23:00:00-06:00'],
+  ['winter night', '2026-01-18T23:00:00-06:00'],
+  ['spring noon', '2026-04-12T12:00:00-05:00'],
+  ['summer noon', '2026-07-12T12:00:00-05:00'],
+  ['summer night', '2026-07-12T23:00:00-05:00'],
 ]
 
 async function setTheme(page: Page, mode: 'dark' | 'light') {

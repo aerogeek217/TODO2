@@ -12,7 +12,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const TASKS: WorkspaceSeed['tasks'] = [
   { title: 'Fix checkout outage', urgent: true, dueInDays: -1, followupInDays: -1 },
-  { title: 'Plan the offsite', focus: true, followupInDays: 0 },
+  { title: 'Plan the offsite', important: true, followupInDays: 0 },
   { title: 'Call the plumber', dueInDays: -2, followupInDays: 2 },
   { title: 'Vendor contract' },
   { title: 'Done already', isCompleted: true },

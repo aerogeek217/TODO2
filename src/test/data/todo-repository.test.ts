@@ -53,11 +53,11 @@ describe('todoRepository', () => {
 
   it('update writes only the given fields: a concurrent write to another field survives', async () => {
     const id = await todoRepository.insert(makeTodo({ title: 'Original' }))
-    await todoRepository.bulkUpdate([{ todoId: id, changes: { focus: true, statusId: 4 } }])
+    await todoRepository.bulkUpdate([{ todoId: id, changes: { important: true, statusId: 4 } }])
     await todoRepository.update(id, { title: 'Updated' })
 
     const updated = await todoRepository.getById(id)
-    expect(updated).toMatchObject({ title: 'Updated', focus: true, statusId: 4 })
+    expect(updated).toMatchObject({ title: 'Updated', important: true, statusId: 4 })
   })
 
   it('update removes a field set to undefined', async () => {

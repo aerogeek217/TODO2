@@ -29,7 +29,7 @@ describe('search-clause', () => {
   it('markers join as a person does: any of them; an "is not" becomes "is" this one', () => {
     const urgent = withSearchClause(empty, { field: 'markers', marker: 'urgent' })
     expect(urgent.markers).toEqual([{ values: ['urgent'] }])
-    expect(withSearchClause(urgent, { field: 'markers', marker: 'focus' }).markers).toEqual([{ values: ['focus', 'urgent'] }])
+    expect(withSearchClause(urgent, { field: 'markers', marker: 'important' }).markers).toEqual([{ values: ['urgent', 'important'] }])
     const not: FilterCriteria = { ...empty, markers: [{ values: ['urgent'], not: true }] }
     expect(withSearchClause(not, { field: 'markers', marker: 'important' }).markers).toEqual([{ values: ['important'] }])
   })

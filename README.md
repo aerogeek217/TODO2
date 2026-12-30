@@ -30,7 +30,7 @@ A task holds its priority, status, people, tags and due date beside its notes, a
 
 ### Plan the day and the week
 
-The Planner is a scratch pad for the week. Today and the days ahead sit in one list, and each task lands on the day it is due or due for a follow-up. Drag a task onto another day to plan it there: planning a task for a day never changes its dates. When a plan runs past a due date, the Planner says so on the row and offers to fix it, by moving the due date or by planning the task for the day it is due. Plans you didn't get to wait in Delayed, and Unplanned holds the tasks with no day that its filter brings in (Focus tasks, to begin with). The planned day is a date like the others: it shows on the calendar and in task details, and lists can filter, sort and group by it. The meter in its top line shows this week's load against your usual week; click it to see the week day by day, how much of each kind of date got done, and how past weeks went.
+The Planner is a scratch pad for the week. Today and the days ahead sit in one list, and each task lands on the day it is due or due for a follow-up. Drag a task onto another day to plan it there: planning a task for a day never changes its dates. When a plan runs past a due date, the Planner says so on the row and offers to fix it, by moving the due date or by planning the task for the day it is due. Plans you didn't get to wait in Delayed, and Unplanned holds the tasks with no day that its filter brings in (Important tasks, to begin with). The planned day is a date like the others: it shows on the calendar and in task details, and lists can filter, sort and group by it. The meter in its top line shows this week's load against your usual week; click it to see the week day by day, how much of each kind of date got done, and how past weeks went.
 
 ![The Planner: a strip of the next seven days over a list of today and the days ahead on the left, with Delayed and Unplanned tasks on the right](docs/screenshots/planner.png)
 
@@ -48,6 +48,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 
 ### And also
 
+- **Maps**, a second space for thinking a big problem through (desktop): boxes, notes and the items inside them, on a free canvas or as an outline, typed, colored, joined by lines and numbered, dated and drawn on a timeline, a box shown as a table, any item a task, exported as a picture, a PDF or a text outline
 - A week and month **calendar** of due dates, follow-ups and plans, that you can drag tasks onto
 - A **Neglect map** of what is slipping and **Work clusters** of who works on what
 - Free-form **notes** that turn into tasks

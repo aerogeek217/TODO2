@@ -15,45 +15,9 @@
   font-size: var(--font-size-sm);
 }
 
-/* A segmented control: the source tabs, Show as. */
-.tabs {
-  display: inline-flex;
+/* The segmented switches' place (`SegmentedControl`, popover look): the source tabs, Show as. */
+.segmented {
   align-self: flex-start;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--color-seg-track);
-}
-
-.segment {
-  height: 22px;
-  padding: 0 var(--space-5);
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.segment:hover {
-  color: var(--color-text-primary);
-}
-
-.segmentOn,
-.segmentOn:hover {
-  background: var(--color-seg-selected);
-  color: var(--color-text-primary);
-  box-shadow: var(--shadow-seg-selected);
-}
-
-.segment:focus-visible {
-  box-shadow: var(--focus-ring);
-}
-
-.segmentOn:focus-visible {
-  box-shadow: var(--shadow-seg-selected), var(--focus-ring);
 }
 
 .grid {

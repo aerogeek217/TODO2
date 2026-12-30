@@ -84,8 +84,8 @@ describe('glance sample data — no screen filter', () => {
     expect(titles(n('followupDue'))).toEqual(['Vendor contract', 'Chase venue deposit invoice'])
   })
 
-  it('Focus 3', () => {
-    expect(n('focus')).toHaveLength(3)
+  it('Important 4', () => {
+    expect(n('important')).toHaveLength(4)
   })
 
   it('Due today 3; due in the next 7 days 10; 14 without a follow-up date', () => {
@@ -137,7 +137,7 @@ describe('glance sample data — top-bar Tags filter q4 (shown of total)', () =>
     expect(n('urgent')).toHaveLength(1)
     expect(n('overdue')).toHaveLength(0)
     expect(n('followupDue')).toHaveLength(0)
-    expect(n('focus')).toHaveLength(1)
+    expect(n('important')).toHaveLength(1)
   })
 
   it('trend: 4 created, 3 completed, +1, the drawn bars and sparkline', () => {

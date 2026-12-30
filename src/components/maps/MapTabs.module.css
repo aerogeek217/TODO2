@@ -1,0 +1,119 @@
+/* The maps as tabs in the Maps top row: the layout tabs' look (quiet names,
+ * the open one bright with a line in its hue on the bar's bottom edge). */
+
+.tabStrip {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  align-self: stretch;
+  min-width: 0;
+  /* What follows the tabs (the map's tools, the gear) sits at the row's right. */
+  margin-right: auto;
+}
+
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  --map-hue: var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  /* The row's full height: the name on the row's center line, as its icons are. */
+  max-width: 180px;
+  padding: 0 10px;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  touch-action: none;
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: default;
+}
+
+/* The ring inside the tab: the bar's bottom edge would cut it off outside. */
+.tab:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+
+.tabActive::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--map-hue);
+}
+
+.tabIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tabActive .tabIcon {
+  color: var(--map-hue);
+}
+
+.tabName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An archived map's tab, there while it is open. */
+.tabNote {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.tabDragging,
+.tabDragging:hover {
+  z-index: 1;
+  background: var(--color-inset);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: grabbing;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.add:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}

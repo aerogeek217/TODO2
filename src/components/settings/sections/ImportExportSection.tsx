@@ -135,7 +135,7 @@ export function ImportExportSection() {
   const executeImport = async (data: ImportData, warnings: string[]) => {
     const result = await restoreFromImport(data)
     if (result.status === 'cancelled') {
-      showMessage('Import cancelled — nothing changed.', 4000)
+      showMessage('Import canceled — nothing changed.', 4000)
       return
     }
     useBackupStatusStore.getState().markExported()
@@ -351,7 +351,7 @@ export function ImportExportSection() {
         }}
         onCancel={() => {
           setPendingImport(null)
-          showMessage('Import cancelled — nothing changed.', 4000)
+          showMessage('Import canceled — nothing changed.', 4000)
         }}
       />
 

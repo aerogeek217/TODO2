@@ -5,6 +5,7 @@ import { personTaskDialog, tagTaskDialog } from '../../services/task-dialog'
 import type { ReviewFilter } from '../../stores/list-widget-store'
 import { useUIStore } from '../../stores/ui-store'
 import { useDialogLayer } from './dialog-layer'
+import { useHasTaskViews } from './task-views'
 import { AtIcon, HashIcon, PencilIcon, ReviewIcon, TrashIcon } from './icons'
 import type { MenuEntry, MenuItemEntry } from './MenuPopover'
 
@@ -25,18 +26,20 @@ type Named = Pick<Person, 'id' | 'name'>
 export interface EntityMenuOffers {
   /**
    * Show tasks: outside dialogs, or on the workspace's overlay tier (the
-   * task dialog) — where the task dialog it opens can show above.
+   * task dialog) — where the task dialog it opens can show above — on a page
+   * that has one (`useHasTaskViews`: Maps doesn't).
    */
   showTasks: boolean
   /** Review (a jump to a Review widget, `services/review-jump`): where Show tasks is. */
   review: boolean
 }
 
-/** What a person / tag menu rendered here may offer (by its dialog tier). */
+/** What a person / tag menu rendered here may offer (by its page and its dialog tier). */
 export function useEntityMenuOffers(): EntityMenuOffers {
   const layer = useDialogLayer()
-  const outside = layer == null || layer === 'overlay'
-  return { showTasks: outside, review: outside }
+  const hasTaskViews = useHasTaskViews()
+  const shows = hasTaskViews && (layer == null || layer === 'overlay')
+  return { showTasks: shows, review: shows }
 }
 
 interface PersonMenuOptions {

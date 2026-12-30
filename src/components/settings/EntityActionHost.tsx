@@ -8,7 +8,8 @@ import { DeletePersonConfirm, DeleteTagConfirm } from './EntityDeleteConfirm'
  * picker's option) acts through here (`ui-store.entityAction`): Edit… opens
  * the People or Tags editor on that one entry, Delete… its delete confirm
  * (the same ones Settings uses). Both sit on the top tier, over any dialog or
- * picker the menu opened from (which stays open behind them).
+ * picker the menu opened from (which stays open behind them). Mounted once, by
+ * `App`: the menus are on Maps as well as in the workspace.
  */
 export function EntityActionHost() {
   const action = useUIStore((s) => s.entityAction)

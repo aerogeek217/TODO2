@@ -76,13 +76,12 @@ export interface TodoEvent {
 export interface MarkerFlags {
   urgent: boolean
   important: boolean
-  focus: boolean
 }
 
-const MARKER_FLAG_ORDER = ['urgent', 'important', 'focus'] as const
+const MARKER_FLAG_ORDER = ['urgent', 'important'] as const
 
 /** A `marker` event's value for `flags`: the set ones' names, comma-joined in a fixed order; `null` for none. */
-export function encodeMarkerFlags(flags: { urgent?: boolean; important?: boolean; focus?: boolean }): string | null {
+export function encodeMarkerFlags(flags: { urgent?: boolean; important?: boolean }): string | null {
   const set = MARKER_FLAG_ORDER.filter((k) => flags[k] === true)
   return set.length === 0 ? null : set.join(',')
 }
@@ -90,5 +89,5 @@ export function encodeMarkerFlags(flags: { urgent?: boolean; important?: boolean
 /** The flags a `marker` event's value names (anything else reads as no flag). */
 export function decodeMarkerFlags(value: string | number | null): MarkerFlags {
   const names = typeof value === 'string' ? new Set(value.split(',')) : new Set<string>()
-  return { urgent: names.has('urgent'), important: names.has('important'), focus: names.has('focus') }
+  return { urgent: names.has('urgent'), important: names.has('important') }
 }

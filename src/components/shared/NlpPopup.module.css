@@ -69,7 +69,6 @@
 
 .icon[data-command="urgent"] { color: var(--color-marker-urgent); }
 .icon[data-command="important"] { color: var(--color-marker-important); }
-.icon[data-command="focus"] { color: var(--color-marker-focus); }
 .icon[data-command="due"] { color: var(--color-overdue); }
 .icon[data-command="followup"] { color: var(--color-followup); }
 .icon[data-command="repeat"] { color: var(--color-accent-text); }

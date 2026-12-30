@@ -255,7 +255,7 @@ export function datesSpokenValue(dates: DateFilters): string | null {
  */
 export function filterChips(c: ChipClauses, names: FilterChipNames, includeCompleted = false): FilterChip[] {
   const chips: FilterChip[] = []
-  // Priority: a chip per condition, read as a Status chip (`Urgent or Important`, `not Focus`).
+  // Priority: a chip per condition, read as a Status chip (`Urgent or Important`, `not Urgent`).
   ;(c.markers ?? []).forEach((clause, markerIndex) => {
     if (clause.values.length === 0) return
     const names = markerClauseNames(clause)
@@ -311,7 +311,7 @@ export function expressionNamesOf(names: Pick<FilterChipNames, 'people' | 'tags'
   }
 }
 
-/** A predicate's expression as text (`(/focus or /urgent) and @Aisha`), Show completed left out; `''` without one. */
+/** A predicate's expression as text (`(/important or /urgent) and @Aisha`), Show completed left out; `''` without one. */
 export function expressionText(p: Pick<TodoPredicate, 'expression'>, names: Pick<FilterChipNames, 'people' | 'tags' | 'statuses'>): string {
   return p.expression ? printExpression(p.expression, false, expressionNamesOf(names)) : ''
 }

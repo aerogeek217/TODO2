@@ -3,7 +3,7 @@
 // Decorative.
 
 import type { SlashCommandName } from '../../services/slash-commands'
-import { FocusIcon, ImportantIcon, UrgentIcon } from './MarkerIcons'
+import { ImportantIcon, UrgentIcon } from './MarkerIcons'
 import { FollowupFlagIcon } from './FollowupIcons'
 
 const strokeSvg = {
@@ -53,7 +53,6 @@ export function CommandIcon({ command }: { command: SlashCommandName }) {
   switch (command) {
     case 'urgent': return <UrgentIcon />
     case 'important': return <ImportantIcon />
-    case 'focus': return <FocusIcon />
     case 'due': return <CalendarIcon />
     case 'followup': return <FollowupFlagIcon />
     case 'repeat': return <RepeatGlyph />

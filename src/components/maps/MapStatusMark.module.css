@@ -1,0 +1,19 @@
+/* A status after an item's words: its line's height, so showing it moves nothing on the line. */
+.mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin: 0;
+  padding: 0 3px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--font-size-meta);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mark:hover {
+  background: var(--color-tint-8);
+}

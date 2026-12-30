@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { ROUTE_SETTINGS, type SettingsRouteState } from '../../routes'
 import { DialogFrame } from '../shared/Dialog'
 import { ChevronRightIcon, GearIcon } from '../shared/icons'
-import { storagePillLabel, useStorageStatus, warningTone } from './sync-status'
+import { storageStatusLabel, useStorageStatus, warningTone } from './sync-status'
 import { SyncWarningAnnouncer } from './SyncWarningAnnouncer'
 import { SyncWarningIcon, SyncWarningSections } from './SyncWarningSections'
 import styles from './SyncStatusButton.module.css'
@@ -37,7 +37,7 @@ export function SyncStatusButton() {
         <button
           type="button"
           className={styles.button}
-          aria-label={storagePillLabel(state)}
+          aria-label={storageStatusLabel(state)}
           aria-haspopup="dialog"
           aria-expanded={open}
           data-testid="sync-status-button"

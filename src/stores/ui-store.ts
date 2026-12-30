@@ -16,6 +16,7 @@ export type SettingsSectionId =
   | 'appearance'
   | 'tasks'
   | 'entities'
+  | 'maps'
   | 'database'
   | 'shortcuts'
   | 'about'
@@ -50,7 +51,7 @@ export const SETTINGS_PART_SECTION: Readonly<Record<SettingsPartId, SettingsSect
 }
 
 /** Every section id (a stored section is read back only as one of these). */
-const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = ['appearance', 'tasks', 'entities', 'database', 'shortcuts', 'about']
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = ['appearance', 'tasks', 'entities', 'maps', 'database', 'shortcuts', 'about']
 
 /** Where Settings opens before any section was shown in this browser. */
 const FIRST_SETTINGS_SECTION: SettingsSectionId = 'appearance'
@@ -346,7 +347,7 @@ interface UIState {
    * (`openSettings(section)`, a deep link to a part) shows its own.
    */
   settingsSection: SettingsSectionId
-  /** A part of it to scroll to (a deep link such as the storage pill's); cleared once shown. */
+  /** A part of it to scroll to (a deep link such as the storage status's); cleared once shown. */
   settingsPart: SettingsPartId | null
   /**
    * The check-in dialog (`CheckinDialog`): the people it was opened for

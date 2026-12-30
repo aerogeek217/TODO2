@@ -12,7 +12,7 @@ import {
 import type { MenuEntry } from '../shared/MenuPopover'
 import { CheckCircleIcon, ChecklistIcon, CloseIcon, CopyIcon, FlagIcon, HashIcon, IndentIcon, OpenIcon, PersonIcon, TrashIcon, WidgetKindIcon } from '../shared/icons'
 import { FollowedUpIcon } from '../shared/FollowupIcons'
-import { FocusIcon, ImportantIcon, UrgentIcon } from '../shared/MarkerIcons'
+import { ImportantIcon, UrgentIcon } from '../shared/MarkerIcons'
 import { StatusIcon } from '../shared/StatusIcon'
 
 /**
@@ -63,7 +63,6 @@ interface BuildTaskMenuOpts {
 }
 
 const MARKER_ICON: Record<MarkerKey, React.ReactNode> = {
-  focus: <FocusIcon />,
   urgent: <UrgentIcon />,
   important: <ImportantIcon outline />,
 }

@@ -1,0 +1,49 @@
+/* An item's menu: the kind menu's None (the plain item's dot) and its glyphs. */
+
+.menuDot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 5px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+}
+
+/* The Color menu's hues: the swatch the app's menus draw for a color. */
+.menuSwatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+}
+
+.menuGlyph {
+  display: inline-flex;
+}
+
+/* A glyph drawn in `em` (the calendar): at the menus' 14px icon size. */
+.menuIcon {
+  display: inline-flex;
+}
+
+.menuIcon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* An arrow coming in to the item: the arrow glyph turned round. */
+.inward {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+
+/* Custom color… with no custom color yet: the color picker's wheel, at the swatch's size. */
+.menuWheel {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--gradient-any-color);
+}

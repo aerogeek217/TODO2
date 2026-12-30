@@ -1,0 +1,27 @@
+# Maps: a table column's options and colors
+
+A column a table's owner adds can hold **options**, the list of what its cells say, and can **color** its cells by rules or along a scale. The table itself, its cells, formulas, sorting and keys are in [maps-tables](maps-tables.md); the board, whose lanes are a column's options, in [maps-chart-board](maps-chart-board.md#the-board).
+
+## Options
+
+A column can hold **options**: the list of what its cells say, in an order (`MapGridColumn.options`; at most 50, of 100 characters each; none twice in any case). A cell's text is an option when it is one without regard to case or the spaces round it (`map-grid.optionIndex`); any other text is shown as it is.
+
+**Options…** opens a popover under the column's header (`MapOptionsPopover`, the app's `AnchoredPicker`): a row per option — a handle (`DragHandle`, `useSortableRow`: dragged, or moved with the keyboard from it), its name in a field, and the app's `RemoveButton` — and **Add an option** at the foot, which types a new one at the end (Enter keeps it and goes on to the next; a blank Enter, or Esc, ends).
+
+- **On a column with text and no options** the list starts from the texts found in its cells, each once, in the order the rows are read, formulas left out (`map-grid.foundOptions`). That list is stored with the first change, in that change's step, or as the popover closes by a press elsewhere (`Set the options of column “…”`); Esc closes without storing it.
+- **A name is renamed in place**: Enter (the focus going on to the next name) or leaving the field keeps it, Esc puts it back. Renaming rewrites, in the same step, every cell that holds the option and every color rule of the column whose value it is (`map-grid.renameColumnOption`: `Renamed option “…” to “…”`). Another option's name is refused: the field is marked on Enter, and put back when it is left.
+- **Removing** an option leaves the cells that hold it as they are. The last one removed leaves a column without options.
+- Each change is one step, named for what it did (`useMapsStore.setColumnOptions`: `Added option “…” to column “…”`, `Removed option “…” from column “…”`, `Reordered the options of column “…”`, `Removed the options of column “…”`).
+
+**A cell of a column with options** opens its list in the field's place: the app's menu under the cell (`CanvasGrid`'s `CellOptions`, a `MenuPopover`), an entry per option, the cell's own checked and focused. Enter, F2, a double-click or a typed character opens it; a typed character focuses the first option that starts with it, and the menu's own type-ahead goes on from there. Enter or a click picks: the cell is written as a cell is (`Edited a cell of “…”`), the focus back on it. Esc or a press elsewhere closes it and writes nothing. Delete or Backspace clears the cell, its list open or not. A heading row's cell opens the same list. The other [keys](maps-tables.md#keys) are a cell's as ever.
+
+## Colors
+
+A column can color its cells by **rules** or by a **scale** (`MapGridColumn.colors`, `utils/maps/map-colors`). `cellColor(column, values, rowId)` gives the color of a row's cell, a hex or none, from what the cell shows (`gridValues`): its text, or the number it works out to; a blank cell, or a formula with no result, has none. A heading row's cell is colored like an item's when it holds a value.
+
+**A tinted cell** carries its color in `--cell-tint` and is filled with it mixed thinly (22%) into what is under it — nothing, a lit row's fill, a selected row's, a typed-in cell's (`MapGrid.module.css` `.tinted`) — so the words keep the theme's own color in both themes, and the focus ring and the typing edge are drawn as on any cell.
+
+**Color rules…** opens a popover under the column's header (`MapColorRulesPopover`): the app's `SegmentedControl` between **Rules** and **Scale**. Every change is written at once (`useMapsStore.setColumnColors`: `Changed the colors of column “…”`, `Removed the colors of column “…”`); a run of typing in one field, or of dragging in the color input, is one step. Switching sides writes the other kind and keeps what the side left held for as long as the popover is open. A swatch opens the app's `ColorPicker` under its row. Esc or a press elsewhere closes it.
+
+- **Rules** (at most 20): a row each of a test (`is`, `at least`, `over`, `at most`, `under`, picked from a small menu), a value (a field; on a column with options, a pick from them), a color and a remove, then **Add a rule**. A new rule is `is` on a column with options (the first no rule is on) or of text, `at least` on one that shows a number, in the first preset color no rule has. **The first rule that fits colors the cell.** `is` compares two numbers as numbers and anything else as text, without regard to case; the other tests compare numbers, and on a column with options two options by their place in the list. A rule with a blank value fits nothing. No rule left is no colors.
+- **Scale**: a **Low** and a **High** color, a **Middle** one when added (it starts as the color halfway, and is removed again), and for numbers **From** and **To**: blank, the column's lowest and highest number among the table's item rows (heading rows are colored on that scale, not counted in it); a number past an end takes that end's color; all one number, the low color. A column with options has no From or To: its scale runs along the list, and text that is no option has no color. The colors are mixed in OKLab (`mixColors`), each half on its own when there is a middle. A strip above the ends shows the scale.

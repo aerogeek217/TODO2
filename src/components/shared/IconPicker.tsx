@@ -13,11 +13,22 @@ import { useLatestRef } from '../../hooks/use-latest-ref'
 import { AppIcon } from './AppIcon'
 import { emojiFieldHint, LINE_ICON_CHOICES, type IconChoice } from './icon-picker-choices'
 import { PopoverRoot } from './PopoverRoot'
+import { SegmentedControl, type SegmentOption } from './SegmentedControl'
 import { KEEP_EVENTS_INSIDE } from './keep-events-inside'
 import styles from './IconPicker.module.css'
 
 /** Columns of the Icons and Recent grids (the arrow keys step a row by this). */
 const GRID_COLUMNS = 8
+
+const SOURCE_TABS: readonly SegmentOption<'icons' | 'emoji'>[] = [
+  { value: 'icons', label: 'Icons' },
+  { value: 'emoji', label: 'Emoji' },
+]
+
+const SHOW_AS: readonly SegmentOption<EmojiShow>[] = [
+  { value: 'muted', label: 'Muted' },
+  { value: 'color', label: 'Color' },
+]
 
 export interface IconPickerProps {
   /** The control that opened it: placed under it, and handed the focus back on Esc or a pick that closes it. */
@@ -164,20 +175,15 @@ export function IconPicker({ anchorRef, value, fallback, choices = LINE_ICON_CHO
       style={{ position: style.position, left: style.left, top: style.top }}
       {...KEEP_EVENTS_INSIDE}
     >
-      <div className={styles.tabs} role="tablist" aria-label="Icon source">
-        {(['icons', 'emoji'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            className={`${styles.segment} ${tab === t ? styles.segmentOn : ''}`}
-            onClick={() => setTab(t)}
-          >
-            {t === 'icons' ? 'Icons' : 'Emoji'}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        options={SOURCE_TABS}
+        value={tab}
+        onChange={setTab}
+        semantics="tabs"
+        look="popover"
+        aria-label="Icon source"
+        className={styles.segmented}
+      />
 
       {tab === 'icons' ? (
         <div ref={gridRef} className={styles.grid} role="group" aria-label="Icons" onKeyDown={onGridKey}>
@@ -228,20 +234,14 @@ export function IconPicker({ anchorRef, value, fallback, choices = LINE_ICON_CHO
           {problem && <div id={problemId} className={styles.problem} role="alert">{problem}</div>}
           <div className={styles.showAs}>
             <span className={styles.showAsLabel} id={showAsId}>Show as</span>
-            <span className={styles.tabs} role="radiogroup" aria-labelledby={showAsId}>
-              {(['muted', 'color'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={show === s}
-                  className={`${styles.segment} ${show === s ? styles.segmentOn : ''}`}
-                  onClick={() => setShowAs(s)}
-                >
-                  {s === 'muted' ? 'Muted' : 'Color'}
-                </button>
-              ))}
-            </span>
+            <SegmentedControl
+              options={SHOW_AS}
+              value={show}
+              onChange={setShowAs}
+              look="popover"
+              aria-labelledby={showAsId}
+              className={styles.segmented}
+            />
           </div>
           {recent.length > 0 && (
             <>

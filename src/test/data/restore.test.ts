@@ -25,6 +25,8 @@ function makeImportData(overrides: Partial<ImportData> = {}): ImportData {
     subtasks: [],
     layouts: [],
     listOrders: [],
+    maps: [],
+    mapKinds: [],
     ...overrides,
   }
 }
@@ -86,6 +88,8 @@ describe('restoreFromImportData', () => {
       await db.subtasks.add({ todoId: 1, title: 'old subtask', isCompleted: false, sortOrder: 0, createdAt: now })
       await db.layouts.add({ sortOrder: 0, name: 'Old Layout', ...emptyBody(), createdAt: now, modifiedAt: now })
       await db.listOrders.add({ listDefinitionId: 1, todoId: 1, rank: 1 })
+      await db.maps.add({ name: 'Old map', sortOrder: 0, view: 'canvas', nodes: [], links: [], createdAt: now, modifiedAt: now })
+      await db.mapKinds.add({ name: 'Old kind', icon: 'idea', color: '#7ec4bc', sortOrder: 0 })
       for (const table of ALL_DATA_TABLES) expect(await table.count(), `${table.name} seeded`).toBeGreaterThan(0)
 
       await restoreFromImportData(makeImportData())

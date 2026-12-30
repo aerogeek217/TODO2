@@ -293,7 +293,7 @@ describe('applyRuntimeFilter — an expression picks as Graphical does', () => {
     ['People is Alice', { ...emptyPredicate(), personIds: [ALICE] }],
     ['People is not Alice', { ...emptyPredicate(), personIds: [ALICE], negate: { personIds: true } }],
     ['People is Alice or Unassigned', { ...emptyPredicate(), personIds: [ALICE, 0] }],
-    ['People is Alice, Focus', { ...emptyPredicate(), personIds: [ALICE], markers: [{ values: ['focus' as const] }] }],
+    ['People is Alice, Important', { ...emptyPredicate(), personIds: [ALICE], markers: [{ values: ['important' as const] }] }],
   ])('%s, Bob picked: the same tasks in both modes', (_name, graphical) => {
     const spec = { field: 'person' as const }
     const fromGraphical = kept(applyRuntimeFilter(graphical, spec, [BOB]))

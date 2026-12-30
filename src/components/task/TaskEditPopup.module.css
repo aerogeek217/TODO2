@@ -227,19 +227,29 @@
   margin-right: 6px;
 }
 
-/* As the footer narrows: the quick intervals go first, then the fields' words shorten to the date
- * (the relative part, `5 days ago`, goes; the fields narrow), then the labels go (each field's
+/* As the footer narrows: the quick intervals go first, then `Follow-up`, then the fields' words
+ * shorten to the date (the relative part, `5 days ago`, goes; the fields narrow), then the labels go (each field's
  * own name still says it). The widths are what the edit footer needs (Mark followed up and Done;
  * the create footer's Cancel and Create task are about as wide). */
-@container task-footer (max-width: 829px) {
+@container task-footer (max-width: 899px) {
   .footer [data-followup-quick] {
     display: none;
   }
 }
 
+@container task-footer (max-width: 754px) {
+  .footer [data-followup-heading] {
+    display: none;
+  }
+
+  .footer [data-followup-block] {
+    padding-inline: 5px;
+  }
+}
+
 @container task-footer (max-width: 679px) {
   .footer [data-fact-date-field] {
-    width: 116px;
+    width: 106px;
   }
 
   .footer [data-date-relative] {
@@ -247,7 +257,7 @@
   }
 }
 
-@container task-footer (max-width: 589px) {
+@container task-footer (max-width: 594px) {
   .footer [data-followup-label] {
     display: none;
   }
@@ -385,6 +395,11 @@
   /* The fields' line is theirs: labelled again, Last and Next sharing it. */
   .footer [data-followup-label] {
     display: inline;
+  }
+
+  .footer [data-followup-block],
+  .footer [data-followup-joined] {
+    flex: 1 1 auto;
   }
 
   .footer [data-followup-field] {

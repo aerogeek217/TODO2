@@ -20,7 +20,7 @@ function rowGlyph(row: Pick<BreakdownRow, 'entity'>): GlanceGlyphName {
     case 'person': return 'people'
     case 'tag': return 'tag'
     case 'status': return 'status'
-    case 'priority': return 'focus'
+    case 'priority': return 'priority'
     case 'due': return 'calendar'
     default: return 'chart'
   }

@@ -1,4 +1,4 @@
-import styles from './EntityEditor.module.css'
+import styles from '../shared/EntityRows.module.css'
 import { EditorModal } from './EditorModal'
 import { ShortcutList } from './ShortcutList'
 

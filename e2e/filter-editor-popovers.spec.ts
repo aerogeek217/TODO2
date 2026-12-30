@@ -58,7 +58,7 @@ test('Edit list: a filter added from + Another filter (AND) goes last', async ({
   const stack = editList.getByTestId('filter-stack')
   await editList.getByRole('button', { name: 'Another filter (AND)', exact: true }).click()
   await page.getByRole('menu', { name: 'Add a filter' }).getByRole('menuitem', { name: 'Priority' }).click()
-  await page.getByTestId('list-filter-picker').getByRole('option', { name: 'Focus' }).click()
+  await page.getByTestId('list-filter-picker').getByRole('option', { name: 'Important' }).click()
   // Priority sorts first in the stored order; added, it is the last row.
   const rows = stack.getByTestId('list-filter-chip')
   await expect(rows).toHaveText([/^People/, /^Priority/])

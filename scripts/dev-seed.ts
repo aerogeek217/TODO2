@@ -18,9 +18,9 @@
  * some followed up before; a handful of open tasks planned for a day (the
  * Planner's: days past — Delayed —, today and the next few days; some on
  * their own due day, some after their due date or follow-up); a Planner with an Unplanned filter of its own
- * (`/focus or #quick-win`), a list sorted and grouped by Planned and a Number
+ * (`/important or #quick-win`), a list sorted and grouped by Planned and a Number
  * filtered by it; recurring tasks (one
- * monthly on the month's last day); Focus / Urgent / Important flags; completed tasks old and recent
+ * monthly on the month's last day); Urgent / Important flags; completed tasks old and recent
  * with `completed` events, one with no event, one reopened (with the 30-day
  * retention setting the old ones trigger the purge prompt); notes and
  * status updates (a few per task, one added with a follow-up); 8 weeks of
@@ -36,7 +36,13 @@
  * completed, Status —, a fixed strip with the month and a
  * Breakdown by due date) — each owning its lists, with list prompts, an
  * "is not" filter, a descending sort, Priority filters (several values,
- * "is not") and manual orders; a check-in filter.
+ * "is not") and manual orders; a check-in filter; one map (Maps) of 45
+ * items — four parts on the canvas, nested boxes, a question with its
+ * options and what speaks for and against each, a sequence, loose notes on
+ * the canvas and in Unsorted, kinds, notes, two cross-links and an arrow,
+ * two items that are seeded tasks, a table with options, numbers, a
+ * formula, colors and heading sums, and a timeline, a chart and a board
+ * that read it — with the eight starter kinds.
  *
  * Pure: no Node or DOM APIs, so the vitest suite can run it in memory. The
  * rows are typed by the app's models (type imports only — Node strips them),
@@ -63,9 +69,11 @@ import type { BreakdownConfig } from '../src/models/chart-widgets'
 import { numberConfigOfMetric, type V77NumberMetric } from './number-metrics.ts'
 import type { GridTrack, LayoutCell, LayoutTab, ListZoom, WorkspaceLayout } from '../src/models/workspace-layout'
 import type { SettingKey } from '../src/data/setting-keys'
+import type { MapDoc, MapGridColumn, MapLink, MapNode } from '../src/models/maps/map-doc'
+import type { MapKind } from '../src/models/maps/map-kind'
 
 /** The schema the seed is written in (`CURRENT_DB_VERSION`; the test keeps them equal). */
-export const DEV_SEED_SCHEMA_VERSION = 92
+export const DEV_SEED_SCHEMA_VERSION = 94
 
 // ── Deterministic randomness ────────────────────────────────────────────
 
@@ -162,6 +170,7 @@ type LayoutRow = Json<WorkspaceLayout>
 type TabRow = Json<LayoutTab>
 type CellRow = Json<LayoutCell>
 type TrackRow = Json<GridTrack>
+type MapRow = Json<MapDoc>
 interface SettingRow {
   key: SettingKey | `color.${'dark' | 'light'}.${string}`
   value: string
@@ -520,8 +529,8 @@ const LOOSE_TASKS: TaskDef[] = [
   ['Draft blog post on the migration lessons', { notes: 'Angle: what we would do differently.\n\n- dry runs\n- comms\n- rollback drills' }],
 ]
 
-/** Titles in Focus, in the Focus list's manual order. */
-const FOCUS_TITLES = [
+/** Titles flagged important, in the Important list's manual order (its first ones). */
+const IMPORTANT_TITLES = [
   'Submit Q4 budget draft to Finance',
   "Review Marcus's PR for the auth token refresh",
   'Follow up on the unpaid Northwind invoice',
@@ -556,6 +565,8 @@ export interface DevSeed {
   subtasks: SubtaskRow[]
   layouts: LayoutRow[]
   listOrders: ListOrder[]
+  maps: MapRow[]
+  mapKinds: MapKind[]
   exportedAt: string
 }
 
@@ -575,10 +586,11 @@ export const DEV_SEED_IDS = {
   lists: {
     thisWeek: 1, nextWeek: 2, restOfMonth: 3, later: 4, someday: 5,
     dueSoon: 6, followupsThisWeek: 7, northwind: 8, tasksFor: 9, byPerson: 10,
-    focus: 11, hot: 12, recentlyAdded: 13,
+    important: 11, hot: 12, recentlyAdded: 13,
     doneThisWeek: 15, notFollowedUp: 16, followupsToChase: 17, planned: 18,
   },
   layouts: { default: 1, planning: 2 },
+  maps: { springFair: 1 },
 }
 
 const IDS = DEV_SEED_IDS
@@ -770,19 +782,18 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
         ? { every: { ...RECUR_EVERY.monthly }, originalDayOfMonth: due.getDate() }
         : { every: { ...RECUR_EVERY[o.recur] } }
     }
-    if (FOCUS_TITLES.includes(spec.title)) todo.focus = true
     if (o.urgent) todo.urgent = true
-    if (o.important) todo.important = true
+    if (o.important || IMPORTANT_TITLES.includes(spec.title)) todo.important = true
     if (o.status) todo.statusId = IDS.statuses[o.status]
     // The history log H3 (D26): the flags and the follow-ups as set when the
     // task was made, and the follow-up when it was marked.
-    const flags = [todo.urgent && 'urgent', todo.important && 'important', todo.focus && 'focus'].filter(Boolean)
+    const flags = [todo.urgent && 'urgent', todo.important && 'important'].filter(Boolean)
     if (flags.length > 0) ev('marker', created, null, flags.join(','))
     if (todo.nextFollowupAt) ev('followup', created, null, todo.nextFollowupAt)
     if (todo.lastFollowupAt) ev('followedUp', lastFollowupMs ?? created, null, todo.lastFollowupAt)
     // Field order of the model (cosmetic — keeps diffs against real exports readable).
     todos.push(reorder(todo, ['id', 'uid', 'title', 'notes', 'isCompleted', 'completedAt', 'dueDate',
-      'lastFollowupAt', 'nextFollowupAt', 'doDate', 'recurrenceRule', 'focus', 'urgent', 'important', 'createdAt', 'modifiedAt',
+      'lastFollowupAt', 'nextFollowupAt', 'doDate', 'recurrenceRule', 'urgent', 'important', 'createdAt', 'modifiedAt',
       'statusId', 'sortOrder']))
 
     const personIds = new Set([...(o.people ?? []).map((p) => IDS.people[p]), ...(o.orgs ?? []).map((g) => IDS.orgs[g])])
@@ -1042,8 +1053,8 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
     list(L.byPerson, 'By person', filter({
       personIds: [IDS.people.elena, IDS.people.david, 0], tags: [IDS.tags.customer, IDS.tags.urgent],
     }), 'people', 'people', def, { runtimeFilter: { field: 'person' } }),
-    list(L.focus, 'Focus', filter({ markers: [{ values: ['focus'] }] }), 'manual', 'none', def),
-    list(L.hot, 'Top priority', filter({ markers: [{ values: ['urgent', 'focus'] }, { values: ['important', 'focus'] }] }), 'priority', 'none', plan),
+    list(L.important, 'Important', filter({ markers: [{ values: ['important'] }] }), 'manual', 'none', def),
+    list(L.hot, 'Top priority', filter({ markers: [{ values: ['urgent'] }, { values: ['important'] }] }), 'priority', 'none', plan),
     list(L.recentlyAdded, 'Recently added', filter({
       statusIds: [IDS.statuses.parked], negate: { statusIds: true },
       dates: { created: range({ kind: 'offset', days: -14 }, null) },
@@ -1141,18 +1152,18 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
         'X T E',
       ], {
         // The Planner as a tab: today and the week ahead, over the tasks' planned days, follow-ups and due dates.
-        // Its Unplanned filter is `/focus or #quick-win`: Focus tasks and quick wins with no date join Unplanned.
+        // Its Unplanned filter is `/important or #quick-win`: important tasks and quick wins with no date join Unplanned.
         F: cell('cell-focus', [lens('tab-who', L.tasksFor), lens('tab-week', L.thisWeek), {
           id: 'tab-planner',
           kind: 'planner',
           config: {
             unplanned: filter({
-              expression: { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'tag', id: IDS.tags['quick-win'] }] },
+              expression: { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'tag', id: IDS.tags['quick-win'] }] },
             }),
           },
         }, notes('tab-notes')]),
         P: cell('cell-person', [lens('tab-person', L.byPerson)]),
-        B: cell('cell-board', [lens('tab-board', L.focus)]),
+        B: cell('cell-board', [lens('tab-board', L.important)]),
         C: cell('cell-cal', [calendar('tab-cal', 'week', 0)]),
         S: cell('cell-soon', [lens('tab-soon', L.dueSoon)]),
         // A Numbers widget (v90): four Numbers side by side, evenly divided.
@@ -1229,7 +1240,7 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
           // Lists of both layouts, in reach from this one.
           id: 'tab-shortcuts',
           kind: 'shortcuts',
-          config: { lists: [L.focus, L.dueSoon, L.someday, L.followupsThisWeek] },
+          config: { lists: [L.important, L.dueSoon, L.someday, L.followupsThisWeek] },
         }]),
         R: cell('cell-g-trend', [{ id: 'tab-g-trend', kind: 'trend', config: { range: '14d' } }]),
         S: cell('cell-someday', [lens('tab-someday', L.someday)]),
@@ -1247,7 +1258,7 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
 
   // ── Manual orders ──
   const listOrders: ListOrder[] = withIds([
-    ...FOCUS_TITLES.map((t, i) => ({ listDefinitionId: L.focus, todoId: idOf(t), rank: i + 1 })),
+    ...IMPORTANT_TITLES.map((t, i) => ({ listDefinitionId: L.important, todoId: idOf(t), rank: i + 1 })),
     ...SOMEDAY_ORDER.map((t, i) => ({ listDefinitionId: L.someday, todoId: idOf(t), rank: i + 1 })),
   ])
 
@@ -1292,8 +1303,222 @@ export function generateDevSeed(today: Date = new Date()): DevSeed {
     subtasks: withIds(subtasks),
     layouts,
     listOrders,
+    maps: [{
+      id: IDS.maps.springFair,
+      name: 'Spring fair',
+      sortOrder: 0,
+      view: 'canvas',
+      nodes: sampleMapNodes(idOf, (n) => {
+        const dt = day(n)
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+      }),
+      links: SAMPLE_MAP_LINKS,
+      createdAt: iso(at(-21, 9, 15)),
+      modifiedAt: iso(at(-1, 16, 40)),
+    }],
+    mapKinds: DEV_SEED_MAP_KINDS,
     exportedAt: iso(exportedAt),
   }
+}
+
+// ── Maps ────────────────────────────────────────────────────────────────
+
+type KindName = MapKind['icon']
+
+/**
+ * The eight starter kinds, as the app writes them into an empty table
+ * (`MAP_STARTER_KINDS`; `dev-seed.test` keeps them equal), ids 1–8 in order.
+ */
+export const DEV_SEED_MAP_KINDS: MapKind[] = ([
+  { name: 'Idea', icon: 'idea', color: '#7ec4bc' },
+  { name: 'Goal', icon: 'action', lineIcon: 'flag', color: '#9a9a9a' },
+  { name: 'Question', icon: 'question', color: '#5b8def' },
+  { name: 'Decision', icon: 'decision', color: '#a78bfa' },
+  { name: 'Risk', icon: 'risk', color: '#e9a23b' },
+  { name: 'Option', icon: 'option', color: '#9a9a9a' },
+  { name: 'For', icon: 'for', color: '#4fb286' },
+  { name: 'Against', icon: 'against', color: '#e07a9a' },
+] satisfies Omit<MapKind, 'id' | 'sortOrder'>[]).map((k, i) => ({ ...k, id: i + 1, sortOrder: i }))
+
+/** One node of the sample map: its id, words and what else it has; `kids` are the nodes in it, in order. */
+interface MapSpec {
+  id: string
+  text: string
+  kind?: KindName
+  notes?: string
+  /** The seeded task it is (its words are the task's title). */
+  task?: true
+  at?: { x: number; y: number }
+  steps?: true
+  /** Its dates, in days from today: a start, and an end. */
+  dates?: [number, number?]
+  /** A part shown as a grid, with these columns added (ids `c1`, `c2`, … in order). */
+  grid?: Omit<MapGridColumn, 'id'>[]
+  /** Its cells, by column name (of the grid it is a row of). */
+  cells?: Record<string, string>
+  kids?: MapSpec[]
+}
+
+/**
+ * The columns of the sample map's table: who has each job (options, a color
+ * for each but the one nobody has yet), how many helpers it needs and for
+ * how many hours (a scale), and the two multiplied (a formula, with rules).
+ */
+const SAMPLE_COLUMNS: Omit<MapGridColumn, 'id'>[] = [
+  {
+    name: 'Owner',
+    options: ['Me', 'Stall lead', 'Kitchen', 'Street reps', 'Committee'],
+    colors: { kind: 'rules', rules: [
+      { test: 'is', value: 'Me', color: '#5b8def' },
+      { test: 'is', value: 'Stall lead', color: '#4fb286' },
+      { test: 'is', value: 'Kitchen', color: '#e9a23b' },
+      { test: 'is', value: 'Street reps', color: '#a78bfa' },
+    ] },
+  },
+  { name: 'Helpers' },
+  { name: 'Hours', colors: { kind: 'scale', low: '#5b8def', high: '#e9a23b' } },
+  {
+    name: 'Work',
+    formula: '=Helpers * Hours',
+    colors: { kind: 'rules', rules: [
+      { test: 'atLeast', value: '10', color: '#e07a9a' },
+      { test: 'atLeast', value: '6', color: '#e9a23b' },
+      { test: 'under', value: '6', color: '#4fb286' },
+    ] },
+  },
+]
+
+/**
+ * The sample map: neighbors plan a spring fair and have to pick a place for
+ * it with the helpers and supplies they have (the Maps boards' example). A
+ * node with kids is a part (a box).
+ */
+const SAMPLE_MAP: MapSpec[] = [
+  { id: 'idea', text: 'The idea', at: { x: 28, y: 24 }, kids: [
+    { id: 'a1', text: 'Neighbors want a spring fair in the park this year' },
+    { id: 'a2', text: 'The fair is set for the last Saturday in April' },
+    { id: 'a3', text: 'Do we charge for the stalls or keep them all free?', kind: 'question', notes: 'Ask the committee before the next meeting: the answer decides how much of the plan is money.', dates: [6] },
+    { id: 'a4', text: 'Who signs the permit?', kind: 'question', dates: [21] },
+  ] },
+  { id: 'where', text: 'Where do we hold it?', kind: 'question', at: { x: 600, y: 44 }, kids: [
+    { id: 'o1', text: 'The park', kind: 'option', kids: [
+      { id: 'o1a', text: 'Room for everyone', kind: 'for' },
+      { id: 'o1b', text: 'Needs more helpers than we have', kind: 'against' },
+      { id: 'o1c', text: 'Rain would spoil it', kind: 'against' },
+    ] },
+    { id: 'o2', text: 'The school hall', kind: 'option', kids: [
+      { id: 'o2a', text: 'Dry whatever the weather', kind: 'for' },
+      { id: 'o2b', text: 'Tables are already there', kind: 'for' },
+      { id: 'o2c', text: 'Only free after four', kind: 'against' },
+    ] },
+    { id: 'o3', text: 'The closed-off street', kind: 'option', kids: [
+      { id: 'o3a', text: 'Every house can join in from its door', kind: 'for' },
+      { id: 'o3b', text: 'Easy to find for visitors', kind: 'for' },
+      { id: 'o3c', text: 'Cars need another way', kind: 'against' },
+    ] },
+  ] },
+  { id: 'have', text: 'What we have', at: { x: 52, y: 204 }, kids: [
+    { id: 'helpers', text: 'Helpers', kids: [
+      { id: 'c1', text: 'Twelve neighbors signed up to help on the day' },
+      { id: 'c2', text: 'Half of the helpers can only stay for the morning', notes: 'From the sign-up sheet: 7 of the 12 helpers leave at noon, most of them from the food stalls.' },
+      { id: 'c3', text: 'Two stall leads still not found' },
+      { id: 'c4', text: 'Most helpers are also running a stall', kind: 'risk' },
+      { id: 'c5', text: OFTEN_DELAYED_TITLES.dueMoved, task: true },
+      { id: 'c6', text: 'Renew the parking permit', task: true },
+    ] },
+    { id: 'supplies', text: 'Supplies', kids: [
+      { id: 'q1', text: 'Folding tables must go back by noon' },
+      { id: 'q2', text: 'The bunting from last year needs mending' },
+      { id: 'q3', text: 'No speakers for the music corner yet' },
+      { id: 'q4', text: 'A rainy day would stop everything else', kind: 'risk' },
+      { id: 'q5', text: 'Borrow the café’s tent', kind: 'idea', dates: [28, 84] },
+    ] },
+  ] },
+  { id: 'ready', text: 'Getting ready', at: { x: 648, y: 330 }, dates: [1, 86], grid: SAMPLE_COLUMNS, kids: [
+    { id: 'site', text: 'The site', cells: { Helpers: '=sum(Helpers)', Work: '=sum(Work)' }, kids: [
+      { id: 'p1', text: 'Measure the park for the stalls', kind: 'action', dates: [1, 14], cells: { Owner: 'Me', Helpers: '2', Hours: '4' } },
+      { id: 'p2', text: 'Agree the stall rules that keep the paths clear', kind: 'action', dates: [8, 27], cells: { Owner: 'Stall lead', Helpers: '4', Hours: '2' } },
+      { id: 'p3', text: 'Size the food corner', kind: 'action', dates: [28, 38], cells: { Owner: 'Kitchen', Helpers: '4', Hours: '4' } },
+    ] },
+    { id: 'plan', text: 'The plan', steps: true, cells: { Helpers: '=sum(Helpers)', Work: '=sum(Work)' }, kids: [
+      { id: 'p4', text: 'Draft the plan for the committee', kind: 'action', dates: [42, 63], cells: { Owner: 'Me', Helpers: '1', Hours: '5' } },
+      { id: 'p5', text: 'Review with the street reps', kind: 'action', dates: [70, 74], cells: { Owner: 'Street reps', Helpers: '5', Hours: '2' } },
+      { id: 'p6', text: 'Pick one place for the fair', kind: 'decision', dates: [86], cells: { Owner: 'Me', Helpers: '2', Hours: '1' } },
+    ] },
+  ] },
+  // Loose notes: two on the canvas, two in Unsorted.
+  { id: 'l1', text: 'Could the library lend us chairs?', kind: 'idea', at: { x: 690, y: 632 } },
+  { id: 'l2', text: 'The next street held one last year', at: { x: 930, y: 664 } },
+  { id: 'l3', text: 'The bakery asked about a stall twice' },
+  { id: 'l4', text: 'Is the April date movable?', kind: 'question' },
+]
+
+/** The sample map's timeline: under the plan, showing every part and the loose notes. */
+const SAMPLE_TIMELINE = { id: 'tl', text: 'Fair timeline', at: { x: 648, y: 760 } }
+
+/**
+ * The sample map's chart and board, each reading the table: the jobs by
+ * their hours and helpers, colored by owner, cut 2 by 2 with the corners
+ * named and shaded by the work; and the jobs as cards, a lane per owner.
+ */
+const SAMPLE_CHART = { id: 'ch', text: 'How big each job is', at: { x: 52, y: 760 } }
+const SAMPLE_CHART_CORNERS = ['Many hands', 'Big jobs', 'Small jobs', 'Long hauls']
+const SAMPLE_BOARD = { id: 'bd', text: 'Who does what', at: { x: 52, y: 1240 } }
+
+/** The sample map's lines: two cross-links and an arrow, each with its words. */
+const SAMPLE_MAP_LINKS: MapLink[] = [
+  { id: 'k1', from: 'c2', to: 'q1', label: 'both by noon' },
+  { id: 'k2', from: 'c3', to: 'o1b', label: 'holds up' },
+  { id: 'k3', from: 'a3', to: 'p4', label: 'decide first', arrow: true },
+]
+
+/** The sample map's nodes, depth first, then its timeline; a task item's id from `taskId` (by its title), a date's day from `dayKey` (days from today). */
+function sampleMapNodes(taskId: (title: string) => number, dayKey: (days: number) => string): MapNode[] {
+  const kindId = (k: KindName) => DEV_SEED_MAP_KINDS.findIndex((kind) => kind.icon === k) + 1
+  const nodes: MapNode[] = []
+  /** Column ids are numbered across the map; `grid` is the column ids by name of the grid a node is a row of. */
+  let columnCount = 0
+  const walk = (specs: readonly MapSpec[], parentId: string | null, grid?: ReadonlyMap<string, string>) => specs.forEach((spec, order) => {
+    const columns = spec.grid?.map((column): MapGridColumn => ({ id: `c${++columnCount}`, ...column }))
+    const cells = spec.cells && grid
+      ? Object.fromEntries(Object.entries(spec.cells).flatMap(([name, text]) => { const id = grid.get(name); return id ? [[id, text]] : [] }))
+      : undefined
+    nodes.push({
+      id: spec.id,
+      parentId,
+      order,
+      role: spec.kids ? 'part' : 'item',
+      text: spec.text,
+      ...(spec.kind ? { kindId: kindId(spec.kind) } : {}),
+      ...(spec.notes ? { notes: spec.notes } : {}),
+      ...(spec.task ? { taskId: taskId(spec.text) } : {}),
+      ...(spec.at ? { at: spec.at } : {}),
+      ...(spec.steps ? { steps: true as const } : {}),
+      ...(spec.dates ? { start: dayKey(spec.dates[0]) } : {}),
+      ...(spec.dates?.[1] !== undefined ? { end: dayKey(spec.dates[1]) } : {}),
+      ...(columns ? { form: 'grid' as const, columns } : {}),
+      ...(cells ? { cells } : {}),
+    })
+    // A box inside a grid is a heading row of it: its items are the grid's rows too.
+    if (spec.kids) walk(spec.kids, spec.id, columns ? new Map(columns.map((c) => [c.name, c.id])) : grid)
+  })
+  walk(SAMPLE_MAP, null)
+  nodes.push({ ...SAMPLE_TIMELINE, parentId: null, order: SAMPLE_MAP.length, role: 'timeline' })
+  // The chart and the board read the one table, each column by its id.
+  const table = nodes.find((n) => n.columns !== undefined)
+  const column = (name: string) => table?.columns?.find((c) => c.name === name)?.id
+  if (table) {
+    nodes.push({
+      ...SAMPLE_CHART,
+      parentId: null,
+      order: SAMPLE_MAP.length + 1,
+      role: 'chart',
+      reads: table.id,
+      chart: { x: column('Hours'), y: column('Helpers'), colorBy: column('Owner'), bands: { x: 2, y: 2 }, shadeBy: column('Work'), corners: SAMPLE_CHART_CORNERS },
+    })
+    nodes.push({ ...SAMPLE_BOARD, parentId: null, order: SAMPLE_MAP.length + 2, role: 'board', reads: table.id, board: { lanes: column('Owner') } })
+  }
+  return nodes
 }
 
 /** `row` with its keys in `order` (keys not listed are dropped; absent ones stay absent). */

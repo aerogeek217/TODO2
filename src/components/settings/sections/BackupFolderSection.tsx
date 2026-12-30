@@ -137,7 +137,7 @@ export function BackupIntervalSetting() {
   return (
     <SettingRow
       label="Back up every"
-      help="Once the last backup is this old and you’ve made changes since, the folder writes a new one (Back up automatically) — otherwise the storage pill shows Backup due."
+      help="Once the last backup is this old and you’ve made changes since, the folder writes a new one (Back up automatically) — otherwise the Settings gear shows Backup due."
     >
       <input
         type="number"

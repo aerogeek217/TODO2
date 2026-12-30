@@ -74,10 +74,10 @@ beforeEach(() => {
   clearFilterStore()
   useTodoStore.setState({
     todos: [
-      makeTodo({ id: 1, uid: 'focus', title: 'Someday focus', focus: true, sortOrder: 1 }),
+      makeTodo({ id: 1, uid: 'focus', title: 'Someday focus', important: true, sortOrder: 1 }),
       makeTodo({ id: 2, uid: 'errand', title: 'Pick up dry cleaning', sortOrder: 2 }),
-      // In Focus, but planned for Saturday: on its day, never in Unplanned.
-      makeTodo({ id: 3, uid: 'planned', title: 'Clean up shared drive', focus: true, doDate: new Date(2026, 10, 21), sortOrder: 3 }),
+      // Important, but planned for Saturday: on its day, never in Unplanned.
+      makeTodo({ id: 3, uid: 'planned', title: 'Clean up shared drive', important: true, doDate: new Date(2026, 10, 21), sortOrder: 3 }),
       makeTodo({ id: 4, uid: 'dated', title: 'Dated errand', dueDate: new Date(2026, 10, 22), sortOrder: 4 }),
     ],
   })
@@ -91,11 +91,11 @@ afterEach(() => {
 })
 
 describe('the Unplanned filter line', () => {
-  it('reads Focus for a Planner that never set one; Unplanned holds the Focus task with no plan', () => {
+  it('reads Important for a Planner that never set one; Unplanned holds the Important task with no plan', () => {
     setup()
-    expect(within(line()).getByRole('button', { name: 'Unplanned filter: Focus' })).toBeInTheDocument()
+    expect(within(line()).getByRole('button', { name: 'Unplanned filter: Important' })).toBeInTheDocument()
     expect(unplanned()).toEqual(['Someday focus'])
-    // A planned Focus task sits on its planned day.
+    // A planned Important task sits on its planned day.
     expect(document.querySelector('[data-planner-group="2026-11-21"]')).toHaveTextContent('Clean up shared drive')
   })
 
@@ -119,8 +119,8 @@ describe('the Unplanned sort', () => {
   it('ends the filter line: Manual by default, the hand order; a pick sorts Unplanned at once, one undo step', async () => {
     useTodoStore.setState({
       todos: [
-        makeTodo({ id: 5, uid: 'b', title: 'Book flights', focus: true, sortOrder: 1 }),
-        makeTodo({ id: 6, uid: 'a', title: 'Answer Sam', focus: true, sortOrder: 2 }),
+        makeTodo({ id: 5, uid: 'b', title: 'Book flights', important: true, sortOrder: 1 }),
+        makeTodo({ id: 6, uid: 'a', title: 'Answer Sam', important: true, sortOrder: 2 }),
       ],
     })
     setup()
@@ -150,7 +150,7 @@ describe('the Planner settings', () => {
     expect(dialog).toBe(settings())
     expect(within(dialog).getByRole('group', { name: 'Unplanned holds' })).toBeInTheDocument()
     expect(within(dialog).getByRole('radio', { name: 'Graphical' })).toHaveAttribute('aria-checked', 'true')
-    expect(within(dialog).getByTestId('list-filter-chip')).toHaveTextContent('Focus')
+    expect(within(dialog).getByTestId('list-filter-chip')).toHaveTextContent('Important')
     expect(dialog).toHaveTextContent('Open tasks with no day or plan that match.')
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))

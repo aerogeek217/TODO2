@@ -98,7 +98,7 @@ test.describe('@smoke data durability journeys', () => {
     const downloadPath = await download.path()
     expect(downloadPath).toBeTruthy()
     const exportedJson = readFileSync(downloadPath!, 'utf8')
-    await expect(settings.getByText(/Exported!|Saved |Downloaded /)).toBeVisible()
+    await expect(settings.getByText(/Exported!|Saved |Downloading /)).toBeVisible()
 
     const freshnessAfterExport = await page.evaluate(() => localStorage.getItem('todo2-backup-freshness'))
     expect(freshnessAfterExport).toBeTruthy()

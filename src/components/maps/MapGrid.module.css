@@ -1,0 +1,856 @@
+/* A part shown as a grid, inside its box on the canvas: a header row, a row per item, quiet lines between
+ * cells. Words stay on one line, cut with an ellipsis. */
+
+.grid {
+  margin-top: 4px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-weight: normal;
+  font-size: var(--font-size-md);
+  line-height: 18px;
+}
+
+/* -- The header row -- */
+
+.head {
+  position: relative;
+  height: 24px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  background: var(--color-tint-5);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+  border-left: 1px solid var(--color-border-muted);
+}
+
+.headInner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+
+.head:first-child {
+  border-left: none;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.headRow > .head:nth-last-child(2) {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.dateHead {
+  min-width: 64px;
+}
+
+/* A column's header: its name, and a small chevron for its menu. The whole header is the menu's target
+ * (on an added column a double-click renames it). */
+.menuHead {
+  padding-right: 10px;
+  cursor: pointer;
+}
+
+.menuHead:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.menuHead:hover .headMenu {
+  color: var(--color-text-primary);
+}
+
+.addedHead {
+  min-width: 88px;
+}
+
+.formulaTarget:hover {
+  background: var(--color-accent-bg-medium);
+  color: var(--color-accent-text);
+}
+
+.headName {
+  display: block;
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.head[data-col-sized] .headName {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+/* A column with a formula: a quiet fx after its name. */
+.fx {
+  flex-shrink: 0;
+  margin-left: 2px;
+  color: var(--color-text-muted);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: var(--font-weight-regular);
+}
+
+.headMenu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.headMenu:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* Edge drag handle inside the right edge of every column header (Item, Start, End, added). */
+.colResize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 8px;
+  padding-right: 1px;
+  box-sizing: border-box;
+  cursor: ew-resize;
+  outline: none;
+}
+
+.colResizeBar {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity var(--transition-fast), height var(--transition-fast);
+}
+
+.colResize:hover .colResizeBar,
+.colResize:focus-visible .colResizeBar,
+.colResizing .colResizeBar {
+  height: 18px;
+  opacity: 1;
+}
+
+.colResize:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  border-radius: var(--radius-sm);
+}
+
+.nameInput {
+  flex: 1 1 auto;
+  min-width: 48px;
+  width: 120px;
+  height: 18px;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.nameInput:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* The quiet + past the last column. */
+.addHead {
+  position: relative;
+  width: 28px;
+  padding: 0 0 0 4px;
+  background: none;
+  text-align: left;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* Where columns are left out: a small mark on the boundary they were on, as a spreadsheet marks them; a click draws them again. */
+.hiddenMark {
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+/* A header with the mark on its left edge: room before its name (after the last drawn column, before the +). */
+.head:has(> .hiddenMark) {
+  padding-left: 12px;
+}
+
+.addHead:has(> .hiddenMark) {
+  padding-left: 10px;
+}
+
+.hiddenMark:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/* -- Rows -- */
+
+.row > td {
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+/* A task row's hover (`TaskRow.module.css` `.row:hover`): its fill and its corners. */
+.row:hover > td {
+  background: var(--color-surface-high);
+}
+
+/* Rounded only while lit, so the lines between rows run straight to the grid's edge. */
+.row:hover > td:first-child {
+  border-radius: var(--radius-chip) 0 0 var(--radius-chip);
+}
+
+.row:hover > td:last-child {
+  border-radius: 0 var(--radius-chip) var(--radius-chip) 0;
+}
+
+/* A row in a selection of items: a selected task row's fill (`ListWidget.module.css` `.rowSelected`), across its cells. */
+.row.picked > td,
+.row.picked:hover > td,
+.headingRow.picked > td {
+  background: var(--color-accent-bg-medium);
+}
+
+.row.picked > td:first-child,
+.headingRow.picked > td:first-child {
+  border-radius: var(--radius-chip) 0 0 var(--radius-chip);
+}
+
+.row.picked > td:last-child,
+.headingRow.picked > td:last-child {
+  border-radius: 0 var(--radius-chip) var(--radius-chip) 0;
+}
+
+.headingRow.picked > td:only-child {
+  border-radius: var(--radius-chip);
+}
+
+.itemCell {
+  padding: 0;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.itemCell[data-col-sized] {
+  overflow: hidden;
+}
+
+/* The Item cell's line: the stack's item, its words on one line. */
+.item {
+  max-width: 340px;
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+}
+
+.itemCell[data-col-sized] .item {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* A column being fitted (`CanvasGrid.fitWidth`, for a moment before the next paint): an item's words whole, past the cap. */
+.grid[data-grid-fitting] .item {
+  max-width: none;
+}
+
+.item:hover {
+  background: none;
+}
+
+.item :is([data-map-words]):not(textarea) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+.item textarea {
+  white-space: pre;
+}
+
+.cell {
+  position: relative;
+  height: 24px;
+  padding: 3px 8px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--color-border-muted);
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: cell;
+}
+
+/* Subtle top-right corner indicator when a manual value or custom formula overrides a column formula. */
+.override::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+/* Rectangular bulk selection range and anchor. */
+.inRange,
+.row:hover > .inRange {
+  background: var(--color-accent-bg-medium);
+}
+
+.inRange.tinted,
+.row:hover > .inRange.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-accent-bg-medium));
+}
+
+.rangeAnchor {
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+/* A cell its column's color rules or scale color: the color (`--cell-tint`, set on the cell) mixed thinly
+ * into what is under it, so the words keep their own color in both themes. Over a lit row it is mixed into
+ * that row's fill. */
+.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, transparent);
+}
+
+.row:hover > .tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-surface-high));
+}
+
+.row.picked > .tinted,
+.row.picked:hover > .tinted,
+.headingRow.picked > .tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-accent-bg-medium));
+}
+
+/* The selected cell: the app's focus ring, inside its edge. */
+.cell:focus,
+.cell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
+
+.dateCell {
+  min-width: 64px;
+  /* Room for its calendar at the right, so the day's words are never under it. */
+  padding-right: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A date cell's calendar: on the cell pointed at or selected, and beside the field while a date is typed. */
+.datePick,
+.datePicker {
+  position: absolute;
+  top: 0;
+  right: 1px;
+}
+
+.datePick {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.dateCell:hover > .datePick,
+.dateCell:focus > .datePick {
+  display: inline-flex;
+}
+
+.datePick:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.typing > .datePicker {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.datePicker button {
+  width: 22px;
+  height: 22px;
+}
+
+.textCell {
+  min-width: 88px;
+}
+
+.cell[data-col-sized] {
+  overflow: hidden;
+}
+
+.text {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Status column says it: no second mark after the words. */
+.grid[data-status-column] [data-map-status] {
+  display: none;
+}
+
+/* A status or type cell: its mark in its color, then its name. */
+.fieldValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fieldMark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cell[data-col-sized] .text {
+  max-width: 100%;
+}
+
+/* A cell that shows a number, typed or worked out: set to the right, in figures of one width. */
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a formula worked out, in an item's row. */
+.result {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A formula that cannot be worked out: a quiet mark (its reason is the cell's tooltip). */
+.fault {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 18px;
+  color: var(--color-text-muted);
+}
+
+/* A task item's dates are its task's: read here, set in the task details. */
+/* A task's dates (its task's, set in the task details): read-only, and the pointer says so. */
+.locked {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* A cell being typed in: the line being typed in's fill and inset accent. */
+.typing,
+.typing:focus,
+.typing:focus-within {
+  background: var(--color-tint-5);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  cursor: auto;
+}
+
+/* Typed in, a colored cell keeps its color under the field's fill. */
+.typing.tinted,
+.row:hover > .typing.tinted {
+  background: color-mix(in srgb, var(--cell-tint) 22%, var(--color-tint-5));
+}
+
+.invalid,
+.invalid:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* The field and, under it while a formula is typed, its mirror (`MapFormulaField`). */
+.typing > span {
+  display: flex;
+}
+
+.input {
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 200px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.cell[data-col-sized] .input {
+  width: 100%;
+  max-width: 100%;
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* -- A part inside the grid: a heading row -- */
+
+.headingCell {
+  padding: 4px 0 0;
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+/* Its cells under the added columns: quieter than an item's, with no lines between them, on the title's line. */
+.headingValue {
+  padding-top: 7px;
+  border-left: none;
+  border-bottom: 1px solid var(--color-border-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  cursor: grab;
+}
+
+.heading:hover {
+  background: var(--color-surface-high);
+}
+
+.heading :is([data-map-words]):not(textarea) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.heading:is([data-link-end], [data-link-candidate], [data-object-lit]),
+.headingMarked {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* Quiet keyboard-accessible + Add row affordance at the foot of an open table (omitted from pictures and print). */
+/* Under the table: + Add row, then how many columns are hidden (the list of them opens there). */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0 4px;
+  margin-top: 2px;
+}
+
+.addRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 3px 6px;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-md);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.addRow:hover {
+  background: var(--color-surface-high);
+  color: var(--color-text-secondary);
+}
+
+.addRow:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+  color: var(--color-text-primary);
+}
+
+/* Floating live formula preview & autocomplete card below an active cell editor. */
+.cellAssist {
+  position: fixed;
+  z-index: 60;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-popover-bg);
+  box-shadow: var(--shadow-dropdown);
+}
+
+/* Why a typed date does not read: one quiet line, the formula assist's box. */
+.cellHint {
+  width: auto;
+  /* Words only: a press goes to what is under it. */
+  pointer-events: none;
+  padding: 5px 9px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* Compact toolbar shown when multiple cells are selected in a rectangular range. */
+.bulkBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-tint-5);
+  font-size: var(--font-size-meta);
+}
+
+.bulkCount {
+  margin-right: 4px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulkBtn {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bulkBtn:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+/* Bulk fill popover. */
+.fillPopover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.fillBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.fillLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-meta);
+}
+
+.fillFieldWrap {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-inset);
+  font-size: var(--font-size-md);
+  line-height: 26px;
+}
+
+.fillFieldWrap:focus-within {
+  border-color: var(--color-accent);
+}
+
+.fillFieldInvalid,
+.fillFieldInvalid:focus-within {
+  border-color: var(--color-danger);
+}
+
+.fillFieldWrap > span {
+  inset: 0 8px;
+}
+
+.fillInput {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.fillError {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-meta);
+}
+
+.fillActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.fillCancel,
+.fillApply {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.fillCancel {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.fillCancel:hover {
+  background: var(--color-tint-8);
+  color: var(--color-text-primary);
+}
+
+.fillApply {
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+/* Referenced column removal confirmation dialog. */
+.confirmCopy {
+  margin: 0 0 10px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  line-height: 20px;
+}
+
+.confirmList {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirmItem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-tint-5);
+  font-size: var(--font-size-meta);
+}
+
+.confirmLoc {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.confirmFormula {
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dangerBtn {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-danger);
+  color: var(--color-surface);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.dangerBtn:hover {
+  filter: brightness(1.06);
+}

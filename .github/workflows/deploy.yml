@@ -1,10 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Every push to either branch runs the gate (the `unit` and `build` jobs);
+# Every push to a listed branch runs the gate (the `unit` and `build` jobs);
 # only `main` goes on to deploy.
 on:
   push:
-    branches: [main, feature/canvas-replacement]
+    branches: [main, feature/canvas-replacement, feature/maps]
   workflow_dispatch:
 
 # Read-only by default; only the deploy job can publish to Pages.

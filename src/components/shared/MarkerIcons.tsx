@@ -33,16 +33,6 @@ export function ImportantIcon({ outline = false }: { outline?: boolean } = {}) {
   )
 }
 
-/** Focus: a ring with a filled centre dot. */
-export function FocusIcon() {
-  return (
-    <svg width="1em" height="1em" viewBox="0 0 16 16" style={SVG_STYLE} aria-hidden>
-      <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="8" cy="8" r="2.2" fill="currentColor" />
-    </svg>
-  )
-}
-
 /** A clock: a due date (the task row's dates cell). */
 export function ClockIcon() {
   return (
@@ -58,6 +48,5 @@ export function MarkerIcon({ marker }: { marker: MarkerKey }) {
   switch (marker) {
     case 'urgent': return <UrgentIcon />
     case 'important': return <ImportantIcon />
-    case 'focus': return <FocusIcon />
   }
 }

@@ -35,8 +35,8 @@ function isChartName(v: unknown): v is string {
 
 /**
  * What a Breakdown splits its tasks by: their people, their tags, their
- * status, their priority (the exclusive priority groups: Focus, Urgent +
- * Important, Urgent, Important, No priority), their due date (Overdue,
+ * status, their priority (the exclusive priority groups: Urgent + Important,
+ * Urgent, Important, No priority), their due date (Overdue,
  * Today, the next 7 days, later, none) or their age (since created).
  */
 export const BREAKDOWN_SPLITS = ['people', 'tags', 'status', 'priority', 'due', 'age'] as const

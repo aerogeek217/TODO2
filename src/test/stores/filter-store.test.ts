@@ -163,16 +163,16 @@ describe('useFilterStore', () => {
     })
 
     it('each ticked marker narrows; several AND together', () => {
-      const focused = makeTodo({ id: 1, focus: true })
+      const urgent = makeTodo({ id: 1, urgent: true })
       const important = makeTodo({ id: 2, important: true })
-      const both = makeTodo({ id: 3, important: true, focus: true })
+      const both = makeTodo({ id: 3, urgent: true, important: true })
       const plain = makeTodo({ id: 4 })
       expect(f().markers).toBeNull()
-      for (const t of [focused, important, both, plain]) expect(matchesFilter(f(), t, undefined, today)).toBe(true)
-      patchScreenFilter({ markers: [{ values: ['focus'] }] })
-      expect([focused, important, both, plain].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([true, false, true, false])
-      patchScreenFilter({ markers: [{ values: ['focus'] }, { values: ['important'] }] })
-      expect([focused, important, both, plain].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([false, false, true, false])
+      for (const t of [urgent, important, both, plain]) expect(matchesFilter(f(), t, undefined, today)).toBe(true)
+      patchScreenFilter({ markers: [{ values: ['urgent'] }] })
+      expect([urgent, important, both, plain].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([true, false, true, false])
+      patchScreenFilter({ markers: [{ values: ['urgent'] }, { values: ['important'] }] })
+      expect([urgent, important, both, plain].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([false, false, true, false])
     })
 
     it('Urgent means effective urgent: the flag, or due within the range (overdue included)', () => {
@@ -191,7 +191,7 @@ describe('useFilterStore', () => {
     })
 
     it('counts as one active filter, clears with clearAll, and an emptied set is no filter', () => {
-      patchScreenFilter({ markers: [{ values: ['focus'] }, { values: ['urgent'] }] })
+      patchScreenFilter({ markers: [{ values: ['important'] }, { values: ['urgent'] }] })
       expect(useFilterStore.getState().isActive).toBe(true)
       expect(countActiveFilters(f())).toBe(1)
       useFilterStore.getState().clearAll()
@@ -202,15 +202,15 @@ describe('useFilterStore', () => {
     })
 
     it('several values keep any of them, and are one active filter', () => {
-      patchScreenFilter({ markers: [{ values: ['urgent', 'focus'] }] })
+      patchScreenFilter({ markers: [{ values: ['important', 'urgent'] }] })
       expect(countActiveFilters(f())).toBe(1)
-      const urgent = makeTodo({ id: 1, important: true, dueDate: day(1) })
-      const focused = makeTodo({ id: 2, focus: true })
-      const importantOnly = makeTodo({ id: 3, important: true })
-      expect([urgent, focused, importantOnly].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([true, true, false])
+      const urgent = makeTodo({ id: 1, dueDate: day(1) })
+      const important = makeTodo({ id: 2, important: true })
+      const plain = makeTodo({ id: 3 })
+      expect([urgent, important, plain].map((t) => matchesFilter(f(), t, undefined, today))).toEqual([true, true, false])
       const predicate = criteriaToPredicate(f())
-      expect(predicate.markers).toEqual([{ values: ['focus', 'urgent'] }])
-      expect(predicateToCriteria(predicate).markers).toEqual([{ values: ['focus', 'urgent'] }])
+      expect(predicate.markers).toEqual([{ values: ['urgent', 'important'] }])
+      expect(predicateToCriteria(predicate).markers).toEqual([{ values: ['urgent', 'important'] }])
     })
 
     it('round-trips through the predicate; a predicate without it reads as null', () => {

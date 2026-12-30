@@ -1,5 +1,5 @@
-/* A sync warning's section, in the storage pill's popover or the phone's
- * status sheet. Sections are separated by a full-bleed rule. */
+/* A sync warning's section, in the Settings gear's status popover or the
+ * phone's status sheet. Sections are separated by a full-bleed rule. */
 
 .section {
   display: flex;

@@ -33,7 +33,6 @@ const TASKS: NonNullable<WorkspaceSeed['tasks']> = Array.from({ length: ROWS }, 
   notes: i % 4 === 0 ? 'Notes' : undefined,
   urgent: i % 2 === 0,
   important: i % 3 !== 0,
-  focus: i % 7 === 0,
 }))
 
 const WATCHED = ['TaskRow', 'PeopleCell', 'TagsCell', 'DatesCell', 'ListWidget']
@@ -130,8 +129,8 @@ test('a list: the drag re-lays the rows out live without re-rendering them or th
   const widget = wsListWidget(page, 'tab')
   await expect(widget.locator('[data-todo-id]')).toHaveCount(ROWS)
   const first = widget.locator('[data-todo-id]').first()
-  expect(await laidOutDetails(first)).toBe(300)
   await settled(widget)
+  await expect.poll(() => laidOutDetails(first)).toBe(300)
   const writesBefore = await storageWrites(page)
   await expectCounterLive(page, 'TaskRow')
   await resetRenderCounts(page)
@@ -206,6 +205,7 @@ test('a column or fixed-row divider drag: no task row re-renders, nothing is wri
   const widget = wsListWidget(page, 'tab')
   await expect(widget.locator('[data-todo-id]')).toHaveCount(ROWS)
   const first = widget.locator('[data-todo-id]').first()
+  await settled(widget)
   const titleBefore = (await box(first.locator('[data-task-title]'))).width
   const writesBefore = await storageWrites(page)
   const dbWritesBefore = await layoutWrites(page)

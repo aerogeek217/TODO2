@@ -173,12 +173,11 @@ describe('useTaskEditCallbacks — create', () => {
   it('slash commands typed in the editor title set the task’s fields', async () => {
     const { result } = renderHook(() => useTaskEditCallbacks())
     let id = 0
-    await act(async () => { id = (await result.current.onCreate({ title: 'Renew /urgent /focus /due 10/30 /followup none' })) ?? -1 })
+    await act(async () => { id = (await result.current.onCreate({ title: 'Renew /urgent /important /due 10/30 /followup none' })) ?? -1 })
     const todo = useTodoStore.getState().todos.find((t) => t.id === id)!
     expect(todo.title).toBe('Renew')
     expect(todo.urgent).toBe(true)
-    expect(todo.focus).toBe(true)
-    expect(todo.important).toBeUndefined()
+    expect(todo.important).toBe(true)
     expect([todo.dueDate?.getMonth(), todo.dueDate?.getDate()]).toEqual([9, 30])
     expect(todo.nextFollowupAt).toBeUndefined()
   })

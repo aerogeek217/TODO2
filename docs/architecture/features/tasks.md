@@ -11,11 +11,10 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 - `completedAt?: Date` is set on completion and cleared on reopen. It is the retention purge clock.
 - `lastFollowupAt?: Date` is the exact moment from "Mark followed up", or a day when edited. It is never in the future.
 - `nextFollowupAt?: Date` is a day at local midnight. New tasks get today + `settings.followupDefaultInterval`, or none while Settings' automatic next follow-up is off ([Settings](settings.md#the-automatic-next-follow-up)). It has no index: it is filtered in memory.
-- `focus?: boolean` means in focus. Only `true` is stored, and taking a task out deletes the key. It has no index. The Focus marker and the Priority (markers) filter read it ([Filters](filters.md#priority-filters)).
 - `urgent?: boolean` / `important?: boolean` are flags: only `true` is stored, with no index. A task is also urgent when its due date is within `settings.urgentDueWithinDays` (`utils/urgency.isEffectivelyUrgent`). That never sets the flag.
 - The plan state (`doDate`, the planned day) is the Planner's: [Planner › Plan state](planner.md#plan-state).
 
-**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click cancelled, so the menu stays and the task doesn't open; Android's own `contextmenu` for that press opens nothing more. A tap in the menu keeps its click.
+**The phone row's menu** (`MobileTaskRow`) opens on a long-press: the `contextmenu` Android fires, or a touch held 500 ms without moving 10px, since iOS Safari fires none. The lift after a held touch has its click canceled, so the menu stays and the task doesn't open; Android's own `contextmenu` for that press opens nothing more. A tap in the menu keeps its click.
 
 ## Backup freshness tracking
 
@@ -29,7 +28,7 @@ In normal use a task write goes UI → Zustand stores → repositories → Dexie
 
 `addMany(items, { description, snackbar? })` is every create. Quick Add and the editor come through `services/create-task`, notes through `services/note-tasks`, and a subtask's Make a task through `services/subtask-convert`. They stamp Settings' default status and next follow-up.
 
-A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/due`'s date forms, never a bare `plan fri`) plans the new task for that day: `doDate` in the create's one write, no stamp of its own. The editor's create mode also takes the plan from its [Planned cell](review.md#the-fact-band), which wins over a typed `/plan`; a Quick Add handed on to the editor (Details) seeds that cell. Quick Add shows it as a chip with the hollow bar, after the due date's; its × cuts the command. The search box offers no `/plan`.
+A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/due`'s date forms, never a bare `plan fri`) plans the new task for that day: `doDate` in the create's one write, no stamp of its own. The editor's create mode also takes the plan from its [Planned cell](review.md#the-fact-band), which wins over a typed `/plan`; a Quick Add handed on to the editor (Details) seeds that cell. `/plan` is first in the `/` menu. Quick Add shows it as a chip with the hollow bar, after the due date's; its × cuts the command. The search box offers no `/plan`.
 
 - The tasks go in with their people and tag ids in one transaction, last in order. The repository picks `sortOrder` in its insert transaction, so creates that start together never share one.
 - The rows come back from the insert itself. The assignment caches are then reloaded.
@@ -56,7 +55,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 
 - `bulkSetStatus`, `bulkSetDeadline`, `bulkSetFollowup` and `bulkSetLastFollowup` set one field on every task given.
 - `bulkSetFocus`: on writes `focus: true`, off removes the key, as one undo step. `bulkSetUrgent` / `bulkSetImportant` have the same shape on `urgent` / `important`.
-- `setMarkerFlags(changes, description)` makes per-task Urgent / Important / Focus writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
+- `setMarkerFlags(changes, description)` makes per-task Urgent / Important writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
 
 ### Mark followed up
 
@@ -77,7 +76,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 
 `remove` and `bulkRemove` delete tasks as one undo step. The undo puts back the tasks with their people, tags, dependent rows and **event history**: the repository's delete returns the deleted `todoEvents` rows. A redo captures afresh, so the next undo brings back what the tasks had then.
 
-- More than `BULK_DELETE_SNAPSHOT_MIN` (5) tasks are backed up first (`takeSafetySnapshot`), outside the tracked write. Cancelled, nothing is deleted. Without a backup the snackbar says `Delete N tasks — no backup was taken`. A redo skips the gate.
+- More than `BULK_DELETE_SNAPSHOT_MIN` (5) tasks are backed up first (`takeSafetySnapshot`), outside the tracked write. Canceled, nothing is deleted. Without a backup the snackbar says `Delete N tasks — no backup was taken`. A redo skips the gate.
 - `opts.beforeDelete` runs only once the delete goes ahead. The bulk confirm clears the selection and closes the editor there, so a cancel keeps them.
 
 ### Confirming a bulk write
@@ -107,7 +106,7 @@ There is one take and one put-back for every way a task goes or comes back.
 
 ### Purging completed tasks
 
-`purgeCompleted(ids)` resolves a `PurgeOutcome`: `done` with `deleted` and `noBackup`, or `cancelled` when the backup failed and the user cancelled.
+`purgeCompleted(ids)` resolves a `PurgeOutcome`: `done` with `deleted` and `noBackup`, or `cancelled` when the backup failed and the user canceled.
 
 - It deletes only the given ids still completed **in the database**, re-read after the backup gate (`takeSafetySnapshot`).
 - It is called only after the purge dialog or Settings' cleanup confirms ([the purge notice](startup-and-data-replaces.md#the-purge-notice)). Expiry is keyed on `completedAt`.

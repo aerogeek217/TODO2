@@ -61,7 +61,7 @@ function Placeholder({ children }: { children: ReactNode }) {
  * The priority menu's trigger: a slim gutter before the checkbox,
  * empty at rest and a small flag while the row is hovered or focused or the
  * menu is open. The priority itself is the ring on the checkbox
- * (`RowCheckbox`, Focus under another ring its halo); the gutter carries
+ * (`RowCheckbox`); the gutter carries
  * its name and tooltip.
  */
 export function MarkerGutter({ summary, anchorRef, open, onToggle }: {

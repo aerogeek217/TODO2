@@ -15,7 +15,7 @@ const SEED: WorkspaceSeed = {
   tags: ['q4'],
   tasks: [
     { title: 'Fix checkout outage', urgent: true, important: true, dueInDays: 0, people: ['Alice Chen'], tags: ['q4'] },
-    { title: 'Plan the offsite', focus: true, dueInDays: 3 },
+    { title: 'Plan the offsite', important: true, dueInDays: 3 },
     { title: 'Call the plumber', dueInDays: -2 },
     { title: 'Vendor contract', followupInDays: -1, people: ['Alice Chen', 'Ben Ortiz'] },
   ],

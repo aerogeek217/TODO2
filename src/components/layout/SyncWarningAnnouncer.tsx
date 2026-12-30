@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { syncWarningCopy, type SyncWarning } from './sync-status'
-import styles from './StoragePill.module.css'
+import styles from './SettingsButton.module.css'
 
 /**
- * A visually hidden polite live region beside the pill (or the phone's
+ * A visually hidden polite live region beside the Settings gear (or the phone's
  * status button) that announces a newly appearing warning once —
  * `<Title>: <why>`. Warnings already showing when it mounts aren't announced.
  */

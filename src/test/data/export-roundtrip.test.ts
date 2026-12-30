@@ -63,7 +63,7 @@ const EXPRESSION: FilterExpr = {
       { kind: 'person', id: 2 },
       { kind: 'text', text: 'call' },
       { kind: 'date', field: 'followup', match: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null } },
-      { kind: 'priority', value: 'focus' },
+      { kind: 'priority', value: 'important' },
       { kind: 'tag', id: 0 },
     ] },
     { kind: 'not', item: { kind: 'or', items: [{ kind: 'status', id: 1 }, { kind: 'status', id: 0 }] } },
@@ -72,7 +72,7 @@ const EXPRESSION: FilterExpr = {
 }
 
 /** The check-in's: no person, no Completed range (a check-in drops them). */
-const CHECKIN_EXPRESSION: FilterExpr = { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'not', item: { kind: 'tag', id: 1 } }] }
+const CHECKIN_EXPRESSION: FilterExpr = { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'not', item: { kind: 'tag', id: 1 } }] }
 
 function buildSeed(): Seed {
   return {
@@ -85,7 +85,6 @@ function buildSeed(): Seed {
         nextFollowupAt: at('2026-10-13T00:00:00.000Z'),
         doDate: at('2026-10-14T00:00:00.000Z'),
         recurrenceRule: { every: { count: 1, unit: 'm' as const }, originalDayOfMonth: 31 },
-        focus: true,
         urgent: true,
         important: true,
         createdAt: at('2026-09-02T10:00:00.000Z'), modifiedAt: at('2026-09-11T09:30:00.000Z'),
@@ -117,7 +116,7 @@ function buildSeed(): Seed {
       { key: 'removeConvertedLines', value: 'true' },
       { key: 'tabBadgeDue', value: 'overdue' },
       { key: 'tabBadgeFollowup', value: '7' },
-      { key: 'priorityCues', value: JSON.stringify({ focus: { semibold: true }, urgent: { semibold: false }, important: { semibold: false } }) },
+      { key: 'priorityCues', value: JSON.stringify({ urgent: { semibold: true }, important: { semibold: false } }) },
       { key: 'urgentDueWithinDays', value: 'off' },
       { key: 'checkinTaskFilter', value: formatCheckinFilterSetting({ ...emptyPredicate(), expression: CHECKIN_EXPRESSION }) },
       { key: 'newListSort', value: 'deadline' },
@@ -157,7 +156,7 @@ function buildSeed(): Seed {
     ],
     listDefinitions: [{
       id: 2, name: 'Follow-ups', sortOrder: 1,
-      membership: { kind: 'custom', predicate: { ...FULL_PREDICATE, dates: { deadline: { match: 'set' }, planned: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null, not: true }, followup: { match: 'range', start: null, end: { kind: 'offset', days: 7 }, includeNoDate: true } }, markers: [{ values: ['focus'], not: true }], negate: { personIds: true, statusIds: true, tags: true } } },
+      membership: { kind: 'custom', predicate: { ...FULL_PREDICATE, dates: { deadline: { match: 'set' }, planned: { match: 'range', start: { kind: 'relative', token: 'today' }, end: null, not: true }, followup: { match: 'range', start: null, end: { kind: 'offset', days: 7 }, includeNoDate: true } }, markers: [{ values: ['important'], not: true }], negate: { personIds: true, statusIds: true, tags: true } } },
       sort: 'followup', grouping: 'followup',
       owner: { layoutId: 2 }, showFilterLine: false, tabBadges: { due: 7, followup: 'overdue' },
     }, {
@@ -251,6 +250,35 @@ function buildSeed(): Seed {
     listOrders: [
       { id: 1, listDefinitionId: 2, todoId: 2, rank: 1 },
       { id: 2, listDefinitionId: 2, todoId: 1, rank: 1.5 },
+    ],
+    // A map: a part on the canvas with its own color holding a sequence of items (one a task, one with notes and a kind, one folded),
+    // an item in Unsorted, a cross-link with a label and an arrow; the map's own tab icon and color.
+    maps: [
+      {
+        id: 1, name: 'Spring fair', sortOrder: 0, view: 'canvas', manualOrder: true, archived: true, lastIds: { n: 40, c: 9, l: 7 }, icon: { kind: 'emoji', emoji: '🎪' }, hue: 'green',
+        nodes: [
+          { id: 'p1', parentId: null, order: 0, role: 'part', text: 'What we have', color: '#7ec4bc', at: { x: 28, y: 24.5 }, steps: true, start: '2026-09-07', end: '2026-10-30' },
+          { id: 'n1', parentId: 'p1', order: 0, role: 'item', text: 'Twelve neighbors signed up', kindId: 5, notes: 'From the sign-up sheet', resolved: true, folded: true, start: '2026-09-21' },
+          { id: 'n2', parentId: 'p1', order: 1, role: 'item', text: 'Book a face painter', taskId: 1 },
+          { id: 'n3', parentId: 'n1', order: 0, role: 'item', text: 'Half leave at noon', statusId: 1 },
+          { id: 'n4', parentId: null, order: 1, role: 'item', text: 'A stray thought' },
+          // A timeline on the canvas, collapsed, showing the part and not the loose notes.
+          { id: 't1', parentId: null, order: 2, role: 'timeline', text: 'Fair timeline', at: { x: 28, y: 400 }, folded: true, shows: { parts: ['p1'], loose: false } },
+          { id: 'p2', parentId: null, order: 3, role: 'part', text: 'Where?', form: 'comparison', kindId: 1, at: { x: 440, y: 24 } },
+          { id: 'p3', parentId: 'p2', order: 0, role: 'part', text: 'Garden' },
+          { id: 'p4', parentId: 'p2', order: 1, role: 'part', text: 'Hall' },
+        ],
+        links: [
+          { id: 'l1', from: 'n1', to: 'n4', label: 'see also' },
+          { id: 'l2', from: 'n3', to: 'n2', arrow: true },
+        ],
+        createdAt: at('2026-09-03T09:00:00.000Z'), modifiedAt: at('2026-09-14T11:00:00.000Z'),
+      },
+    ],
+    mapKinds: [
+      { id: 1, name: 'Question', icon: 'question', meaning: 'question', color: '#5b8def', sortOrder: 0 },
+      { id: 5, name: 'Risk', icon: 'risk', meaning: null, emoji: '🔥', emojiShow: 'color', color: '#e9a23b', sortOrder: 1 },
+      { id: 6, name: 'Flagged', icon: 'idea', meaning: 'for', lineIcon: 'flag', color: '#7ec4bc', sortOrder: 2 },
     ],
   }
 }
@@ -353,6 +381,11 @@ describe('export → JSON → import round-trip', () => {
     expect(tabs.some((t) => t.kind === 'lens' && t.config.listDefinitionId !== undefined)).toBe(true)
     expect(tabs.some((t) => t.kind === 'calendar' && t.viewState?.view !== undefined && t.viewState.offset !== undefined)).toBe(true)
     expect(tabs.some((t) => t.kind === 'numbers' && t.config.items.some((n) => n.breakdown !== undefined))).toBe(true)
+    // A map's nodes and links: every field of each, somewhere.
+    const nodeFields = new Set(seed.maps.flatMap((m) => m.nodes.flatMap((n) => Object.keys(n))))
+    expect(['id', 'parentId', 'order', 'role', 'text', 'kindId', 'notes', 'taskId', 'at', 'folded', 'steps', 'start', 'end', 'shows'].filter((f) => !nodeFields.has(f))).toEqual([])
+    const linkFields = new Set(seed.maps.flatMap((m) => m.links.flatMap((l) => Object.keys(l))))
+    expect(['id', 'from', 'to', 'label', 'arrow'].filter((f) => !linkFields.has(f))).toEqual([])
   })
 
   it('restores every table deep-equal to the seed, with real Dates', async () => {

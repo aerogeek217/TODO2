@@ -6,7 +6,7 @@ import {
   THEME_COLOR_FOLLOWS,
   THEME_COLOR_VARS,
   parseColorSettingKey,
-  priorityTintText,
+  accentTextColor,
   themeColorShown,
   type ThemeColors,
   type ThemeName,
@@ -46,20 +46,15 @@ describe('theme colour seeds', () => {
   })
 })
 
-describe('priorityTintText (cr34 U6)', () => {
-  it.each(['dark', 'light'] as const)('%s: with no override Focus’s token text is the accent’s text colour', (theme) => {
-    const tokens = declarations(css, THEME_RULES[theme])
-    expect(tokens.get('--color-marker-focus-text')).toBe('var(--color-accent-text)')
-  })
-
+describe('accentTextColor (cr34 U6)', () => {
   it('dark: an override gets what the stylesheet does to the accent, the colour itself', () => {
     const tokens = declarations(css, THEME_RULES.dark)
-    expect(priorityTintText('dark', 'var(--color-accent)')).toBe(tokens.get('--color-accent-text'))
+    expect(accentTextColor('dark', 'var(--color-accent)')).toBe(tokens.get('--color-accent-text'))
   })
 
   it('the light theme darkens the colour; the dark theme keeps it', () => {
-    expect(priorityTintText('dark', '#3b82f6')).toBe('#3b82f6')
-    expect(priorityTintText('light', '#3b82f6')).toBe('color-mix(in srgb, #3b82f6 76%, black)')
+    expect(accentTextColor('dark', '#3b82f6')).toBe('#3b82f6')
+    expect(accentTextColor('light', '#3b82f6')).toBe('color-mix(in srgb, #3b82f6 76%, black)')
   })
 })
 
@@ -69,7 +64,6 @@ describe('themeColorShown', () => {
   it('a priority with no override shows the colour it follows, that one’s override included', () => {
     expect(themeColorShown(colors, ['danger'], 'urgent')).toBe('#ff0000')
     expect(themeColorShown(DEFAULT_THEMED_COLORS.light, [], 'important')).toBe(DEFAULT_THEMED_COLORS.light.star)
-    expect(themeColorShown(DEFAULT_THEMED_COLORS.light, [], 'focus')).toBe(DEFAULT_THEMED_COLORS.light.accent)
   })
 
   it('a priority with an override shows its own', () => {
@@ -86,6 +80,6 @@ describe('parseColorSettingKey', () => {
   it('reads the priorities’ keys', () => {
     expect(parseColorSettingKey('color.dark.urgent')).toEqual({ theme: 'dark', name: 'urgent' })
     expect(parseColorSettingKey('color.light.important')).toEqual({ theme: 'light', name: 'important' })
-    expect(parseColorSettingKey('color.light.focus')).toEqual({ theme: 'light', name: 'focus' })
+    expect(parseColorSettingKey('color.light.focus')).toBeNull()
   })
 })

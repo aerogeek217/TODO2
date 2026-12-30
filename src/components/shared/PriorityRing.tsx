@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { MARKER_COLOR, priorityRing, type MarkerSummary } from '../../utils/markers'
 import type { MarkerKey } from '../../models'
 import styles from './PriorityRing.module.css'
@@ -8,38 +8,13 @@ const STROKE = 1.5
 /** The box's corner, px: a row's checkbox (`--radius-checkbox`), and a Lines box's. */
 const BOX_CORNER = 5
 const LINES_CORNER = 4
-/** Focus's thin solid ring just outside the box, px, under its glow's light. */
-const FOCUS_RING = 1
 /** Urgent only by its due date: a fine dash, px (finer than `border: dashed` can draw). */
 const DASH = 2
 const GAP = 1.5
-/**
- * Focus's glow around the box, as shares of its side: the blur (4px at a
- * row's 18px box, 2.5px at a Lines box's 11px) and the spread (1px / 0.5px)
- * — tight, so it reads as the box's own light, not a haze over its row.
- */
-const GLOW_BLUR = 0.22
-const GLOW_SPREAD = 0.05
-const half = (n: number) => Math.round(n * 2) / 2
 /** How far up each side, from the far corner, a dog-ear's fold runs, px (as `task/DogEar`'s). */
 const FOLD = 6.5
 /** A dog-ear's flap: its colour, faintly. */
 const FLAP_OPACITY = 0.32
-/** The plain checkbox's border, px (`task/DogEar` draws its folded outline at this weight). */
-const BOX_BORDER = 1.5
-
-/**
- * A dog-eared box's outer edge, `size` px square with corners of `r`: the
- * box's own rounded square, its bottom-right corner cut along the fold's
- * outer edge — the line x + y = 2e − FOLD (e: the outline's far edge, `half`
- * a stroke in) moved half a stroke out. Focus's glow is drawn round it.
- */
-function foldedEdge(size: number, r: number, half: number): string {
-  const c = 2 * (size - half) - FOLD + half * Math.SQRT2
-  const n = (v: number) => Math.round(v * 1000) / 1000
-  const arc = `A${r} ${r} 0 0 1`
-  return `M${r} 0H${size - r}${arc} ${size} ${r}V${n(c - size)}L${n(c - size)} ${size}H${r}${arc} 0 ${size - r}V${r}${arc} ${r} 0Z`
-}
 
 /** A dashed part's `pathLength`: a whole number of dash periods, so the dashes meet evenly where the path closes. */
 function dashedLength(length: number): number {
@@ -51,16 +26,13 @@ function dashedLength(length: number): number {
  * Urgent and Important as an SVG ring over the box, `size` px square — one
  * thin ring in the marker's colour, or Urgent + Important as a split ring
  * (top-right urgent, bottom-left important); urgent only by its due date
- * finely dashed —, nothing filled inside, and Focus as a thin solid ring
- * just outside the box under a tight glow, both in the Focus colour
- * (`[data-focus-glow]`): with a priority's ring, or around the box's own
- * plain border. Nothing for no priority or a
+ * finely dashed —, nothing filled inside. Nothing for no priority or a
  * completed task (the checked box as it is) — only, with a `label`, an
  * empty element that carries the name. Decorative unless `label` names it —
  * the desktop row's marker gutter carries the name.
  */
-export function PriorityRing({ summary, completed, size, corner, label, dogEar = false, focusRing = true }: {
-  summary: Pick<MarkerSummary, 'focus' | 'urgent' | 'important'>
+export function PriorityRing({ summary, completed, size, corner, label, dogEar = false }: {
+  summary: Pick<MarkerSummary, 'urgent' | 'important'>
   completed: boolean
   /** The box's side, px. */
   size: number
@@ -72,66 +44,15 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
    * An often delayed task's dog-ear: the ring's bottom-right corner folded
    * in, `FOLD` px up each side, with the flap over the box in the ring's
    * colour (a split ring's urgent). Only where a ring draws: a plain box
-   * draws `task/DogEar`. Focus's glow follows the fold either way: drawn
-   * round the folded edge in SVG (blurred, the box's inside masked out, as
-   * a box-shadow leaves it) instead of the rounded span.
+   * draws `task/DogEar`.
    */
   dogEar?: boolean
-  /**
-   * `false`: Focus is its glow alone, without the thin ring — the List board's squares, packed too close for a ring
-   * outside each.
-   */
-  focusRing?: boolean
 }) {
   const ring = priorityRing(summary, completed)
-  const ids = useId().replace(/[^\w-]/g, '')
   const named = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
   // Nothing to draw (no priority, a completed task): a named ring still says it — `No priority`, or a completed task's own.
-  if (ring.kind === 'none' && !ring.focusGlow) return label ? <span className={styles.name} {...named} data-priority-name="" /> : null
+  if (ring.kind === 'none') return label ? <span className={styles.name} {...named} data-priority-name="" /> : null
   const boxCorner = corner ?? (size >= 16 ? BOX_CORNER : LINES_CORNER)
-  const blur = half(size * GLOW_BLUR)
-  const spread = half(size * GLOW_SPREAD)
-  // Named here when there is no ring to carry the name.
-  const glowNamed = ring.kind === 'none' ? named : { 'aria-hidden': true as const }
-  let glow = null
-  if (ring.focusGlow && dogEar) {
-    // Folded: the box-shadow's look drawn round the folded edge — the edge grown by the spread, blurred (a box-shadow's
-    // blur is twice its Gaussian's deviation), and nothing inside the box, so the cut corner is lit like the rest.
-    const edge = foldedEdge(size, boxCorner, ring.kind === 'none' ? BOX_BORDER / 2 : STROKE / 2)
-    glow = (
-      <svg className={styles.glow} width={size} height={size} viewBox={`0 0 ${size} ${size}`} overflow="visible" data-focus-glow="" data-folded="" focusable="false" {...glowNamed}>
-        <defs>
-          <filter id={`${ids}-blur`} x="-100%" y="-100%" width="300%" height="300%">
-            <feGaussianBlur stdDeviation={blur / 2} />
-          </filter>
-          <mask id={`${ids}-out`} maskUnits="userSpaceOnUse" x={-size} y={-size} width={3 * size} height={3 * size}>
-            <rect x={-size} y={-size} width={3 * size} height={3 * size} fill="white" />
-            <path d={edge} fill="black" />
-          </mask>
-        </defs>
-        <g mask={`url(#${ids}-out)`}>
-          <path
-            d={edge}
-            filter={`url(#${ids}-blur)`}
-            style={{ fill: 'var(--color-marker-focus-glow)', stroke: 'var(--color-marker-focus-glow)', strokeWidth: 2 * spread, strokeLinejoin: 'miter' }}
-          />
-          {/* The thin ring: the edge stroked, its inner half under the mask. */}
-          {focusRing && <path d={edge} style={{ fill: 'none', stroke: MARKER_COLOR.focus, strokeWidth: 2 * FOCUS_RING, strokeLinejoin: 'miter' }} data-focus-ring="" />}
-        </g>
-      </svg>
-    )
-  } else if (ring.focusGlow) {
-    const light = `0 0 ${blur}px ${spread}px var(--color-marker-focus-glow)`
-    glow = (
-      <span
-        className={styles.glow}
-        style={{ borderRadius: boxCorner, boxShadow: focusRing ? `0 0 0 ${FOCUS_RING}px ${MARKER_COLOR.focus}, ${light}` : light }}
-        data-focus-glow=""
-        {...glowNamed}
-      />
-    )
-  }
-  if (ring.kind === 'none') return glow
   const lo = STROKE / 2
   const hi = size - STROKE / 2
   const side = hi - lo
@@ -212,22 +133,19 @@ export function PriorityRing({ summary, completed, size, corner, label, dogEar =
   )
 
   return (
-    <>
-      {glow}
-      <svg
-        className={styles.ring}
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        strokeWidth={STROKE}
-        data-priority-ring={ring.kind}
-        data-dog-ear={dogEar ? '' : undefined}
-        {...named}
-        focusable="false"
-      >
-        {body}
-        {flap}
-      </svg>
-    </>
+    <svg
+      className={styles.ring}
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      strokeWidth={STROKE}
+      data-priority-ring={ring.kind}
+      data-dog-ear={dogEar ? '' : undefined}
+      {...named}
+      focusable="false"
+    >
+      {body}
+      {flap}
+    </svg>
   )
 }

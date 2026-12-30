@@ -139,7 +139,7 @@ export const SETTING_KEYS = {
   /**
    * "Back up every" (Settings › Database): how old the last backup may get,
    * with changes after it, before the next is due — the backup folder then
-   * writes one (Back up automatically), else the storage pill shows Backup
+   * writes one (Back up automatically), else the storage status shows Backup
    * due. `<n>h` (1–720) or `<n>d` (1–365). Absent = `1d`.
    */
   backupInterval: 'backupInterval',

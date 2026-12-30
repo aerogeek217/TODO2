@@ -10,18 +10,23 @@ import { useRowFieldsUsed } from '../../../hooks/use-row-fields-used'
 import { useWeekLoad } from '../../../hooks/use-week-load'
 import { useWidgetFace } from '../../../hooks/use-widget-face'
 import { clearDelayedPlans, movePlannerTask, snoozePlannerTask, unplanPlannerTask } from '../../../services/planner-drop'
+import { plannerReviewFilter } from '../../../services/review'
+import { jumpToReview } from '../../../services/review-jump'
 import { doneTodayTaskDialog } from '../../../services/task-dialog'
 import { usePersonStore } from '../../../stores/person-store'
 import { usePlannerStore, type PlannerDragPreview } from '../../../stores/planner-store'
 import { useSettingsStore } from '../../../stores/settings-store'
 import { useUIStore } from '../../../stores/ui-store'
 import { useWidgetPreviewStore } from '../../../stores/widget-preview-store'
-import { LIST_SECTION_ATTR } from '../../../utils/dom-contract'
+import { useWorkspaceStore } from '../../../stores/workspace-store'
+import { LIST_SECTION_ATTR, SELECTION_SCOPE_ATTR } from '../../../utils/dom-contract'
 import { autoListZoom, UNMEASURED_LIST_ZOOM } from '../../../utils/list-zoom'
 import { scrollBehavior } from '../../../utils/motion'
 import {
+  PLANNER_ALSO_TODAY_KEY,
   plannerDayLabel,
   plannerDropWrite,
+  plannerIsLate,
   plannerRangeLabel,
   plannerRowTag,
   type PlannerGroup,
@@ -33,7 +38,7 @@ import { plannerDropId, TASK_DROP_KIND, type PlannerDropData } from '../../../ut
 import { plannerFaceFor, plannerPortrait, plannerStripFits } from '../../../utils/widget-face'
 import { CellControlsContext } from '../cell-controls'
 import { BadgeCapsule } from '../../shared/BadgeCapsule'
-import { CheckIcon, ResetIcon } from '../../shared/icons'
+import { CheckIcon, ChevronDownIcon, ResetIcon, ReviewIcon } from '../../shared/icons'
 import { MenuPopover } from '../../shared/MenuPopover'
 import { useTooltip } from '../../shared/use-tooltip'
 import { MobileTaskRow } from '../../task/MobileTaskRow'
@@ -49,11 +54,13 @@ import { RESET_PLAN_LABEL, usePlannerResetEntries } from './planner-reset'
 import { WeekLoadMeter } from './WeekLoadMeter'
 import { plannerRowExtras } from './planner-row-extras'
 import { PlannerRowTag } from './PlannerRowExtras'
+import { PlannerBulkBar } from './PlannerBulkBar'
 import { PlannerDock, PlannerFoldedDock } from './PlannerDock'
 import { PlannerFilterLine } from './PlannerFilterLine'
 import { useDaysInView } from './planner-dock'
 import { PlannerStrip, WeekArrow, type PlannerDropMark } from './PlannerStrip'
 import { usePlannerDrag, type PlannerActiveDrag } from './use-planner-drag'
+import { usePlannerSelection, type PlannerSelection } from './use-planner-selection'
 import styles from './PlannerWidget.module.css'
 
 type Task = PersistedTodoItem
@@ -114,8 +121,9 @@ function scrollToDay(host: HTMLElement | null, key: string, page: boolean): void
  * button on a rule (every Delayed task's plan cleared; with Delayed) and
  * **Unplanned** (the tasks with no plan and no date that match its filter
  * — read back in words under the heading, `PlannerFilterLine`; always
- * there) —, and on the right **one scrolling list of days** — Today (its
- * rows, an `N done` line, Add task), then every later day of the window in
+ * there) —, and on the right **one scrolling list of days** — Today (what is
+ * planned for it, then what its own dates put there: `TodayGroup`; an `N
+ * done` line), then every later day of the window in
  * order, a day with nothing on it a quiet heading. Medium in a tall,
  * narrow cell (`plannerPortrait`): the strip over the day list,
  * and the trays **docked** under it on the darker ground (`PlannerDock`:
@@ -130,7 +138,9 @@ function scrollToDay(host: HTMLElement | null, key: string, page: boolean): void
  * Small: its name and today's count. A task sits on its
  * planned day, else the day its follow-up or due date puts it
  * (`utils/planner`); rows are the list's (`ListWidgetRow`, `MobileTaskRow`
- * on the phone), a click opening the task. A tile's click scrolls the day
+ * on the phone), a click opening the task; Ctrl / ⌘- and Shift-click select
+ * several (`usePlannerSelection`), and a bar at the foot plans, snoozes,
+ * dates or completes them (`PlannerBulkBar`; desktop). A tile's click scrolls the day
  * list to its day. The window is the tab's in its layout, in memory
  * (`stores/planner-store`).
  *
@@ -171,7 +181,7 @@ export function PlannerWidget({ tab: stored }: { tab: PlannerTab }) {
   // The phone keeps its one column; a tall, narrow cell docks the trays under the days.
   const layout: PlannerLayout = isMobile ? 'column' : face === 'large' ? 'panes' : plannerPortrait(size) ? 'stack' : 'column'
   return (
-    <div ref={setHost} className={styles.host} data-planner={tab.id} data-planner-face={face}>
+    <div ref={setHost} className={styles.host} data-planner={tab.id} data-planner-face={face} {...{ [SELECTION_SCOPE_ATTR]: isMobile || face === 'small' ? undefined : tab.id }}>
       {face === 'small'
         ? <SmallFace tab={tab} />
         : <PlannerBody tab={tab} layout={layout} size={size} hostRef={hostRef} />}
@@ -284,26 +294,30 @@ function PlannerBody({ tab, layout, size, hostRef }: {
     [placements, tabId, plannerWindow],
   )
 
+  // ── Rows selected with Ctrl / ⌘ or Shift, and the bar that acts on them ──
+  const openTasks = useMemo(() => view.tasks.filter((t) => !keptTodos?.has(t.id)), [view.tasks, keptTodos])
+  const openIds = useMemo(() => new Set(openTasks.map((t) => t.id)), [openTasks])
+  const selection = usePlannerSelection(tabId, hostRef, openIds)
+  const selectedTasks = useMemo(() => (selection.ids.size === 0 ? [] : openTasks.filter((t) => selection.ids.has(t.id))), [openTasks, selection.ids])
+
   // Clear Delayed plans: the Delayed rows as they are — a row lingering after its completion left out.
   const clearDelayed = useCallback(() => {
     const tasks = view.delayed.tasks.filter((t) => !keptTodos?.has(t.id))
     void clearDelayedPlans({ window: view.window, delayed: { ...view.delayed, tasks } })
   }, [view.window, view.delayed, keptTodos])
 
-  const today = <TodayGroup tabId={tabId} group={view.today} data={data} mobile={isMobile} drag={drag} />
-  const ahead = days.map((g) => <DayGroup key={g.key} tabId={tabId} group={g} data={data} mobile={isMobile} drag={drag} />)
+  const shared = { tabId, data, mobile: isMobile, drag, selection }
+  const today = <TodayGroup {...shared} folded={tab.viewState?.alsoTodayFolded === true} />
+  const ahead = days.map((g) => <DayGroup key={g.key} {...shared} group={g} />)
   const unplannedFilter = plannerUnplannedFilter(tab.config)
   const trays = (
     <>
-      {showDelayed && <DayGroup tabId={tabId} group={view.delayed} data={data} mobile={isMobile} drag={drag} />}
+      {showDelayed && <DayGroup {...shared} group={view.delayed} />}
       {showDelayed && <ClearDelayed onClear={clearDelayed} />}
       {showUnplanned && (
         <DayGroup
-          tabId={tabId}
+          {...shared}
           group={view.unplanned}
-          data={data}
-          mobile={isMobile}
-          drag={drag}
           under={<PlannerFilterLine tabId={tabId} filter={unplannedFilter} sort={tab.config.unplannedSort} />}
           empty={<p className={styles.emptyLine} role="status">Nothing unplanned</p>}
         />
@@ -395,6 +409,7 @@ function PlannerBody({ tab, layout, size, hostRef }: {
             </Rows>
           </div>
         )}
+        {!isMobile && selectedTasks.length > 0 && <PlannerBulkBar tasks={selectedTasks} window={view.window} />}
       </TaskRowExtrasContext.Provider>
     </TaskMenuExtrasContext.Provider>
   )
@@ -507,20 +522,23 @@ function plannerRowLook(drag: GroupDrag, key: string): ListRowDragLook {
   const row = drag.active?.row
   if (!row) return 'idle'
   const { preview } = drag
-  const reordering = !preview || (preview.over === 'group' && preview.key === row.groupKey)
+  const reordering = !preview || preview.group === row.groupKey
   if (key !== row.key) return reordering ? 'dim' : 'idle'
   if (!reordering) return 'origin'
   return preview?.index != null && preview.index !== row.index ? 'gone' : 'slot'
 }
 
-interface GroupProps {
+/** What every group of a Planner is drawn with. */
+interface SharedProps {
   tabId: string
-  group: Group
   data: PlannerData
   mobile: boolean
   drag: GroupDrag
-  /** After the rows, inside the group (Today's done line and Add task). */
-  children?: ReactNode
+  selection: PlannerSelection
+}
+
+interface GroupProps extends SharedProps {
+  group: Group
   /** In place of the rows of a group with none. */
   empty?: ReactNode
   /** Under its heading, before its rows (Unplanned's filter line). */
@@ -528,55 +546,51 @@ interface GroupProps {
 }
 
 /**
- * A group: its header in the list's group-header look (name, count, a rule
- * to the line's end) and its tasks as the list's rows — draggable
- * occurrences (`ListWidgetRow`: the tab's scope, the group's key as their
- * section), a click opening the task; `MobileTaskRow` on the phone. A row
- * completed here lingers, then folds (`PlannerData.leaving`). A day with
- * nothing on it is a quiet heading — its name muted, no count
- * (`data-planner-empty`) — and still takes a drop. A placed row (a planned
- * day) carries the **corner flag** at its top-left
- * (`PlannerRowWrap`).
- *
- * The whole group is a drop target (a droppable, not on the phone): its
- * day — Today's is today —, or its tray (Delayed refuses every drop but a
- * reorder of its own rows); its drop data carries its rows and every row
- * shown, for the hand order. While a task is dragged over it a blank slot
- * (the list's `DropSlot`) shows where the row would land, and the group is
- * dashed while the drop changes the plan (`data-planner-drop`).
+ * A group's drop target (a droppable, not on the phone): the ref of its
+ * element. `target` is what a drop on it asks for; its drop data carries its
+ * rows and every row shown, for the hand order.
  */
-function DayGroup({ tabId, group, data, mobile, drag, children, empty, under }: GroupProps) {
-  const openEditPopup = useUIStore((s) => s.openEditPopup)
-  const assignedPeopleMap = usePersonStore((s) => s.assignedPeopleMap)
-  const onSelect = useCallback((_rowKey: string, todoId: number) => openEditPopup(todoId), [openEditPopup])
-  const { keptTodos, leaving } = data
-  const zoom = useContext(RowsZoomContext)
-  const label = groupLabel(group)
-  const count = group.tasks.length
-  const { placements } = data.view
-  // A day ahead with nothing on it: a quiet heading (Today and the trays keep theirs).
-  const quiet = group.kind === 'day' && count === 0
-
-  // The window as it shows, its Unplanned filter included: what a placement is read against.
-  const span = data.view.window
-  const rows = useMemo(() => group.tasks.map((t) => t.uid), [group.tasks])
+function useGroupDrop({ tabId, data, mobile, drag }: SharedProps, sectionKey: string, tasks: readonly Task[], target: PlannerTarget): (el: HTMLElement | null) => void {
+  const rows = useMemo(() => tasks.map((t) => t.uid), [tasks])
   const dropData: PlannerDropData = {
     type: TASK_DROP_KIND.plannerGroup,
     scope: tabId,
-    target: groupTarget(group),
-    window: span,
-    group: { key: group.key, rows, shown: drag.shown },
+    target,
+    // The window as it shows, its Unplanned filter included: what a placement is read against.
+    window: data.view.window,
+    group: { key: sectionKey, rows, shown: drag.shown },
   }
-  const { setNodeRef } = useDroppable({ id: plannerDropId(tabId, 'group', group.key), disabled: mobile, data: { ...dropData } })
+  return useDroppable({ id: plannerDropId(tabId, 'group', sectionKey), disabled: mobile, data: { ...dropData } }).setNodeRef
+}
 
-  // Where the dragged row would land here: before row `slotAt` of the rows without it.
-  const { active, preview } = drag
-  const here = preview?.over === 'group' && preview.key === group.key ? preview : null
-  const ownIndex = active?.row?.groupKey === group.key ? active.row.index : null
-  const slotAt = here?.index != null && here.index !== ownIndex ? here.index : null
-  const draggedKey = active ? rowKey(group.key, active.todo.id) : null
-  let placed = 0
+/** A heading's name, count (none at 0) and rule, in the list's group-header look; `quiet`: a day with nothing on it, its name muted. */
+function HeadingWords({ label, count, quiet = false }: { label: string; count: number; quiet?: boolean }) {
+  return (
+    <>
+      <span className={`${listStyles.groupName} ${quiet ? styles.quietName : ''}`} data-testid="planner-group-name">{label}</span>
+      {count > 0 && <span className={listStyles.groupCount} data-testid="planner-group-count">{count}</span>}
+      <span className={listStyles.groupRule} aria-hidden="true" />
+    </>
+  )
+}
 
+/**
+ * A group: its header in the list's group-header look (name, count, a rule
+ * to the line's end) and its rows (`GroupRows`). A day with nothing on it is
+ * a quiet heading — its name muted, no count (`data-planner-empty`) — and
+ * still takes a drop.
+ *
+ * The whole group is a drop target (`useGroupDrop`): its day, or its tray
+ * (Delayed refuses every drop but a reorder of its own rows). It is dashed
+ * while a drop on it changes the plan (`data-planner-drop`).
+ */
+function DayGroup({ group, empty, under, ...shared }: GroupProps) {
+  const { drag } = shared
+  const label = groupLabel(group)
+  const count = group.tasks.length
+  // A day ahead with nothing on it: a quiet heading (the trays keep theirs).
+  const quiet = group.kind === 'day' && count === 0
+  const setNodeRef = useGroupDrop(shared, group.key, group.tasks, groupTarget(group))
   return (
     <div
       ref={setNodeRef}
@@ -593,63 +607,96 @@ function DayGroup({ tabId, group, data, mobile, drag, children, empty, under }: 
     >
       {/* Focusable from code only: where the focus goes when a row moved from the keyboard leaves no row behind (`planner-focus`). */}
       <div className={styles.groupHeader} tabIndex={-1} {...{ [PLANNER_HEADING_ATTR]: '' }}>
-        <span className={`${listStyles.groupName} ${quiet ? styles.quietName : ''}`} data-testid="planner-group-name">{label}</span>
-        {count > 0 && <span className={listStyles.groupCount} data-testid="planner-group-count">{count}</span>}
-        <span className={listStyles.groupRule} aria-hidden="true" />
+        <HeadingWords label={label} count={count} quiet={quiet} />
       </div>
       {under}
-      <div className={styles.groupBody} data-planner-group-body={group.key}>
-        {count === 0 && slotAt == null && empty}
-        {group.tasks.flatMap((built) => {
-          const todo = keptTodos?.get(built.id) ?? built
-          const key = rowKey(group.key, todo.id)
-          const people = assignedPeopleMap.get(todo.id)
-          // A row lingering after its completion carries no Planner marks.
-          const placement = todo.isCompleted ? undefined : placements.get(built.uid)
-          const flagged = placement?.placed === true
-          if (mobile) {
-            const tag = plannerRowTag(placement)
-            return [
-              <PlannerRowWrap key={key} todoId={todo.id} flagged={flagged}>
-                <MobileTaskRow todo={todo} assignedPeople={people} onOpenDetail={openEditPopup} />
-                {tag && (
-                  <div className={styles.mobileTag}>
-                    <PlannerRowTag tabId={tabId} todoId={todo.id} tag={tag} window={span} />
-                  </div>
-                )}
-              </PlannerRowWrap>,
-            ]
-          }
-          // The slot's place counts the rows without the dragged one.
-          const slot = key !== draggedKey && slotAt === placed ? <DropSlot key="drop-slot" /> : null
-          if (key !== draggedKey) placed++
-          const look = plannerRowLook(drag, key)
+      <GroupRows {...shared} sectionKey={group.key} tasks={group.tasks} empty={empty} />
+    </div>
+  )
+}
+
+/**
+ * A group's tasks as the list's rows — draggable occurrences
+ * (`ListWidgetRow`: the tab's scope, `sectionKey` their section), a click
+ * opening the task, Ctrl / ⌘- and Shift-click selecting; `MobileTaskRow` on
+ * the phone. A row completed here lingers, then folds
+ * (`PlannerData.leaving`). A placed row (a planned day) carries the
+ * **corner flag** at its top-left (`PlannerRowWrap`). While a task is
+ * dragged over the group a blank slot (the list's `DropSlot`) shows where
+ * the row would land.
+ */
+function GroupRows({ tabId, data, mobile, drag, selection, sectionKey, tasks, empty }: SharedProps & {
+  sectionKey: string
+  tasks: readonly Task[]
+  empty?: ReactNode
+}) {
+  const openEditPopup = useUIStore((s) => s.openEditPopup)
+  const assignedPeopleMap = usePersonStore((s) => s.assignedPeopleMap)
+  const { keptTodos, leaving } = data
+  const { placements, window: span } = data.view
+  const zoom = useContext(RowsZoomContext)
+
+  // Where the dragged row would land here: before row `slotAt` of the rows without it.
+  const { active, preview } = drag
+  const here = preview?.group === sectionKey ? preview : null
+  const ownIndex = active?.row?.groupKey === sectionKey ? active.row.index : null
+  const slotAt = here?.index != null && here.index !== ownIndex ? here.index : null
+  const draggedKey = active ? rowKey(sectionKey, active.todo.id) : null
+  let placed = 0
+
+  return (
+    <div className={styles.groupBody} data-planner-group-body={sectionKey}>
+      {tasks.length === 0 && slotAt == null && empty}
+      {tasks.flatMap((built, i) => {
+        const todo = keptTodos?.get(built.id) ?? built
+        const key = rowKey(sectionKey, todo.id)
+        const people = assignedPeopleMap.get(todo.id)
+        // A row lingering after its completion carries no Planner marks.
+        const placement = todo.isCompleted ? undefined : placements.get(built.uid)
+        const flagged = placement?.placed === true
+        if (mobile) {
+          const tag = plannerRowTag(placement)
           return [
-            slot,
-            // Collapsed while its slot shows elsewhere: no flag left floating.
-            <PlannerRowWrap key={key} todoId={todo.id} flagged={flagged && look !== 'gone'}>
-              <ListWidgetRow
-                todo={todo}
-                assignedPeople={people}
-                tabId={tabId}
-                sectionKey={group.key}
-                rowKey={key}
-                selected={false}
-                selFirst
-                selLast
-                cursor={false}
-                look={look}
-                leaving={keptTodos?.has(todo.id) ? leaving.get(todo.id)?.phase : undefined}
-                zoom={zoom}
-                onSelect={onSelect}
-                onOpenDetail={openEditPopup}
-              />
+            <PlannerRowWrap key={key} todoId={todo.id} flagged={flagged}>
+              <MobileTaskRow todo={todo} assignedPeople={people} onOpenDetail={openEditPopup} />
+              {tag && (
+                <div className={styles.mobileTag}>
+                  <PlannerRowTag tabId={tabId} todoId={todo.id} tag={tag} window={span} />
+                </div>
+              )}
             </PlannerRowWrap>,
           ]
-        })}
-        {slotAt != null && slotAt >= placed && <DropSlot key="drop-slot" />}
-        {children}
-      </div>
+        }
+        // The slot's place counts the rows without the dragged one.
+        const slot = key !== draggedKey && slotAt === placed ? <DropSlot key="drop-slot" /> : null
+        if (key !== draggedKey) placed++
+        const look = plannerRowLook(drag, key)
+        const isSelected = (task: Task | undefined) => task != null && selection.ids.has(task.id)
+        return [
+          slot,
+          // Collapsed while its slot shows elsewhere: no flag left floating.
+          <PlannerRowWrap key={key} todoId={todo.id} flagged={flagged && look !== 'gone'}>
+            <ListWidgetRow
+              todo={todo}
+              assignedPeople={people}
+              tabId={tabId}
+              sectionKey={sectionKey}
+              rowKey={key}
+              selected={isSelected(built)}
+              selFirst={!isSelected(tasks[i - 1])}
+              selLast={!isSelected(tasks[i + 1])}
+              cursor={selection.cursorKey === key}
+              clickOpens
+              look={look}
+              leaving={keptTodos?.has(todo.id) ? leaving.get(todo.id)?.phase : undefined}
+              zoom={zoom}
+              onSelect={selection.onSelect}
+              onOpenDetail={openEditPopup}
+            />
+          </PlannerRowWrap>,
+        ]
+      })}
+      {slotAt != null && slotAt >= placed && <DropSlot key="drop-slot" />}
     </div>
   )
 }
@@ -692,43 +739,140 @@ function DoneCount({ count }: { count: number }) {
   )
 }
 
-/**
- * Today: its rows, then `N done` — the tasks completed today, struck, on one
- * line. The count opens them in the task dialog, as the top bar's tally does;
- * a title opens its task.
- */
-function TodayGroup({ tabId, group, data, mobile, drag }: Omit<GroupProps, 'children' | 'empty'>) {
+/** `N done`, then the titles of the tasks completed today, struck, on one line; a title opens its task. Nothing with none. */
+function DoneLine() {
   const done = useTasksDoneToday()
+  if (done.length === 0) return null
   return (
-    <DayGroup
-      tabId={tabId}
-      group={group}
-      data={data}
-      mobile={mobile}
-      drag={drag}
-      empty={<p className={styles.emptyLine} role="status">Nothing for today</p>}
+    <div className={styles.done} data-testid="planner-done">
+      <DoneCount count={done.length} />
+      <span className={styles.doneTitles}>
+        {done.map((t, i) => (
+          <Fragment key={t.id}>
+            {i > 0 && ' · '}
+            <button
+              type="button"
+              className={styles.doneTitle}
+              data-planner-done-task={t.id}
+              aria-label={`${t.title}, done today. Open`}
+              onClick={() => useUIStore.getState().openEditPopup(t.id)}
+            >
+              {t.title}
+            </button>
+          </Fragment>
+        ))}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * **Review N late**, at the end of Also today's heading: a review of its late
+ * tasks (`plannerIsLate`), one by one (`services/review-jump`), written as a
+ * filter that keeps just those (`plannerReviewFilter`). Nothing with none.
+ */
+function ReviewLate({ count, offset }: { count: number; offset: number }) {
+  if (count === 0) return null
+  return (
+    <button
+      type="button"
+      className={styles.reviewLate}
+      data-testid="planner-review-late"
+      data-tooltip="Go through the late tasks one by one"
+      onClick={() => { void jumpToReview(plannerReviewFilter('late', offset)) }}
     >
-      {done.length > 0 && (
-        <div className={styles.done} data-testid="planner-done">
-          <DoneCount count={done.length} />
-          <span className={styles.doneTitles}>
-            {done.map((t, i) => (
-              <Fragment key={t.id}>
-                {i > 0 && ' · '}
-                <button
-                  type="button"
-                  className={styles.doneTitle}
-                  data-planner-done-task={t.id}
-                  aria-label={`${t.title}, done today. Open`}
-                  onClick={() => useUIStore.getState().openEditPopup(t.id)}
-                >
-                  {t.title}
-                </button>
-              </Fragment>
-            ))}
-          </span>
+      <ReviewIcon size={13} />
+      Review {count} late
+    </button>
+  )
+}
+
+/**
+ * Today, in two parts once its own dates put a task there: **Planned** —
+ * the tasks planned for today, late or not — over **Also today** — those due,
+ * for a follow-up, or late —, each with its count, then the `N done` line.
+ * Also today's heading folds it (the tab's view state, `alsoTodayFolded`)
+ * and ends with `ReviewLate`. With every row planned, the rows alone; with
+ * none planned, Planned is a quiet heading that takes a drop (not on the
+ * phone, which has no drag).
+ *
+ * Each part is a drop target of its own (`utils/planner.PlannerTarget`):
+ * Planned plans the task for today outright, Today's heading with it; Also
+ * today follows the drop rule for today, and a planned task whose own date
+ * keeps it there loses its plan.
+ */
+function TodayGroup({ folded, ...shared }: SharedProps & { folded: boolean }) {
+  const { tabId, data, mobile, drag, selection } = shared
+  const { today: group, todayParts, window: span } = data.view
+  const { planned, also } = todayParts
+  const split = also.length > 0
+  const day = span.today
+  const plannedRef = useGroupDrop(shared, group.key, planned, split ? { kind: 'day', day, pick: true } : { kind: 'day', day })
+  const late = also.filter((t) => !data.keptTodos?.has(t.id) && plannerIsLate(t, day)).length
+  return (
+    <div
+      className={styles.group}
+      role="group"
+      aria-label={groupLabel(group)}
+      data-planner-group={group.key}
+      data-planner-group-kind={group.kind}
+      data-planner-drop={drag.mark?.key === group.key ? '' : undefined}
+      data-row-group=""
+    >
+      <div ref={plannedRef} data-planner-part="planned" {...{ [LIST_SECTION_ATTR]: group.key }}>
+        <div className={styles.groupHeader} tabIndex={-1} {...{ [PLANNER_HEADING_ATTR]: '' }}>
+          <HeadingWords label={groupLabel(group)} count={group.tasks.length} />
         </div>
+        {split && (planned.length > 0 || !mobile) && (
+          <div className={styles.partHeader} data-planner-part-heading="planned">
+            <PartWords label="Planned" count={planned.length} />
+          </div>
+        )}
+        <GroupRows
+          {...shared}
+          sectionKey={group.key}
+          tasks={planned}
+          empty={split ? undefined : <p className={styles.emptyLine} role="status">Nothing for today</p>}
+        />
+      </div>
+      {split && (
+        <AlsoToday tabId={tabId} data={data} mobile={mobile} drag={drag} selection={selection} tasks={also} folded={folded} late={late} />
       )}
-    </DayGroup>
+      <DoneLine />
+    </div>
+  )
+}
+
+/** A part of Today's name and count (none at 0: its name quiet). */
+function PartWords({ label, count }: { label: string; count: number }) {
+  return (
+    <>
+      <span className={`${styles.partName} ${count === 0 ? styles.quietName : ''}`}>{label}</span>
+      {count > 0 && <span className={listStyles.groupCount} data-testid="planner-part-count">{count}</span>}
+    </>
+  )
+}
+
+/** Today's second part (`TodayGroup`). */
+function AlsoToday({ tasks, folded, late, ...shared }: SharedProps & { tasks: readonly Task[]; folded: boolean; late: number }) {
+  const { tabId, data } = shared
+  const setNodeRef = useGroupDrop(shared, PLANNER_ALSO_TODAY_KEY, tasks, { kind: 'day', day: data.view.window.today, dates: true })
+  return (
+    <div ref={setNodeRef} className={styles.part} data-planner-part="also" {...{ [LIST_SECTION_ATTR]: PLANNER_ALSO_TODAY_KEY }}>
+      <div className={styles.partHeader} data-planner-part-heading="also">
+        <button
+          type="button"
+          className={styles.partToggle}
+          aria-expanded={!folded}
+          onClick={() => { void useWorkspaceStore.getState().patchTabViewState(tabId, 'planner', { alsoTodayFolded: folded ? undefined : true }) }}
+        >
+          <span className={styles.partChevron} aria-hidden="true"><ChevronDownIcon /></span>
+          <PartWords label="Also today" count={tasks.length} />
+          <span className={listStyles.groupRule} aria-hidden="true" />
+        </button>
+        <ReviewLate count={late} offset={data.offset} />
+      </div>
+      {!folded && <GroupRows {...shared} sectionKey={PLANNER_ALSO_TODAY_KEY} tasks={tasks} />}
+    </div>
   )
 }

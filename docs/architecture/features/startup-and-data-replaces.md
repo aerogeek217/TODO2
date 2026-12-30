@@ -21,7 +21,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 - Browser IndexedDB is the single live database (`CURRENT_DB_VERSION`); optional desktop Chrome/Edge folder backups (`services/backup-folder.ts`) write one-way JSON exports, never read back automatically.
 - **Every backup is a new file**, named like a manual export with its UTC time (`todo2-backup-2026-11-29_21-05-03-123.json`); a name already in the folder gets `-2`, `-3`, … — a file is never written over.
-- **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and the storage pill's **Backup due** is the reminder.
+- **When.** Settings' **Back up every** (`backupInterval`, 1 day by default): with **Back up automatically** on, a connected folder writes a backup once the last is that old and changes came after it (none yet: at once), checked every 15 minutes, the tab hidden or not. Nothing changed, nothing is written. Off, only Back up now writes, and **Backup due** on the Settings gear is the reminder.
 - **Pruning.** After a backup that passes its self-check, files older than Settings' **Keep the last** N days (14 by default) are deleted, their age read from their names (`backupFileTime`; an older day-only name, `todo2-backup-2026-11-29.json`, counts as that local day). The newest 5 backup files are never deleted, whatever their age. A file not named like a backup is never touched.
 - **A file that fails its self-check** is kept but stamps no backup and prunes nothing, and the error says so. The next automatic try waits **Back up every** from it (Back up now runs at once). Only the newest such file is kept: the next backup written removes the one before, by the name recorded with the folder's state.
 
@@ -33,7 +33,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 Completed tasks past the retention are **never purged silently**, and launch opens no dialog about them.
 
-- The storage pill shows a **purge notice** (`17 old completed`), and so does the phone's status sheet. It comes after any backup warning or reminder, which outranks it.
+- The Settings gear shows a **purge notice** (a gray mark; `17 old completed` in its tooltip and its popover), and so does the phone's status sheet. It comes after any backup warning or reminder, which outranks it.
 - Its section offers **Review…** and **Not now**. **Review…** opens the purge dialog (**Export & delete** / **Delete** / **Not now**; a backup snapshot first), the only way anything is deleted.
 - It is offered at most once every N days, counted from when the user was last asked (the dialog opened, or **Not now**). A notice merely shown stamps nothing, so one left unanswered is there at the next launch.
 - A change that leaves none expired (deleted, reopened, retention off) removes it.
@@ -45,14 +45,14 @@ Completed tasks past the retention are **never purged silently**, and launch ope
 
 1. Note saves are held (`holdForDataReplace`, see [The note hold](#the-note-hold)).
 2. The safety snapshot is taken.
-3. Layout writes in flight settle.
+3. Layout and map writes in flight settle.
 4. The write.
 5. The stores reload (`refresh-all`). An append import reloads the task stores only and keeps the undo history.
-6. The `onDataReplaced` listeners run.
+6. The `onDataReplaced` listeners run. Maps' is one: the Maps store reads the maps and kinds again, if it had read them (`services/maps/maps-reload`); `refresh-all` is the task side's roster.
 
 ### The replace hold
 
-From the write until the reload has opened the new data, a replace (not an append import) holds layout and list writes (`stores/replace-hold`). The stores still hold the replaced data and their writes put whole rows. So an edit made then (a tab closed, a rename, an undo) changes nothing and says why, rather than writing the old layout or list over the new data.
+From the write until the reload has opened the new data, a replace (not an append import) holds layout, list and map writes (`stores/replace-hold`). The stores still hold the replaced data and their writes put whole rows. So an edit made then (a tab closed, a rename, an undo) changes nothing and says why, rather than writing the old layout or list over the new data.
 
 ### The note's save
 
@@ -70,8 +70,8 @@ From the write until the reload has opened the new data, a replace (not an appen
 `holdForDataReplace()` is called before every data replace takes its backup: every replace goes through `services/replace-data`.
 
 - It saves the text typed so far (`flush`, which also waits for a save already started), so the backup taken before the replace holds it. If that save fails, the text is dropped and the replace goes ahead.
-- It then holds every later save (`replaceHolds > 0`) until the returned release is called: after the stores reload, or when the replace was cancelled or failed.
-- Text typed during the hold stays pending. The reload after a replace drops it. When the replace was cancelled or failed, or after an append import, whose reload leaves the note alone, the release saves it.
+- It then holds every later save (`replaceHolds > 0`) until the returned release is called: after the stores reload, or when the replace was canceled or failed.
+- Text typed during the hold stays pending. The reload after a replace drops it. When the replace was canceled or failed, or after an append import, whose reload leaves the note alone, the release saves it.
 - Holds nest: only the outermost saves and drops, and text typed during an outer hold stays pending.
 - It waits only on note saves, which are not tracked writes, and never on a load, so it cannot deadlock with the replace.
 

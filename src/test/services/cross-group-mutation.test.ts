@@ -49,7 +49,7 @@ describe('dispatchCrossGroupMutation — Priority', () => {
 
   it('a failed write says so and doesn’t throw', async () => {
     useTodoStore.setState({ setMarkerFlags: vi.fn(async () => { throw new Error('disk') }) })
-    await expect(dispatchCrossGroupMutation({ kind: 'priority', todoId: 4, flags: { focus: true }, description: 'Marked focus · A' })).resolves.toBeUndefined()
+    await expect(dispatchCrossGroupMutation({ kind: 'priority', todoId: 4, flags: { important: true }, description: 'Marked focus · A' })).resolves.toBeUndefined()
     expect(useUndoStore.getState().snackbar?.description).toBe('Couldn’t save: Marked focus · A. Nothing changed.')
   })
 })

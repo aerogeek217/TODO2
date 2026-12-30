@@ -16,7 +16,7 @@ const TAGS = ['customer', 'budget', 'q4-planning']
 const TASKS: NonNullable<WorkspaceSeed['tasks']> = [
   {
     title: 'Prepare the quarterly business review deck for Northwind',
-    urgent: true, important: true, focus: true,
+    urgent: true, important: true,
     notes: 'Numbers from finance first', statusUpdates: [{ text: '50% drafted' }],
     tags: TAGS, people: PEOPLE, dueInDays: 1, followupInDays: 2, status: 'Waiting',
   },

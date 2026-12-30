@@ -11,6 +11,7 @@ import { useListDefinitionStore } from '../../stores/list-definition-store'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { attrSelector, CELL_OPTIONS_ATTR } from '../../utils/dom-contract'
+import { registerModuleReset } from '../../utils/module-reset'
 import { shortcutListIcon } from '../../utils/shortcuts'
 import { findNumberItem, layoutTabs } from '../../utils/workspace-layout-queries'
 import { DialogFrame } from '../shared/Dialog'
@@ -72,6 +73,14 @@ function cellOpenerName(tabId: string): string | null {
   const cell = el.closest('[data-ws-cell]')
   return cell != null && cell === tabCell(tabId) ? el.getAttribute('aria-label') : null
 }
+
+/** The last closed popup's focus return, still to run. */
+let focusReturn: number | undefined
+function cancelFocusReturn(): void {
+  window.clearTimeout(focusReturn)
+  focusReturn = undefined
+}
+registerModuleReset(cancelFocusReturn)
 
 function focusTabCell(tabId: string, openerName: string | null): void {
   const cell = tabCell(tabId)
@@ -242,14 +251,20 @@ function PopupFrame({ id: tabId, title, icon, entries, children }: {
   // What opened it, read before the cell swaps its widget for the placeholder.
   const [openerName] = useState(() => cellOpenerName(tabId))
   // The focus back to the tab's cell when what opened the popup is gone (a menu item, a button of the
-  // cell's widget — mounted again by now): after the frame's own return.
-  useEffect(() => () => {
-    window.setTimeout(() => {
-      // The page is gone by now (the popup closed with it): nothing to focus.
-      if (typeof document === 'undefined') return
-      const active = document.activeElement
-      if (active == null || active === document.body || !active.isConnected) focusTabCell(tabId, openerName)
-    }, 0)
+  // cell's widget — mounted again by now): after the frame's own return. A popup opened before that has run
+  // takes its place: run late, it would hand the focus to what opened the one before.
+  useEffect(() => {
+    cancelFocusReturn()
+    return () => {
+      cancelFocusReturn()
+      focusReturn = window.setTimeout(() => {
+        focusReturn = undefined
+        // The page is gone by now (the popup closed with it): nothing to focus.
+        if (typeof document === 'undefined') return
+        const active = document.activeElement
+        if (active == null || active === document.body || !active.isConnected) focusTabCell(tabId, openerName)
+      }, 0)
+    }
   }, [tabId, openerName])
   return (
     <DialogFrame

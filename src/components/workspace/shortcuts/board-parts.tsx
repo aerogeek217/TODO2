@@ -31,13 +31,12 @@ export function BoardSquares({ wall, columns, rows }: { wall: Wall; columns: num
   )
 }
 
-/** A task's square: its state the fill, its priority a ring and Focus's glow (`PriorityRing`, as on the task's checkbox, without Focus's thin ring); its tooltip its title, state and priority; a click opens it. */
+/** A task's square: its state the fill, its priority a ring (`PriorityRing`, as on the task's checkbox); its tooltip its title, state and priority; a click opens it. */
 function Square({ task, tone, markers }: { task: PersistedTodoItem; tone: WallTone; markers: WallMarkers | undefined }) {
   return (
     <SquareButton
       task={task}
       tone={tone}
-      focus={markers?.focus ?? false}
       urgent={markers?.urgent ?? null}
       important={markers?.important ?? false}
       priority={markers?.label ?? null}
@@ -46,17 +45,16 @@ function Square({ task, tone, markers }: { task: PersistedTodoItem; tone: WallTo
 }
 
 /** Memoized on plain props: the markers' object is new on every build of the tile. */
-const SquareButton = memo(function SquareButton({ task, tone, focus, urgent, important, priority }: {
+const SquareButton = memo(function SquareButton({ task, tone, urgent, important, priority }: {
   task: PersistedTodoItem
   tone: WallTone
-  focus: boolean
   urgent: WallMarkers['urgent']
   important: boolean
-  /** `Priority: Focus, Urgent` — null with no priority. */
+  /** `Priority: Urgent, Important` — null with no priority. */
   priority: string | null
 }) {
   const state = WALL_TONE_NAMES[tone]
-  const hasPriority = focus || urgent !== null || important
+  const hasPriority = urgent !== null || important
   const words = hasPriority && priority ? `${state} · ${priority}` : state
   const { triggerProps, tooltip } = useTooltip(`${task.title}\n${words}`)
   return (
@@ -70,7 +68,7 @@ const SquareButton = memo(function SquareButton({ task, tone, focus, urgent, imp
       onClick={() => useUIStore.getState().openEditPopup(task.id)}
     >
       {hasPriority && (
-        <PriorityRing summary={{ focus, urgent, important }} completed={false} size={SQUARE_PX} corner={SQUARE_CORNER_PX} focusRing={false} />
+        <PriorityRing summary={{ urgent, important }} completed={false} size={SQUARE_PX} corner={SQUARE_CORNER_PX} />
       )}
       {tooltip}
     </button>

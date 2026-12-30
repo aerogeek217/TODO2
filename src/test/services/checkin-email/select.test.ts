@@ -106,17 +106,17 @@ describe('selectCheckinTasks', () => {
   it('Priority of several values: any of them, with Urgent from the flag or the due-date range', () => {
     const todos = [
       makeTodo({ id: 1, urgent: true, important: true }),
-      makeTodo({ id: 2, focus: true }),
-      makeTodo({ id: 3, important: true }),
-      makeTodo({ id: 4, important: true, dueDate: day(2) }),
+      makeTodo({ id: 2, important: true }),
+      makeTodo({ id: 3 }),
+      makeTodo({ id: 4, dueDate: day(2) }),
       makeTodo({ id: 5, urgent: true }),
     ]
     const people = Object.fromEntries(todos.map((t) => [t.id, [ada]]))
-    const hot = filter({ markers: [{ values: ['focus', 'urgent'] }, { values: ['focus', 'important'] }] })
+    const hot = filter({ markers: [{ values: ['urgent', 'important'] }] })
     const out = selectCheckinTasks(ada, hot, context(todos, people))
-    expect([...ids(out.overdue), ...ids(out.comingUp)].sort()).toEqual([1, 2, 4])
+    expect([...ids(out.overdue), ...ids(out.comingUp)].sort()).toEqual([1, 2, 4, 5])
     const narrowRange = context(todos, people, { markerSettings: { urgentRange: 1, staleAfterDays: 30, oftenDelayedIds: new Set<number>() } })
-    expect([...ids(selectCheckinTasks(ada, hot, narrowRange).comingUp)].sort()).toEqual([1, 2])
+    expect([...ids(selectCheckinTasks(ada, hot, narrowRange).comingUp)].sort()).toEqual([1, 2, 5])
   })
 
   it('a filter on top of open + assigned; it never shows completed tasks', () => {

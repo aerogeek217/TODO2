@@ -35,8 +35,7 @@ export function useTaskRowActions({ todo }: UseTaskRowActionsOpts) {
   /** Sets or clears a marker's flag on the task (or its selection). */
   const handleSetMarker = useCallback((marker: MarkerKey, on: boolean) => {
     if (marker === 'urgent') bulk.setUrgent(todo.id, on)
-    else if (marker === 'important') bulk.setImportant(todo.id, on)
-    else bulk.setFocus(todo.id, on)
+    else bulk.setImportant(todo.id, on)
   }, [bulk, todo.id])
 
   const handleDelete = useCallback(() => {

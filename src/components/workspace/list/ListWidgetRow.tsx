@@ -61,6 +61,8 @@ interface ListWidgetRowProps {
   selLast: boolean
   /** The keyboard cursor sits on this row. */
   cursor: boolean
+  /** A plain click opens the task, a selected row's title too (a Planner): it never starts a title edit. */
+  clickOpens?: boolean
   look: ListRowDragLook
   /** Just completed in a list that hides completed tasks: it lingers, then folds away. */
   leaving?: LeavingPhase
@@ -79,7 +81,7 @@ interface ListWidgetRowProps {
  */
 export const ListWidgetRow = memo(function ListWidgetRow({
   todo, assignedPeople, tabId, sectionKey, rowKey,
-  selected, selFirst, selLast, cursor, look, leaving, zoom = 'rows', onSelect, onOpenDetail,
+  selected, selFirst, selLast, cursor, clickOpens = false, look, leaving, zoom = 'rows', onSelect, onOpenDetail,
 }: ListWidgetRowProps) {
   const handleSelect = useCallback(
     (todoId: number, mods: ListRowSelectMods) => onSelect(rowKey, todoId, mods),
@@ -126,7 +128,7 @@ export const ListWidgetRow = memo(function ListWidgetRow({
             <TaskRow
               todo={todo}
               assignedPeople={assignedPeople}
-              isSelected={selected}
+              isSelected={selected && !clickOpens}
               stacked={zoom === 'stacked'}
               onSelect={handleSelect}
               onOpenDetail={onOpenDetail}

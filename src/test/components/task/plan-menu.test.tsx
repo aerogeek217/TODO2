@@ -59,7 +59,7 @@ describe('Plan for day ›', () => {
       'Today', 'Sat, Nov 21', 'Sun, Nov 22', 'Mon, Nov 23', 'Tue, Nov 24', 'Wed, Nov 25', 'Thu, Nov 26',
       '(separator)', 'Pick a date…',
     ])
-    expect(labels(entry(todo({ focus: true })).children)).not.toContain('Unplanned')
+    expect(labels(entry(todo({ important: true })).children)).not.toContain('Unplanned')
     expect(labels(entry(todo({ doDate: day(3) })).children)).not.toContain('Unplanned')
   })
 
@@ -74,17 +74,17 @@ describe('Plan for day ›', () => {
     const planned = entry(todo({ dueDate: day(2), doDate: day(3) }))
     expect(planned.item.note).toBe('Mon, Nov 23')
     expect(checked(planned.children)).toEqual(['Mon, Nov 23'])
-    // In Unplanned by the Unplanned filter (Focus): named there, nothing checked.
-    const focus = entry(todo({ focus: true }))
+    // In Unplanned by the Unplanned filter (Important): named there, nothing checked.
+    const focus = entry(todo({ important: true }))
     expect(focus.item.note).toBe('Unplanned')
     expect(checked(focus.children)).toEqual([])
   })
 
   it('offers Remove from Planner when clearing takes the task out of it, else Clear plan', () => {
     expect(labels(entry(todo({ doDate: day(3) })).children).at(-1)).toBe('Remove from Planner')
-    // Its date (or Focus) keeps it in the Planner.
+    // Its date (or Important) keeps it in the Planner.
     expect(labels(entry(todo({ doDate: day(3), dueDate: day(2) })).children).at(-1)).toBe('Clear plan')
-    expect(labels(entry(todo({ doDate: day(3), focus: true })).children).at(-1)).toBe('Clear plan')
+    expect(labels(entry(todo({ doDate: day(3), important: true })).children).at(-1)).toBe('Clear plan')
   })
 
   it('offers nothing for a completed task', () => {

@@ -25,8 +25,8 @@ describe('auditData', () => {
     await db.todoPeople.add({ todoId, personId })
     const layoutId = await db.layouts.add({ name: 'Main', sortOrder: 0, ...emptyBody(), createdAt: new Date(), modifiedAt: new Date() })
     const listDefinitionId = await db.listDefinitions.add({
-      name: 'Focus', sortOrder: 0, sort: 'manual', grouping: 'none',
-      membership: { kind: 'custom', predicate: { ...emptyPredicate(), markers: [{ values: ['focus'] }] } },
+      name: 'Important', sortOrder: 0, sort: 'manual', grouping: 'none',
+      membership: { kind: 'custom', predicate: { ...emptyPredicate(), markers: [{ values: ['important'] }] } },
       owner: { layoutId },
     })
     await db.listOrders.add({ listDefinitionId, todoId, rank: 1 })

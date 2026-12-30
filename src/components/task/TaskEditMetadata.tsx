@@ -144,15 +144,19 @@ export function TaskEditMetadata({
         </div>
       </FactSection>
 
-      <DueFacts
-        deadline={deadline}
-        repeat={repeat}
-        tone={dueTone}
-        onDeadlineChange={onDeadlineChange}
-        onRepeatChange={onRepeatChange}
-      />
-
-      {planned}
+      {/* One block of dates at the band's right end: Due and Planned, their fields joined. */}
+      <div className={styles.factDates} role="group" aria-label="Dates" data-fact-dates="">
+        <div className={styles.dateBlock}>
+          <DueFacts
+            deadline={deadline}
+            repeat={repeat}
+            tone={dueTone}
+            onDeadlineChange={onDeadlineChange}
+            onRepeatChange={onRepeatChange}
+          />
+          {planned}
+        </div>
+      </div>
     </>
   )
 }

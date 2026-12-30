@@ -12,7 +12,7 @@ import { box } from './fixtures/geometry'
  *   list's scroll height is the same as with every row drawn;
  * - on screen, a row draws exactly as it does without the containment —
  *   the priority rings, the focus ring (a layered box-shadow 4px outside
- *   the focused part), the Focus glow round the Lines box — and takes
+ *   the focused part), the priority ring round the Lines box — and takes
  *   presses at the same places;
  * - a row dragged while the list auto-scrolls lands among rows that were
  *   off screen when the drag began;
@@ -36,7 +36,6 @@ const TASKS: NonNullable<WorkspaceSeed['tasks']> = Array.from({ length: 150 }, (
   title: `Task ${i + 1}`,
   urgent: i % 5 === 0,
   important: i % 5 === 1 || i % 5 === 0,
-  focus: i % 7 === 2,
   dueInDays: i % 3 === 0 ? undefined : (i % 9) - 3,
   followupInDays: i % 4 === 0 ? (i % 3) - 1 : undefined,
   people: i % 2 === 0 ? PEOPLE.slice(0, 1 + (i % 4 === 0 ? 1 : 0)) : [],
@@ -116,7 +115,7 @@ test('rows off screen skip their rendering, and a row’s fallback height is its
 interface RowSnapshot {
   rects: Array<{ key: string | null; x: number; y: number; w: number; h: number }>
   hits: string[]
-  /** The pixels of `list`'s visible part: paint containment clips what is drawn outside a row's box (a focus ring, the Focus glow), which neither geometry nor hit-testing sees. */
+  /** The pixels of `list`'s visible part: paint containment clips what is drawn outside a row's box (a focus ring, a priority ring), which neither geometry nor hit-testing sees. */
   png: Buffer
 }
 
@@ -175,7 +174,7 @@ async function expectSameWithoutContainment(page: Page, list: Locator, what: str
 test('on screen a row draws and takes presses as it does without the containment', async ({ page }) => {
   await seedZooms(page)
 
-  // At rest: the rings, the Focus glows.
+  // At rest: the rings, a priority rings.
   for (const zoom of ZOOMS) await expectSameWithoutContainment(page, await showZoom(page, zoom), `${zoom} at rest`)
 
   // Rows: the focus ring round a row's checkbox — a row at the list's top, its ring at the row's edges.

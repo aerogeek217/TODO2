@@ -6,16 +6,20 @@ afterEach(async () => {
   await resetDb()
 })
 
+/** The stores the versions above the floor add (v93: the Maps tables). */
+const STORES_ABOVE_FLOOR = { maps: '++id, sortOrder', mapKinds: '++id, sortOrder' } as const
+
 describe('FLOOR_STORES parity with opened IndexedDB schema', () => {
   it('matches every store name, primary key, autoIncrement, and index on db.open()', async () => {
     await db.open()
     const idb = db.backendDB()
+    const stores: Record<string, string> = { ...FLOOR_STORES, ...STORES_ABOVE_FLOOR }
     const actualNames = Array.from(idb.objectStoreNames).sort()
-    const expectedNames = Object.keys(FLOOR_STORES).sort()
+    const expectedNames = Object.keys(stores).sort()
     expect(actualNames).toEqual(expectedNames)
 
     const tx = idb.transaction(actualNames, 'readonly')
-    for (const [storeName, rawSpec] of Object.entries(FLOOR_STORES)) {
+    for (const [storeName, rawSpec] of Object.entries(stores)) {
       const store = tx.objectStore(storeName)
       const parsed = parseDexieStoreSpec(rawSpec)
       expect(store.keyPath, `${storeName}.keyPath`).toBe(parsed.keyPath)

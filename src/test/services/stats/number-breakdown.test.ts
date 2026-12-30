@@ -25,7 +25,7 @@ const ctx: StatsContext = {
 }
 
 const TASKS: PersistedTodoItem[] = [
-  makeTodo({ id: 1, focus: true, important: true, statusId: 11 }),
+  makeTodo({ id: 1, important: true, statusId: 11 }),
   makeTodo({ id: 2, urgent: true, important: true, statusId: 10 }),
   // Urgent by its due date (within the 3-day range).
   makeTodo({ id: 3, dueDate: day(1), statusId: 11 }),
@@ -74,10 +74,9 @@ describe('numberBreakdown', () => {
 
   it('by priority: the Priority sort’s groups in order, effective Urgent counted; No priority last; ids in the count’s order', () => {
     expect(numberBreakdown([6, 5, 4, 3, 2, 1], 'priority', ctx, byId)).toEqual([
-      { key: 'priority-focus', label: 'Focus', ids: [1], mark: { kind: 'priority', group: 'focus' } },
       { key: 'priority-urgentImportant', label: 'Urgent + Important', ids: [2], mark: { kind: 'priority', group: 'urgentImportant' } },
       { key: 'priority-urgent', label: 'Urgent', ids: [6, 3], mark: { kind: 'priority', group: 'urgent' } },
-      { key: 'priority-important', label: 'Important', ids: [4], mark: { kind: 'priority', group: 'important' } },
+      { key: 'priority-important', label: 'Important', ids: [4, 1], mark: { kind: 'priority', group: 'important' } },
       { key: 'none', label: 'No priority', ids: [5] },
     ])
     // Only the groups that hold a task; no none line without one.

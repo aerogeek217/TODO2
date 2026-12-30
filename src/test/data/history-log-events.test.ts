@@ -25,15 +25,15 @@ beforeEach(resetDb)
 describe('marker encoding', () => {
   it('names the set flags in a fixed order; none is null', () => {
     expect(encodeMarkerFlags({})).toBeNull()
-    expect(encodeMarkerFlags({ focus: true, urgent: true })).toBe('urgent,focus')
-    expect(encodeMarkerFlags({ urgent: true, important: true, focus: true })).toBe('urgent,important,focus')
+    expect(encodeMarkerFlags({ important: true, urgent: true })).toBe('urgent,important')
+    expect(encodeMarkerFlags({ important: true })).toBe('important')
     expect(encodeMarkerFlags({ important: false })).toBeNull()
   })
 
   it('decodes what it encodes; anything else reads as no flag', () => {
-    expect(decodeMarkerFlags('important,focus')).toEqual({ urgent: false, important: true, focus: true })
-    expect(decodeMarkerFlags(null)).toEqual({ urgent: false, important: false, focus: false })
-    expect(decodeMarkerFlags(3)).toEqual({ urgent: false, important: false, focus: false })
+    expect(decodeMarkerFlags('important')).toEqual({ urgent: false, important: true })
+    expect(decodeMarkerFlags(null)).toEqual({ urgent: false, important: false })
+    expect(decodeMarkerFlags(3)).toEqual({ urgent: false, important: false })
   })
 })
 
@@ -53,12 +53,12 @@ describe('todoRepository — the H3 fields', () => {
 
   it('logs the flag set before and after, once per write, and nothing when it is unchanged', async () => {
     const id = await todoRepository.insert(makeTodo({ important: true }))
-    await todoRepository.update(id, { urgent: true, focus: true })
+    await todoRepository.update(id, { urgent: true })
     await todoRepository.update(id, { important: undefined })
     await todoRepository.update(id, { urgent: true })
     expect(await eventsOf(id, 'marker')).toEqual([
-      { type: 'marker', fromValue: 'important', toValue: 'urgent,important,focus' },
-      { type: 'marker', fromValue: 'urgent,important,focus', toValue: 'urgent,focus' },
+      { type: 'marker', fromValue: 'important', toValue: 'urgent,important' },
+      { type: 'marker', fromValue: 'urgent,important', toValue: 'urgent' },
     ])
   })
 
@@ -81,11 +81,11 @@ describe('todoRepository — the H3 fields', () => {
   })
 
   it('bulkUpdate logs each task’s own change', async () => {
-    const a = await todoRepository.insert(makeTodo({ focus: true }))
+    const a = await todoRepository.insert(makeTodo({ important: true }))
     const b = await todoRepository.insert(makeTodo())
-    await todoRepository.bulkUpdate([{ todoId: a, changes: { focus: true } }, { todoId: b, changes: { focus: true } }])
+    await todoRepository.bulkUpdate([{ todoId: a, changes: { important: true } }, { todoId: b, changes: { important: true } }])
     expect(await eventsOf(a, 'marker')).toEqual([])
-    expect(await eventsOf(b, 'marker')).toEqual([{ type: 'marker', fromValue: null, toValue: 'focus' }])
+    expect(await eventsOf(b, 'marker')).toEqual([{ type: 'marker', fromValue: null, toValue: 'important' }])
   })
 
   it('a create logs its people and tags as adds at the create timestamp', async () => {

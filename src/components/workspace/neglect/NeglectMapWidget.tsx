@@ -520,7 +520,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
       key={p.todo.id}
       point={p}
       colour={neglectDotColour(colourBy, assignedTagsMap.get(p.todo.id), assignedPeopleMap.get(p.todo.id))}
-      marked={p.todo.urgent === true || p.todo.important === true || p.todo.focus === true}
+      marked={p.todo.urgent === true || p.todo.important === true}
       followupLate={isFollowupOverdue(p.todo, today)}
       badge={badges.get(p.todo.id) ?? null}
       selected={inScope && selectedIds.has(p.todo.id)}
@@ -546,7 +546,7 @@ function NeglectMapFull({ tab }: { tab: NeglectTab }) {
   // order, then the flagged ones, then the rest — on the plot and on the strip, each in its own field.
   const { plotLabels, stripLabels } = useMemo(() => {
     const rank = new Map(map.slipping.map((p, i) => [p.todo.id, i]))
-    const flagged = (p: NeglectPoint<PersistedTodoItem>) => p.todo.urgent === true || p.todo.important === true || p.todo.focus === true
+    const flagged = (p: NeglectPoint<PersistedTodoItem>) => p.todo.urgent === true || p.todo.important === true
     const order = (a: NeglectPoint<PersistedTodoItem>, b: NeglectPoint<PersistedTodoItem>) =>
       (rank.get(a.todo.id) ?? Infinity) - (rank.get(b.todo.id) ?? Infinity) || Number(flagged(b)) - Number(flagged(a))
     const dotsOf = (points: readonly NeglectPoint<PersistedTodoItem>[], w: number, h: number, noDue: boolean): LabelDot[] =>

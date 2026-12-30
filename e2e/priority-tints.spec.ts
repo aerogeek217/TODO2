@@ -5,7 +5,7 @@ import { openListFilterEditor, openSettings, reviewField, seedWorkspace, wsListW
 
 /**
  * A priority typed as a token is drawn in the priority's own color (cr34
- * T9): `/urgent`, `/important` and `/focus` in Quick Add (the field and its
+ * T9): `/urgent` and `/important` in Quick Add (the field and its
  * chips), the notes editor, the top bar's filter field, a filter expression
  * field and the Review field's pills — each its own tint, drawn in the
  * `--color-marker-*` tokens; and a color set in Settings › Theme colors
@@ -15,7 +15,7 @@ import { openListFilterEditor, openSettings, reviewField, seedWorkspace, wsListW
 
 const SEED: WorkspaceSeed = {
   people: [{ name: 'Anna', initials: 'AN' }],
-  tasks: [{ title: 'Call the bank', urgent: true }, { title: 'Plan the offsite', important: true }, { title: 'Write it up', focus: true }],
+  tasks: [{ title: 'Call the bank', urgent: true }, { title: 'Plan the offsite', important: true }],
   listDefinitions: [{ name: 'Everything' }],
   layouts: [{
     name: 'Main',
@@ -30,7 +30,6 @@ const SEED: WorkspaceSeed = {
 const PRIORITIES = [
   { token: '/urgent', tint: 'urgent', text: '--color-marker-urgent', fill: '--color-marker-urgent-bg' },
   { token: '/important', tint: 'important', text: '--color-marker-important', fill: '--color-marker-important-bg' },
-  { token: '/focus', tint: 'focus', text: '--color-marker-focus-text', fill: '--color-marker-focus-bg' },
 ] as const
 
 /** What `color: var(<token>)` computes to on the page. */
@@ -60,7 +59,7 @@ async function bytes(page: Page, color: string): Promise<number[]> {
 
 /**
  * In `scope`, each priority's token is one tinted span (`data-tint`), drawn
- * in the priority's text color over its fill — three different colors, none
+ * in the priority's text color over its fill — different colors, none
  * of them the field's plain text color.
  */
 async function expectPriorityTints(page: Page, scope: Locator, plain: Locator): Promise<void> {
@@ -74,7 +73,7 @@ async function expectPriorityTints(page: Page, scope: Locator, plain: Locator): 
     expect(await computed(span, 'backgroundColor'), `${p.token} fill`).toBe(await tokenColor(page, p.fill))
     colors.push(color)
   }
-  expect(new Set(colors).size, `three colors: ${colors.join(' · ')}`).toBe(3)
+  expect(new Set(colors).size, `one color each: ${colors.join(' · ')}`).toBe(PRIORITIES.length)
   expect(colors).not.toContain(await computed(plain, 'color'))
 }
 
@@ -91,9 +90,9 @@ async function openQuickAdd(page: Page): Promise<Locator> {
 test('Quick Add: the typed tokens and the chips they make', async ({ page }) => {
   await seedWorkspace(page, SEED)
   const input = await openQuickAdd(page)
-  await input.pressSequentially('Call /urgent /important /focus ')
+  await input.pressSequentially('Call /urgent /important ')
   const mirror = quickAdd(page).getByTestId('quickadd-mirror')
-  await expect(mirror.locator('[data-tint]')).toHaveText(['/urgent', '/important', '/focus'])
+  await expect(mirror.locator('[data-tint]')).toHaveText(['/urgent', '/important'])
   await expectPriorityTints(page, mirror, mirror)
   // The chips row: a chip per priority, in the same colors.
   await expectPriorityTints(page, quickAdd(page).getByRole('group', { name: 'What the task gets' }), mirror)
@@ -103,8 +102,8 @@ test('the notes editor', async ({ page }) => {
   await seedWorkspace(page, SEED)
   const editor = page.getByRole('region', { name: 'Notes cell' }).locator('.cm-content')
   await editor.click()
-  await page.keyboard.type('- Call /urgent /important /focus ')
-  await expect(editor.locator('.cm-nlp-tint')).toHaveText(['/urgent', '/important', '/focus'])
+  await page.keyboard.type('- Call /urgent /important ')
+  await expect(editor.locator('.cm-nlp-tint')).toHaveText(['/urgent', '/important'])
   await expectPriorityTints(page, editor, editor.locator('.cm-line').first())
 })
 
@@ -127,7 +126,7 @@ test('the top bar’s filter field: a token is in its priority’s color until a
     colors.push(color)
     await field.fill('')
   }
-  expect(new Set(colors).size, `three colors: ${colors.join(' · ')}`).toBe(3)
+  expect(new Set(colors).size, `one color each: ${colors.join(' · ')}`).toBe(PRIORITIES.length)
 })
 
 test('a filter expression field (Edit list)', async ({ page }) => {
@@ -136,9 +135,9 @@ test('a filter expression field (Edit list)', async ({ page }) => {
   await editor.getByRole('radiogroup', { name: 'Filter mode' }).getByRole('radio', { name: 'Expression' }).click()
   const field = editor.getByRole('textbox', { name: 'Filter expression' })
   // A space after the last token: it is no longer the one being typed (tinted as such while its popup is open).
-  await field.fill('/urgent or /important or /focus ')
+  await field.fill('/urgent or /important ')
   const mirror = editor.getByTestId('expression-field')
-  await expect(mirror.locator('[data-tint]')).toHaveText(['/urgent', 'or', '/important', 'or', '/focus'])
+  await expect(mirror.locator('[data-tint]')).toHaveText(['/urgent', 'or', '/important'])
   await expectPriorityTints(page, mirror, mirror.locator('[data-tint="operator"]').first())
 })
 
@@ -147,16 +146,16 @@ test('the Review field: typed, then as pills at rest', async ({ page }) => {
   const widget = page.locator('[data-review-widget="rv"]')
   const field = reviewField(page, 'rv')
   await field.click()
-  await field.fill('/urgent or /important or /focus ')
+  await field.fill('/urgent or /important ')
   // Typed (a space after the last token, so none is the one being typed): the expression field's tints.
-  await expect(widget.locator('[data-tint]:not([data-review-pill])')).toHaveText(['/urgent', 'or', '/important', 'or', '/focus'])
+  await expect(widget.locator('[data-tint]:not([data-review-pill])')).toHaveText(['/urgent', 'or', '/important'])
   await expectPriorityTints(page, widget, widget.locator('[data-tint="operator"]').first())
   // At rest (the field left: its text is written): a pill per term, each in its priority's color.
   await field.blur()
   const pills = widget.getByTestId('review-field-pills')
-  await expect(pills.locator('[data-review-pill]')).toHaveCount(3)
+  await expect(pills.locator('[data-review-pill]')).toHaveCount(2)
   expect(await pills.locator('[data-review-pill]').evaluateAll((els) => els.map((el) => `${el.getAttribute('data-review-pill')}:${el.getAttribute('data-tint')}`)))
-    .toEqual(['/urgent:urgent', '/important:important', '/focus:focus'])
+    .toEqual(['/urgent:urgent', '/important:important'])
   await expectPriorityTints(page, pills, pills.locator('[data-tint="operator"]').first())
 })
 

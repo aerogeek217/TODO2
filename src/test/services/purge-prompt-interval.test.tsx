@@ -15,7 +15,7 @@ import { usePurgeNoticeStore } from '../../stores/purge-notice-store'
 import { CompletedTasksSection } from '../../components/settings/sections/CompletedTasksSection'
 import { makeTodo, resetDb } from '../helpers'
 
-// The notice about old completed tasks (the storage pill's) is offered at
+// The notice about old completed tasks (the storage status's) is offered at
 // most once every N days (Settings › Tasks › Completed tasks, 7 by default),
 // counted from the day the user was last asked — the purge dialog opened or
 // Not now pressed —, whatever was answered. Merely showing it stamps nothing.

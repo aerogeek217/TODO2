@@ -128,7 +128,7 @@ test.describe('the task editor', () => {
     const colours = await facts.evaluateAll((els) => els.map((el) => getComputedStyle(el.querySelector('[id]')!).color))
     expect(new Set(colours).size).toBe(1)
     // At 1040px all six share one line: Due and Planned never wrap onto a second.
-    const tops = await facts.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    const tops = await facts.locator('> [id]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
     expect(new Set(tops).size).toBe(1)
     // The writing: Subtasks, then Notes; Status updates beside them.
     const subtasks = writing.locator('[data-subtasks]')
@@ -155,7 +155,7 @@ test.describe('the task editor', () => {
     expect(await dialog.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(1040)
     const facts = dialog.locator('[data-task-facts] [data-fact]')
     expect(await facts.evaluateAll((els) => els.map((el) => el.getAttribute('data-fact')))).toEqual(FACT_ORDER)
-    const tops = await facts.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    const tops = await facts.locator('> [id]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
     expect(new Set(tops).size).toBe(1)
     // Each cell inside the band: none cut off at its right edge.
     const band = await box(dialog.locator('[data-task-facts]'))

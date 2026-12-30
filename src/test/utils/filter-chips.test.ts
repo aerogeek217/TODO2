@@ -123,16 +123,16 @@ describe('filterChips', () => {
   })
 
   it('a Markers clause reads every tested marker, first among the chips', () => {
-    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['focus' as const] }] }, names)).toEqual([
-      { field: 'markers', markerIndex: 0, label: 'Priority', value: 'Focus' },
+    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['important' as const] }] }, names)).toEqual([
+      { field: 'markers', markerIndex: 0, label: 'Priority', value: 'Important' },
     ])
     // A chip per condition, each with its index.
-    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['focus' as const] }, { values: ['urgent' as const] }], searchText: 'x', statusIds: [1] }, names).map((c) => [c.field, c.markerIndex]))
+    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['important' as const] }, { values: ['urgent' as const] }], searchText: 'x', statusIds: [1] }, names).map((c) => [c.field, c.markerIndex]))
       .toEqual([['markers', 0], ['markers', 1], ['status', undefined], ['text', undefined]])
     // Several values read with "or", as a Status chip.
-    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['focus' as const, 'urgent' as const] }] }, names)[0]).toEqual({
-      field: 'markers', markerIndex: 0, label: 'Priority', value: 'Focus or Urgent',
-      tooltip: 'Priority: Focus or Urgent\nTasks with any of them',
+    expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['urgent' as const, 'important' as const] }] }, names)[0]).toEqual({
+      field: 'markers', markerIndex: 0, label: 'Priority', value: 'Urgent or Important',
+      tooltip: 'Priority: Urgent or Important\nTasks with any of them',
     })
     expect(filterChips({ ...emptyPredicate(), markers: [{ values: ['none' as const] }] }, names)[0]!.value).toBe('No priority')
     // An "is not" reads `not <marker>`, and the tooltip says what it hides.
@@ -519,12 +519,12 @@ describe('multi-value chips read with "or"', () => {
 describe('a filter line written as an expression', () => {
   const p: TodoPredicate = {
     ...emptyPredicate(),
-    expression: { kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'or', items: [{ kind: 'priority', value: 'focus' }, { kind: 'person', id: 1 }] }] },
+    expression: { kind: 'and', items: [{ kind: 'status', id: 1 }, { kind: 'or', items: [{ kind: 'priority', value: 'important' }, { kind: 'person', id: 1 }] }] },
   }
 
   it('is one item: its text, and the same in words', () => {
-    expect(predicateLineItems(p, names)).toEqual([{ kind: 'expression', text: '!Waiting and (/focus or @Alice)', words: 'Waiting · (Focus or Alice)' }])
-    expect(describeFilters(predicateLineItems(p, names))).toBe('Waiting · (Focus or Alice)')
+    expect(predicateLineItems(p, names)).toEqual([{ kind: 'expression', text: '!Waiting and (/important or @Alice)', words: 'Waiting · (Important or Alice)' }])
+    expect(describeFilters(predicateLineItems(p, names))).toBe('Waiting · (Important or Alice)')
     expect(hasNarrowingFilters(p)).toBe(true)
   })
 

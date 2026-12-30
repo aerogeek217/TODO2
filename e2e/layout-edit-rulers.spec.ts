@@ -199,7 +199,7 @@ test('a Numbers row that fits its content keeps its height in the mode', async (
           { id: 'n2', tabs: [number('num2', 'overdue')] },
           { id: 'a', tabs: [{ id: 'notesA', kind: 'notes' }] },
           { id: 'b', tabs: [{ id: 'calTab', kind: 'calendar' }] },
-          { id: 'n3', tabs: [number('num3', 'focus')] },
+          { id: 'n3', tabs: [number('num3', 'important')] },
         ],
       },
     }],

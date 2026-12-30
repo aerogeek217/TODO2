@@ -16,23 +16,21 @@ import { idsByDate, type StatsContext } from './stats-context'
  */
 
 /** A priority row's group: the exclusive priority groups (`priorityRank`). */
-export type PriorityGroupKey = 'focus' | 'urgentImportant' | 'urgent' | 'important'
+export type PriorityGroupKey = 'urgentImportant' | 'urgent' | 'important'
 
-const PRIORITY_GROUP_KEYS: readonly PriorityGroupKey[] = ['focus', 'urgentImportant', 'urgent', 'important']
+const PRIORITY_GROUP_KEYS: readonly PriorityGroupKey[] = ['urgentImportant', 'urgent', 'important']
 
 export const PRIORITY_GROUP_LABELS: Record<PriorityGroupKey, string> = {
-  focus: 'Focus',
   urgentImportant: 'Urgent + Important',
   urgent: 'Urgent',
   important: 'Important',
 }
 
 /** Each priority group's ring (`PriorityRing`'s summary): what a task of the group shows on its checkbox. */
-export const PRIORITY_GROUP_RINGS: Record<PriorityGroupKey, Pick<MarkerSummary, 'focus' | 'urgent' | 'important'>> = {
-  focus: { focus: true, urgent: null, important: false },
-  urgentImportant: { focus: false, urgent: 'flag', important: true },
-  urgent: { focus: false, urgent: 'flag', important: false },
-  important: { focus: false, urgent: null, important: true },
+export const PRIORITY_GROUP_RINGS: Record<PriorityGroupKey, Pick<MarkerSummary, 'urgent' | 'important'>> = {
+  urgentImportant: { urgent: 'flag', important: true },
+  urgent: { urgent: 'flag', important: false },
+  important: { urgent: null, important: true },
 }
 
 /** The due-date buckets, in order (no due date is the none row). */

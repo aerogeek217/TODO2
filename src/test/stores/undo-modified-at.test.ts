@@ -250,7 +250,7 @@ describe('a task touched since the step keeps its newer Modified date', () => {
   it('through the undo of a bulk field and of Mark followed up', async () => {
     const [a, b] = await staleTasks('A', 'B') as [number, number]
     later(1)
-    await useTodoStore.getState().bulkSetFocus([a, b], true)
+    await useTodoStore.getState().bulkSetImportant([a, b], true)
     const touched = later(2)
     await setStamp(a, touched)
     await useUndoStore.getState().undo()

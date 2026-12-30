@@ -3,9 +3,9 @@ import { readStore } from './db'
 
 /**
  * The purge notice: completed tasks past the retention open no dialog at
- * launch — the storage pill (desktop) or the phone's status button shows
- * them, and the panel's section opens the purge dialog (Review…) or waits
- * the interval (Not now).
+ * launch — the Settings gear's mark (desktop) or the phone's status button
+ * shows them, and the panel's section opens the purge dialog (Review…) or
+ * waits the interval (Not now).
  */
 
 /** The purge dialog, by its title (`Delete 1 old completed task?`, or any count). */
@@ -14,9 +14,9 @@ export function purgeDialog(page: Page, count?: number): Locator {
   return page.getByRole('dialog', { name })
 }
 
-/** The notice's section, its panel opened from the pill (desktop) or the status button (phone). */
+/** The notice's section, its panel opened from the marked gear (desktop) or the status button (phone). */
 export async function openPurgeNotice(page: Page, { phone = false }: { phone?: boolean } = {}): Promise<Locator> {
-  const trigger = phone ? page.getByTestId('sync-status-button') : page.getByTestId('storage-pill')
+  const trigger = phone ? page.getByTestId('sync-status-button') : page.getByTestId('settings-button')
   const panel = phone ? page.getByTestId('sync-status-sheet') : page.getByTestId('storage-popover')
   const section = panel.locator('[data-warning="purge"]')
   // The notice lands once launch's read of the expired tasks does.

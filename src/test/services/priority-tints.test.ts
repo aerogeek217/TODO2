@@ -11,7 +11,7 @@ import { SRC } from '../styles/css-source'
 
 /**
  * A priority typed as a token is tinted in the priority's own color (cr34
- * T9): `/urgent`, `/important` and `/focus` each carry their own tint in
+ * T9): `/urgent` and `/important` each carry their own tint in
  * every map that tints typed text — Quick Add's and the notes editor's
  * (`tokenTints`), the top bar's filter field (`searchTints`) and a filter
  * expression (`expressionTints`) — and every tint a map can give has a rule
@@ -21,14 +21,14 @@ import { SRC } from '../styles/css-source'
  */
 
 const TODAY = new Date(2026, 9, 10)
-const PRIORITIES = ['urgent', 'important', 'focus'] as const
-const TYPED = '/urgent /important /focus'
+const PRIORITIES = ['urgent', 'important'] as const
+const TYPED = '/urgent /important'
 
 /** Each tinted span as `text:tint`. */
 const read = (text: string, spans: ReadonlyArray<{ start: number; end: number; tint: TokenTint }>) =>
   spans.map((s) => `${text.slice(s.start, s.end)}:${s.tint}`)
 
-const EACH_ITS_OWN = ['/urgent:urgent', '/important:important', '/focus:focus']
+const EACH_ITS_OWN = ['/urgent:urgent', '/important:important']
 
 describe('a typed priority carries its own tint', () => {
   it('in task text (Quick Add, the notes editor)', () => {
@@ -42,11 +42,11 @@ describe('a typed priority carries its own tint', () => {
   })
 
   it('in a filter expression', () => {
-    const text = '/urgent or /important and not /focus'
+    const text = '/urgent or /important and not /urgent'
     const parse = parseExpression(text, { today: TODAY, names: expressionResolver([], [], []) })
     expect(parse.ok).toBe(true)
     expect(read(text, expressionTints(parse.spans, null))).toEqual([
-      '/urgent:urgent', 'or:operator', '/important:important', 'and:operator', 'not:operator', '/focus:focus',
+      '/urgent:urgent', 'or:operator', '/important:important', 'and:operator', 'not:operator', '/urgent:urgent',
     ])
   })
 })
@@ -61,7 +61,6 @@ const TINT_SHEETS: Record<TokenTint, readonly Sheet[]> = {
   due: ['mirror', 'notes', 'chips'],
   urgent: ['mirror', 'notes', 'chips'],
   important: ['mirror', 'notes', 'chips'],
-  focus: ['mirror', 'notes', 'chips'],
   followup: ['mirror', 'notes', 'chips'],
   accent: ['mirror', 'notes', 'chips'],
   error: ['mirror', 'notes'],
@@ -101,9 +100,7 @@ describe('every tint has a rule where it is drawn', () => {
     it(`${file}: a priority is drawn in its own color and fill`, () => {
       for (const priority of PRIORITIES) {
         const body = ruleBody(css, rule(priority)) ?? ''
-        // Focus has a text token of its own (the accent's text color until it is overridden).
-        const text = priority === 'focus' ? '--color-marker-focus-text' : `--color-marker-${priority}`
-        expect(body, `${rule(priority)} color`).toMatch(new RegExp(`\\bcolor:\\s*var\\(${text}\\)`))
+        expect(body, `${rule(priority)} color`).toMatch(new RegExp(`\\bcolor:\\s*var\\(--color-marker-${priority}\\)`))
         expect(body, `${rule(priority)} fill`).toMatch(new RegExp(`background:\\s*var\\(--color-marker-${priority}-bg\\)`))
       }
     })

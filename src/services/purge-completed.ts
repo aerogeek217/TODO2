@@ -49,7 +49,7 @@ export function recordPurgePromptShown(now: Date = new Date()): Promise<void> {
 /**
  * Completed tasks past retention are never purged silently, and launch never
  * opens a dialog about them: the check's uids (launch, a later full
- * import) become the storage pill's notice — those not already answered this
+ * import) become the storage status's notice — those not already answered this
  * session. Showing it writes nothing.
  */
 export function offerPurgeNotice(uids: ReadonlySet<string> | null): void {

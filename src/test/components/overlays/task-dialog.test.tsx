@@ -25,7 +25,7 @@ import {
 const HOT: TaskDialogPayload = {
   title: 'Hot tasks',
   glyph: 'urgent',
-  description: 'Hot = urgent and important, or in Focus (Settings › Tasks).',
+  description: 'Hot = urgent and important, or Important (Settings › Tasks).',
   source: { kind: 'todos', todoIds: [1, 2, 3, 4] },
 }
 
@@ -66,7 +66,7 @@ describe('TaskDialog', () => {
     open(HOT)
     expect(within(dialog()!).getByRole('heading').textContent).toBe('Hot tasks')
     expect(within(dialog()!).getByTestId('task-dialog-count').textContent).toBe('4')
-    expect(dialog()!.textContent).toContain('Hot = urgent and important, or in Focus (Settings › Tasks).')
+    expect(dialog()!.textContent).toContain('Hot = urgent and important, or Important (Settings › Tasks).')
     expect(rowTitles()).toEqual(['Fix checkout outage', 'Headcount request', 'Draft homepage copy', 'Book venue for offsite'])
   })
 

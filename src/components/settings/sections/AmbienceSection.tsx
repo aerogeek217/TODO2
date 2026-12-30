@@ -1,11 +1,14 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useSettingsStore } from '../../../stores/settings-store'
-import { SKY_STRENGTHS, SKY_STRENGTH_LABELS, type AmbiencePlace } from '../../../models/ambience'
+import { SKY_STRENGTHS, SKY_STRENGTH_LABELS, type AmbiencePlace, type SkyStrength } from '../../../models/ambience'
 import { roundCoordinate } from '../../../utils/ambience-settings'
 import { guessPlace, sunDay } from '../../../utils/sun'
+import { SegmentedControl, type SegmentOption } from '../../shared/SegmentedControl'
 import { SettingRow } from './SettingRow'
 import styles from './sections.module.css'
 import own from './AmbienceSection.module.css'
+
+const SKY_OPTIONS: readonly SegmentOption<SkyStrength>[] = SKY_STRENGTHS.map((sky) => ({ value: sky, label: SKY_STRENGTH_LABELS[sky] }))
 
 /** A clock time of `hours` today, in the browser's own format (`6:33 AM`, `06:33`). */
 function clockTime(hours: number): string {
@@ -153,20 +156,13 @@ export function AmbienceSection() {
       <div className={ambience.enabled ? own.rows : `${own.rows} ${own.rowsOff}`}>
         <PlaceRow />
         <SettingRow label="Sky" help="How strongly the sky shows through the top bar's glass, and how visible the clouds, mist, aurora and sunbeam are.">
-          <div className={styles.segmented} role="radiogroup" aria-label="Sky">
-            {SKY_STRENGTHS.map((sky) => (
-              <button
-                key={sky}
-                type="button"
-                role="radio"
-                aria-checked={ambience.sky === sky}
-                className={`${styles.segment} ${ambience.sky === sky ? styles.segmentActive : ''}`}
-                onClick={() => void setAmbience({ sky })}
-              >
-                {SKY_STRENGTH_LABELS[sky]}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            options={SKY_OPTIONS}
+            value={ambience.sky}
+            onChange={(sky) => void setAmbience({ sky })}
+            look="setting"
+            aria-label="Sky"
+          />
         </SettingRow>
         <SettingRow label="Header motion" help="How visible the moving things in the top bar are: the sun and the moon, stars, clouds, weather. At 0% the sky still follows the clock but nothing moves.">
           <input

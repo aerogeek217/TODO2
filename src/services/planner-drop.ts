@@ -11,6 +11,7 @@ import {
   plannerClearDelayed,
   plannerClearLeaves,
   plannerDayLabel,
+  plannerDayWords,
   plannerDropWrite,
   plannerFixClearsPlan,
   plannerHasPlan,
@@ -112,7 +113,7 @@ function planPlannerMove(tabId: string | null, move: PlannerMove): PlannerMoveWr
  */
 export function planPlannerDrop(request: PlannerDropRequest, preview: PlannerDragPreview | null): PlannerMoveWrite | null {
   const { group } = request
-  const index = group && preview?.tabId === request.tabId && preview.over === 'group' && preview.key === group.key ? preview.index : null
+  const index = group && preview?.tabId === request.tabId && preview.group === group.key ? preview.index : null
   return planPlannerMove(request.tabId, {
     todoId: request.todo.id,
     target: request.target,
@@ -231,6 +232,38 @@ export async function clearPlannerTask(todoId: number, window: PlannerSpan): Pro
 type PlannerRows = PlannerView<PersistedTodoItem>
 
 const tasksWord = (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}`
+
+/** The open tasks among `ids`, as the store holds them: a completed one takes no plan. */
+function openTasks(ids: readonly number[]): PersistedTodoItem[] {
+  const wanted = new Set(ids)
+  return useTodoStore.getState().todos.filter((t) => wanted.has(t.id) && !t.isCompleted)
+}
+
+/**
+ * **Plan for…** (the Planner's bulk bar): every open task of `ids` planned
+ * for `day` outright, as a pick — one write and one undo step, with the
+ * snackbar's Undo (`Planned 3 tasks for Thu, Nov 26`). One planned for it
+ * already is left alone; a day before today writes nothing.
+ */
+export async function planPlannerTasks(ids: readonly number[], day: Date, today: Date): Promise<void> {
+  const to = startOfDay(new Date(day))
+  if (to.getTime() < startOfDay(new Date(today)).getTime()) return
+  const tasks = openTasks(ids).filter((t) => plannerPlannedDay(t)?.getTime() !== to.getTime())
+  if (tasks.length === 0) return
+  const words = plannerDayWords(to, today)
+  await useTodoStore.getState().setPlan(tasks.map((t) => t.id), { day: to }, `Planned ${tasksWord(tasks.length)} for ${words === 'Today' ? 'today' : words}`, true)
+}
+
+/**
+ * **Snooze** for several tasks: each planned for the day after the one it
+ * sits on, never before tomorrow (`plannerSnoozeDay`) — one write and one
+ * undo step, with the snackbar's Undo (`Snoozed 3 tasks`).
+ */
+export async function snoozePlannerTasks(ids: readonly number[], window: PlannerSpan): Promise<void> {
+  const plans = openTasks(ids).map((t) => ({ id: t.id, plan: { day: plannerSnoozeDay(plannerPlacement(t, window), window.today) } }))
+  if (plans.length === 0) return
+  await useTodoStore.getState().setPlans(plans, `Snoozed ${tasksWord(plans.length)}`, true)
+}
 
 /** How many of `n` tasks leave the Planner, in Reset plan's words (` 1 of them leaves the Planner.`); empty when none. */
 function leaveWords(left: number, n: number, past = false): string {

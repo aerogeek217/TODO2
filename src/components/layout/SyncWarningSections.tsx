@@ -9,7 +9,7 @@ import { AlertCircleIcon, TrashIcon, WarningIcon } from '../shared/icons'
 import { exportJsonBackupNow, syncWarningCopy, warningTone, type SyncWarning } from './sync-status'
 import styles from './SyncWarningSections.module.css'
 
-/** A warning's glyph (the pill, its popover, the phone's status button). */
+/** A warning's glyph (the gear's status popover, the phone's status button and sheet). */
 export function SyncWarningIcon({ kind, size }: { kind: SyncWarning['kind']; size: number }) {
   switch (kind) {
     case 'error':

@@ -56,14 +56,14 @@ export function choicesWith<T extends string>(choices: readonly T[], current: T)
 
 /** A group choice's muted note in the Group menu. */
 export const GROUP_NOTE: Partial<Record<TodoGroupBy, string>> = {
-  priority: 'Focus, Urgent, Important, No priority · a task shows in each of its groups',
+  priority: 'Urgent, Important, No priority · a task shows in each of its groups',
   planned: 'Delayed, Today, This Week, Later, Not planned',
 }
 
 /** A sort choice's muted note in the Sort menu. */
 export const SORT_NOTE: Partial<Record<TodoSortBy, string>> = {
   manual: 'Your drag order (per list)',
-  priority: 'Focus first, then Urgent + Important, Urgent, Important, the rest · ties by due date',
+  priority: 'Urgent + Important first, then Urgent, Important, the rest · ties by due date',
   modified: 'Longest untouched first · any edit counts, a reorder too',
   lastFollowup: 'Longest since a follow-up first · never followed up last',
   completed: 'Newest first · open tasks last',

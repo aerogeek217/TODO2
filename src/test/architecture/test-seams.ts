@@ -15,7 +15,7 @@
  */
 export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'App.tsx': ['AppCommandPalette', 'AppQuickAddBar'],
-  'components/layout/sync-status.ts': ['StoragePillInput', 'storagePillState', 'syncWarnings'],
+  'components/layout/sync-status.ts': ['StorageStatusInput', 'storageStatusState', 'syncWarnings'],
   'components/layout/TopBarFilterField.tsx': ['TOP_BAR_FILTER_PLACEHOLDER'],
   'components/layout/use-top-bar-centre.ts': ['CentreMeasure', 'centreOffset'],
   'components/layout/use-top-bar-fold.ts': [
@@ -137,6 +137,9 @@ export const TEST_SEAMS: Readonly<Record<string, readonly string[]>> = {
   'utils/followup.ts': ['lastFollowupLine'],
   'utils/list-copy.ts': ['copiedListParts'],
   'utils/list-order.ts': ['placeInOrder', 'rankBetween'],
+  'utils/maps/item-selection.ts': ['itemRun'],
+  'utils/maps/map-colors.ts': ['mixColors', 'storedColors'],
+  'utils/maps/map-grid-bulk.ts': ['parseTsvClipboard', 'serializeTsv'],
   'utils/neglect-labels.ts': [
     'NEGLECT_LABEL_GAP_PX', 'NEGLECT_LABEL_HEIGHT_PX', 'NEGLECT_LABEL_MAX_PX', 'NEGLECT_LABEL_MIN_PX', 'NEGLECT_LABEL_WORK_MAX',
   ],

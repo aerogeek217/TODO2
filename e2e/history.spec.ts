@@ -101,13 +101,16 @@ test('both at once: the New notice on top, the undo bar under it, both under the
   await expect(newNotice(page)).toBeVisible()
   await transferRow(page).getByRole('checkbox', { name: 'Mark complete' }).click()
   await expect(undoBar(page)).toBeVisible()
-  const b = (await page.getByRole('button', { name: 'History' }).boundingBox())!
-  const n = (await newNotice(page).boundingBox())!
-  const s = (await undoBar(page).boundingBox())!
-  expect(n.y).toBeGreaterThan(b.y + b.height)
-  expect(s.y).toBeGreaterThanOrEqual(n.y + n.height)
-  expect(Math.round(n.x + n.width)).toBe(Math.round(b.x + b.width))
-  expect(Math.round(s.x + s.width)).toBe(Math.round(b.x + b.width))
+  // Once the undo bar has slid to its place.
+  await expect(async () => {
+    const b = (await page.getByRole('button', { name: 'History' }).boundingBox())!
+    const n = (await newNotice(page).boundingBox())!
+    const s = (await undoBar(page).boundingBox())!
+    expect(n.y).toBeGreaterThan(b.y + b.height)
+    expect(s.y).toBeGreaterThanOrEqual(n.y + n.height)
+    expect(Math.round(n.x + n.width)).toBe(Math.round(b.x + b.width))
+    expect(Math.round(s.x + s.width)).toBe(Math.round(b.x + b.width))
+  }).toPass({ timeout: 5000 })
 })
 
 test('while History is open the undo bar opens under it, and a press on the bar leaves History open', async ({ page }) => {

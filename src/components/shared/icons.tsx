@@ -133,6 +133,14 @@ export function LineIcon({ name, size = 14 }: { name: LineIconKey; size?: number
     case 'radar': return <RadarIcon size={size} />
     case 'table': return <TableIcon size={size} />
     case 'wall': return <WallIcon size={size} />
+    case 'question': return <QuestionIcon size={size} />
+    case 'option': return <OptionIcon size={size} />
+    case 'plus': return <PlusIcon size={size} />
+    case 'minus': return <MinusIcon size={size} />
+    case 'warning': return <WarningIcon size={size} />
+    case 'decision': return <DecisionIcon size={size} />
+    case 'idea': return <IdeaIcon size={size} />
+    case 'action': return <ActionIcon size={size} />
     default: return <WidgetKindIcon kind="lens" size={size} />
   }
 }
@@ -284,6 +292,11 @@ export function UndoIcon({ size = 14 }: { size?: number }) {
 /** History: the Reset arrow with clock hands (the top bar's History). */
 export function HistoryIcon({ size = 16 }: { size?: number }) {
   return <Svg size={size}><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7" /><path d="M8 5.4V8l1.9 1.2" /></Svg>
+}
+
+/** A clock: Snooze. */
+export function ClockIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.3" /></Svg>
 }
 
 /** Reset: an arrow round a circle, back to its start (the Planner's Reset plan). */
@@ -490,6 +503,16 @@ export function CheckCircleIcon({ size = 14 }: { size?: number }) {
   )
 }
 
+/** A check in a task's own square (its rounded box): the Tasks space. */
+export function TaskSquareIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="3.1" />
+      <path d="M5.3 8.3l1.9 1.9 3.6-4.2" />
+    </Svg>
+  )
+}
+
 /** A head and shoulders: a person. */
 export function PersonIcon({ size = 14 }: { size?: number }) {
   return (
@@ -583,6 +606,41 @@ export function WarningIcon({ size = 14 }: { size?: number }) {
       <path d="M8 6.5v3M8 11.2h.01" />
     </Svg>
   )
+}
+
+/** A question mark in a circle: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function QuestionIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M6.5 6.6a1.6 1.6 0 1 1 2.3 1.5c-.5.3-.8.6-.8 1.1M8 11.2h.01" />
+    </Svg>
+  )
+}
+
+/** A diamond: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function OptionIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M8 2.5 13.5 8 8 13.5 2.5 8z" /></Svg>
+}
+
+/** A diamond with a tick: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function DecisionIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M8 2.5 13.5 8 8 13.5 2.5 8z" />
+      <path d="M6 8.1l1.4 1.4 2.6-2.9" />
+    </Svg>
+  )
+}
+
+/** A light bulb: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function IdeaIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M5.5 9.5a3.8 3.8 0 1 1 5 0c-.5.5-.8 1-.8 1.7H6.3c0-.7-.3-1.2-.8-1.7zM6.6 13.5h2.8" /></Svg>
+}
+
+/** An arrow to the right: one of the pickable line icons (`LineIcon`; a map type's glyph). */
+function ActionIcon({ size = 14 }: { size?: number }) {
+  return <Svg size={size}><path d="M3 8h9.5M9 4.5 12.5 8 9 11.5" /></Svg>
 }
 
 /** A circle with an i: a status note. */

@@ -41,7 +41,7 @@ describe('SettingsModal', () => {
     expect(screen.getByRole('dialog', { name: 'Settings' }).querySelector('h3')?.textContent).toBe('Import / Export')
   })
 
-  it('lists Database, Appearance, Tasks, People statuses & tags, Keyboard shortcuts, About — a merged section’s parts under it', () => {
+  it('lists Database, Appearance, Tasks, People statuses & tags, Maps, Keyboard shortcuts, About — a merged section’s parts under it', () => {
     render(<SettingsModal />)
     open()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
@@ -50,6 +50,7 @@ describe('SettingsModal', () => {
       'Appearance', 'Theme', 'Task rows', 'Ambience',
       'Tasks', 'New tasks', 'Rules', 'New lists', 'Completed tasks',
       'People, statuses & tags',
+      'Maps',
       'Keyboard shortcuts',
       'About',
     ])
@@ -125,7 +126,7 @@ describe('SettingsModal', () => {
       fireEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'About' }))
       expect(localStorage.getItem(SETTINGS_SECTION_KEY)).toBe('about')
       expect(readLastSettingsSection()).toBe('about')
-      // An explicit target (the storage pill's Import / Export) shows its own section, and is then the last one.
+      // An explicit target (the storage status's Import / Export) shows its own section, and is then the last one.
       act(() => useUIStore.getState().closeSettings())
       open('import-export')
       expect(sectionHeading()).toBe('Database')

@@ -180,7 +180,7 @@ describe('a Breakdown row as a filter keeps exactly the row’s tasks', () => {
   const tasks: PersistedTodoItem[] = [
     makeTodo({ id: 1, dueDate: day(-3), createdAt: day(-2), statusId: 10, urgent: true }),
     makeTodo({ id: 2, dueDate: day(0), createdAt: day(-6), statusId: 11, important: true }),
-    makeTodo({ id: 3, dueDate: day(1), createdAt: day(-7), focus: true, important: true }),
+    makeTodo({ id: 3, dueDate: day(1), createdAt: day(-7), important: true }),
     makeTodo({ id: 4, dueDate: day(7), createdAt: day(-27), urgent: true, important: true }),
     makeTodo({ id: 5, dueDate: day(8), createdAt: day(-28), statusId: 10 }),
     makeTodo({ id: 6, createdAt: day(-90) }),

@@ -9,7 +9,7 @@ afterEach(cleanup)
 describe('ColorPicker — the six preset hues, then the colour input', () => {
   it('offers the presets as swatches and the colour input; the preset whose colour is picked reads checked', () => {
     const { container, getByRole } = render(<ColorPicker value={HUE_PRESET_HEX.rose} onChange={() => {}} />)
-    const presets = getByRole('radiogroup', { name: 'Preset colours' })
+    const presets = getByRole('radiogroup', { name: 'Preset colors' })
     expect(within(presets).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Teal', 'Violet', 'Blue', 'Green', 'Amber', 'Rose'])
     expect(within(presets).getByRole('radio', { name: 'Rose' })).toBeChecked()
     expect(container.querySelector<HTMLInputElement>('input[type="color"]')!.value).toBe(HUE_PRESET_HEX.rose)
@@ -21,7 +21,7 @@ describe('ColorPicker — the six preset hues, then the colour input', () => {
     const onChange = vi.fn()
     const { container, getByRole, rerender } = render(<ColorPicker value="#123456" onChange={onChange} />)
     expect(container.querySelector('[data-color-picker]')).toHaveAttribute('data-custom', 'true')
-    expect(within(getByRole('radiogroup', { name: 'Preset colours' })).queryAllByRole('radio', { checked: true })).toHaveLength(0)
+    expect(within(getByRole('radiogroup', { name: 'Preset colors' })).queryAllByRole('radio', { checked: true })).toHaveLength(0)
     fireEvent.click(getByRole('radio', { name: 'Blue' }))
     expect(onChange).toHaveBeenCalledWith(HUE_PRESET_HEX.blue)
     // A preset's colour typed in its own case is still that preset.
@@ -31,12 +31,12 @@ describe('ColorPicker — the six preset hues, then the colour input', () => {
 
   it('the custom swatch is named, after a divider, and shows the colour wheel alone while a preset is picked', () => {
     const { getByRole, getByLabelText, rerender } = render(<ColorPicker value={HUE_PRESET_HEX.rose} onChange={() => {}} />)
-    const ring = getByLabelText('Custom colour').parentElement!
-    expect(ring).toHaveAttribute('data-tooltip', 'Custom colour')
+    const ring = getByLabelText('Custom color').parentElement!
+    expect(ring).toHaveAttribute('data-tooltip', 'Custom color')
     expect(ring).toHaveClass(inputStyles.wheel!)
-    expect(getByRole('radiogroup', { name: 'Preset colours' }).nextElementSibling).toHaveAttribute('aria-hidden', 'true')
+    expect(getByRole('radiogroup', { name: 'Preset colors' }).nextElementSibling).toHaveAttribute('aria-hidden', 'true')
     rerender(<ColorPicker value="#123456" onChange={() => {}} />)
-    expect(getByLabelText('Custom colour').parentElement).not.toHaveClass(inputStyles.wheel!)
+    expect(getByLabelText('Custom color').parentElement).not.toHaveClass(inputStyles.wheel!)
   })
 
   it('the hex field still takes any colour', () => {
@@ -48,7 +48,7 @@ describe('ColorPicker — the six preset hues, then the colour input', () => {
 
   it('`before` renders ahead of the presets (the layout dialog’s None)', () => {
     const { getByRole } = render(<ColorPicker value={HUE_PRESET_HEX.teal} onChange={() => {}} before={<input type="radio" aria-label="None" readOnly />} />)
-    const radios = within(getByRole('radiogroup', { name: 'Preset colours' })).getAllByRole('radio')
+    const radios = within(getByRole('radiogroup', { name: 'Preset colors' })).getAllByRole('radio')
     expect(radios[0]).toHaveAccessibleName('None')
     expect(radios).toHaveLength(7)
   })

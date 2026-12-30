@@ -66,8 +66,7 @@ const NO_PEOPLE: readonly Person[] = []
 
 /**
  * A task at the Lines zoom: a 15px line — a small box where the
- * checkbox was, its ring the priority as on a row's checkbox (`PriorityRing`,
- * Focus under another ring its halo) and its fill the date state (late, due
+ * checkbox was, its ring the priority as on a row's checkbox (`PriorityRing`) and its fill the date state (late, due
  * soon, follow-up late, stale or none: `rowTone`), the title at 10.5px
  * starting where a row's title does, and at the line's end the one date
  * that matters (`lineDate`), coloured as the Rows date cells colour it. No

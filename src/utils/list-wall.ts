@@ -2,8 +2,7 @@
  * A List board tile's squares: one per open task the list shows, the
  * trouble first. A task's state is its Lines box's (`list-zoom.rowTone`):
  * overdue, due soon, follow-up late, on track, stale — the first that
- * holds — its fill; its priority a ring and Focus's glow, as on the task's
- * checkbox.
+ * holds — its fill; its priority a ring, as on the task's checkbox.
  */
 
 import type { MarkerSummary } from './markers'
@@ -34,7 +33,7 @@ interface WallSquare<T> {
 }
 
 /** A square's priority: `markerSummary`'s marks and name. */
-export type WallMarkers = Pick<MarkerSummary, 'focus' | 'urgent' | 'important' | 'label'>
+export type WallMarkers = Pick<MarkerSummary, 'urgent' | 'important' | 'label'>
 
 export interface WallList<T> {
   name: string

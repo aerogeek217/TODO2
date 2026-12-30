@@ -91,17 +91,16 @@ describe('TaskRowsSection — dog-ears on often delayed tasks', () => {
 })
 
 describe('TaskRowsSection — Priority cues', () => {
-  it('each priority shows its checkbox mark as the rows draw it (D25 B): Focus the glow, Urgent / Important their rings', () => {
+  it('each priority shows its checkbox mark as the rows draw it (D25 B): Urgent / Important their rings', () => {
     render(<TaskRowsSection />)
     const rings = Array.from(document.querySelectorAll('[data-cue-ring]')).map((el) => [
       el.getAttribute('data-cue-ring'),
       el.querySelector('[data-priority-ring]')?.getAttribute('data-priority-ring') ?? null,
-      el.querySelector('[data-focus-glow]') !== null,
     ])
-    expect(rings).toEqual([['focus', null, true], ['urgent', 'urgent', false], ['important', 'important', false]])
+    expect(rings).toEqual([['urgent', 'urgent'], ['important', 'important']])
     expect(screen.getByText("A semibold title for each priority switched on, beside the ring on the task's checkbox.")).toBeInTheDocument()
-    // One switch per priority, its semibold; no glow.
-    expect(screen.getAllByRole('switch', { name: /^(Focus|Urgent|Important) / }).map((s) => s.getAttribute('aria-label'))).toEqual(['Focus semibold', 'Urgent semibold', 'Important semibold'])
+    // One switch per priority, its semibold.
+    expect(screen.getAllByRole('switch', { name: /^(Urgent|Important) / }).map((s) => s.getAttribute('aria-label'))).toEqual(['Urgent semibold', 'Important semibold'])
   })
 })
 

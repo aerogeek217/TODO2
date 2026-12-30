@@ -1,6 +1,6 @@
 # TODO2
 
-A todo web app with a workspace of widgets (lists, calendars, notes) in columns, saved layouts, and local-first storage.
+A todo web app with two spaces and local-first storage: **Tasks**, a workspace of widgets (lists, calendars, notes) in saved layouts, and **Maps**, a canvas of boxes, notes and lines (with the same content as an outline) for laying out a problem, where an item can be a task.
 
 ## Architecture
 @docs/ARCHITECTURE.md
@@ -9,7 +9,7 @@ A todo web app with a workspace of widgets (lists, calendars, notes) in columns,
 - The docs have word budgets, held by `src/test/architecture/doc-budgets.test.ts`. How a feature behaves goes in its feature file; a new module gets one row in its layer table; the map changes only when a folder, a layer or a feature file does. Describe the app as it is: no plan names, dates or notes about what was removed.
 
 ## Build & Test Commands
-- Node: ≥ 22.13 (`engines` in package.json — the floor jsdom and Vite set on Node 22). The gate (`.github/workflows/deploy.yml`) runs on every push to `main` or `feature/canvas-replacement`, on Node 22 / ubuntu-latest (UTC), as two jobs side by side, so one push reports every failure. `unit`: `npm ci` → `npm run test:shuffle` (the full Vitest suite in shuffled order once). `build`: `npm ci` → `npx tsc --noEmit -p tsconfig.e2e.json` (type-checks the specs) → `npm run build` → cached Playwright Chromium + deps → `PW_PREVIEW=1 PW_TIMEOUT=60000 npm run test:e2e:ci` (Tier 1 `@smoke` gate against `vite preview` on desktop + mobile viewports; a test that passes only on retry fails it, and a failed gate uploads its traces as the `playwright-traces` artifact). Only a push to `main` deploys to GitHub Pages, and only when both jobs pass.
+- Node: ≥ 22.13 (`engines` in package.json — the floor jsdom and Vite set on Node 22). The gate (`.github/workflows/deploy.yml`) runs on every push to `main`, `feature/canvas-replacement` or `feature/maps`, on Node 22 / ubuntu-latest (UTC), as two jobs side by side, so one push reports every failure. `unit`: `npm ci` → `npm run test:shuffle` (the full Vitest suite in shuffled order once). `build`: `npm ci` → `npx tsc --noEmit -p tsconfig.e2e.json` (type-checks the specs) → `npm run build` → cached Playwright Chromium + deps → `PW_PREVIEW=1 PW_TIMEOUT=60000 npm run test:e2e:ci` (Tier 1 `@smoke` gate against `vite preview` on desktop + mobile viewports; a test that passes only on retry fails it, and a failed gate uploads its traces as the `playwright-traces` artifact). Only a push to `main` deploys to GitHub Pages, and only when both jobs pass.
 - Install: `npm install`
 - Dev: `npm run dev` → http://localhost:5180
 - Build (both): `npm run build` → runs `npm run lint` first (hard gate — any lint error or warning fails the build, incl. the GitHub Pages deploy), then `dist/index.html` (online, CDN fonts) + `dist/todo2.html` (offline, single file). Verify with this, not `tsc --noEmit`.
@@ -21,7 +21,7 @@ A todo web app with a workspace of widgets (lists, calendars, notes) in columns,
 - Test watch: `npm run test:watch`
 - E2E: `npm run test:e2e` (Playwright, `fullyParallel`; starts its own dev server on port 5173 — separate from the 5180 dev server, or `4173` via `vite preview` when `PW_PREVIEW=1`; `PW_PORT=<port>` picks another, so two checkouts can run their suites at once; `PW_TIMEOUT=<ms>` raises the 30 s per-test limit). Tier 1 CI gate: `npm run test:e2e:ci` (`--grep @smoke`, covering desktop + mobile `chromium-mobile` journeys). A full local run: `npm run test:e2e:local` (`--workers=4 --timeout=300000`). A reused dev server must be freshly started: after a source edit under a running server the specs fail at once with "restart it". Single spec: `npx playwright test e2e/<name>.spec.ts`. Opt-in screenshot/perf harnesses live in `scripts/e2e-tools/`.
 - Lint: `npm run lint` (`eslint . --max-warnings 0`). No per-file ignores — don't add any to dodge fixes.
-- Dev seed: `npm run seed:dev` → `dev-data/seed-v92.json` (gitignored; realistic export in the current schema for manual testing via Settings → Import / Export → Import JSON — replaces that browser's data; dates relative to today, re-run when stale). Needs Node ≥ 22.6.
+- Dev seed: `npm run seed:dev` → `dev-data/seed-v94.json` (gitignored; realistic export in the current schema for manual testing via Settings → Import / Export → Import JSON — replaces that browser's data; dates relative to today, re-run when stale). Needs Node ≥ 22.6.
 
 ## Tech Stack
 - React 19 + TypeScript + Vite
@@ -42,6 +42,9 @@ A todo web app with a workspace of widgets (lists, calendars, notes) in columns,
 - Models as TypeScript interfaces in `src/models/`
 - CSS custom properties for design tokens in `src/styles/tokens.css`
 - No class components — functional components with hooks only
+- **Maps keeps to itself.** Maps code lives in a `maps/` folder in each layer plus `views/MapsPage`. Every import between Maps and the rest of the app is listed with its reason in `src/test/architecture/maps-boundary.test.ts`, which fails on any other crossing: prefer none, import a shared piece as it is, and never change task internals to make Maps work
+- **Reuse before building.** A new surface uses the app's existing controls and tokens (`components/shared`: the color and icon pickers, menus, popovers, the segmented switch, the entity rows) instead of look-alikes, and follows what comparable apps do. A task shown anywhere is drawn as a task row is: the checkbox first, the row's done look, details hidden or not. Primary actions are reachable without a right-click
+- **American English** in everything a user reads or a screen reader says (`color`, `gray`)
 - **TypeScript strictness**: `noUncheckedIndexedAccess` is on for production code. Prefer `array.at(idx)` or explicit `?? fallback` over `!`. Index access on tuples / known-shape Records is type-safe; runtime arrays return `T | undefined`.
 - **ESLint**: typed parsing on (`parserOptions.project: ['./tsconfig.app.json', './tsconfig.node.json', './tsconfig.test.json', './tsconfig.e2e.json']` — `tsconfig.test.json` covers `src/test/**` and is referenced by `tsc -b`, so the build type-checks the tests; `tsconfig.e2e.json` covers `e2e/**` + `playwright.config.ts` and is lint-only, not referenced by `tsc -b`); `@typescript-eslint/no-explicit-any: 'error'` outside `src/test/**`. Hand-edit casts route through typed helpers (e.g. `utils/file-picker.ts`).
 
@@ -50,6 +53,7 @@ A todo web app with a workspace of widgets (lists, calendars, notes) in columns,
 - The offline file makes no network request: the build's egress check and `e2e/built-csp.spec.ts` enforce it (and ESLint bans the network APIs and navigating away in `src/`)
 - Minimal dependencies — prefer built-in browser APIs
 - Dark theme as primary (design tokens in tokens.css)
+- The repository is public. Sample content in seeds, fixtures, tests, specs, docs and commit messages is invented and neutral: never copy a real-world scenario or a design example into a tracked file
 
 ## Tools — Chrome DevTools MCP
 - A Chrome DevTools MCP server is wired up — tools appear as `mcp__chrome-devtools__*` (deferred; load schemas via `ToolSearch select:<name>` before first call). It drives a real Chromium instance: page nav, click/fill/drag, `take_snapshot`, `take_screenshot`, `evaluate_script`, `list_console_messages`, `list_network_requests`, performance + lighthouse + memory.
@@ -69,8 +73,8 @@ A todo web app with a workspace of widgets (lists, calendars, notes) in columns,
 - **Changelog:** every deployment (a push to `main`) updates `CHANGELOG.md`. Work merged into the feature branch is listed under `Unreleased` as it lands; the deploy renames that section to its date (and names the data version when the schema changes) and starts a new empty `Unreleased`. Categories are Keep a Changelog's — Added, Changed, Deprecated, Removed, Fixed, Security — written for a user of the app, not as commit subjects.
 
 ## Planning
-- Active tasks are tracked in `docs/plans/TODO.md` — check it at session start. It holds open work only (under 2,500 words); deferred work is in `docs/plans/DEFERRED.md` and finished items in `docs/plans/TODO-archive.md`, neither read at session start
-- Before starting a multi-step feature, create a plan in `docs/plans/features/`
-- When a task is finished, move its TODO.md item to the top of `TODO-archive.md` as one or two lines with its plan folder
+- Work is tracked in **Project Hub** (project TODO2, items `TO-n`), a small project there: one coordinator writes in it. See [AGENTS.md](AGENTS.md). Hub holds the plan, what is in work, open questions and decisions; keep no second to-do list in this folder
+- Look in Hub before starting work, and write there what was done and what is left when it stops. A plan for a larger piece goes in its ticket
+- An item's branch is named from its key (`to-12-short-slug`) and cut from the branch its code belongs on
 - Run `/closeout` at end of session to verify and update docs
-- `docs/plans/`, `docs/reviews/`, and `.claude/` are local-only by design (gitignored) — git holds only the application. Never `git add -f` them.
+- `docs/plans/`, `docs/reviews/`, and `.claude/` are local-only by design (gitignored) — git holds only the application. Never `git add -f` them. What is in the first two is history, not the plan.

@@ -9,7 +9,7 @@ import { enterLayoutEdit, layoutTab, pickInReview, wsCell } from '../../e2e/fixt
  * seed, at 1440 × 900, 1920 × 1080 and 390 × 844 in both themes, for a
  * before / after comparison of a styling change (UX cleanup 5A: type and
  * targets). Runs only with `TYPE_SHOTS=<folder>`; the seed is
- * `TYPE_SHOTS_SEED` (default `dev-data/seed-v92.json`, `npm run seed:dev`).
+ * `TYPE_SHOTS_SEED` (default `dev-data/seed-v94.json`, `npm run seed:dev`).
  * Ambience is off and motion reduced, so an unchanged tree gives the same
  * pictures on the same day (the seed's dates are relative to the day it was
  * written; a fixed clock would make the app read its stored dates as foreign
@@ -22,7 +22,7 @@ test.describe.configure({ mode: 'parallel' })
 test.use({ trace: 'off' })
 test.setTimeout(15 * 60_000)
 
-const SEED_PATH = process.env.TYPE_SHOTS_SEED ?? 'dev-data/seed-v92.json'
+const SEED_PATH = process.env.TYPE_SHOTS_SEED ?? 'dev-data/seed-v94.json'
 
 /** The heavy task: people, tags, due, notes, subtasks and status updates. */
 const HEAVY_TASK = 69
@@ -286,13 +286,17 @@ for (const size of SIZES) {
           await ui(page, 'openFilterPanel')
           await page.waitForTimeout(300)
         })
-        await shot('storage-pill', async () => {
-          await page.getByTestId('storage-pill').click()
-          await page.getByRole('dialog').first().waitFor()
-        })
+        // The gear's status popover, while a warning marks the gear (all well, its click opens Settings: no shot).
+        if (await page.getByTestId('settings-mark').count() > 0) {
+          await shot('gear-status', async () => {
+            await page.getByTestId('settings-button').click()
+            await page.getByTestId('storage-popover').waitFor()
+          })
+        }
         for (const section of ['Database', 'Appearance', 'Tasks', 'People, statuses & tags', 'Keyboard shortcuts', 'About']) {
           await shot(`settings-${section.split(/[ ,]/)[0]!.toLowerCase()}`, async () => {
-            await page.getByRole('button', { name: 'Settings', exact: true }).click()
+            // Through the store: a gear marked with a warning opens its status popover, not Settings.
+            await ui(page, 'openSettings')
             const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
             await dialog.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: section, exact: true }).click()
             await dialog.getByRole('heading', { level: 2, name: section }).waitFor()

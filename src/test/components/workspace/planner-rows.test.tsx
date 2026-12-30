@@ -53,8 +53,8 @@ const TODOS = (): PersistedTodoItem[] => [
   makeTodo({ id: 7, uid: 'past-followup', title: 'Past its follow-up', nextFollowupAt: day(4), dueDate: day(20), doDate: day(6), sortOrder: 7 }),
   // Delayed: planned for Wed 18.
   makeTodo({ id: 8, uid: 'missed', title: 'Missed plan', doDate: day(-2), dueDate: day(10), sortOrder: 8 }),
-  // Unplanned: in Focus.
-  makeTodo({ id: 11, uid: 'focus', title: 'Someday focus', focus: true, sortOrder: 11 }),
+  // Unplanned: Important.
+  makeTodo({ id: 11, uid: 'focus', title: 'Someday focus', important: true, sortOrder: 11 }),
 ]
 
 const PLACED = ['Planned for today', 'Monday plan', 'Past its due date', 'Past both dates', 'Past its follow-up', 'Missed plan']
@@ -117,7 +117,7 @@ describe('the corner flag', () => {
   it('is on every row with a plan — a planned day, Delayed — and on no other: never on a row in Unplanned', () => {
     show()
     expect(flagged()).toEqual([...PLACED].sort())
-    // There by its own date, or in Unplanned by Focus alone: no flag.
+    // There by its own date, or in Unplanned by Important alone: no flag.
     for (const title of ['Due today', 'Monday deadline', 'Someday focus']) {
       expect(rowOf(title)).not.toHaveAttribute('data-planner-placed')
       expect(rowOf(title).querySelector('[data-planner-flag]')).toBeNull()
@@ -390,7 +390,7 @@ describe('the hover buttons', () => {
     for (const title of ['Due today', 'Monday deadline']) expect(actionsOf(title)).toEqual(['Snooze'])
     // Placed, and its own date keeps it in the Planner once cleared.
     for (const title of ['Past its due date', 'Past both dates', 'Past its follow-up']) expect(actionsOf(title)).toEqual(['Snooze', 'Unplan'])
-    // Placed, with no date in the window and not in Focus: clearing takes it out.
+    // Placed, with no date in the window and not Important: clearing takes it out.
     for (const title of ['Planned for today', 'Monday plan']) expect(actionsOf(title)).toEqual(['Snooze', 'Remove'])
     // Delayed: Today in Snooze's place, and its plan to clear.
     expect(actionsOf('Missed plan')).toEqual(['Today', 'Remove'])
@@ -431,7 +431,7 @@ describe('the hover buttons', () => {
     // Back to its due day: the plain plan write.
     press('Past its due date', 'Unplan')
     expect(setPlan).toHaveBeenLastCalledWith([5], null)
-    // No date of its own and not in Focus: it leaves the Planner, and the snackbar says so.
+    // No date of its own and not Important: it leaves the Planner, and the snackbar says so.
     press('Monday plan', 'Remove')
     expect(setPlan).toHaveBeenLastCalledWith([4], null, 'Removed “Monday plan” from the Planner', true)
     expect(setPlan).toHaveBeenCalledTimes(5)
@@ -488,12 +488,12 @@ describe('the focus follows a row moved from the keyboard', () => {
   })
 
   it('Unplan: to the row in Unplanned — its Today button, the row having no Unplan there', async () => {
-    useTodoStore.setState({ todos: [...TODOS(), makeTodo({ id: 12, title: 'Focus plan', focus: true, doDate: day(3), sortOrder: 12 })] })
+    useTodoStore.setState({ todos: [...TODOS(), makeTodo({ id: 12, title: 'Important plan', important: true, doDate: day(3), sortOrder: 12 })] })
     livePlans()
     show()
-    keyPress(button('Focus plan', 'Unplan'))
-    await waitFor(() => expect(groupOf('Focus plan')).toBe('Unplanned'))
-    await waitFor(() => expect(document.activeElement).toBe(button('Focus plan', 'Today')))
+    keyPress(button('Important plan', 'Unplan'))
+    await waitFor(() => expect(groupOf('Important plan')).toBe('Unplanned'))
+    await waitFor(() => expect(document.activeElement).toBe(button('Important plan', 'Today')))
   })
 
   it('Unplan back to its own day: to the row there — its Snooze button, the row having no Unplan there', async () => {

@@ -54,7 +54,7 @@ The sort is per split. It is view state, saved at once: `{ sorts?: { [split]: { 
 - The list is handed the row as a filter (`TaskDialogPayload.review`), which its **Review these N tasks** sends to the popup review ([Glance widgets](glance-widgets.md#the-task-dialog)): the Breakdown's own filter AND the row's term (`services/review.breakdownReviewFilter`, `breakdownRowTerm`), and a count's its column's filter too:
   - a person, tag or status;
   - a people or tags row under picks on both the Breakdown and the top bar also gets `not` the ones every pick names, so the review keeps what the row counts;
-  - a priority group as the exclusive priority groups (`/urgent and /important and not /focus`, …);
+  - a priority group as the exclusive priority groups (`/urgent and not /important`, …);
   - a due or age bucket as a day-offset range of the due or created date;
   - the none row: Unassigned / No tags / No status / No priority / No due date.
 - No filter is handed for a row no filter can say (every split's rows are expressible), nor for any row of a Breakdown whose filter lets completed tasks through (Show completed, a Completed range; `breakdownReviews`): its list's Review then takes the open tasks it lists.

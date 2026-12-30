@@ -13,7 +13,7 @@ import { box } from './fixtures/geometry'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const METRICS = ['open', 'urgent', 'overdue', 'followupDue', 'focus'] as const
+const METRICS = ['open', 'urgent', 'overdue', 'followupDue', 'important'] as const
 
 function seedWith(extraColumns: WorkspaceSeed['layouts'][number]['columns'] = []): WorkspaceSeed {
   return {
@@ -21,7 +21,7 @@ function seedWith(extraColumns: WorkspaceSeed['layouts'][number]['columns'] = []
     tags: ['q4', 'home'],
     tasks: [
       { title: 'Fix checkout outage', urgent: true, important: true, dueInDays: 0, people: ['Alice Chen'], tags: ['q4'] },
-      { title: 'Plan the offsite', focus: true, tags: ['q4'], followupInDays: 2 },
+      { title: 'Plan the offsite', important: true, tags: ['q4'], followupInDays: 2 },
       { title: 'Call the plumber', dueInDays: -2, tags: ['home'] },
       { title: 'Vendor contract', followupInDays: -1, people: ['Ben Ortiz'] },
       { title: 'Done already', isCompleted: true, urgent: true },
@@ -58,7 +58,7 @@ test('a cold-loaded layout of glance widgets renders their counts and the rowsâ€
   await expect(count(page, 'urgent')).toHaveText('2')
   await expect(count(page, 'overdue')).toHaveText('1')
   await expect(count(page, 'followupDue')).toHaveText('1')
-  await expect(count(page, 'focus')).toHaveText('1')
+  await expect(count(page, 'important')).toHaveText('2')
   // A Number reads its metric.
   await expect(page.locator('[data-number-item="overdue"]')).toContainText('Overdue')
 

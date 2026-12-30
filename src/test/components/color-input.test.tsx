@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useState } from 'react'
 import { render, fireEvent, cleanup } from '@testing-library/react'
 import { ColorInput } from '../../components/shared/ColorInput'
 
@@ -82,6 +83,52 @@ describe('ColorInput', () => {
     const { container } = render(<ColorInput value="#537fe7" onChange={onChange} />)
     fireEvent.change(getSwatchInput(container), { target: { value: '#ff0000' } })
     expect(onChange).toHaveBeenCalledWith('#ff0000')
+  })
+
+  it('six digits typed one by one without # are that color, in a parent that stores each change', () => {
+    const stored: string[] = []
+    function Parent() {
+      const [color, setColor] = useState('#537fe7')
+      return <ColorInput value={color} onChange={(c) => { stored.push(c); setColor(c) }} />
+    }
+    const { container } = render(<Parent />)
+    const hex = getHexInput(container)
+    fireEvent.focus(hex)
+    fireEvent.change(hex, { target: { value: '' } })
+    let typed = ''
+    for (const ch of '3a7d44') {
+      typed += ch
+      fireEvent.change(hex, { target: { value: typed } })
+      expect(hex.value).toBe(typed)
+    }
+    expect(stored.at(-1)).toBe('#3a7d44')
+    fireEvent.blur(hex)
+    expect(hex.value).toBe('#3a7d44')
+    expect(getSwatchInput(container).value).toBe('#3a7d44')
+  })
+
+  it('three digits without # still expand, and show expanded once the field is left', () => {
+    const onChange = vi.fn()
+    const { container } = render(<ColorInput value="#537fe7" onChange={onChange} />)
+    const hex = getHexInput(container)
+    fireEvent.focus(hex)
+    fireEvent.change(hex, { target: { value: 'ABC' } })
+    expect(onChange).toHaveBeenCalledWith('#aabbcc')
+    fireEvent.blur(hex)
+    expect(hex.value).toBe('#aabbcc')
+  })
+
+  it('a new value from outside replaces the text while the field is not being typed in', () => {
+    const { container, rerender } = render(<ColorInput value="#537fe7" onChange={() => {}} />)
+    const hex = getHexInput(container)
+    fireEvent.focus(hex)
+    fireEvent.change(hex, { target: { value: '12' } })
+    rerender(<ColorInput value="#00ff00" onChange={() => {}} />)
+    expect(hex.value).toBe('12')
+    fireEvent.blur(hex)
+    expect(hex.value).toBe('#00ff00')
+    rerender(<ColorInput value="#0000ff" onChange={() => {}} />)
+    expect(hex.value).toBe('#0000ff')
   })
 
   it('normalizes hex to lowercase', () => {

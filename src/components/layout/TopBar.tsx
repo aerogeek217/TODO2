@@ -1,6 +1,6 @@
 import { useRef, useCallback, useMemo } from 'react'
 import { useLocation } from 'react-router'
-import { ROUTE_WORKSPACE } from '../../routes'
+import { ROUTE_MAPS, ROUTE_WORKSPACE } from '../../routes'
 import { useFilterStore } from '../../stores/filter-store'
 import { criteriaToPredicate, predicateToCriteria } from '../../utils/filter-criteria'
 import type { TodoPredicate } from '../../models'
@@ -8,8 +8,7 @@ import { useUIStore } from '../../stores/ui-store'
 import { FilterChipBar } from '../shared/filters/FilterChipBar'
 import { LayoutControls } from '../workspace/LayoutControls'
 import { useWorkspaceStore } from '../../stores/workspace-store'
-import { StoragePill } from './StoragePill'
-import { GearIcon, PlusIcon } from '../shared/icons'
+import { PlusIcon } from '../shared/icons'
 import { useShortcutLabel } from '../../hooks/use-shortcut-label'
 import styles from './TopBar.module.css'
 import { FOLD_PART, FOLD_SEARCH_ATTR, tabsFolded, useTopBarFold } from './use-top-bar-fold'
@@ -24,6 +23,8 @@ import { AmbienceSky } from '../ambience/AmbienceSky'
 import { TallyMarks } from './TallyMarks'
 import { LayoutEditBar } from './LayoutEditBar'
 import { HistoryButton } from './HistoryButton'
+import { MapsTopBar } from '../maps/MapsTopBar'
+import { SpaceGear, SpaceNav } from './SpaceNav'
 
 /**
  * The most layouts shown as tabs: more than a bar can hold anyway, so past
@@ -46,17 +47,20 @@ function layoutTabsKey(s: ReturnType<typeof useWorkspaceStore.getState>): string
 /**
  * The app's top bar (desktop): at rest the layout tabs, the screen-filter
  * tray and the right zone (`RestingTopBar`); while the layout edit mode is
- * on, the mode's bar in its place (`LayoutEditBar`).
+ * on, the mode's bar in its place (`LayoutEditBar`). In the Maps space, Maps'
+ * own top row (`MapsTopBar`). Each starts with the same group, the spaces
+ * (`SpaceNav`), and ends with the Settings gear (`SpaceGear`), both handed to
+ * Maps' row as nodes.
  */
 export function TopBar() {
   const editing = useWorkspaceStore((s) => s.editing != null)
-  const isWorkspace = useLocation().pathname === ROUTE_WORKSPACE
-  return editing && isWorkspace ? <LayoutEditBar /> : <RestingTopBar />
+  const pathname = useLocation().pathname
+  if (pathname === ROUTE_MAPS) return <MapsTopBar start={<SpaceNav />} end={<SpaceGear />} />
+  return editing && pathname === ROUTE_WORKSPACE ? <LayoutEditBar /> : <RestingTopBar />
 }
 
 function RestingTopBar() {
   const quickAddKeys = useShortcutLabel('quick-add')
-  const settingsKeys = useShortcutLabel('open-settings')
   const filters = useFilterStore((s) => s.filters)
   const isActive = useFilterStore((s) => s.isActive)
   // Paused (the funnel), the filter stays but applies nothing: the tray isn't red.
@@ -75,7 +79,6 @@ function RestingTopBar() {
 
   const location = useLocation()
   const isWorkspace = location.pathname === ROUTE_WORKSPACE
-  const settingsOpen = useUIStore((s) => s.settingsOpen)
   // The bar never wraps or overflows: measured, the field narrows first
   // (its pills fade with `+N more`), then the layout tabs fold into the
   // layout picker, then the field narrows further. The filtered-tasks panel
@@ -93,7 +96,9 @@ function RestingTopBar() {
   // reach the right zone.
   const spacerRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)
-  const centre = useTopBarCentre(barRef, spacerRef, trayRef, rightRef)
+  // New task and History, right after the tray: centred with it.
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const centre = useTopBarCentre(barRef, spacerRef, trayRef, rightRef, actionsRef)
 
   return (
     <>
@@ -113,6 +118,8 @@ function RestingTopBar() {
       >
         {/* Ambience: the sky over the glass, under the controls (absolute: the fold skips it). */}
         <AmbienceSky />
+        {/* The spaces: no fold part, so the fold counts them in its base. */}
+        <SpaceNav />
         {isWorkspace && (
           <div className={styles.layoutSlot} data-fold-part={FOLD_PART.layout}>
             <LayoutControls mode={tabsFolded(fold) || manyLayouts ? 'menu' : 'tabs'} />
@@ -144,22 +151,8 @@ function RestingTopBar() {
           {showTasksButton && <ShowFilteredTasksButton open={panelOpen} />}
         </div>
 
-        {/* Today's tally: in the free stretch after the tray (absolute: the fold and the centring skip it). */}
-        <TallyMarks barRef={barRef} spacerRef={spacerRef} trayRef={trayRef} rightRef={rightRef} />
-
-        <div ref={rightRef} className={styles.right} data-fold-part={FOLD_PART.spring}>
-          <StoragePill />
-          <HistoryButton barRef={barRef} className={styles.gear} openClassName={styles.gearOpen} />
-          <button
-            type="button"
-            className={`${styles.gear} ${settingsOpen ? styles.gearOpen : ''}`}
-            onClick={() => useUIStore.getState().openSettings()}
-            aria-label="Settings"
-            data-tooltip="Settings"
-            data-tooltip-shortcut={settingsKeys}
-          >
-            <GearIcon />
-          </button>
+        {/* New task, then History: beside the filter, centred with it; no fold part, so the fold counts them in its base. */}
+        <div ref={actionsRef} className={styles.actions}>
           <button
             type="button"
             className={styles.newTask}
@@ -170,6 +163,15 @@ function RestingTopBar() {
           >
             <PlusIcon size={14} strokeWidth={2} />
           </button>
+          <HistoryButton barRef={barRef} className={styles.gear} openClassName={styles.gearOpen} />
+        </div>
+
+        {/* Today's tally: in the free stretch after New task and History (absolute: the fold and the centring skip it). */}
+        <TallyMarks barRef={barRef} spacerRef={spacerRef} trayRef={trayRef} afterRef={actionsRef} rightRef={rightRef} />
+
+        {/* The gear, at the row's end. */}
+        <div ref={rightRef} className={styles.right} data-fold-part={FOLD_PART.spring}>
+          <SpaceGear />
         </div>
       </header>
       {panelOpen && <FilteredTasksPanel trayRef={trayRef} topBarRef={barRef} panelRef={panelRef} />}

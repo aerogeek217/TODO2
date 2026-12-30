@@ -7,7 +7,7 @@ import { startOfDay } from '../utils/date'
 import { UNTAGGED_BUCKET_KEY, UNTAGGED_BUCKET_LABEL } from '../utils/bucket-by-tag'
 import type { DateBucketKey } from '../utils/bucket-by-date'
 import { manualOrderComparator, type ListRanks } from '../utils/list-order'
-import { prioritySortRank } from '../utils/markers'
+import { priorityRank } from '../utils/markers'
 import type { UrgentDueWithinDays } from '../utils/urgency'
 import { NO_PRIORITY_KEY, NO_PRIORITY_LABEL } from '../utils/priority-groups'
 
@@ -102,9 +102,8 @@ interface ListSortContext {
  * - `created` — oldest first by `createdAt`, ties by manual order.
  * - `modified` — longest untouched first by `modifiedAt` (any edit moves it,
  *   a reorder or a bulk edit too), ties by manual order.
- * - `priority` — a ladder of Urgent, then Important, then Focus
- *   (`prioritySortRank`: Urgent + Important + Focus first, none last; Urgent
- *   includes due soon); ties by due date (undated last), then manual order.
+ * - `priority` — a ladder of Urgent, then Important (`priorityRank`:
+ *   Urgent + Important first, none last; Urgent includes due soon); ties by due date (undated last), then manual order.
  * - `people` — by the task's people's names (its alphabetically first
  *   person), unassigned last; ties by manual order.
  * - `status` — by the statuses' order in Settings, no status (or a deleted
@@ -198,7 +197,7 @@ function priorityComparator(ctx: ListSortContext, sign: 1 | -1): (a: PersistedTo
   const rankOf = (t: PersistedTodoItem): number => {
     let r = rank.get(t.id)
     if (r === undefined) {
-      r = prioritySortRank(t, today, range)
+      r = priorityRank(t, today, range)
       rank.set(t.id, r)
     }
     return r
@@ -281,7 +280,7 @@ function preferGroups<G extends { key: string; todos: PersistedTodoItem[] }>(gro
  * Group order: dates Overdue → Today → This Week → Later (Planned:
  * Delayed → Today → This Week → Later); status by its
  * registry `sortOrder`; people and tags alphabetically (or in the
- * restrict order); Priority Focus → Urgent → Important (Urgent = effective
+ * restrict order); Priority Urgent → Important (Urgent = effective
  * Urgent). A task with
  * several people / tags / priority markers appears in each of their
  * sections. Tasks with no value on the axis trail in one "No …" /

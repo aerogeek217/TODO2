@@ -15,11 +15,17 @@
 
 import { DEFAULT_STATUS_ICON, type StatusIconKey, type StatusLook } from './status'
 
-/** The built-in line icons, in the picker's order: the widget kinds' glyphs first, then a generic set (the icons board). */
+/**
+ * The built-in line icons, in the picker's order: the widget kinds' glyphs
+ * first, then a generic set (the icons board), then the map types' glyphs
+ * (question to action). A key is stored, so a new icon is only ever added
+ * at the end.
+ */
 export const LINE_ICON_KEYS = [
   'list', 'calendar', 'notes', 'review', 'number', 'chart', 'ring', 'bars', 'table', 'scatter',
   'radar', 'clusters', 'wall', 'planner', 'shortcuts', 'layout', 'flag', 'check', 'person', 'at', 'hash', 'envelope', 'search', 'file', 'lock',
   'funnel', 'glasses', 'repeat', 'checklist', 'link',
+  'question', 'option', 'plus', 'minus', 'warning', 'decision', 'idea', 'action',
 ] as const
 
 export type LineIconKey = (typeof LINE_ICON_KEYS)[number]
@@ -31,9 +37,12 @@ export const LINE_ICON_LABELS: Readonly<Record<LineIconKey, string>> = {
   check: 'Check', person: 'Person', at: 'At', hash: 'Hash', envelope: 'Envelope', search: 'Search',
   file: 'File', lock: 'Lock', funnel: 'Funnel', glasses: 'Glasses', repeat: 'Repeat', checklist: 'Checklist',
   link: 'Link',
+  question: 'Question', option: 'Option', plus: 'Plus', minus: 'Minus', warning: 'Warning', decision: 'Decision',
+  idea: 'Idea', action: 'Action',
 }
 
-function isLineIconKey(v: unknown): v is LineIconKey {
+/** Whether `v` is one of the built-in line icons' keys. */
+export function isLineIconKey(v: unknown): v is LineIconKey {
   return typeof v === 'string' && (LINE_ICON_KEYS as readonly string[]).includes(v)
 }
 

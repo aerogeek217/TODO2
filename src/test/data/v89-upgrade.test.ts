@@ -209,7 +209,7 @@ describe('v89 through the pipeline', () => {
     expect(preds[0]?.expression).toBeUndefined()
     expect(preds[1]?.expression).toEqual(anyAtom)
     const tab = result.data.layouts[0]?.cells[0]?.tabs.find((t) => t.kind === 'planner')
-    expect(tab?.kind === 'planner' ? tab.config.unplanned?.expression : undefined).toEqual(focus)
+    expect(tab?.kind === 'planner' ? tab.config.unplanned?.expression : undefined).toEqual({ kind: 'priority', value: 'important' })
     const setting = result.data.settings.find((r) => r.key === 'checkinTaskFilter')
     expect((JSON.parse(setting?.value ?? '{}') as Obj).expression).toEqual(tag)
   })

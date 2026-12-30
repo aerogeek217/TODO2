@@ -8,7 +8,7 @@ This file is the rules: a task's plan state, where a task sits, the Unplanned fi
 
 A task's **plan state** is a **planned day** or none, kept on the task (`models/todo-item.TaskPlan`): `doDate?: Date` on `TodoItem`, the day the user plans to work on the task, a day at local midnight. It is not indexed. Nothing is put in the Planner by hand: a task with no plan shows there only by its own dates or the Unplanned filter. Besides the Planner, the plan state is shown and set in the task layout's [Planned cell](review.md#the-fact-band) (the task editor and the review card) and named on the review's medium card; Quick Add's `/plan <date>` sets it on a new task ([Creating](tasks.md#creating)). The [Calendar](workspace-layout.md#the-calendar) shows a planned day as a plan entry (Plans, a date type) and a drag of it plans the task for another day outright. Filters read it as the **Planned** date type (`DateField` `planned`), and lists sort and group by it; no row column, Markdown export or check-in message reads it.
 
-It is set in the Planner, or from **Plan for day ›** outside it (`task/plan-menu.planForDayEntries`): in every task menu — a list row's, a calendar entry's (the day popover's too), a search result's — and in the task editor's and the [review card](review.md)'s ⋯. That submenu offers:
+It is set in the Planner, or from **Plan for day ›** outside it (`task/plan-menu.planForDayEntries`): in every task menu — a list row's, a calendar entry's (the day popover's too), a search result's — and in the task editor's and the [review card](review.md)'s ⋯. On desktop the task menus get it from Maps, whose provider of the menu's surface entries wraps the shell to add Show on map and gives Plan for day › back first ([maps-tasks](maps-tasks.md#show-on-map)); a Planner row's own entries are nearer. That submenu offers:
 
 - this week's days, read against this week's window, the task's due and follow-up days noted (`due`, `follow-up`) and its planned day checked. A pick **plans that day outright**, the task's own date's day too (a `pick` target, `PlannerTarget.pick`); only a [drag](#the-drop-rule) onto that day clears the plan;
 - **Pick a date…** — any day from today on, in the browser's date picker (`shared/pick-date`: one hidden date input of the page's own, since the menu is gone by then), planned the same way;
@@ -74,13 +74,13 @@ The row shows them in its [tag](planner-widget.md#four-planner-only-things); wha
 
 **What joins Unplanned** is the tab's filter, `PlannerTab.config.unplanned` (a `TodoPredicate`, layout config):
 
-- Absent, it is Focus (`plannerUnplannedFilter`: `/focus`), the default of every Planner.
+- Absent, it is Important (`plannerUnplannedFilter`: `/important`), the default of every Planner.
 - Empty, nothing joins: Unplanned stays empty.
 - It decides **Unplanned only**. A task with a date in the window sits on its day, matching or not.
 - The hook evaluates it with a list's matcher (`matchesFilterWithLookups`) over the tasks the screen filter already narrowed, and hands it to the rules in the window (`PlannerJoins`, `window.joins`). Every rule that asks whether a task joins Unplanned reads it: the placement and whether clearing a plan takes a task out of the Planner (`plannerClearLeaves`: Clear vs Remove, Unplan, Clear Delayed plans).
 - It is asked of the task as it would be with no plan state.
-- Outside a Planner (Plan for day › in a task menu, the task layout's Planned cell) there is no tab: the rules read Focus.
-- The layout repair reads it as a list's predicate. One that is no predicate is dropped (Focus again), a fix.
+- Outside a Planner (Plan for day › in a task menu, the task layout's Planned cell) there is no tab: the rules read Important.
+- The layout repair reads it as a list's predicate. One that is no predicate is dropped (Important again), a fix.
 
 How it is shown and edited is in [The Unplanned filter's editor](planner-widget.md#the-unplanned-filters-editor).
 
@@ -101,7 +101,7 @@ The window is seven days from today plus a whole number of weeks, never before t
 
 `plannerView` gives:
 
-- **Today** — the tasks planned for today and those whose natural day is today, a late date among them, whatever the window;
+- **Today** — the tasks planned for today and those whose natural day is today, a late date among them, whatever the window. Those planned come first (`todayParts`: `planned`, then `also`), drawn as [two parts](planner-widget.md#todays-two-parts);
 - a group per day ahead, the empty ones too, from the window's first day (never before tomorrow) to its last;
 - the two trays, **Delayed** and **Unplanned**;
 - the window's seven **tiles**.
@@ -134,7 +134,7 @@ Alone in its cell, the Planner's top line reads:
 - the [week load](week-load.md) meter (`19 / 13`); in a widget 540px wide or less, a slim bar across the top of the body instead;
 - at its end, **Reset plan**: an icon and the words, the icon alone in a widget 420px wide or less.
 
-**Reset plan** opens a menu of **This week** (the shown range while the window is shifted) · **Today only** · **Delayed**. Each shows the count of tasks it would clear (`plannerResetCounts`) and is inert at 0 ([what each clears](#unplan-all-delayed-and-reset-plan)).
+**Reset plan** opens a menu of **This week** (the shown range while the window is shifted) · **Today only** · **Delayed**. Each shows the count of tasks it would clear (`plannerResetCounts`) and is inert at 0 ([what each clears](#clear-delayed-plans-and-reset-plan)).
 
 A cell of tabs and the widget popup have no top line, so the same three are under **Reset plan ›** in the widget's ⋯ menu (`planner/planner-reset`: `usePlannerResetEntries`, and `usePlannerMenuEntries` through `cell-menu.useWidgetMenuContent`).
 
@@ -170,6 +170,11 @@ Every day tile and every group — Today (today), each day ahead (an empty day's
 | | planned | its plan cleared (`unplan`): back to its natural day, kept in Unplanned by the Unplanned filter, or out of the Planner, [said so](#nothing-leaves-the-planner-silently) |
 | | any other | refused: nothing is put in Unplanned by hand |
 | **Delayed** | any | **takes no drop**; a row already in it only reorders |
+
+**Today's [two parts](planner-widget.md#todays-two-parts) are targets of their own:**
+
+- **Planned** (Today's heading with it) asks for a plan by name: the task is planned for today outright, a pick.
+- **Also today** (`target.dates`) follows the table, but a task planned for today whose natural day is today loses its plan (`own`). A task no date of its own keeps there is planned for today, and lands in Planned.
 
 **Only a drag is a drop.** Every other move to a day is a pick (`target.pick`) and plans the day outright, `T` its natural day too: Plan for day ›, Pick a date…, the Planned field's day, a conflict's Plan for {day}, Snooze and an Unplanned row's Today. Nothing is written only when it is planned for `T` already, and a day before today is refused.
 

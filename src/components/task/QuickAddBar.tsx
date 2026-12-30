@@ -21,7 +21,7 @@
  * does ⏎ after ↑/↓. Text that is only tokens adds nothing and says so.
  *
  * Inline syntax (parsed live, removed from the title):
- *   @person   #tag   !status   /focus /urgent /important /due /followup /repeat /plan
+ *   @person   #tag   !status   /urgent /important /due /followup /repeat /plan
  * Plain words are never read as dates.
  *
  * The bar sits on the command palette's backdrop (dimmed, blurred): a click
@@ -111,7 +111,6 @@ type ParsedTokens = {
   unmatchedStatuses: string[]
   urgent?: boolean
   important?: boolean
-  focus?: boolean
   /** From `/followup <date|interval>`. */
   nextFollowupAt?: Date
   /** `/followup none`. */
@@ -136,7 +135,6 @@ export type QuickAddDraft = ParsedTokens & {
 export interface QuickAddPreset {
   urgent?: boolean
   important?: boolean
-  focus?: boolean
   /** People the task gets (a list's filter): their chips show from the start. */
   personIds?: readonly number[]
   /** Tags the task gets, as `personIds`. */
@@ -370,7 +368,7 @@ function StatusChip({ status, onRemove }: { status: PersistedStatus; onRemove: (
 }
 
 function hasPreset(preset: QuickAddPreset | undefined, chips: PresetChips): boolean {
-  return (preset != null && (preset.urgent === true || preset.important === true || preset.focus === true || !!preset.caption))
+  return (preset != null && (preset.urgent === true || preset.important === true || !!preset.caption))
     || chips.people.length > 0 || chips.tags.length > 0 || chips.status != null
 }
 
@@ -445,7 +443,6 @@ function runParse(
       unmatchedStatuses: resolved.unmatchedStatuses,
       urgent: resolved.urgent,
       important: resolved.important,
-      focus: resolved.focus,
       nextFollowupAt: resolved.nextFollowupAt,
       followupNone: resolved.followupNone,
       problems: resolved.problems,

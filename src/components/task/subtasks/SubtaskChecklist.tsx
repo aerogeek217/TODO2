@@ -332,7 +332,7 @@ function SortableList({ items, label, density, onMove, row }: {
       onDragEnd: ({ active, over }) => (over
         ? `${name(active.id)} dropped at position ${position(over.id)} of ${ids.length}.`
         : `${name(active.id)} dropped.`),
-      onDragCancel: ({ active }) => `Moving ${name(active.id)} was cancelled.`,
+      onDragCancel: ({ active }) => `Moving ${name(active.id)} was canceled.`,
     }
   }, [items, ids])
   return (

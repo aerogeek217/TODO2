@@ -7,7 +7,7 @@ import { SETTING_KEYS } from '../data/setting-keys'
 import { isValidCssColor } from '../utils/css'
 import type { WeekStart } from '../utils/effective-date'
 import type { FilterSettings } from '../utils/filter-match'
-import { DEFAULT_THEMED_COLORS, PRIORITY_TINT_FILL, PRIORITY_TINT_VARS, THEME_COLOR_VARS, parseColorSettingKey, priorityTintText } from '../models/theme-colors'
+import { DEFAULT_THEMED_COLORS, PRIORITY_TINT_FILL, PRIORITY_TINT_VARS, THEME_COLOR_VARS, parseColorSettingKey, accentTextColor } from '../models/theme-colors'
 import type { ThemeColors, ThemedColors, ThemeName } from '../models/theme-colors'
 import {
   DEFAULT_FOLLOWUP_INTERVAL,
@@ -344,22 +344,15 @@ function applyColorOverrides(): void {
   // as text (the light theme's own is a fixed, darker teal).
   if (bag.includes('accent')) {
     root.style.setProperty('--color-accent-dim', dimColor(colors.accent))
-    root.style.setProperty('--color-accent-text', priorityTintText(resolvedTheme, colors.accent))
+    root.style.setProperty('--color-accent-text', accentTextColor(resolvedTheme, colors.accent))
   } else {
     root.style.removeProperty('--color-accent-dim')
     root.style.removeProperty('--color-accent-text')
   }
-  // A priority's own colour tints its typed token too (`/urgent`); the
-  // token's text is that colour as the theme draws a colour as text (the
-  // light theme darkens it, as it does the accent the token follows).
-  for (const [key, vars] of Object.entries(PRIORITY_TINT_VARS) as [keyof ThemeColors, { fill: string; text?: string }][]) {
-    if (bag.includes(key)) {
-      root.style.setProperty(vars.fill, `color-mix(in srgb, ${colors[key]} ${PRIORITY_TINT_FILL}, transparent)`)
-      if (vars.text) root.style.setProperty(vars.text, priorityTintText(resolvedTheme, colors[key]))
-    } else {
-      root.style.removeProperty(vars.fill)
-      if (vars.text) root.style.removeProperty(vars.text)
-    }
+  // A priority's own colour tints its typed token too (`/urgent`).
+  for (const [key, fill] of Object.entries(PRIORITY_TINT_VARS) as [keyof ThemeColors, string][]) {
+    if (bag.includes(key)) root.style.setProperty(fill, `color-mix(in srgb, ${colors[key]} ${PRIORITY_TINT_FILL}, transparent)`)
+    else root.style.removeProperty(fill)
   }
 }
 

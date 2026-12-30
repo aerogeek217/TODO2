@@ -13,7 +13,7 @@ import { escapeRegExp } from '../helpers/escape-reg-exp'
 
 let mockToggleComplete: ReturnType<typeof vi.spyOn>
 let mockRemove: ReturnType<typeof vi.spyOn>
-let mockSetFocus: ReturnType<typeof vi.spyOn>
+let mockSetImportant: ReturnType<typeof vi.spyOn>
 let mockMarkFollowedUp: ReturnType<typeof vi.spyOn>
 
 /** The row is the element with data-todo-id (avoids matching child buttons) */
@@ -45,7 +45,7 @@ describe('MobileTaskRow', () => {
     // Some tests seed tag assignments for todo 1; no test may inherit them.
     useTagStore.setState(useTagStore.getInitialState(), true)
     mockToggleComplete = vi.spyOn(useTodoStore.getState(), 'toggleComplete').mockResolvedValue()
-    mockSetFocus = vi.spyOn(useTodoStore.getState(), 'bulkSetFocus').mockResolvedValue()
+    mockSetImportant = vi.spyOn(useTodoStore.getState(), 'bulkSetImportant').mockResolvedValue()
     mockMarkFollowedUp = vi.spyOn(useTodoStore.getState(), 'markFollowedUp').mockResolvedValue()
     mockRemove = vi.spyOn(useUIStore.getState(), 'showBulkConfirmation').mockImplementation(() => {})
   })
@@ -321,18 +321,11 @@ describe('MobileTaskRow', () => {
     // No ring, still named (cr33 U14).
     expect(screen.getByRole('img', { name: 'No priority' })).toBeInTheDocument()
     unmount()
-    const second = render(<MobileTaskRow todo={makeTodo({ id: 1, title: 'Foo', focus: true })} />)
-    // Focus alone: the glow (named), no ring.
-    const glow = screen.getByRole('img', { name: 'Priority: Focus' })
-    expect(glow).toHaveAttribute('data-focus-glow')
-    expect(glow.parentElement).toContainElement(screen.getByRole('checkbox'))
-    expect(document.querySelector('[data-priority-ring]')).toBeNull()
+    const second = render(<MobileTaskRow todo={makeTodo({ id: 1, title: 'Foo', important: true })} />)
+    const ring = screen.getByRole('img', { name: 'Priority: Important' })
+    expect(ring).toHaveAttribute('data-priority-ring', 'important')
+    expect(ring.parentElement).toContainElement(screen.getByRole('checkbox'))
     second.unmount()
-    // Focus with another priority: that ring, and the glow around it.
-    const third = render(<MobileTaskRow todo={makeTodo({ id: 1, title: 'Foo', focus: true, important: true })} />)
-    expect(screen.getByRole('img', { name: 'Priority: Focus, Important' })).toHaveAttribute('data-priority-ring', 'important')
-    expect(document.querySelector('[data-focus-glow]')).not.toBeNull()
-    third.unmount()
     render(<MobileTaskRow todo={makeTodo({ id: 1, title: 'Foo', urgent: true, isCompleted: true })} />)
     expect(document.querySelector('[data-priority-ring]')).toBeNull()
     expect(screen.getByRole('img', { name: 'Priority: Urgent' })).toBeInTheDocument()
@@ -351,7 +344,7 @@ describe('MobileTaskRow', () => {
       for (const name of ['Open', 'Mark complete', 'Set due date…', 'Follow-up', 'Mark followed up', 'Assign people…', 'Add tag…', 'Add subtask…', 'Delete']) {
         expect(screen.getByRole('menuitem', { name: new RegExp(`^${escapeRegExp(name)}`) })).toBeInTheDocument()
       }
-      expect(screen.getByRole('menuitemcheckbox', { name: 'Focus' })).toBeInTheDocument()
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Important' })).toBeInTheDocument()
     })
 
     it('a touch held still opens it without any contextmenu (iOS), and its release opens no task', () => {
@@ -408,11 +401,11 @@ describe('MobileTaskRow', () => {
       expect(onOpenDetail).toHaveBeenCalledWith(9)
     })
 
-    it('the Focus item and Mark followed up target the row’s task; Delete routes through bulk.remove', async () => {
+    it('the Important item and Mark followed up target the row’s task; Delete routes through bulk.remove', async () => {
       render(<MobileTaskRow todo={makeTodo({ id: 42, title: 'Foo' })} />)
       longPress()
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Focus' }))
-      expect(mockSetFocus).toHaveBeenCalledWith([42], true)
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Important' }))
+      expect(mockSetImportant).toHaveBeenCalledWith([42], true)
       longPress()
       fireEvent.click(screen.getByRole('menuitem', { name: /^Mark followed up/ }))
       await vi.waitFor(() => expect(mockMarkFollowedUp).toHaveBeenCalledWith([42], {}))

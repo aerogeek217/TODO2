@@ -1,0 +1,87 @@
+/* An item's dates: the notes popover's glass dropdown, Start and End (each a label, the task details'
+ * date field and how far it is under it), and Clear dates at the foot, as the Due field's repeat
+ * popover ends with Stop repeating. */
+
+.popover {
+  composes: menu from '../shared/dropdown.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 272px;
+  padding: 12px 12px 8px;
+  box-sizing: border-box;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The task layout's section label (`NOTES`, `DUE`): 11px bold caps, muted. */
+.label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.05em;
+  line-height: 14px;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* A date's words at rest, as the task details write them. */
+.words {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.under {
+  display: block;
+  min-width: 0;
+  height: 16px;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+}
+
+.foot {
+  margin: 0 12px;
+  padding: 4px 0 8px;
+  border-top: 1px solid var(--color-border-muted);
+}
+
+.clear {
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.clear:hover:not(:disabled) {
+  background: var(--color-tint-6);
+  color: var(--color-text-primary);
+}
+
+.clear:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.clear:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

@@ -24,7 +24,7 @@ async function openEditor(page: Page, widget: Locator, title: string): Promise<v
 test('the marker gutter names the priority the checkbox ring draws; urgent by due date is the dashed ring', async ({ page }) => {
   const widget = await seedTaskList(page, {
     tasks: [
-      { title: 'Flagged', urgent: true, important: true, focus: true },
+      { title: 'Flagged', urgent: true, important: true },
       { title: 'Due soon', dueInDays: 2 },
       { title: 'Overdue', dueInDays: -1 },
       { title: 'Later', dueInDays: 9 },
@@ -32,10 +32,9 @@ test('the marker gutter names the priority the checkbox ring draws; urgent by du
   })
   const gutter = (title: string) => row(widget, title).locator('[data-row-cell="markers"]')
   const ring = (title: string) => row(widget, title).locator('[data-priority-ring]')
-  await expect(gutter('Flagged')).toHaveAccessibleName('Priority: Focus, Urgent, Important')
-  // Urgent + Important: the split ring; Focus, the glow around it.
+  await expect(gutter('Flagged')).toHaveAccessibleName('Priority: Urgent, Important')
+  // Urgent + Important: the split ring.
   await expect(ring('Flagged')).toHaveAttribute('data-priority-ring', 'split')
-  await expect(row(widget, 'Flagged').locator('[data-focus-glow]')).toHaveCount(1)
   await expect(gutter('Due soon')).toHaveAccessibleName('Priority: Urgent (due soon)')
   await expect(gutter('Overdue')).toHaveAccessibleName('Priority: Urgent (due soon)')
   // Urgent by date: the urgent ring, finely dashed, no fill.
@@ -54,7 +53,7 @@ test('the marker gutter names the priority the checkbox ring draws; urgent by du
   await expect(settings).toBeHidden()
   await expect(gutter('Due soon')).toHaveAccessibleName('No priority')
   await expect(ring('Due soon')).toHaveCount(0)
-  await expect(gutter('Flagged')).toHaveAccessibleName('Priority: Focus, Urgent, Important')
+  await expect(gutter('Flagged')).toHaveAccessibleName('Priority: Urgent, Important')
 })
 
 /** Whether the toggle's mark is drawn in the urgent colour (the page's own value of the token). */
@@ -120,7 +119,7 @@ test('a flagged task due today: Urgent pressed, its tooltip says the date keeps 
 const markerTasks = [
   { title: 'Flagged urgent', urgent: true },
   { title: 'Important only', important: true },
-  { title: 'Important focus', important: true, focus: true },
+  { title: 'Important too', important: true },
   { title: 'Due tomorrow', dueInDays: 1 },
   { title: 'Plain' },
 ]
@@ -128,7 +127,7 @@ const markerTasks = [
 test('the top-bar Priority filter (first in the Filter menu) keeps tasks with any of its values', async ({ page }) => {
   const widget = await seedTaskList(page, { statuses: ['Doing'], people: ['Ann'], tags: ['home'], tasks: markerTasks })
   await expect.poll(() => rowTitles(widget)).toHaveLength(5)
-  await expect(page.getByRole('button', { name: /^Focus filter/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Important filter/ })).toHaveCount(0)
   const names = await (await openFilterMenu(page)).getByRole('button')
     .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')).filter((n) => n?.endsWith(' filter')))
   expect(names).toEqual(['Priority filter', 'Tags filter', 'People filter', 'Dates filter', 'Status filter'])
@@ -139,15 +138,12 @@ test('the top-bar Priority filter (first in the Filter menu) keeps tasks with an
   await expect.poll(() => rowTitles(widget)).toEqual(['Flagged urgent', 'Due tomorrow'])
 
   // Several values OR; the picker stays open for the second pick.
-  await marker('Urgent').click()
-  await marker('Focus').click()
-  await expect.poll(() => rowTitles(widget)).toEqual(['Important focus'])
   await marker('Important').click()
-  await expect.poll(() => rowTitles(widget)).toEqual(['Important only', 'Important focus'])
+  await expect.poll(() => rowTitles(widget)).toEqual(['Flagged urgent', 'Important only', 'Important too', 'Due tomorrow'])
   await page.keyboard.press('Escape')
-  await expect(filterMenuRow(page, 'Priority')).toHaveAccessibleName('Priority filter: Focus or Important')
+  await expect(filterMenuRow(page, 'Priority')).toHaveAccessibleName('Priority filter: Urgent or Important')
   await page.keyboard.press('Escape')
-  await expect(filterPills(page)).toHaveText([/\/focus/, /\/important/])
+  await expect(filterPills(page)).toHaveText([/\/urgent/, /\/important/])
   await expect(page.locator('[data-filter-row]')).toHaveAttribute('data-filtered', 'true')
 
   await openFilterMenu(page)
@@ -168,8 +164,8 @@ test('a list’s own Priority filter (Edit list › + Filter › Priority) narro
   await expect(picker).toBeHidden()
   await expect(editor.getByTestId('list-filter-chip')).toHaveText(/Priority\s*Important/)
   await closeListFilterEditor(page)
-  await expect.poll(() => rowTitles(widget)).toEqual(['Important only', 'Important focus'])
+  await expect.poll(() => rowTitles(widget)).toEqual(['Important only', 'Important too'])
 
   await page.reload()
-  await expect.poll(() => rowTitles(wsListWidget(page, TASK_LIST_TAB))).toEqual(['Important only', 'Important focus'])
+  await expect.poll(() => rowTitles(wsListWidget(page, TASK_LIST_TAB))).toEqual(['Important only', 'Important too'])
 })
