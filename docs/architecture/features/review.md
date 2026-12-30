@@ -27,7 +27,7 @@ Either way:
 
 ## What each Review button sends
 
-**The buttons always show**, the phone's too. Only a dialog the task dialog can't show above leaves them out (`useEntityMenuOffers`). Each sends a filter built as a tree of ids, never as text (`services/review`).
+**The buttons always show**, the phone's too. Only a dialog the task dialog can't show above and the Maps page, which has no Review widget, leave them out (`useEntityMenuOffers`). Each sends a filter built as a tree of ids, never as text (`services/review`).
 
 - **A list tab**: its ⋯ menu › **Review these N tasks**, the editable `R` shortcut and the palette's **Review List**. They send the list's whole filter as it shows:
   - its chips or expression as one expression (`wholeExpression`);

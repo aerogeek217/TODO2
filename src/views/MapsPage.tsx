@@ -14,6 +14,7 @@ import { MapReviewWorkspace } from '../components/maps/MapReview'
 import { MapCanvas } from '../components/maps/MapCanvas'
 import { EmptyState } from '../components/shared/EmptyState'
 import { MenuPopover } from '../components/shared/MenuPopover'
+import { TaskViewsContext } from '../components/shared/task-views'
 import { MapMakeTask } from '../components/maps/MapMakeTask'
 import { MapAddTasks } from '../components/maps/MapAddTasks'
 import { MapExportHost } from '../components/maps/MapExportHost'
@@ -37,7 +38,9 @@ import styles from './MapsPage.module.css'
  * Task items: the page loads the tasks (and what the task details popup
  * reads) and keeps the maps true to them (`useMapTaskSync`); it hosts its
  * own task details popup (`TaskEditPopupHost`, as the workspace page does),
- * Quick Add for Make a task and the Add tasks panel. It also draws the open
+ * Quick Add for Make a task and the Add tasks panel. It has no task dialog and
+ * no Review widget, so a person's / tag's menu here leaves out Show tasks and
+ * Review (`TaskViewsContext`). It also draws the open
  * map light for Save picture and Print (`MapExportHost`).
  */
 export function MapsPage() {
@@ -89,6 +92,7 @@ export function MapsPage() {
   }, [])
 
   return (
+    <TaskViewsContext.Provider value={false}>
     <MapReviewWorkspace map={map} rootRef={rootRef}>
     <div
       ref={rootRef}
@@ -139,5 +143,6 @@ export function MapsPage() {
       <TaskEditPopupHost />
     </div>
     </MapReviewWorkspace>
+    </TaskViewsContext.Provider>
   )
 }

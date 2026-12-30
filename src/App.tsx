@@ -18,6 +18,7 @@ import { ConfirmPromptHost } from './components/overlays/ConfirmPromptHost'
 import { FollowupPopoverHost } from './components/overlays/FollowupPopoverHost'
 import { RowPopoverHost } from './components/overlays/RowPopoverHost'
 import { TaskPickerHost } from './components/overlays/TaskPickerHost'
+import { EntityActionHost } from './components/settings/EntityActionHost'
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts'
 import { useIsMobile } from './hooks/use-is-mobile'
 import { useOftenDelayedSync } from './hooks/use-often-delayed'
@@ -571,6 +572,7 @@ export default function App() {
       <TaskPickerHost />
       <FollowupPopoverHost />
       <RowPopoverHost />
+      <EntityActionHost />
       <ConfirmPromptHost />
       <DatabaseChangedElsewhereGuard />
     </ErrorBoundary>

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { DialogLayer } from '../../../components/shared/Dialog'
 import { DialogLayerContext } from '../../../components/shared/dialog-layer'
 import { EntityMenu, type MenuEntity } from '../../../components/shared/EntityMenu'
+import { TaskViewsContext } from '../../../components/shared/task-views'
 import type { Tag } from '../../../models'
 import { createTab } from '../../../models/workspace-layout'
 import { useListWidgetStore } from '../../../stores/list-widget-store'
@@ -105,6 +106,20 @@ describe('EntityMenu — where Review is offered', () => {
   it('on the overlay tier (the task dialog): the whole menu', () => {
     renderMenu([person], { layer: 'overlay' })
     expect(items()).toEqual(PERSON_MENU)
+  })
+
+  it.each([null, 'overlay'] as const)('on a page without the task dialog and a review (Maps), layer %s: Edit… and Delete… only', (layer) => {
+    for (const entity of [person, tag]) {
+      render(
+        <TaskViewsContext.Provider value={false}>
+          <DialogLayerContext.Provider value={layer}>
+            <EntityMenu entities={[entity]} point={{ x: 20, y: 20 }} onClose={vi.fn()} />
+          </DialogLayerContext.Provider>
+        </TaskViewsContext.Provider>,
+      )
+      expect(items()).toEqual(['Edit…', 'Delete…'])
+      cleanup()
+    }
   })
 
   it('no Review widget on the layout: Review still offered (the popup review)', () => {

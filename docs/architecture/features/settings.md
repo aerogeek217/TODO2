@@ -193,5 +193,5 @@ The gear (`layout/SettingsButton`, through `SpaceGear`) ends every desktop top r
 
 ## Beside it in the UI store
 
-- A person's or tag's menu (a task row's avatar or tag, a people or tag picker's option) sets `entityAction: EntityAction | null` (`{ kind: 'person' | 'tag', id, action: 'edit' | 'delete' }`) through `openEntityAction` / `closeEntityAction`, and `EntityActionHost` renders it ([people and tags](tasks.md)).
+- A person's or tag's menu (a task row's avatar or tag, a people or tag picker's option) sets `entityAction: EntityAction | null` (`{ kind: 'person' | 'tag', id, action: 'edit' | 'delete' }`) through `openEntityAction` / `closeEntityAction`, and `EntityActionHost`, mounted once by `App`, renders it on any page ([people and tags](tasks.md)).
 - `rowPopover` (`openRowPopover` / `closeRowPopover`) is a row's notes popover or checklist, shown by `RowPopoverHost` ([popovers and editors](popovers-and-editors.md)).

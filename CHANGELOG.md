@@ -233,6 +233,8 @@ backup the newer copy made.
 - A map never gives a new column, item or line the name inside the file that a removed one had, so a chart or a board
   can't quietly start reading a new column in its place.
 - A card on a map's board can be dragged, or moved from its menu, back to Unassigned.
+- In a map, Edit… and Delete… in a person's or a tag's menu open right there, over the task you have open. They did
+  nothing before. Show tasks and Review, which belong to Tasks, are left out of that menu in Maps.
 - A map's chart: Axes… keeps what you typed however it closes, and takes 1,200, $500 and 50%.
 - On a map's Canvas, scrolling or zooming in the middle of a drag keeps the item under the pointer, and a selection box
   keeps the corner it began from.
