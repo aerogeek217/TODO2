@@ -9,7 +9,7 @@ A todo web app with two spaces and local-first storage: **Tasks**, a workspace o
 - The docs have word budgets, held by `src/test/architecture/doc-budgets.test.ts`. How a feature behaves goes in its feature file; a new module gets one row in its layer table; the map changes only when a folder, a layer or a feature file does. Describe the app as it is: no plan names, dates or notes about what was removed.
 
 ## Build & Test Commands
-- Node: ≥ 22.13 (`engines` in package.json — the floor jsdom and Vite set on Node 22). The gate (`.github/workflows/deploy.yml`) runs on every push to `main`, `feature/canvas-replacement` or `feature/maps`, on Node 22 / ubuntu-latest (UTC), as two jobs side by side, so one push reports every failure. `unit`: `npm ci` → `npm run test:shuffle` (the full Vitest suite in shuffled order once). `build`: `npm ci` → `npx tsc --noEmit -p tsconfig.e2e.json` (type-checks the specs) → `npm run build` → cached Playwright Chromium + deps → `PW_PREVIEW=1 PW_TIMEOUT=60000 npm run test:e2e:ci` (Tier 1 `@smoke` gate against `vite preview` on desktop + mobile viewports; a test that passes only on retry fails it, and a failed gate uploads its traces as the `playwright-traces` artifact). Only a push to `main` deploys to GitHub Pages, and only when both jobs pass.
+- Node: ≥ 22.13 (`engines` in package.json — the floor jsdom and Vite set on Node 22). The gate (`.github/workflows/deploy.yml`) runs on every push to `main` or an item's branch (`to-*`), on Node 22 / ubuntu-latest (UTC), as two jobs side by side, so one push reports every failure. `unit`: `npm ci` → `npm run test:shuffle` (the full Vitest suite in shuffled order once). `build`: `npm ci` → `npx tsc --noEmit -p tsconfig.e2e.json` (type-checks the specs) → `npm run build` → cached Playwright Chromium + deps → `PW_PREVIEW=1 PW_TIMEOUT=60000 npm run test:e2e:ci` (Tier 1 `@smoke` gate against `vite preview` on desktop + mobile viewports; a test that passes only on retry fails it, and a failed gate uploads its traces as the `playwright-traces` artifact). Only a push to `main` deploys to GitHub Pages, and only when both jobs pass.
 - Install: `npm install`
 - Dev: `npm run dev` → http://localhost:5180
 - Build (both): `npm run build` → runs `npm run lint` first (hard gate — any lint error or warning fails the build, incl. the GitHub Pages deploy), then `dist/index.html` (online, CDN fonts) + `dist/todo2.html` (offline, single file). Verify with this, not `tsc --noEmit`.
@@ -63,18 +63,17 @@ A todo web app with two spaces and local-first storage: **Tasks**, a workspace o
 
 ## Git Workflow
 - Default branch: `main` — the stable, deployed version (pushes to `main` deploy to GitHub Pages). No PR flow.
-- **Active effort: `feature/canvas-replacement`** (canvas replacement + enhancements + bug fixes). All work for it commits here, not to `main`. Baseline tag: `pre-canvas-replacement-2026-10-10`.
-- Only urgent hotfixes go to `main`; merge `main` into the feature branch afterwards. The effort lands on `main` via `git merge --no-ff` when done.
-- Push the feature branch regularly — `origin` is the only off-machine backup, and every push runs the gate there.
-- **Green on the branch first.** Merge into `main` only a commit whose gate run on the feature branch passed; a red run there costs nothing, a red run on `main` is a failed deployment.
-- **Harness and gate changes go alone.** A change to the test harness (`vitest.config.ts`, `src/test/setup*.ts`), to `playwright.config.ts` or to the workflow is pushed on its own, apart from feature work, and a new gate step runs green on the feature branch before it reaches `main`.
+- Work goes on the item's own branch, cut from `main` (see Planning), and lands on `main` via `git merge --no-ff` once the owner says yes. Then the branch is deleted.
+- Push the branch regularly — `origin` is the only off-machine backup, and every push runs the gate there.
+- **Green on the branch first.** Merge into `main` only a commit whose gate run on its branch passed; a red run there costs nothing, a red run on `main` is a failed deployment.
+- **Harness and gate changes go alone.** A change to the test harness (`vitest.config.ts`, `src/test/setup*.ts`), to `playwright.config.ts` or to the workflow is pushed on its own, apart from feature work, and a new gate step runs green on a branch before it reaches `main`.
 - Commit messages: imperative mood, under 72 chars
 - One logical change per commit
-- **Changelog:** every deployment (a push to `main`) updates `CHANGELOG.md`. Work merged into the feature branch is listed under `Unreleased` as it lands; the deploy renames that section to its date (and names the data version when the schema changes) and starts a new empty `Unreleased`. Categories are Keep a Changelog's — Added, Changed, Deprecated, Removed, Fixed, Security — written for a user of the app, not as commit subjects.
+- **Changelog:** every deployment (a push to `main`) updates `CHANGELOG.md`. An item's branch lists its change under `Unreleased`; the deploy renames that section to its date (and names the data version when the schema changes) and starts a new empty `Unreleased`. Categories are Keep a Changelog's — Added, Changed, Deprecated, Removed, Fixed, Security — written for a user of the app, not as commit subjects.
 
 ## Planning
 - Work is tracked in **Project Hub** (project TODO2, items `TO-n`), a small project there: one coordinator writes in it. See [AGENTS.md](AGENTS.md). Hub holds the plan, what is in work, open questions and decisions; keep no second to-do list in this folder
 - Look in Hub before starting work, and write there what was done and what is left when it stops. A plan for a larger piece goes in its ticket
-- An item's branch is named from its key (`to-12-short-slug`) and cut from the branch its code belongs on
+- An item's branch is named from its key (`to-12-short-slug`) and cut from `main`
 - Run `/closeout` at end of session to verify and update docs
 - `docs/plans/`, `docs/reviews/`, and `.claude/` are local-only by design (gitignored) — git holds only the application. Never `git add -f` them. What is in the first two is history, not the plan.

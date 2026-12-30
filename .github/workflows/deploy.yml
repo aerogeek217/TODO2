@@ -4,14 +4,14 @@ name: Deploy to GitHub Pages
 # only `main` goes on to deploy.
 on:
   push:
-    branches: [main, feature/canvas-replacement, feature/maps]
+    branches: [main, 'to-*']
   workflow_dispatch:
 
 # Read-only by default; only the deploy job can publish to Pages.
 permissions:
   contents: read
 
-# One run per branch. A newer push to the feature branch replaces its run;
+# One run per branch. A newer push to an item's branch replaces its run;
 # a run on `main` is never cancelled.
 concurrency:
   group: gate-${{ github.ref }}
