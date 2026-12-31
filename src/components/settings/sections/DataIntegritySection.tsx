@@ -17,23 +17,39 @@ export function DataIntegritySection() {
   const setAuditReport = useFileOpsStore((s) => s.setAuditReport)
   const showBulkConfirmation = useUIStore((s) => s.showBulkConfirmation)
   const [running, setRunning] = useState(false)
-  const [message, flash] = useFlashMessage('')
+  const [message, flash] = useFlashMessage<{ text: string; error?: boolean } | null>(null)
   const [selectedIssue, setSelectedIssue] = useState<AuditIssue | null>(null)
   useStackedLayer(selectedIssue !== null)
 
   const runCleanup = async () => {
-    const outcome = await cleanupCurrentAudit()
+    let outcome: Awaited<ReturnType<typeof cleanupCurrentAudit>>
+    try {
+      outcome = await cleanupCurrentAudit()
+    } catch (err) {
+      console.error('[audit] the page could not show the cleaned-up data', err)
+      flash({ text: 'Something went wrong during the cleanup. Reload the page and run the audit again.', error: true }, 10000)
+      return
+    }
+    if (outcome.status === 'failed') {
+      flash({
+        text: outcome.partly
+          ? 'Only some of it could be cleaned up. The report shows what’s left.'
+          : 'The cleanup failed, so nothing changed. Browser storage may be full.',
+        error: true,
+      }, 10000)
+      return
+    }
     if (outcome.status === 'cancelled') {
-      flash('Nothing was cleaned up.', 4000)
+      flash({ text: 'Nothing was cleaned up.' }, 4000)
       return
     }
     if (outcome.status === 'changed') {
       // With no issues left, the section's "No issues found." says it.
-      if (outcome.remaining > 0) flash('The data changed since this audit. Check the new report, then clean up.', 4000)
+      if (outcome.remaining > 0) flash({ text: 'The data changed since this audit. Check the new report, then clean up.' }, 4000)
       return
     }
     const { cleaned, noBackup } = outcome
-    flash(`Cleaned up ${cleaned} orphaned record${cleaned !== 1 ? 's' : ''}.${noBackup ? ` ${NO_BACKUP_NOTE}` : ''}`, 4000)
+    flash({ text: `Cleaned up ${cleaned} orphaned record${cleaned !== 1 ? 's' : ''}.${noBackup ? ` ${NO_BACKUP_NOTE}` : ''}` }, 4000)
   }
 
   const secondary = `${styles.button} ${styles.buttonSecondary}`
@@ -110,7 +126,7 @@ export function DataIntegritySection() {
           </div>
         </>
       )}
-      {message && <div className={styles.successMsg}>{message}</div>}
+      {message && <div className={message.error ? styles.errorMsg : styles.successMsg} role={message.error ? 'alert' : undefined}>{message.text}</div>}
 
       <AuditIssueDetailDialog issue={selectedIssue} onClose={() => setSelectedIssue(null)} />
     </div>

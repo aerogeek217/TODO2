@@ -22,10 +22,11 @@ function getOtherSelectedIds(primaryId: number): number[] {
   return [...selectedTodoIds].filter(id => id !== primaryId)
 }
 
-/** Runs the editor's write and the same write on the other selected tasks as one undo step. */
+/** Runs the editor's write and the same write on the other selected tasks as one undo step; rejects, once all have settled, with the first failure. */
 function asOneEdit(count: number, writes: () => Promise<unknown>[]): void {
   void useUndoStore.getState().runGroup(`Edited ${count} tasks`, async () => {
-    await Promise.allSettled(writes())
+    const failed = (await Promise.allSettled(writes())).find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
   })
 }
 

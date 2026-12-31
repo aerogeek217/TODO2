@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { db } from '../../data/database'
 import { useFileOpsStore } from '../../stores/file-ops-store'
@@ -12,6 +12,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
 })
 
 /** An orphaned person join (task 999 is missing), scanned into the report on show. */
@@ -51,6 +52,21 @@ describe('an audit report on show when the data changes', () => {
     expect(await screen.findByText('The data changed since this audit. Check the new report, then clean up.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clean Up 2 Issues' })).toBeTruthy()
     expect(await db.todoPeople.count()).toBe(2)
+  })
+
+  it('Clean Up that can’t be saved says so: nothing changed, and the report stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await scanOrphan()
+    const full = () => { throw new Error('disk full') }
+    db.todoPeople.hook('deleting').subscribe(full)
+    render(<DataIntegritySection />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clean Up 1 Issue' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The cleanup failed, so nothing changed. Browser storage may be full.')
+    db.todoPeople.hook('deleting').unsubscribe(full)
+    expect(await db.todoPeople.count()).toBe(1)
+    expect(screen.getByRole('button', { name: 'Clean Up 1 Issue' })).toBeTruthy()
   })
 
   it('Clean Up of an unchanged report still cleans', async () => {

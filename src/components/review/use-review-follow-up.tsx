@@ -4,6 +4,7 @@ import { useFollowupInput } from '../../hooks/use-followup-input'
 import { useLatestRef } from '../../hooks/use-latest-ref'
 import { useToday } from '../../hooks/use-today'
 import { markFollowedUpWithUpdate } from '../../services/mark-followed-up'
+import { reportFailedSave } from '../../stores/failed-save'
 import { useTodoStore } from '../../stores/todo-store'
 import { isFollowedUpToday } from '../../utils/followup'
 import { statusUpdateText } from '../../utils/status-updates'
@@ -91,6 +92,7 @@ export function useReviewFollowUp(todo: PersistedTodoItem, flushNotes: () => Pro
         await markFollowedUpWithUpdate([todoId], options, text)
       } catch (err: unknown) {
         console.error('[review] the follow-up could not be recorded', err)
+        reportFailedSave(err)
         return
       }
       // Written: the task's last follow-up moved (a failed write leaves it, and says so itself).

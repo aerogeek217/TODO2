@@ -23,6 +23,7 @@ import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts'
 import { useIsMobile } from './hooks/use-is-mobile'
 import { useOftenDelayedSync } from './hooks/use-often-delayed'
 import { useStatusStore } from './stores/status-store'
+import { reportUnhandledSaves } from './stores/failed-save'
 import { useShortcutLabel } from './hooks/use-shortcut-label'
 import { createValueStore, type ValueStore } from './utils/value-store'
 import { ROUTE_MAPS, ROUTE_SETTINGS, ROUTE_WORKSPACE } from './routes'
@@ -444,6 +445,9 @@ function AppShell() {
       }
     })
   }, [])
+
+  // A change that couldn't be saved is said, whoever made it.
+  useEffect(() => reportUnhandledSaves(), [])
 
   // Maps reads its maps again after a data replace (if it had read them).
   useEffect(() => reloadMapsOnReplace(), [])
