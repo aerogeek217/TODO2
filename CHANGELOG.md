@@ -20,6 +20,8 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+## 2026-12-31
+
 ### Added
 
 - **A backup before an update.** When a new version of TODO2 changes how your data is stored, it backs up the data

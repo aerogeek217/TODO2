@@ -48,7 +48,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 
 ### And also
 
-- **Maps**, a second space for thinking a big problem through (desktop): boxes, notes and the items inside them, on a free canvas or as an outline, typed, colored, joined by lines and numbered, dated and drawn on a timeline, a box shown as a table, any item a task, exported as a picture, a PDF or a text outline
+- **Maps**, a second space for thinking a big problem through (desktop): boxes, notes and the items inside them, on a free canvas or as an outline, typed, colored, joined by lines and numbered, dated and drawn on a timeline, a box shown as a table, any item a task (or several at once), exported as a picture, a PDF or a text outline
 - A week and month **calendar** of due dates, follow-ups and plans, that you can drag tasks onto
 - A **Neglect map** of what is slipping and **Work clusters** of who works on what
 - Free-form **notes** that turn into tasks
@@ -65,7 +65,7 @@ Press `Ctrl` + `Space` anywhere and type. `@` adds a person, `#` a tag, `!` a st
 | **Online** | Open **[aerogeek217.github.io/TODO2](https://aerogeek217.github.io/TODO2/)**. Your tasks are saved in that browser. |
 | **Offline** | Download **[todo2.html](https://aerogeek217.github.io/TODO2/todo2.html)** and open it. It is a single file that makes no network requests. |
 
-**Keeping your data safe.** TODO2 takes a backup inside the browser every day. For a copy outside the browser, export to JSON or Markdown at any time, or (in desktop Chrome or Edge) pick a backup folder in Settings › Database so TODO2 writes a one-way daily JSON backup there (keeping the newest 14 days, never overwriting your browser automatically).
+**Keeping your data safe.** TODO2 takes a backup inside the browser every day, and one before an update changes how your data is stored. For a copy outside the browser, export to JSON or Markdown at any time, or (in desktop Chrome or Edge) pick a backup folder in Settings › Database so TODO2 writes a one-way daily JSON backup there (keeping the newest 14 days, never overwriting your browser automatically).
 
 ## Development
 
