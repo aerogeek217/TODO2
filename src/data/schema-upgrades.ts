@@ -115,6 +115,18 @@ export function upgradeDataSet(
   return current
 }
 
+/**
+ * Whether opening a database at `fromVersion` in a build at `toVersion`
+ * converts stored rows: a step between them has a transform. An update that
+ * only adds tables or indexes (or changes nothing) converts none.
+ */
+export function convertsStoredData(fromVersion: number, toVersion: number): boolean {
+  for (let v = fromVersion + 1; v <= toVersion; v++) {
+    if (SCHEMA_UPGRADES.has(v)) return true
+  }
+  return false
+}
+
 /** Dexie stores that never participate in data transforms. */
 const NON_DATA_STORES: ReadonlySet<string> = new Set(['backups'])
 

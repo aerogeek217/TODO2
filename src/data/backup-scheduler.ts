@@ -15,13 +15,14 @@ export const BACKUPS_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 10,
   'pre-destructive': 10,
   manual: 10,
+  'pre-update': 5,
 }
 
 const MB = 1024 * 1024
 
 /**
  * The most bytes the backups of each kind may hold together (their stored
- * sizes) — 120 MB in all, so backups alone don't fill the browser's
+ * sizes) — 160 MB in all, so backups alone don't fill the browser's
  * storage: past it, the oldest of that kind go, as past `BACKUPS_KEPT`. The
  * newest of a kind is always kept, however large (it may be the one just
  * taken before a destructive operation).
@@ -30,6 +31,7 @@ export const BACKUP_BYTES_KEPT: Readonly<Record<BackupTrigger, number>> = {
   auto: 40 * MB,
   'pre-destructive': 40 * MB,
   manual: 40 * MB,
+  'pre-update': 40 * MB,
 }
 
 /** Shown when an automatic backup can't be stored (e.g. browser storage is full). */
@@ -117,6 +119,11 @@ class BackupScheduler {
   async createManualBackup(): Promise<void> {
     await backupRepository.createSnapshot('manual')
     await prune('manual')
+  }
+
+  /** Drops the oldest backups made before an update, past what is kept (launch, once the database is open). */
+  prunePreUpdateBackups(): Promise<void> {
+    return prune('pre-update')
   }
 
   private autoSnapshotIfDue(): Promise<void> {

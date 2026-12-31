@@ -11,6 +11,7 @@ const TRIGGER_LABEL: Record<BackupTrigger, string> = {
   auto: 'auto',
   manual: 'manual',
   'pre-destructive': 'pre-op',
+  'pre-update': 'before update',
 }
 
 /** Automatic and manual snapshots of the database: restore, delete, create. */

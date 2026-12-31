@@ -20,6 +20,12 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- **A backup before an update.** When a new version of TODO2 changes how your data is stored, it backs up the data
+  first, as it was. Settings › Backups lists it as **before update**. If the browser can't store it, TODO2 asks before
+  anything changes: save your data to a file, continue without, or try again.
+
 ## 2026-12-30
 
 Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a
