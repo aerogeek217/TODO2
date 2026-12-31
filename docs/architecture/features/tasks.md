@@ -36,17 +36,17 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 
 ### Editing
 
-`update(id, changes)` takes a `TodoChanges`: just the fields the caller changed, never a whole row, so a caller holding an old copy can't write it back.
+`update(id, changes)` takes a `TodoChanges`: only the changed fields, never a whole row, so an old copy can't be written back.
 
 - Fields already holding the value are skipped. No change means no write and no undo step.
 - The edit is written as a patch via `todoRepository.update(id, changes)`. Undo, redo and a failed write's rollback touch only those fields.
-- It **never rejects**. A failed write is rolled back, the snackbar says `Couldn't save your change to "<title>".` and it resolves `false` (else `true`). So fire-and-forget callers leave no unhandled rejection, and `checkin-reply/apply` stops on `false`.
+- It **never rejects**. A failed write is rolled back, the snackbar says `Couldn't save your change to "<title>".` and it resolves `false` (else `true`): `checkin-reply/apply` stops on `false`.
 - In the task layout (the editor and the review card) the due date is written from the Due field and its repeat from the field's ↻ popover ([The fact band](review.md#the-fact-band)). A date and a repeat are an `update` each: a date typed when the field is left, or picked; a repeat on ⏎, a blur or the popover closing. A new date keeps the repeat, anchored to it (`utils/recurrence.dueDateChanges`). Clear due date removes both in one write.
-- The other actions roll back and reject. A caller that catches it says so itself; for the rest the app shows one notice (`Couldn't delete "<title>".`, `Couldn't save your change to 3 tasks.`), by `stores/failed-save`.
+- The other actions roll back and reject: a caller that catches it says so itself, else the app shows one notice (`Couldn't save your change to 3 tasks.`), by `stores/failed-save`.
 
 ### Completing
 
-- `toggleComplete` completes or reopens one task, as one undo step. Every completion shows the undo snackbar, because a completed row may fold out of its list. Reopening a task stays quiet.
+- `toggleComplete` completes or reopens one task, as one undo step. Every completion shows the undo snackbar, because a completed row may fold out of its list. Reopening stays quiet.
 - A recurring task advances instead (`advanceRecurring`). The advance clears the task's planned day (`doDate`), since the next occurrence isn't planned, and its undo puts it back. The advance keeps its own snackbar.
 - `bulkSetCompleted` writes the completions and the recurring advances in one `bulkUpdate` transaction, each advance clearing its planned day likewise. Its undo is one transaction too. A failed write rolls back and re-reads the tasks (`loadAll`).
 - The optimistic completion state mirrors the repository's `completedAt` rule (`resolveCompletedAt`).
@@ -182,9 +182,9 @@ There is one take and one put-back for every way a task goes or comes back.
 
 ### The stacks
 
-- Each stack holds at most 50 entries. The store has `push`, `undo`, `redo` and `clear`.
-- `isPerformingUndoRedo` is the guard while an undo or redo runs: what it writes adds no step.
-- Each press waits for the one before it to be saved; a held key's repeats don't (`pressKey`).
+- Each stack holds at most 50 entries.
+- While an undo or redo runs (`isPerformingUndoRedo`), its writes add no step.
+- Each press waits for the one before it to be saved; a held key's repeats are dropped (`pressKey`).
 - A layout, map or setting changed meanwhile gets its own step right after (`afterUndo`).
 
 ### Merged steps
