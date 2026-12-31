@@ -145,6 +145,30 @@ describe('restoreFromImport', () => {
   })
 })
 
+describe('a replace that can’t be written', () => {
+  const full = () => { throw new Error('disk full') }
+  const failWrite = () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    db.todos.hook('creating').subscribe(full)
+  }
+  afterEach(() => { db.todos.hook('creating').unsubscribe(full) })
+
+  it('a restore: failed, and the current data is as it was', async () => {
+    const id = await backupOf('From backup')
+    failWrite()
+    expect(await restoreBackup(id)).toEqual({ status: 'failed' })
+    expect(await titles()).toEqual(['Current'])
+  })
+
+  it('an import: failed, and the current data is as it was', async () => {
+    const prepared = prepareImportText((await db.backups.get(await backupOf('Imported')))!.data)
+    if (!prepared.ok) throw new Error(prepared.error)
+    failWrite()
+    expect(await restoreFromImport(prepared.data)).toEqual({ status: 'failed' })
+    expect(await titles()).toEqual(['Current'])
+  })
+})
+
 describe('onDataReplaced', () => {
   async function importedBack(): Promise<void> {
     const prepared = prepareImportText(JSON.stringify(await buildExportData()))

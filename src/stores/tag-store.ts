@@ -89,7 +89,7 @@ export const useTagStore = create<TagState>((set, get) => {
         () => tagRepository.update(tag),
         // Only this tag, and only while it still holds this edit.
         () => { if (prev && get().tags.find((t) => t.id === tag.id) === applied) put(prev) },
-        'Failed to update tag',
+        `save your change to “${tag.name}”`,
       )
     },
 

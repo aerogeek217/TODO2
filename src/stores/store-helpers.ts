@@ -5,7 +5,8 @@
  * - `loadFresh` / `reportLoadFailure` — a fresh read for a store load; a
  *   failed load is reported to the user
  * - `makeEnsureLoaded` — load once, retry after a failure
- * - `mutate` / `optimistic` — tracked store writes
+ * - `mutate` / `optimistic` — tracked store writes; one that fails keeps what
+ *   to tell the user (`failed-save`)
  * - `updateEntityInMap` — refresh entity references in assignment maps
  * - `captureAssignments` — capture a task's people and tags for undo
  * - `bulkUpdateTasks` / `bulkUpdateField` — shared bulk field updates with undo
@@ -24,6 +25,7 @@ import type { PersistedTodoItem } from '../models'
 import { undoable } from './undoable'
 import { guardTasks } from './task-undo-guard'
 import { useUndoStore } from './undo-store'
+import { markFailedSave } from './failed-save'
 import { registerModuleReset, registerModuleSettle } from '../utils/module-reset'
 import { fieldsOf, withOrphanedRuleDropped } from '../utils/todo-changes'
 import { stampAfter, undoStamps, type Stamp, type StampChanges } from '../utils/task-stamps'
@@ -78,7 +80,10 @@ export function trackWrite<T>(write: () => Promise<T>): Promise<T> {
   const p = write()
   writesInFlight.add(p)
   const done = () => { writesInFlight.delete(p) }
-  p.then(done, done)
+  p.then(done, (e: unknown) => {
+    done()
+    markFailedSave(e, "Couldn't save your last change.")
+  })
   return p
 }
 
@@ -172,9 +177,17 @@ export function makeEnsureLoaded(
   }
 }
 
+/** A failed write: logged, and what to tell the user kept with the error (`failed-save`). */
+function writeFailed(error: unknown, label: string): void {
+  console.error(`Failed to ${label}:`, error)
+  markFailedSave(error, `Couldn't ${label}.`)
+}
+
 /**
  * Wrap a store mutation: logs a failure and re-throws it so callers can
- * handle it. The mutation is a tracked write (`trackWrite`).
+ * handle it. The mutation is a tracked write (`trackWrite`). `label`
+ * completes "Couldn't …", which the user is told when no caller handles the
+ * failure (`failed-save`).
  */
 export function mutate<T>(
   fn: () => Promise<T>,
@@ -184,7 +197,7 @@ export function mutate<T>(
     try {
       return await fn()
     } catch (e) {
-      console.error(`${label}:`, e)
+      writeFailed(e, label)
       throw e
     }
   })
@@ -197,7 +210,7 @@ export function mutate<T>(
  *
  * Undo is only registered after successful persist. Failed operations never enter the
  * undo stack. `apply` runs synchronously, before this returns; the whole
- * update is a tracked write (`trackWrite`).
+ * update is a tracked write (`trackWrite`). `label` as `mutate`'s.
  */
 export function optimistic(
   apply: () => void,
@@ -221,7 +234,7 @@ export function optimistic(
         undoable(undo.description, undo.redo, undo.undo, undo.showSnackbar, undefined, undefined, undefined, undo.completed)
       }
     } catch (e) {
-      console.error(`${label}:`, e)
+      writeFailed(e, label)
       rollback()
       throw e
     }
@@ -279,6 +292,12 @@ export async function captureAssignmentsBulk(todoIds: number[]): Promise<
 function sameFieldValue(a: unknown, b: unknown): boolean {
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime()
   return a === b
+}
+
+/** What a message calls these tasks: the one's title in quotes, else how many. */
+export function tasksNamed(tasks: readonly { title: string }[]): string {
+  const [first] = tasks
+  return first && tasks.length === 1 ? `"${first.title}"` : `${tasks.length} tasks`
 }
 
 /** The fields a bulk write sets on one task (`undefined` removes a field). */
@@ -365,7 +384,7 @@ export async function bulkUpdateTasks(
     },
     () => todoRepository.bulkUpdate(saved.map((s) => ({ todoId: s.id, changes: s.next })), write),
     () => revert(true),
-    label,
+    `save your change to ${tasksNamed(get().todos.filter((t) => savedById.has(t.id)))}`,
     {
       description: label,
       redo: guardTasks(changes.keys(), (present) => bulkUpdateTasks(

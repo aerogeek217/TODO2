@@ -147,7 +147,7 @@ export const useStatusStore = create<StatusState>((set, get) => {
       () => statusRepository.update(status),
       // Only this status, and only while it still holds this edit.
       () => { if (prev && get().statuses.find(s => s.id === status.id) === applied) put(prev) },
-      'Failed to update status',
+      `save your change to “${status.name}”`,
     )
   },
 

@@ -133,7 +133,7 @@ export const useListDefinitionStore = create<ListDefinitionState>((set, get) => 
         set({ listDefinitions: [...get().listDefinitions, { ...entry, sortOrder, id }] })
         return id
       },
-      'Failed to add list',
+      `add the list “${trimmed}”`,
     )
   },
 
@@ -148,7 +148,7 @@ export const useListDefinitionStore = create<ListDefinitionState>((set, get) => 
       () => listDefinitionRepository.update(def),
       // Only this list, and only while it still holds this edit.
       () => { if (prev && get().listDefinitions.find(d => d.id === def.id) === applied) put(prev) },
-      'Failed to update list',
+      `save the list “${def.name}”`,
     )
   },
 

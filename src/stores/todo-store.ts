@@ -4,7 +4,7 @@ import { todoRepository } from '../data'
 import { undoable } from './undoable'
 import { useUndoStore } from './undo-store'
 import { advanceRecurring } from '../utils/recurrence'
-import { loadFresh, mutate, optimistic, captureAssignments, bulkUpdateField, bulkUpdateTasks, makeEnsureLoaded, trackWrite, type CapturedAssignments } from './store-helpers'
+import { loadFresh, mutate, optimistic, captureAssignments, bulkUpdateField, bulkUpdateTasks, makeEnsureLoaded, tasksNamed, trackWrite, type CapturedAssignments } from './store-helpers'
 import { autoNextFollowup, useSettingsStore } from './settings-store'
 import { captureDependents, forgetDependents, restoreDependents, type TaskDependents } from './task-dependents'
 import { useStatusUpdateStore } from './status-update-store'
@@ -272,7 +272,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
             }
           : t)),
       }),
-      'Failed to update task',
+      `save your change to "${prev.title}"`,
       {
         description,
         redo: guardTasks([id], () => patchTodo(id, effective, description, step)),
@@ -500,7 +500,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
           }),
         })
       },
-      `Failed to ${label.toLowerCase()} tasks`,
+      `save your change to ${tasksNamed(allTodos)}`,
       {
         description,
         redo: guardTasks(ids, (present) => setCompleted(present, completed, step, statusWrites)),
@@ -601,7 +601,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
           return { ...t, ...back, ...(t.modifiedAt === stampOf.get(t.id) ? { modifiedAt: p.modifiedAt } : {}) }
         }),
       }),
-      'Failed to update the priority flags',
+      `save your change to ${tasksNamed(targets)}`,
       {
         description,
         redo: guardTasks(byId.keys(), () => writeMarkerFlags(changes, description, step)),
@@ -673,7 +673,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
           }
         }),
       }),
-      'Failed to mark tasks followed up',
+      `save the follow-up of ${tasksNamed(targets)}`,
       {
         description: name,
         // The same next follow-up when it was given; else the rule again, per
@@ -732,7 +732,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
       })
       registerCreated(description, ids, snackbar)
       return ids
-    }, 'Failed to add tasks')
+    }, items.length === 1 && items[0] ? `add "${items[0].todo.title}"` : `add ${items.length} tasks`)
   },
 
   async update(id: number, changes: TodoChanges) {
@@ -789,7 +789,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
                 t.id === id ? { ...t, ...prevChanges, ...(t.modifiedAt === now ? { modifiedAt: todo.modifiedAt } : {}) } : t
               ),
             }),
-            'Failed to advance recurring task',
+            `save your change to "${todo.title}"`,
             {
               description,
               redo: guardTasks([id], () => write(nextChanges, step)),
@@ -826,7 +826,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
             : t
         ),
       }),
-      'Failed to toggle task completion',
+      `save your change to "${todo.title}"`,
       {
         description: `${label} "${todo.title}"`,
         // Both write the completion this toggle went from / to — never a
@@ -854,7 +854,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
         () => trackWrite(() => putBackTasks(taken)),
         true,
       )
-    }, 'Failed to delete task')
+    }, `delete ${tasksNamed(get().todos.filter((t) => t.id === id))}`)
   },
 
   bulkSetCompleted(ids: number[], completed: boolean) {
@@ -951,7 +951,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
         () => trackWrite(() => putBackTasks(taken)),
         true,
       )
-    }, 'Failed to delete tasks')
+    }, `delete ${tasksNamed(get().todos.filter((t) => ids.includes(t.id)))}`)
   },
 
   async duplicate(id: number) {
@@ -1009,7 +1009,7 @@ export const useTodoStore = create<TodoState>((set, get) => {
       }
       registerCreated(`Duplicate "${todo.title}"`, [newTodo.id])
       return newTodo.id
-    }, 'Failed to duplicate task')
+    }, `duplicate ${tasksNamed(get().todos.filter((t) => t.id === id))}`)
   },
 
   async purgeCompleted(ids: number[]): Promise<PurgeOutcome> {

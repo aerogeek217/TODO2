@@ -20,6 +20,12 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Fixed
+
+- **You're told when a change couldn't be saved.** Ticking off, deleting or duplicating a task, or changing its status,
+  priority, people or tags, used to jump back without a word if the browser couldn't save it. Now a message says so.
+  An import, a restore or a cleanup that fails says so too, and that nothing changed.
+
 ## 2026-12-30
 
 Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

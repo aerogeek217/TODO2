@@ -50,6 +50,8 @@ Completed tasks past the retention are **never purged silently**, and launch ope
 5. The stores reload (`refresh-all`). An append import reloads the task stores only and keeps the undo history.
 6. The `onDataReplaced` listeners run. Maps' is one: the Maps store reads the maps and kinds again, if it had read them (`services/maps/maps-reload`); `refresh-all` is the task side's roster.
 
+A write that fails leaves the data as it was. Settings says so for an import, a restore and a cleanup (`{ status: 'failed' }`); the append dialog shows the error. One that fails after the write rejects, and Settings asks for a reload.
+
 ### The replace hold
 
 From the write until the reload has opened the new data, a replace (not an append import) holds layout, list and map writes (`stores/replace-hold`). The stores still hold the replaced data and their writes put whole rows. So an edit made then (a tab closed, a rename, an undo) changes nothing and says why, rather than writing the old layout or list over the new data.
