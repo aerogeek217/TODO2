@@ -25,6 +25,16 @@ History before 2026-11-19 is in the git log.
 - **A backup before an update.** When a new version of TODO2 changes how your data is stored, it backs up the data
   first, as it was. Settings › Backups lists it as **before update**. If the browser can't store it, TODO2 asks before
   anything changes: save your data to a file, continue without, or try again.
+- **Maps: turn several items into tasks at once.** Select items or notes on a map and choose **Make tasks…** from their
+  menu. You see the tasks first, so you can rename them, fill in details or leave some out. One Undo takes them all back.
+
+### Fixed
+
+- **You're told when a change couldn't be saved.** Ticking off, deleting or duplicating a task, or changing its status,
+  priority, people or tags, used to jump back without a word if the browser couldn't save it. Now a message says so.
+  An import, a restore or a cleanup that fails says so too, and that nothing changed.
+- **A quick second Undo counts in Tasks too.** Pressing Ctrl+Z twice in a row takes back two changes, even when the
+  first is still being saved. The same goes for Redo. A change to a layout right after an Undo can now be undone as well.
 
 ## 2026-12-30
 
