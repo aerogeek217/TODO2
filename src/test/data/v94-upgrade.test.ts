@@ -10,6 +10,7 @@ import { emptyPredicate } from '../../models'
 import type { LayoutTab } from '../../models/workspace-layout'
 import { cell, grid } from '../helpers/layout-builders'
 import { resetDb } from '../helpers'
+import { createDbAt } from '../helpers/older-database'
 import { useSettingsStore } from '../../stores/settings-store'
 
 /**
@@ -251,26 +252,6 @@ describe('v94 in the browser database', () => {
     db.close()
     await db.delete()
   })
-
-  /** The stores a database at `version` has (v93 added the Maps tables, no other step since v87 changed one), holding `data`. */
-  async function createDbAt(version: number, data: DataSet): Promise<void> {
-    await db.open()
-    const stores = db.tables.filter((t) => version >= 93 || (t.name !== 'maps' && t.name !== 'mapKinds')).map((t) => ({ name: t.name, schema: t.schema }))
-    db.close()
-    await db.delete()
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('todo2', version * 10)
-      req.onupgradeneeded = () => {
-        for (const { name, schema } of stores) {
-          const store = req.result.createObjectStore(name, { keyPath: schema.primKey.keyPath ?? null, autoIncrement: schema.primKey.auto })
-          for (const i of schema.indexes) store.createIndex(i.name, i.keyPath as string | string[], { unique: i.unique, multiEntry: i.multi })
-          for (const row of data[name] ?? []) store.add(row)
-        }
-      }
-      req.onsuccess = () => { req.result.close(); resolve() }
-      req.onerror = () => reject(req.error ?? new Error('open failed'))
-    })
-  }
 
   // 93 too: a browser that ran a Maps build gets its Focus tasks converted.
   it.each([92, 93])('a v%i database opens with no Focus anywhere, and the settings load', async (version) => {
