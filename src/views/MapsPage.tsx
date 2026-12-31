@@ -16,6 +16,7 @@ import { EmptyState } from '../components/shared/EmptyState'
 import { MenuPopover } from '../components/shared/MenuPopover'
 import { TaskViewsContext } from '../components/shared/task-views'
 import { MapMakeTask } from '../components/maps/MapMakeTask'
+import { MapMakeTasks } from '../components/maps/MapMakeTasks'
 import { MapAddTasks } from '../components/maps/MapAddTasks'
 import { MapExportHost } from '../components/maps/MapExportHost'
 import { TaskEditPopupHost } from '../components/task/TaskEditPopupHost'
@@ -139,6 +140,7 @@ export function MapsPage() {
         />
       )}
       <MapMakeTask />
+      <MapMakeTasks />
       <MapAddTasks />
       <TaskEditPopupHost />
     </div>
