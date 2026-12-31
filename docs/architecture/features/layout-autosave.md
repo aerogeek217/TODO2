@@ -72,6 +72,8 @@ Every list belongs to one layout ([Lists](lists.md#lists-belong-to-a-layout)).
 
 `isLayoutEditStep` tells a structural edit's undo step. The step keeps an `EditRun`: the layout's id, its body before the first edit and after the last, what each commit removed and what its own undo removed.
 
+An edit made while an undo or redo is still being saved is a step of its own, added when that is done (`undo-store.afterUndo`). It leaves none when the undo then puts its own table over it.
+
 - **Undo** restores the removed lists first (`layoutRepository.restoreLists`, the newest commit's first; the list and rank stores reload). Then it commits the body as before the edit.
 - **Redo** restores what the undo's commit removed and commits the body after the edit the same way, which removes the edit's lists again.
 - Either commit carries the view state of the moment (`utils/workspace-layout-view.withViewStateOf`) and the layout's name and hue as they are now. The view state carried:

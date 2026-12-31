@@ -561,19 +561,6 @@ export const useMapsStore = create<MapsState>((set, get) => {
     }
   }
 
-  /** Records a step (`push`) now, or once the undo or redo running is over: the undo store takes no step during one. */
-  function afterUndo(push: () => void): void {
-    if (!useUndoStore.getState().isPerformingUndoRedo) {
-      push()
-      return
-    }
-    const stop = useUndoStore.subscribe((s) => {
-      if (s.isPerformingUndoRedo) return
-      stop()
-      push()
-    })
-  }
-
   /** Whether an edit from `before` to `after` is past what a map holds; says so. */
   function refusedAsFull(before: MapDoc, after: MapDoc): boolean {
     const why = pastMapLimit(before, after)
@@ -597,7 +584,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
     // Every step gets a key, so the canvas's push that follows can join it (`settlePlaces`).
     const mergeKey = opts.mergeKey ?? `maps:step:${++stepSerial}`
     const showed = !opts.quiet
-    afterUndo(() => undoable(
+    // Made while an undo is still being written: its step comes right after.
+    useUndoStore.getState().afterUndo(() => undoable(
       description,
       () => restore(stamped, 'redo', description, openId),
       () => restore(before, 'undo', description, openId),

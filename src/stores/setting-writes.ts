@@ -170,7 +170,6 @@ export function settingWriter<S, K extends keyof S>(store: SettingStore<S>, spec
 
   function record(before: V, next: V, description: string, mergeKey: string | undefined): void {
     const undo = useUndoStore.getState()
-    if (undo.isPerformingUndoRedo) return
     // The run this write continues: this writer's newest step, still the
     // newest on the stack with the same key (the undo store's merge rule).
     const into = mergeKey === undefined ? null : undo.mergeTarget(mergeKey)
@@ -207,7 +206,7 @@ export function settingWriter<S, K extends keyof S>(store: SettingStore<S>, spec
       const description = options.description ?? spec.undo?.(value)
       // Only what shows changed (the same rows stored again): no step of its own.
       if (description !== undefined && options.record !== false && !sameRows(spec.rows(result.before), nextRows)) {
-        record(result.before, value, description, options.mergeKey)
+        useUndoStore.getState().afterUndo(() => record(result.before, value, description, options.mergeKey))
       }
       return true
     },

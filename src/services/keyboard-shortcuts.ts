@@ -41,7 +41,7 @@ export interface ShortcutCallbacks {
 }
 
 /** What a handler reads of the key press: a `KeyboardEvent`, or `NO_KEY_PRESS` from the palette. */
-type ShortcutInput = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault'> & { defaultPrevented?: boolean }
+type ShortcutInput = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault'> & { defaultPrevented?: boolean; repeat?: boolean }
 
 export interface ShortcutCtx {
   e: ShortcutInput
@@ -179,14 +179,14 @@ function undo({ e }: ShortcutCtx) {
   e.preventDefault()
   const ws = useWorkspaceStore.getState()
   if (ws.editing) ws.undoEdit()
-  else void useUndoStore.getState().undo()
+  else void useUndoStore.getState().pressKey('undo', e.repeat === true)
 }
 
 function redo({ e }: ShortcutCtx) {
   e.preventDefault()
   const ws = useWorkspaceStore.getState()
   if (ws.editing) ws.redoEdit()
-  else void useUndoStore.getState().redo()
+  else void useUndoStore.getState().pressKey('redo', e.repeat === true)
 }
 
 /** Every binding's handler. */
