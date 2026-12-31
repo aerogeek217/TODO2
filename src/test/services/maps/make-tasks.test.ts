@@ -88,7 +88,9 @@ describe('makeTasksFromItems', () => {
     }
     expect(nodeOf('Lemonade')).not.toHaveProperty('notes')
     expect(nodeOf('Lemonade')).not.toHaveProperty('start')
-    expect((await db.todos.toArray()).find((t) => t.title === 'Lemonade')).toMatchObject({ notes: 'Two tables' })
+    const lemonade = (await db.todos.toArray()).find((t) => t.title === 'Lemonade')
+    expect(lemonade).toMatchObject({ notes: 'Two tables' })
+    expect([lemonade?.doDate, lemonade?.dueDate].map((d) => d && keyOf(d))).toEqual(['2027-01-04', '2027-01-08'])
     expect(undoNames()).toEqual(['Turned 3 items into tasks'])
     expect(useUndoStore.getState().snackbar?.description).toBe('Turned 3 items into tasks')
 
