@@ -459,6 +459,12 @@ interface MapsState {
    */
   setNodeTask: (id: string, taskId: number | null, description: string, opts?: { takeNotes?: boolean }) => boolean
   /**
+   * Makes each plain item of the open map the item of its task (just
+   * created), its details taken into the task's notes: one step for all.
+   * False, and nothing changed, when one is gone or a task already.
+   */
+  setNodesTasks: (pairs: readonly { id: string; taskId: number }[], description: string) => boolean
+  /**
    * Brings tasks onto the open map (`addTaskItems`): into `to`, in the order
    * given. A task on another map is let go there (its item stays, a plain
    * item); one on this map moves. One step; the items' ids.
@@ -561,19 +567,6 @@ export const useMapsStore = create<MapsState>((set, get) => {
     }
   }
 
-  /** Records a step (`push`) now, or once the undo or redo running is over: the undo store takes no step during one. */
-  function afterUndo(push: () => void): void {
-    if (!useUndoStore.getState().isPerformingUndoRedo) {
-      push()
-      return
-    }
-    const stop = useUndoStore.subscribe((s) => {
-      if (s.isPerformingUndoRedo) return
-      stop()
-      push()
-    })
-  }
-
   /** Whether an edit from `before` to `after` is past what a map holds; says so. */
   function refusedAsFull(before: MapDoc, after: MapDoc): boolean {
     const why = pastMapLimit(before, after)
@@ -597,7 +590,8 @@ export const useMapsStore = create<MapsState>((set, get) => {
     // Every step gets a key, so the canvas's push that follows can join it (`settlePlaces`).
     const mergeKey = opts.mergeKey ?? `maps:step:${++stepSerial}`
     const showed = !opts.quiet
-    afterUndo(() => undoable(
+    // Made while an undo is still being written: its step comes right after.
+    useUndoStore.getState().afterUndo(() => undoable(
       description,
       () => restore(stamped, 'redo', description, openId),
       () => restore(before, 'undo', description, openId),
@@ -1329,6 +1323,15 @@ export const useMapsStore = create<MapsState>((set, get) => {
         [next, ...others.map((m) => (taskId === null ? m : withoutTask(m, taskId)))],
         doc.id,
       )
+      return true
+    },
+
+    setNodesTasks(pairs, description) {
+      const doc = openMapForEdit()
+      if (!doc || pairs.length === 0) return false
+      if (!pairs.every(({ id }) => doc.nodes.some((n) => n.id === id && n.role === 'item' && n.taskId === undefined))) return false
+      const next = pairs.reduce<MapDoc>((d, { id, taskId }) => setNodeNotes(setNodeTask(d, id, taskId), id, ''), doc)
+      commitStep(description, [doc], [next as PersistedMapDoc], doc.id)
       return true
     },
 

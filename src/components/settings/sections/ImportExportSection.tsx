@@ -133,7 +133,19 @@ export function ImportExportSection() {
   }
 
   const executeImport = async (data: ImportData, warnings: string[]) => {
-    const result = await restoreFromImport(data)
+    setImportError(null)
+    let result: Awaited<ReturnType<typeof restoreFromImport>>
+    try {
+      result = await restoreFromImport(data)
+    } catch (err) {
+      console.error('[import] the page could not show the imported data', err)
+      setImportError('Your data was imported, but this page can’t show it yet. Reload the page.')
+      return
+    }
+    if (result.status === 'failed') {
+      setImportError('Import failed — your data couldn’t be saved, so nothing changed. Browser storage may be full.')
+      return
+    }
     if (result.status === 'cancelled') {
       showMessage('Import canceled — nothing changed.', 4000)
       return

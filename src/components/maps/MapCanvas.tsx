@@ -52,9 +52,10 @@ import {
   pickClick,
   pickExtend,
   removeItems,
+  taskableItems,
   type ItemPicks,
 } from '../../utils/maps/item-selection'
-import { alignEntries, clearAction, organizeActions, pickBarItems, pickMenuEntries } from './canvas-item-picks'
+import { alignEntries, clearAction, makeTasksEntries, organizeActions, pickBarItems, pickMenuEntries } from './canvas-item-picks'
 import { SNAP_DISTANCE, alignBoxes, distributeBoxes, snapMove, snapWidth, type AlignHow, type GapMark, type SnapBox, type SnapGuide } from '../../utils/maps/canvas-snap'
 import { CanvasGuides } from './CanvasGuides'
 import { MenuPopover, type MenuEntry } from '../shared/MenuPopover'
@@ -105,7 +106,7 @@ import { linkLook } from '../../utils/maps/link-look'
 import type { LinkCheck } from '../../utils/maps/map-links'
 import { useTodoStore } from '../../stores/todo-store'
 import { useUndoStore } from '../../stores/undo-store'
-import { useMapDialogsStore, type MapCurrentItem, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
+import { useMapDialogsStore, type DrawingPosition, type MapCurrentItem, type MapPaletteEntry } from '../../stores/maps/map-dialogs-store'
 import { useMapPalette } from '../../hooks/maps/use-map-palette'
 import { menuToPalette } from './map-palette'
 import { useTaskIndex } from '../../hooks/maps/use-map-tasks'
@@ -3186,11 +3187,18 @@ export function MapCanvas({ map, rootRef, onSelection }: {
     ],
   })
 
+  /** Make tasks… on `ids`, the selection `position` back once it closes; null when none of them can be a task. */
+  const makeTasksOf = (ids: readonly string[], nodeId: string | undefined, position: DrawingPosition): (() => void) | null => {
+    if (nodeId === undefined || taskableItems(map, ids).length === 0) return null
+    return () => useMapDialogsStore.getState().openMakeTasks({ mapId: map.id, ids, back: { nodeId, position } })
+  }
+
   const selectionEntries = (): MenuEntry[] => {
     const ids = [...shownSelection]
     const typed = typedSelection()
     const notesOnly = onlyNotesSelected(typed)
     return [
+      ...makeTasksEntries(makeTasksOf(ids, ids[0], { selected: ids })),
       ...(notesOnly ? [{ kind: 'item', label: 'Group into a box', kbd: formatShortcut('Mod-G'), onSelect: groupSelection } satisfies MenuEntry] : []),
       // Objects go to another map only.
       ...(typed.length === ids.length || store().maps.length > 1 ? [{ kind: 'item', label: 'Move to…', onSelect: () => setMoveIds(ids) } satisfies MenuEntry] : []),
@@ -3550,6 +3558,7 @@ export function MapCanvas({ map, rootRef, onSelection }: {
       ...pickApi,
       move: () => setMoveIds(picks.ids),
       compare: compareRowsOf(picks.ids),
+      makeTasks: makeTasksOf(picks.ids, picks.head, { picks }),
       ids: picks.ids,
       nodes: map.nodes.filter((n) => picks.ids.includes(n.id)),
       kinds,

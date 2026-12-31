@@ -1,7 +1,7 @@
 import type { MapNode } from '../../models/maps/map-doc'
 import type { PersistedMapKind } from '../../models/maps/map-kind'
 import type { MenuEntry } from '../shared/MenuPopover'
-import { CloseIcon, MoreIcon, MoveIcon, TrashIcon } from '../shared/icons'
+import { CheckCircleIcon, CloseIcon, MoreIcon, MoveIcon, TrashIcon } from '../shared/icons'
 import { CalendarIcon } from '../shared/CommandIcons'
 import { formatShortcut } from '../../utils/platform'
 import { MapKindMark } from './MapKindGlyph'
@@ -39,6 +39,8 @@ interface PickActions {
   move: () => void
   /** Several rows of one table under no other row, side by side in a comparison beside it; null when the items are not. */
   compare: (() => void) | null
+  /** Make tasks… on those that can be tasks; null when none can. */
+  makeTasks: (() => void) | null
   openMenu: (button: HTMLButtonElement, byKey: boolean) => void
   typeOpen: boolean
   menuOpen: boolean
@@ -55,7 +57,12 @@ export function clearAction(clear: () => void): ActionBarItem {
   return { id: 'clear', label: 'Clear selection', divided: true, shortcut: 'Esc', icon: <CloseIcon />, onPress: clear }
 }
 
-/** Dates and Remove stay in the menu. */
+/** Make tasks… for several selected (none when `open` is null: nothing among them can be a task). */
+export function makeTasksEntries(open: (() => void) | null): MenuEntry[] {
+  return open ? [{ kind: 'item', label: 'Make tasks…', icon: <CheckCircleIcon />, onSelect: open }] : []
+}
+
+/** Make tasks…, Dates and Remove stay in the menu. */
 export function pickBarItems(a: PickActions): ActionBarItem[] {
   const kindId = sharedKind(a.ids, a.kindOf)
   const kind = a.kinds.find((k) => k.id === kindId)
@@ -82,9 +89,10 @@ export function pickBarItems(a: PickActions): ActionBarItem[] {
   ]
 }
 
-/** The selection menu includes organizing actions, Dates… and Remove. */
+/** The selection menu includes Make tasks…, organizing actions, Dates… and Remove. */
 export function pickMenuEntries(a: PickActions): MenuEntry[] {
   return [
+    ...makeTasksEntries(a.makeTasks),
     { kind: 'item', label: 'Type', children: kindEntries(a.ids, sharedKind(a.ids, a.kindOf), a.kinds), childrenWidth: 200 },
     statusEntry(a.nodes),
     ...(a.dated.length > 0 ? [{ kind: 'item', label: 'Dates…', icon: <CalendarIcon />, onSelect: () => a.openDates() } satisfies MenuEntry] : []),

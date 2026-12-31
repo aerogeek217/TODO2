@@ -64,6 +64,27 @@ async function groupsSettled(isOpen: () => boolean): Promise<void> {
 }
 
 /**
+ * The undos and redos pressed, in order, until the last is done: each waits
+ * for the one before it. A step shows before it is written, so the next
+ * press often comes while it still is — it must not be lost.
+ */
+let pressed: Promise<void> | null = null
+
+/** The steps of edits made while an undo or redo runs, added once it is done (`afterUndo`). */
+let madeMeanwhile: (() => void)[] = []
+
+/** What waits for the undo, redo or abort running to be done (`undoDone`). */
+let onDone: (() => void)[] = []
+registerModuleReset(() => { pressed = null; madeMeanwhile = []; onDone = [] })
+
+/** Runs `press` — at once, or after the undos and redos pressed before it. */
+function inTurn(press: () => Promise<void>): Promise<void> {
+  const run = pressed ? pressed.then(press) : press()
+  pressed = run
+  return run.finally(() => { if (pressed === run) pressed = null })
+}
+
+/**
  * Thrown by an undo / redo that can't run yet for a reason the user can fix
  * (e.g. a layout that must be open first): the entry stays on its stack, and
  * the snackbar shows the error's message instead of "Couldn't undo: …".
@@ -206,14 +227,27 @@ interface UndoState {
   dropNewest: (entry: UndoEntry) => void
   /**
    * Undoes the newest entry and moves it to the redo stack — after the
-   * compound step in progress, if any, has ended (it is then the newest
-   * entry). Never rejects: an entry whose undo throws stays where it was
+   * undos and redos pressed before it, and the compound step in progress, if
+   * any, has ended (it is then the newest entry). Never rejects: an entry whose undo throws stays where it was
    * (the next undo tries it again) and the snackbar says it couldn't be
    * undone.
    */
   undo: () => Promise<void>
   /** Redoes the newest undone entry (after a compound step in progress, as `undo`); a failure is handled as in `undo`. */
   redo: () => Promise<void>
+  /**
+   * Undo or Redo from the keyboard; `held`: the key's own repeat. A press
+   * waits its turn, but a repeat that comes while a step is still being
+   * written is dropped, so letting go of the key stops at once.
+   */
+  pressKey: (action: 'undo' | 'redo', held: boolean) => Promise<void>
+  /**
+   * Adds the step of an edit (`push`) now, or — made while an undo or redo
+   * is still being written — as soon as that one is done, before the next
+   * one pressed. For edits only a user makes: what an undo or redo itself
+   * writes adds no step (`undoable`).
+   */
+  afterUndo: (push: () => void) => void
   /**
    * Mark the start of a compound operation. All entries pushed until
    * `endGroup(token)` are merged into one; while the group is open, pushes
@@ -292,6 +326,90 @@ export const useUndoStore = create<UndoState>((set, get) => {
     return timerId
   }
 
+  /** The undo, redo or abort running is done: `patch` applies, then the steps of edits made meanwhile are added. */
+  const done = (patch: Partial<UndoState> = {}) => {
+    set({ ...patch, isPerformingUndoRedo: false })
+    const pushes = madeMeanwhile
+    madeMeanwhile = []
+    for (const push of pushes) push()
+    const waiting = onDone
+    onDone = []
+    for (const go of waiting) go()
+  }
+
+  /** Resolves once no undo, redo or abort is running. */
+  const undoDone = async () => {
+    while (get().isPerformingUndoRedo) await new Promise<void>((resolve) => { onDone.push(resolve) })
+  }
+
+  /** `undo`, its turn come. */
+  const undoNewest = async () => {
+    if (get().groupToken != null) await groupsSettled(() => get().groupToken != null)
+    if (get().isPerformingUndoRedo) await undoDone()
+    const { undoStack } = get()
+    const index = undoStack.length - 1
+    const entry = undoStack[index]
+    if (!entry) return
+    set({
+      undoStack: undoStack.slice(0, -1),
+      isPerformingUndoRedo: true,
+    })
+
+    let failed: string | null = null
+    try {
+      await entry.undo()
+    } catch (e) {
+      if (e instanceof UndoGone) {
+        // Gone for good: dropped, and the next undo reaches the step before it.
+        done()
+        get().notify(e.message)
+        return
+      }
+      failed = failureMessage(e, `Couldn't undo: ${entry.description}`)
+      if (!(e instanceof UndoRefused)) console.error(`Undo failed: ${entry.description}`, e)
+    }
+    if (failed != null) {
+      // It didn't happen: back where it was, to try again.
+      done({ undoStack: insertAt(get().undoStack, index, entry) })
+      get().notify(failed)
+    } else {
+      done({ redoStack: [...get().redoStack, entry] })
+    }
+  }
+
+  /** `redo`, its turn come. */
+  const redoNewest = async () => {
+    if (get().groupToken != null) await groupsSettled(() => get().groupToken != null)
+    if (get().isPerformingUndoRedo) await undoDone()
+    const { redoStack } = get()
+    const index = redoStack.length - 1
+    const entry = redoStack[index]
+    if (!entry) return
+    set({
+      redoStack: redoStack.slice(0, -1),
+      isPerformingUndoRedo: true,
+    })
+
+    let failed: string | null = null
+    try {
+      await entry.redo()
+    } catch (e) {
+      if (e instanceof UndoGone) {
+        done()
+        get().notify(e.message)
+        return
+      }
+      failed = failureMessage(e, `Couldn't redo: ${entry.description}`)
+      if (!(e instanceof UndoRefused)) console.error(`Redo failed: ${entry.description}`, e)
+    }
+    if (failed != null) {
+      done({ redoStack: insertAt(get().redoStack, index, entry) })
+      get().notify(failed)
+    } else {
+      done({ undoStack: [...get().undoStack, entry] })
+    }
+  }
+
   return {
     undoStack: [],
     redoStack: [],
@@ -352,72 +470,18 @@ export const useUndoStore = create<UndoState>((set, get) => {
       if (undoStack.at(-1) === entry) set({ undoStack: undoStack.slice(0, -1) })
     },
 
-    async undo() {
-      if (get().groupToken != null) await groupsSettled(() => get().groupToken != null)
-      const { undoStack, isPerformingUndoRedo } = get()
-      if (undoStack.length === 0 || isPerformingUndoRedo) return
+    undo: () => inTurn(undoNewest),
 
-      const index = undoStack.length - 1
-      const entry = undoStack[index]
-      if (!entry) return
-      set({
-        undoStack: undoStack.slice(0, -1),
-        isPerformingUndoRedo: true,
-      })
+    redo: () => inTurn(redoNewest),
 
-      let failed: string | null = null
-      try {
-        await entry.undo()
-      } catch (e) {
-        if (e instanceof UndoGone) {
-          // Gone for good: dropped, and the next undo reaches the step before it.
-          set({ isPerformingUndoRedo: false })
-          get().notify(e.message)
-          return
-        }
-        failed = failureMessage(e, `Couldn't undo: ${entry.description}`)
-        if (!(e instanceof UndoRefused)) console.error(`Undo failed: ${entry.description}`, e)
-      }
-      if (failed != null) {
-        // It didn't happen: back where it was, to try again.
-        set({ undoStack: insertAt(get().undoStack, index, entry), isPerformingUndoRedo: false })
-        get().notify(failed)
-      } else {
-        set({ redoStack: [...get().redoStack, entry], isPerformingUndoRedo: false })
-      }
+    async pressKey(action, held) {
+      if (held && (pressed != null || get().isPerformingUndoRedo)) return
+      await get()[action]()
     },
 
-    async redo() {
-      if (get().groupToken != null) await groupsSettled(() => get().groupToken != null)
-      const { redoStack, isPerformingUndoRedo } = get()
-      if (redoStack.length === 0 || isPerformingUndoRedo) return
-
-      const index = redoStack.length - 1
-      const entry = redoStack[index]
-      if (!entry) return
-      set({
-        redoStack: redoStack.slice(0, -1),
-        isPerformingUndoRedo: true,
-      })
-
-      let failed: string | null = null
-      try {
-        await entry.redo()
-      } catch (e) {
-        if (e instanceof UndoGone) {
-          set({ isPerformingUndoRedo: false })
-          get().notify(e.message)
-          return
-        }
-        failed = failureMessage(e, `Couldn't redo: ${entry.description}`)
-        if (!(e instanceof UndoRefused)) console.error(`Redo failed: ${entry.description}`, e)
-      }
-      if (failed != null) {
-        set({ redoStack: insertAt(get().redoStack, index, entry), isPerformingUndoRedo: false })
-        get().notify(failed)
-      } else {
-        set({ undoStack: [...get().undoStack, entry], isPerformingUndoRedo: false })
-      }
+    afterUndo(push) {
+      if (get().isPerformingUndoRedo) madeMeanwhile.push(push)
+      else push()
     },
 
     beginGroup() {
@@ -497,12 +561,14 @@ export const useUndoStore = create<UndoState>((set, get) => {
         }
         return true
       } finally {
-        set({ isPerformingUndoRedo: false })
+        done()
       }
     },
 
     runGroup<T>(description: string | (() => string), fn: (token: UndoGroupToken) => Promise<T>, completes = false): Promise<T> {
       const run = groupQueue.then(async () => {
+        // What an undo still running writes adds no step: a group's must.
+        if (get().isPerformingUndoRedo) await undoDone()
         const token = get().beginGroup()
         try {
           return await fn(token)
@@ -576,6 +642,7 @@ export const useUndoStore = create<UndoState>((set, get) => {
       if (snackbarTimerId != null) clearTimeout(snackbarTimerId)
       // A reset: what an open notice offered is dropped by the caller, its end runs nothing.
       noticeEnd = null
+      madeMeanwhile = []
       set({ undoStack: [], redoStack: [], groupStartIndex: null, groupToken: null, snackbar: null, snackbarTimerId: null })
     },
   }

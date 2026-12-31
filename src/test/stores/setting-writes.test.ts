@@ -206,6 +206,16 @@ describe('settingWriter', () => {
     expect(undoNames()).toEqual(['Word “o”', 'Word “a”', 'Word “b”', 'Word “bc”'])
   })
 
+  it('a setting changed while an undo is still being saved gets its own step', async () => {
+    await word.write({ word: 'one' })
+    const undoing = useUndoStore.getState().undo()
+    await Promise.all([undoing, word.write({ word: 'two' })])
+    expect(useTestStore.getState().word).toBe('two')
+    expect(undoNames()).toEqual(['Word “two”'])
+    await useUndoStore.getState().undo()
+    expect(useTestStore.getState().word).toBe('')
+  })
+
   it('an undo whose save fails stays on its stack and says so', async () => {
     await word.write({ word: 'one' })
     vi.spyOn(console, 'error').mockImplementation(() => {})

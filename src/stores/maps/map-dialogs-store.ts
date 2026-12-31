@@ -28,6 +28,13 @@ export interface DrawingPosition {
   picks?: ItemPicks
 }
 
+/** Make tasks… asked for items `ids` of map `mapId`; `back`: what takes the focus once it closes, and the selection to put back. */
+export interface MakeTasksRequest {
+  mapId: number
+  ids: readonly string[]
+  back: { nodeId: string; position: DrawingPosition }
+}
+
 /** A zoom the canvas of map `mapId` is asked for (the palette's Zoom to Fit / Zoom to 100%); `token` as a reveal's. */
 interface CanvasZoomRequest {
   mapId: number
@@ -87,6 +94,8 @@ interface MapDialogsState {
   focusFirstLineOf: number | null
   /** Make a task: Quick Add open on this item's words. */
   makeTask: { mapId: number; nodeId: string } | null
+  /** Make tasks…: the preview open on these items. */
+  makeTasks: MakeTasksRequest | null
   /** Add tasks: the panel open, bringing tasks into `to` on map `mapId`. */
   addTasks: { mapId: number; to: TaskItemsTarget } | null
   /** The item to bring into view (Show on map; the item a closed Quick Add was opened on). */
@@ -112,6 +121,8 @@ interface MapDialogsState {
   focusFirstLine: (mapId: number | null) => void
   openMakeTask: (mapId: number, nodeId: string) => void
   closeMakeTask: () => void
+  openMakeTasks: (request: MakeTasksRequest) => void
+  closeMakeTasks: () => void
   openAddTasks: (mapId: number, to: TaskItemsTarget) => void
   closeAddTasks: () => void
   revealNode: (mapId: number, nodeId: string, mark: boolean, position?: DrawingPosition) => void
@@ -139,7 +150,7 @@ let tabMenuSerial = 0
  * puts the caret in its first line, ready to type). The map tabs (in the
  * Maps top row) and the Maps page (its empty state's New map) both open
  * them; the top row shows them. Also what the Maps page shows over a map
- * for its tasks (Quick Add for Make a task, the Add tasks panel) and the
+ * for its tasks (Quick Add for Make a task, the Make tasks… preview, the Add tasks panel) and the
  * item a drawing brings into view, a zoom the palette asks of the canvas,
  * and an export (Save picture, Print) asked of the Maps page.
  */
@@ -155,6 +166,7 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   dialog: null,
   focusFirstLineOf: null,
   makeTask: null,
+  makeTasks: null,
   addTasks: null,
   reveal: null,
   review: null,
@@ -174,6 +186,8 @@ export const useMapDialogsStore = create<MapDialogsState>((set, get) => ({
   focusFirstLine: (mapId) => set({ focusFirstLineOf: mapId }),
   openMakeTask: (mapId, nodeId) => set({ makeTask: { mapId, nodeId } }),
   closeMakeTask: () => set({ makeTask: null }),
+  openMakeTasks: (makeTasks) => set({ makeTasks }),
+  closeMakeTasks: () => set({ makeTasks: null }),
   openAddTasks: (mapId, to) => set({ addTasks: { mapId, to } }),
   closeAddTasks: () => set({ addTasks: null }),
   revealNode: (mapId, nodeId, mark, position) => set({ reveal: { mapId, nodeId, mark, position, token: ++revealSerial } }),

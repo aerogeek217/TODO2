@@ -108,7 +108,7 @@ export const usePersonStore = create<PersonState>((set, get) => {
         () => personRepository.update(person),
         // Only this person, and only while it still holds this edit.
         () => { if (prev && get().people.find((p) => p.id === person.id) === applied) put(prev) },
-        'Failed to update person',
+        `save your change to “${person.name}”`,
       )
     },
 

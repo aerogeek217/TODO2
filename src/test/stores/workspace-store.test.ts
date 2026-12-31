@@ -233,6 +233,39 @@ describe('undo of a structural edit', () => {
     expect(ws().working!.grid.columns.map((c) => c.weight)).toEqual([1200, 800])
   })
 
+  it('an edit made while the undo is still being saved is a step of its own: it can be undone and redone', async () => {
+    const [id] = await seedAndInit(twoColumns())
+    ws().closeTab('a2')
+    await settleLayoutWrites()
+    // As soon as the undo shows, before it is written.
+    const stop = useWorkspaceStore.subscribe((s) => {
+      if (!tabsOf(s.working, 'ka')?.includes('a2')) return
+      stop()
+      expect(useUndoStore.getState().isPerformingUndoRedo).toBe(true)
+      ws().closeTab('b1')
+    })
+    await undo()
+    expect(undoNames()).toEqual(['Removed “List”'])
+    const closed = picture(ws().working!)
+    await undo()
+    expect(tabsOf(ws().working, 'kb')).toEqual(['b1'])
+    expect(tabsOf(await stored(id!), 'ka')).toEqual(['a1', 'a2'])
+    await redo()
+    expect(picture(await stored(id!))).toEqual(closed)
+  })
+
+  it('an edit the undo puts its own table over leaves no step', async () => {
+    const [id] = await seedAndInit(twoColumns())
+    ws().closeTab('a2')
+    // Pressed at once: the undo waits for the edit's write before it changes the table.
+    const undoing = undo()
+    ws().changeTabKind('b1', 'notes')
+    await undoing
+    expect(undoNames()).toEqual([])
+    expect(cellOf(await stored(id!), 'kb')!.tabs[0]!.kind).toBe('lens')
+    expect(tabsOf(ws().working, 'ka')).toEqual(['a1', 'a2'])
+  })
+
   it('a split’s undo after a resize of the new track: the old sizes of its axis come back', async () => {
     await seedAndInit(twoColumns('Daily', {}, { cols: [300, 700] }))
     ws().splitCell('ka', 'right')

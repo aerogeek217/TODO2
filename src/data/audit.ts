@@ -523,17 +523,13 @@ export async function auditData(): Promise<AuditReport> {
   }
 }
 
-/** Clean up all issues found by auditData. */
+/**
+ * Clean up all issues found by auditData: the rows in one transaction, then
+ * the stores this version doesn't know, each on its own. A failure rejects;
+ * what was done before it stays done.
+ */
 export async function cleanupIssues(issues: AuditIssue[]): Promise<number> {
   let cleaned = 0
-
-  // drop-store issues bypass Dexie — unknown stores aren't in the registered
-  // schema, so `db.table(name)` would throw. Use raw IDB transactions.
-  for (const issue of issues) {
-    if (issue.fix !== 'drop-store') continue
-    await rawClear(db.backendDB(), issue.table)
-    cleaned += issue.count
-  }
 
   await db.transaction('rw', db.tables, async () => {
     for (const issue of issues) {
@@ -569,5 +565,13 @@ export async function cleanupIssues(issues: AuditIssue[]): Promise<number> {
       }
     }
   })
+
+  // drop-store issues bypass Dexie — unknown stores aren't in the registered
+  // schema, so `db.table(name)` would throw. Use raw IDB transactions.
+  for (const issue of issues) {
+    if (issue.fix !== 'drop-store') continue
+    await rawClear(db.backendDB(), issue.table)
+    cleaned += issue.count
+  }
   return cleaned
 }

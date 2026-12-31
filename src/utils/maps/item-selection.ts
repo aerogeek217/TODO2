@@ -186,6 +186,19 @@ export function itemRoots(doc: Pick<MapDoc, 'nodes'>, ids: Iterable<string>): st
   return roots.sort((a, b) => (index.get(a) ?? Infinity) - (index.get(b) ?? Infinity))
 }
 
+/**
+ * Those of `ids` that can be made tasks, in reading order: items and notes
+ * with words that are no task yet (a parent and its children each on their
+ * own). Never a box or an object.
+ */
+export function taskableItems(doc: Pick<MapDoc, 'nodes'>, ids: Iterable<string>): MapNode[] {
+  const wanted = new Set(ids)
+  const index = readingIndex(doc)
+  return doc.nodes
+    .filter((n) => wanted.has(n.id) && n.role === 'item' && n.taskId === undefined && n.text.trim() !== '')
+    .sort((a, b) => (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity))
+}
+
 /** Where a selection of items is moved to. */
 type ItemsTarget =
   /** Into box or item `parentId`, before what is `index`th among its children not moved (past the end: last). */

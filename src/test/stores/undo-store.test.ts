@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { undoable } from '../../stores/undoable'
 import { UndoGone, useUndoStore } from '../../stores/undo-store'
 
 describe('useUndoStore', () => {
@@ -720,3 +721,126 @@ describe('useUndoStore — an entry whose subject is gone (UndoGone, cr31 L6)', 
   })
 })
 
+describe('useUndoStore — pressed again while a step is still being written', () => {
+  const store = () => useUndoStore.getState()
+  const names = (stack: readonly { description: string }[]) => stack.map((e) => e.description)
+  const ran: string[] = []
+
+  beforeEach(() => {
+    store().clear()
+    ran.length = 0
+  })
+
+  /** A step whose undo and redo note that they ran, and take until `finish` when it is given. */
+  const step = (description: string, writing?: Promise<void>) => ({
+    description,
+    undo: () => { ran.push(`undo ${description}`); return writing },
+    redo: () => { ran.push(`redo ${description}`); return writing },
+  })
+  const hold = () => {
+    let finish = () => {}
+    const writing = new Promise<void>((resolve) => { finish = resolve })
+    return { writing, finish }
+  }
+
+  it('the second undo waits for the first and is not lost; the first runs at once', async () => {
+    const { writing, finish } = hold()
+    store().push(step('First'))
+    store().push(step('Second', writing))
+    const presses = [store().undo(), store().undo()]
+    expect(ran).toEqual(['undo Second'])
+    finish()
+    await Promise.all(presses)
+    expect(ran).toEqual(['undo Second', 'undo First'])
+    expect(names(store().redoStack)).toEqual(['Second', 'First'])
+  })
+
+  it('so does a second redo, and a redo after an undo', async () => {
+    const { writing, finish } = hold()
+    store().push(step('First', writing))
+    store().push(step('Second'))
+    const back = [store().undo(), store().undo()]
+    finish()
+    await Promise.all(back)
+    ran.length = 0
+    await Promise.all([store().redo(), store().redo(), store().undo()])
+    expect(ran).toEqual(['redo First', 'redo Second', 'undo Second'])
+    expect(names(store().undoStack)).toEqual(['First'])
+  })
+
+  it('an undo that fails doesn’t lose the one after it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    store().push({ description: 'Fails', undo: () => Promise.reject(new Error('disk full')), redo: () => {} })
+    const undo = vi.spyOn(store().undoStack[0]!, 'undo')
+    await Promise.all([store().undo(), store().undo()])
+    expect(undo).toHaveBeenCalledTimes(2)
+    expect(names(store().undoStack)).toEqual(['Fails'])
+    vi.restoreAllMocks()
+  })
+
+  it('a key held down stops with it: its repeats are dropped while a step is written', async () => {
+    const { writing, finish } = hold()
+    store().push(step('First'))
+    store().push(step('Second', writing))
+    const presses = [store().pressKey('undo', false), store().pressKey('undo', true), store().pressKey('undo', true)]
+    finish()
+    await Promise.all(presses)
+    expect(ran).toEqual(['undo Second'])
+    await store().pressKey('undo', true)
+    expect(ran).toEqual(['undo Second', 'undo First'])
+  })
+
+  it('an undo pressed while a failed group is taken back runs after it', async () => {
+    const { writing, finish } = hold()
+    store().push(step('Before'))
+    const group = store().runGroup('Drop', async (token) => {
+      store().push(step('Part', writing))
+      await store().abortGroup(token, 'Drop')
+    })
+    await vi.waitFor(() => expect(ran).toEqual(['undo Part']))
+    const press = store().undo()
+    finish()
+    await Promise.all([group, press])
+    expect(ran).toEqual(['undo Part', 'undo Before'])
+  })
+
+  it('an edit’s step made meanwhile is added right after it, before the next undo pressed', async () => {
+    const { writing, finish } = hold()
+    store().push(step('First'))
+    store().push(step('Second', writing))
+    const first = store().undo()
+    store().afterUndo(() => { store().push(step('Meanwhile')) })
+    expect(names(store().undoStack)).toEqual(['First'])
+    const second = store().undo()
+    finish()
+    await first
+    await second
+    expect(ran).toEqual(['undo Second', 'undo Meanwhile'])
+    expect(names(store().undoStack)).toEqual(['First'])
+    // The new edit ended what could be redone before it.
+    expect(names(store().redoStack)).toEqual(['Meanwhile'])
+  })
+
+  it('with nothing running the step is added at once; one waiting when the data is replaced is dropped', async () => {
+    store().afterUndo(() => { store().push(step('Now')) })
+    expect(names(store().undoStack)).toEqual(['Now'])
+    const { writing, finish } = hold()
+    store().push(step('Slow', writing))
+    const undo = store().undo()
+    store().afterUndo(() => { store().push(step('Of the old data')) })
+    store().clear()
+    finish()
+    await undo
+    expect(names(store().undoStack)).toEqual([])
+  })
+
+  it('a compound step started meanwhile waits, so none of it is left out', async () => {
+    const { writing, finish } = hold()
+    store().push(step('Slow', writing))
+    const undo = store().undo()
+    const group = store().runGroup('Drop', async () => { undoable('Part', () => {}, () => {}) })
+    finish()
+    await Promise.all([undo, group])
+    expect(names(store().undoStack)).toEqual(['Drop'])
+  })
+})

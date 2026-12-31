@@ -89,10 +89,10 @@ export const useStatusStore = create<StatusState>((set, get) => {
           async () => {
             await statusRepository.restoreWithTodos(status, affectedTodoIds, undoStamps(step))
             if (wasDefault) {
-              await useSettingsStore.getState().setDefaultStatusId(id)
+              await useSettingsStore.getState().setDefaultStatusId(id, { record: false })
             }
             if (wasOnCompletion) {
-              await useSettingsStore.getState().setCompletionStatus(id)
+              await useSettingsStore.getState().setCompletionStatus(id, { record: false })
             }
             if (wasSeededAssigned) {
               await settingsRepository.put(SETTING_KEYS.seededAssignedStatusId, String(id))
@@ -147,7 +147,7 @@ export const useStatusStore = create<StatusState>((set, get) => {
       () => statusRepository.update(status),
       // Only this status, and only while it still holds this edit.
       () => { if (prev && get().statuses.find(s => s.id === status.id) === applied) put(prev) },
-      'Failed to update status',
+      `save your change to “${status.name}”`,
     )
   },
 

@@ -4,7 +4,7 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 ## Launch order
 
-1. `App.tsx` checks the database's version, then the database opens. Any open failure stops launch: the version dialogs below, or else **Failed to start TODO2** with the error, which advises reloading and warns that clearing site data deletes the tasks and the in-browser backups.
+1. `App.tsx` checks the database's version, [an update backs up the data](#the-backup-before-an-update) if it converts it, then the database opens. Any open failure stops launch: the version dialogs below, or else **Failed to start TODO2** with the error, which advises reloading and warns that clearing site data deletes the tasks and the in-browser backups.
 2. Settings load (theme, color overrides) and `useBackupStatusStore` reads persisted freshness metadata.
 3. `historyLogSince` / `planLogSince` stamps are ensured and `navigator.storage.persist()` persistence status is recorded.
 4. People, statuses, and tags load.
@@ -16,6 +16,14 @@ Launch is `services/app-startup.runAppStartup`, behind a database version check 
 
 - Below the floor → `DatabaseTooOldDialog`. Nothing is read or written. It offers **Download this data**, **Import a file…** (which replaces the data after asking) or **Reload**.
 - Saved by a newer build → `DatabaseTooNewDialog`. **Reload** only; nothing is read or written.
+
+## The backup before an update
+
+The first open by a build with a newer data version converts the stored data. When a step between the two versions has a transform (`data/schema-upgrades.convertsStoredData`), launch first stores the data as it is among the browser's backups (`services/pre-update-backup` over `data/old-database.backUpBeforeUpgrade`). It is read raw, before anything opens the database, and stamped with its own version, so a restore brings it up to date as an import does.
+
+- Settings › Backups lists it as **before update**. The newest 5 are kept, apart from the other kinds.
+- An update that only adds tables, the same version again, and an empty database make none. A launch that failed after its backup makes no second one of the same data.
+- When it can't be stored nothing has changed yet, and the app asks: **Save to a file…** (then the update goes on), **Continue without** (leaves a Backup warning) or **Try again** (Esc too). A file not saved asks again.
 
 ## One-way backup folder
 
@@ -49,6 +57,8 @@ Completed tasks past the retention are **never purged silently**, and launch ope
 4. The write.
 5. The stores reload (`refresh-all`). An append import reloads the task stores only and keeps the undo history.
 6. The `onDataReplaced` listeners run. Maps' is one: the Maps store reads the maps and kinds again, if it had read them (`services/maps/maps-reload`); `refresh-all` is the task side's roster.
+
+A write that fails leaves the data as it was. Settings says so for an import, a restore and a cleanup (`{ status: 'failed' }`); the append dialog shows the error. One that fails after the write rejects, and Settings asks for a reload.
 
 ### The replace hold
 

@@ -130,24 +130,49 @@ export async function replaceData<T>(
 
 /**
  * A replace from Settings: `done` (`noBackup` — it ran without the backup
- * snapshot, the user chose to continue) or `cancelled` — nothing changed.
+ * snapshot, the user chose to continue), `cancelled` — nothing changed — or
+ * `failed` — the data couldn't be written, and nothing changed either. One
+ * that fails after the write (the stores' reload, a listener) rejects.
  */
 type ImportOutcome =
   | { status: 'done'; noBackup: boolean }
   | { status: 'cancelled' }
+  | { status: 'failed' }
 
 /** A backup restore: an import's outcome, or the backup is missing / unreadable. */
 type RestoreOutcome = ImportOutcome | { status: 'error'; error: string }
 
 /**
  * Audit cleanup: `cleaned` records fixed or deleted, `cancelled` — nothing
- * changed, or `changed` — the data no longer matches the report on show, so
- * nothing was cleaned and the fresh report (`remaining` issues) is on show.
+ * changed, `changed` — the data no longer matches the report on show, so
+ * nothing was cleaned and the fresh report (`remaining` issues) is on show —
+ * or `failed`: it couldn't be written, and nothing changed (`partly`: some of
+ * it was cleaned before, and the report on show is of what is left).
  */
 type CleanupOutcome =
   | { status: 'done'; cleaned: number; noBackup: boolean }
   | { status: 'cancelled' }
   | { status: 'changed'; remaining: number }
+  | { status: 'failed'; partly: boolean }
+
+/** `replaceData` with its backup; a write that fails is logged and is the outcome `failed`. */
+async function replaceOrFail<T>(source: DataReplaceSource, operation: string, write: () => Promise<T>): Promise<ReplaceOutcome<T> | { status: 'failed' }> {
+  let written = false
+  try {
+    return await replaceData(source, {
+      backup: { operation },
+      write: async () => {
+        const result = await write()
+        written = true
+        return result
+      },
+    })
+  } catch (error) {
+    if (written) throw error
+    console.error(`[replace-data] the ${source} could not be written`, error)
+    return { status: 'failed' }
+  }
+}
 
 /** Whether two audits found the same issues: same table, fix, ids, keys and field, in the same order. */
 function sameIssues(a: readonly AuditIssue[], b: readonly AuditIssue[]): boolean {
@@ -166,10 +191,7 @@ function sameIssues(a: readonly AuditIssue[], b: readonly AuditIssue[]): boolean
 
 /** Replaces the database with imported data (Settings › Import JSON), backing up the current data first. */
 export async function restoreFromImport(data: ImportData): Promise<ImportOutcome> {
-  const outcome = await replaceData('import', {
-    backup: { operation: 'importing the file' },
-    write: () => restoreFromImportData(data),
-  })
+  const outcome = await replaceOrFail('import', 'importing the file', () => restoreFromImportData(data))
   return outcome.status === 'done' ? { status: 'done', noBackup: outcome.noBackup } : outcome
 }
 
@@ -181,11 +203,8 @@ export async function restoreBackup(id: number): Promise<RestoreOutcome> {
   if (!backup) return { status: 'error', error: 'Backup not found' }
   const prepared = prepareImportText(backup.data)
   if (!prepared.ok) return { status: 'error', error: prepared.error }
-  const outcome = await replaceData('backup-restore', {
-    backup: { operation: 'restoring the backup' },
-    write: () => restoreFromImportData(prepared.data),
-  })
-  if (outcome.status === 'cancelled') return outcome
+  const outcome = await replaceOrFail('backup-restore', 'restoring the backup', () => restoreFromImportData(prepared.data))
+  if (outcome.status !== 'done') return outcome
   await useFileOpsStore.getState().loadBackups()
   return { status: 'done', noBackup: outcome.noBackup }
 }
@@ -206,10 +225,12 @@ export async function cleanupCurrentAudit(): Promise<CleanupOutcome> {
     useFileOpsStore.getState().setAuditReport(fresh)
     return { status: 'changed', remaining: fresh.totalOrphans }
   }
-  const outcome = await replaceData('audit-cleanup', {
-    backup: { operation: 'cleaning up the database' },
-    write: () => cleanupIssues(fresh.issues),
-  })
+  const outcome = await replaceOrFail('audit-cleanup', 'cleaning up the database', () => cleanupIssues(fresh.issues))
+  if (outcome.status === 'failed') {
+    const left = await auditData()
+    useFileOpsStore.getState().setAuditReport(left)
+    return { status: 'failed', partly: !sameIssues(fresh.issues, left.issues) }
+  }
   if (outcome.status === 'cancelled') return outcome
   useFileOpsStore.getState().setAuditReport(null)
   return { status: 'done', cleaned: outcome.result, noBackup: outcome.noBackup }

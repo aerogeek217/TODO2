@@ -4,6 +4,8 @@ import { optimistic } from './store-helpers'
 import { notifyTasksStamped } from './task-hooks'
 import { guardTasks } from './task-undo-guard'
 
+const tasksCounted = (count: number): string => (count === 1 ? 'the task' : `${count} tasks`)
+
 /**
  * Factory that generates assign/unassign/bulk assignment actions for
  * entity stores (tag, person). Centralizes the duplicated pattern
@@ -194,7 +196,7 @@ export function createAssignmentActions<T extends { id?: number }>(
       () => setMap(withEntity(getMap(), [todoId], entity)),
       () => stamped((t) => repo.assign(todoId, entityId, t), touch),
       () => setMap(withoutEntity(getMap(), [todoId], entityId)),
-      `Failed to assign ${label}`,
+      `add the ${label} to the task`,
       {
         description: `Assign ${label} "${getName(entity)}"`,
         redo: guardTasks([todoId], () => assign(todoId, entityId, touch.stamped)),
@@ -213,7 +215,7 @@ export function createAssignmentActions<T extends { id?: number }>(
       () => setMap(withoutEntity(getMap(), [todoId], entityId)),
       () => stamped((t) => repo.unassign(todoId, entityId, t), touch),
       () => { if (removed) setMap(withEntityAt(getMap(), todoId, removed, index)) },
-      `Failed to unassign ${label}`,
+      `take the ${label} off the task`,
       {
         description: `Unassign ${label} "${entity ? getName(entity) : label}"`,
         redo: guardTasks([todoId], () => unassign(todoId, entityId, touch.stamped)),
@@ -235,7 +237,7 @@ export function createAssignmentActions<T extends { id?: number }>(
       // One transaction (all or none), so the rollback leaves the map as stored.
       () => stamped((t) => repo.bulkAssign(toAssign, entityId, t), touch),
       () => setMap(withoutEntity(getMap(), toAssign, entityId)),
-      `Failed to assign ${label}`,
+      `add the ${label} to ${tasksCounted(toAssign.length)}`,
       {
         description: `Assign "${getName(entity)}" to ${toAssign.length} tasks`,
         redo: guardTasks(todoIds, (present) => bulkAssign(present, entityId, touch.stamped)),
@@ -267,7 +269,7 @@ export function createAssignmentActions<T extends { id?: number }>(
         for (const [todoId, { entity: e, index }] of removed) next = withEntityAt(next, todoId, e, index)
         setMap(next)
       },
-      `Failed to unassign ${label}`,
+      `take the ${label} off ${tasksCounted(toUnassign.length)}`,
       {
         description: `Unassign "${entity ? getName(entity) : label}" from ${toUnassign.length} tasks`,
         redo: guardTasks(todoIds, (present) => bulkUnassign(present, entityId, touch.stamped)),

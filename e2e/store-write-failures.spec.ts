@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { selectTaskRowByTitle, taskRowByTitle } from './fixtures/seed'
-import { seedTaskList } from './fixtures/workspace'
+import { openSettings, seedTaskList } from './fixtures/workspace'
 import { readStore } from './fixtures/db'
 
 /**
- * Task writes that fail: the change is taken back, the snackbar says so, and
- * nothing is left as an unhandled rejection. An undo that fails stays on the
+ * Task writes that fail: the change is taken back, the snackbar says so once,
+ * and nothing is left as an unhandled rejection. A restore and an import that
+ * fail say so where they were asked for. An undo that fails stays on the
  * undo stack, so the next undo tries it again.
  *
  * A failed write is simulated in the page: while `window.__e2eFailTodoWrites`
@@ -145,5 +146,88 @@ test('a create that fails keeps Quick Add and the task editor open as typed; try
   await expect(title).toBeHidden()
   await expect(taskRowByTitle(page, 'Call the plumber')).toBeVisible()
   expect(await dbTitles(page)).toEqual(['Call the plumber', 'alpha'])
+  expect(errors).toEqual([])
+})
+
+test('ticking off, a priority, a status, a copy and a delete that can’t be saved each say so once @smoke', async ({ page }) => {
+  await installTodoWriteFailureSwitch(page)
+  const errors = collectPageErrors(page)
+  await seedTaskList(page, { statuses: ['Waiting'], tasks: [{ title: 'alpha', status: 'Waiting' }, { title: 'beta', status: 'Waiting' }] })
+  const row = taskRowByTitle(page, 'alpha')
+  const bar = page.locator('[data-snackbar-live]')
+  /** The one message; then out of the way of the next. */
+  const says = async (text: string) => {
+    await expect(bar).toHaveText(text)
+    await bar.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(bar).toHaveText('')
+  }
+  await failTodoWrites(page, true)
+
+  await row.getByRole('checkbox', { name: 'Mark complete' }).click()
+  await says('Couldn\'t save your change to "alpha".')
+  await expect(row.getByRole('checkbox', { name: 'Mark complete' })).toBeVisible()
+
+  await row.locator('span[data-task-title="alpha"]').click({ button: 'right' })
+  await page.getByRole('menu').getByText('Important', { exact: true }).click()
+  await says('Couldn\'t save your change to "alpha".')
+
+  await row.getByRole('button', { name: 'Status: Waiting' }).click()
+  await page.getByRole('menu', { name: 'Status' }).getByRole('menuitemradio', { name: 'No Status' }).click()
+  await says('Couldn\'t save your change to "alpha".')
+  await expect(row.getByRole('button', { name: 'Status: Waiting' })).toBeVisible()
+
+  await row.locator('span[data-task-title="alpha"]').dblclick()
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await says('Couldn\'t duplicate "alpha".')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Task title' })).toBeHidden()
+
+  await selectTaskRowByTitle(page, 'alpha')
+  await page.keyboard.press('Delete')
+  await page.getByRole('dialog', { name: 'Delete task' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await says('Couldn\'t delete "alpha".')
+  await expect(row).toBeVisible()
+
+  // Both tasks at once: one message.
+  await selectTaskRowByTitle(page, 'alpha')
+  await taskRowByTitle(page, 'beta').locator('span[data-task-title="beta"]').click({ position: { x: 6, y: 8 }, modifiers: ['Control'] })
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(2)
+  await page.keyboard.press('Delete')
+  await page.getByRole('dialog', { name: 'Delete tasks' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await says('Couldn\'t delete 2 tasks.')
+
+  expect(await dbTitles(page)).toEqual(['alpha', 'beta'])
+  expect(errors).toEqual([])
+})
+
+test('a restore and an import that can’t be saved say so, and nothing changed', async ({ page }) => {
+  await installTodoWriteFailureSwitch(page)
+  // No open picker: the file goes through the page's own file field.
+  await page.addInitScript(() => { Object.defineProperty(window, 'showOpenFilePicker', { value: undefined, configurable: true }) })
+  const errors = collectPageErrors(page)
+  await seedTaskList(page, { tasks: [{ title: 'alpha' }] })
+  let settings = await openSettings(page, 'Backups')
+  await settings.getByRole('button', { name: 'Create Backup Now' }).click()
+  await expect(settings.getByText('Backup created!')).toBeVisible()
+  const backup = (await readStore<{ trigger: string; data: string }>(page, 'backups')).find((b) => b.trigger === 'manual')
+  const file = { name: 'tasks.json', mimeType: 'application/json', buffer: Buffer.from(backup!.data.replaceAll('alpha', 'from the file')) }
+
+  await failTodoWrites(page, true)
+  const manual = settings.locator('[data-trigger="manual"]')
+  await manual.getByRole('button', { name: 'Restore' }).click()
+  await manual.getByRole('button', { name: 'Confirm' }).click()
+  await expect(settings.getByRole('alert')).toHaveText('Restore failed: the backup couldn’t be put back, so nothing changed. Browser storage may be full.')
+  expect(await dbTitles(page)).toEqual(['alpha'])
+
+  settings = await openSettings(page, 'Import / Export')
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    settings.getByRole('button', { name: 'Import JSON' }).click(),
+  ])
+  await chooser.setFiles(file)
+  await page.getByRole('button', { name: 'Replace & Import' }).click()
+  await expect(settings.getByText('Import failed — your data couldn’t be saved, so nothing changed. Browser storage may be full.')).toBeVisible()
+  expect(await dbTitles(page)).toEqual(['alpha'])
   expect(errors).toEqual([])
 })

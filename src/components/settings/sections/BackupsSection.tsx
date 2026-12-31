@@ -11,6 +11,7 @@ const TRIGGER_LABEL: Record<BackupTrigger, string> = {
   auto: 'auto',
   manual: 'manual',
   'pre-destructive': 'pre-op',
+  'pre-update': 'before update',
 }
 
 /** Automatic and manual snapshots of the database: restore, delete, create. */
@@ -32,8 +33,16 @@ export function BackupsSection() {
     setConfirmRestoreId(null)
     // A backup below the floor (or newer than this build) is refused by the
     // restore's import pipeline: its error says why, and nothing changes.
-    const result = await restoreBackup(id)
-    if (result.status === 'error') showMessage(`Restore failed: ${result.error}`, 10000, true)
+    let result: Awaited<ReturnType<typeof restoreBackup>>
+    try {
+      result = await restoreBackup(id)
+    } catch (err) {
+      console.error('[backup] the page could not show the restored data', err)
+      showMessage('The backup was restored, but this page can’t show it yet. Reload the page.', 10000, true)
+      return
+    }
+    if (result.status === 'failed') showMessage('Restore failed: the backup couldn’t be put back, so nothing changed. Browser storage may be full.', 10000, true)
+    else if (result.status === 'error') showMessage(`Restore failed: ${result.error}`, 10000, true)
     else if (result.status === 'cancelled') showMessage('Restore canceled — nothing changed.', 4000)
     else if (result.noBackup) showMessage(`Restored. ${NO_BACKUP_NOTE}`, 8000)
     else showMessage('Restored successfully! The data it replaced was backed up first.', 5000)
