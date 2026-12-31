@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Fixed
+
+- **A quick second Undo counts in Tasks too.** Pressing Ctrl+Z twice in a row takes back two changes, even when the
+  first is still being saved. The same goes for Redo. A change to a layout right after an Undo can now be undone as well.
+
 ## 2026-12-30
 
 Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

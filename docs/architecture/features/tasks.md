@@ -54,7 +54,7 @@ A `/plan <date>` in the text (Quick Add, the editor's title, a note's line; `/du
 ### Bulk fields and flags
 
 - `bulkSetStatus`, `bulkSetDeadline`, `bulkSetFollowup` and `bulkSetLastFollowup` set one field on every task given.
-- `bulkSetFocus`: on writes `focus: true`, off removes the key, as one undo step. `bulkSetUrgent` / `bulkSetImportant` have the same shape on `urgent` / `important`.
+- `bulkSetUrgent` / `bulkSetImportant`: on writes `true`, off removes the key, as one undo step.
 - `setMarkerFlags(changes, description)` makes per-task Urgent / Important writes: a Priority group drop (`services/cross-group-mutation`). It is one undo step with the snackbar.
 
 ### Mark followed up
@@ -182,7 +182,9 @@ There is one take and one put-back for every way a task goes or comes back.
 ### The stacks
 
 - Each stack holds at most 50 entries. The store has `push`, `undo`, `redo` and `clear`.
-- `isPerformingUndoRedo` is the guard while an undo or redo runs.
+- `isPerformingUndoRedo` is the guard while an undo or redo runs: what it writes adds no step.
+- Each press waits for the one before it to be saved; a held key's repeats don't (`pressKey`).
+- A layout, map or setting changed meanwhile gets its own step right after (`afterUndo`).
 
 ### Merged steps
 

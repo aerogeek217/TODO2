@@ -3,7 +3,7 @@ import { shortcutScope } from '../utils/dom-contract'
 import { beforePageClose } from '../utils/page-hide'
 import { useKeepFocusInside } from '../hooks/maps/use-keep-focus-inside'
 import { useDrawingPosition } from '../hooks/maps/use-drawing-position'
-import { mapUndoAction, runMapUndo } from '../hooks/maps/map-undo-keys'
+import { mapUndoAction } from '../hooks/maps/map-undo-keys'
 import { isMapsKeyTarget, keepsBrowserMenu } from '../hooks/maps/map-key-target'
 import { useMapsStore } from '../stores/maps/maps-store'
 import { useMapDialogsStore } from '../stores/maps/map-dialogs-store'
@@ -85,7 +85,7 @@ export function MapsPage() {
       const action = mapUndoAction(e)
       if (!action) return
       e.preventDefault()
-      void runMapUndo(action)
+      void useUndoStore.getState().pressKey(action, e.repeat)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

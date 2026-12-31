@@ -89,10 +89,10 @@ export const useStatusStore = create<StatusState>((set, get) => {
           async () => {
             await statusRepository.restoreWithTodos(status, affectedTodoIds, undoStamps(step))
             if (wasDefault) {
-              await useSettingsStore.getState().setDefaultStatusId(id)
+              await useSettingsStore.getState().setDefaultStatusId(id, { record: false })
             }
             if (wasOnCompletion) {
-              await useSettingsStore.getState().setCompletionStatus(id)
+              await useSettingsStore.getState().setCompletionStatus(id, { record: false })
             }
             if (wasSeededAssigned) {
               await settingsRepository.put(SETTING_KEYS.seededAssignedStatusId, String(id))

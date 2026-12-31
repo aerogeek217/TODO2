@@ -714,6 +714,10 @@ interface EditRun {
 /** Each structural step's run, by its undo entry (a merge carries it to the merged entry). */
 const runs = new WeakMap<UndoEntry, EditRun>()
 
+/** The edits made while an undo or redo runs, until their steps are added (`commitEdit`). */
+const waitingRuns = new Set<EditRun>()
+registerModuleReset(() => { waitingRuns.clear() })
+
 /**
  * What a step is owed when its own write fails. The lists its edit stopped
  * showing (`lists`) are then still stored, and the next write of its layout
@@ -927,16 +931,26 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
   /**
    * Commits an edit of the open layout (from `before` to `committed`) and
    * records it as an undo step with the snackbar — or, under the newest
-   * step's merge key, as more of that step.
+   * step's merge key, as more of that step. One made while an undo or redo
+   * is still being written is a step of its own, added when that is done.
    */
   function commitEdit(before: Layout, committed: Layout, description: string, { mergeKey, quiet = false }: EditUndoOptions): void {
     const undo = useUndoStore.getState()
-    if (undo.isPerformingUndoRedo) {
-      void commit(committed)
-      return
-    }
     const layoutId = before.id
     const after = layoutBodyOf(committed)
+    if (undo.isPerformingUndoRedo) {
+      const run: EditRun = { layoutId, before: layoutBodyOf(before), after, removed: [], undone: null }
+      waitingRuns.add(run)
+      run.removed.push(commitInto(run, before, committed))
+      undo.afterUndo(() => {
+        // Gone: the undo put its own table over this edit's.
+        if (!waitingRuns.delete(run)) return
+        const now = useUndoStore.getState()
+        const own = mergeKey !== undefined && now.mergeTarget(mergeKey) === null ? { mergeKey } : {}
+        runs.set(now.push({ description, ...own, undo: () => undoRun(run, description), redo: () => redoRun(run, description) }, !quiet), run)
+      })
+      return
+    }
     const into = mergeKey === undefined ? null : undo.mergeTarget(mergeKey)
     const prior = into ? runs.get(into) : undefined
     // More of the newest step's run (the same key, the same layout): the run
@@ -967,6 +981,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     const results = await Promise.all(run.removed)
     for (const r of [...results].reverse()) await restoreLists(r.removed)
     const current = openFor(run, 'undo', description)
+    waitingRuns.clear()
     const target = withViewStateOf(withLayoutBody(current, run.before), current)
     // Should this write fail: the lists the undo stops showing (a list tab
     // the step added) are its Redo's to bring back, once a later write
@@ -989,6 +1004,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     await restoreLists((await run.undone)?.removed ?? null)
     const current = openFor(run, 'redo', description)
     run.removed = []
+    waitingRuns.clear()
     const written = commitInto(run, current, withViewStateOf(withLayoutBody(current, run.after), current))
     run.removed.push(written)
     await written
@@ -1432,6 +1448,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     run.copyRows = copyRows
     run.copyIds = []
     run.removed = []
+    waitingRuns.clear()
     takeStored(source ? [target, source] : [target])
     await takeTransferLists([], true)
   }
@@ -1447,6 +1464,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     run.copyIds = written.copyIds
     run.copyRows = null
     run.removed = written.removed
+    waitingRuns.clear()
     takeStored(source ? [written.target, source] : [written.target])
     await takeTransferLists(written.removed, true)
   }

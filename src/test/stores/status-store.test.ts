@@ -198,6 +198,7 @@ describe('useStatusStore', () => {
       expect(useSettingsStore.getState().defaultStatusId).toBe(id)
       expect(await db.settings.get('defaultStatusId')).toEqual({ key: 'defaultStatusId', value: String(id) })
       expect(useUndoStore.getState().undoStack).toHaveLength(0)
+      expect(useUndoStore.getState().redoStack).toHaveLength(1)
     })
   })
 
