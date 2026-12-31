@@ -10,6 +10,7 @@ import type { MenuEntry } from '../shared/MenuPopover'
 /** The menus' words in the palette's title case; anything else (a type's name, an item's words, a color) stays as it is. */
 const PALETTE_NAMES: Readonly<Record<string, string>> = {
   'Make a task': 'Make a Task',
+  'Make tasks…': 'Make Tasks…',
   'Add tasks…': 'Add Tasks…',
   'Add details…': 'Add Details…',
   'Number the items': 'Number the Items',

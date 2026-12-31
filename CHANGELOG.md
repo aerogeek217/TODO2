@@ -20,6 +20,11 @@ History before 2026-11-19 is in the git log.
 
 ## Unreleased
 
+### Added
+
+- **Maps: turn several items into tasks at once.** Select items or notes on a map and choose **Make tasks…** from their
+  menu. You see the tasks first, so you can rename them, fill in details or leave some out. One Undo takes them all back.
+
 ## 2026-12-30
 
 Data version 94. A browser's data is upgraded on first use; an older copy of the app can't open it afterwards, nor a

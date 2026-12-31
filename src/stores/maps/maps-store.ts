@@ -459,6 +459,12 @@ interface MapsState {
    */
   setNodeTask: (id: string, taskId: number | null, description: string, opts?: { takeNotes?: boolean }) => boolean
   /**
+   * Makes each plain item of the open map the item of its task (just
+   * created), its details taken into the task's notes: one step for all.
+   * False, and nothing changed, when one is gone or a task already.
+   */
+  setNodesTasks: (pairs: readonly { id: string; taskId: number }[], description: string) => boolean
+  /**
    * Brings tasks onto the open map (`addTaskItems`): into `to`, in the order
    * given. A task on another map is let go there (its item stays, a plain
    * item); one on this map moves. One step; the items' ids.
@@ -1329,6 +1335,15 @@ export const useMapsStore = create<MapsState>((set, get) => {
         [next, ...others.map((m) => (taskId === null ? m : withoutTask(m, taskId)))],
         doc.id,
       )
+      return true
+    },
+
+    setNodesTasks(pairs, description) {
+      const doc = openMapForEdit()
+      if (!doc || pairs.length === 0) return false
+      if (!pairs.every(({ id }) => doc.nodes.some((n) => n.id === id && n.role === 'item' && n.taskId === undefined))) return false
+      const next = pairs.reduce<MapDoc>((d, { id, taskId }) => setNodeNotes(setNodeTask(d, id, taskId), id, ''), doc)
+      commitStep(description, [doc], [next as PersistedMapDoc], doc.id)
       return true
     },
 

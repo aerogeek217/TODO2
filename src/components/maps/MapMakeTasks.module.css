@@ -1,0 +1,20 @@
+/* Make tasks…: the title of a draft row, with the day it is planned for. The
+ * dialog and its rows have the look of the notes' convert preview. */
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.planned {
+  flex: 0 0 auto;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
